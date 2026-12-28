@@ -64,7 +64,7 @@ function gunMetni(tarih: string): string {
   return `${gun} ${ayMetni(`${yil}-${String(ay).padStart(2, '0')}`)} ${gunAdi}`;
 }
 
-/** Yalnız sahip, muhasebe ve operasyon personeldir. Kodsuz ortak personel sayılmaz. */
+/** Yalnız yönetim ekibi personeldir. Kodsuz ortak personel sayılmaz. */
 function personelMi(b: Baglam): boolean {
   return b.personel;
 }
@@ -422,6 +422,9 @@ function kelimeler(metin: string): string[] {
   return metin.split(/[^\p{L}]+/u).filter(Boolean);
 }
 
+const HAKEDIS_KAPALI =
+  'Hakediş ve ödeme bilgisini görme izniniz yok. Destek taleplerini, müşterileri ve görevleri sorabilirsiniz.';
+
 function reddet(metin: string): Cevap {
   return cevapKur(metin, [], [], []);
 }
@@ -613,6 +616,8 @@ function baglamiYaz(cevap: Cevap, kapsam: Kapsam): Cevap {
 
 /** Soruyu kapsamıyla cevaplar ve ekran bağlamını araç girdisine yazar. */
 function kapsamlaCevapla(b: Baglam, govde: SoruGovdesi, soru: string): Cevap {
+  // Örnek asistanın bütün cevapları hakediş, ödeme ve karar bilgisi taşır.
+  if (!b.hakedisGorur) return reddet(HAKEDIS_KAPALI);
   const kapsam = soruKapsami(b, govde);
   return baglamiYaz(cevapla(b, soru, kipAl(govde), kapsam), kapsam);
 }
@@ -828,6 +833,7 @@ export const asistanIsleyicileri: HttpHandler[] = [
   http.get(`${API}/asistan/oneriler`, ({ request }) => {
     const b = baglamAl();
     if (b instanceof HttpResponse) return b;
+    if (!b.hakedisGorur) return yanit({ oneriler: [] } satisfies Sema<'AsistanOneriListesi'>);
     const sorgu = new URL(request.url).searchParams;
     const istenenAy = sorgu.get('ay');
     if (istenenAy !== null && !AY_BICIMI.test(istenenAy)) {

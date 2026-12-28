@@ -414,6 +414,7 @@ class TestOzelAlanlar(YonetimTesti):
             "ad": "Zeki Demir",
             "kurum_adi": "Demir Nalbur",
             "kaynak": "fuar",
+            "eposta": "zeki@demir.test",
             "sahip_kodu": "istoc-cozum-05",
             "karar_gunu": "2026-12-01",
             "bayi_mi": True,
@@ -520,10 +521,14 @@ class TestKullanicilar(YonetimTesti):
 
     def test_isletme_sahibine_kullanicilari_roluyle_ve_durumuyla_verir_baskasina_vermez(self):
         veri = yonetim.kullanici_listesi(self.b)
-        self.assertEqual(veri["cumle"], "Projede 7 kullanıcı var. 1 kullanıcının hesabı kapalı.")
+        self.assertEqual(veri["cumle"], "Projede 8 kullanıcı var. 1 kullanıcının hesabı kapalı.")
+        # Bu kullanıcı eski sitelere sonradan eklenir. Kodu sitedeki son sayıya bağlıdır.
+        destek_kodu = next(k["kod"] for k in veri["kullanicilar"] if k["eposta"] == "destek@ornek.test")
+        self.assertRegex(destek_kodu, r"^KLN-\d{4}$")
         self.assertEqual(
             [[k["kod"], k["ad"], k["rol_adi"], k["durum_adi"], k["siz"]] for k in veri["kullanicilar"]],
             [
+                [destek_kodu, "Derya Acar", "Müşteri desteği", "Etkin", False],
                 ["KLN-0002", "Elif Aksoy", "Muhasebe", "Etkin", False],
                 ["KLN-0003", "Kerem Polat", "Operasyon", "Etkin", False],
                 ["KLN-0001", "Murat Bey", "Sahip", "Etkin", True],
@@ -534,13 +539,13 @@ class TestKullanicilar(YonetimTesti):
             ],
         )
         self.assertEqual(
-            [s["kod"] for s in veri["kullanicilar"][0]["rol_secenekleri"]], ["sahip", "muhasebe", "operasyon"]
+            [s["kod"] for s in veri["kullanicilar"][1]["rol_secenekleri"]], ["sahip", "muhasebe", "operasyon", "destek"]
         )
-        self.assertEqual([s["kod"] for s in veri["kullanicilar"][3]["rol_secenekleri"]], ["ortak", "ag-lideri"])
-        self.assertEqual(veri["kullanicilar"][0]["eposta"], MUHASEBE)
+        self.assertEqual([s["kod"] for s in veri["kullanicilar"][4]["rol_secenekleri"]], ["ortak", "ag-lideri"])
+        self.assertEqual(veri["kullanicilar"][1]["eposta"], MUHASEBE)
         self.assertTrue(veri["davet_edilebilir"])
         self.assertEqual(
-            veri["sinir_cumlesi"], "Planınız 10 kullanıcıya izin verir. 4 kullanıcı daha davet edebilirsiniz."
+            veri["sinir_cumlesi"], "Planınız 10 kullanıcıya izin verir. 3 kullanıcı daha davet edebilirsiniz."
         )
         for kullanici in (MUHASEBE, OPERASYON, ORTAK):
             self.ol(kullanici)
@@ -606,10 +611,10 @@ class TestKullanicilar(YonetimTesti):
         sema = kayitlar.sema_getir(self.b, "kullanici-davet")["sema"]
         self.assertEqual(sema["required"], ["ad", "eposta", "rol"])
         self.assertEqual(list(sema["properties"]), ["ad", "eposta", "rol"])
-        self.assertEqual(sema["properties"]["rol"]["enum"], ["sahip", "muhasebe", "operasyon"])
+        self.assertEqual(sema["properties"]["rol"]["enum"], ["sahip", "muhasebe", "operasyon", "destek"])
         self.assertEqual(
             sema["properties"]["rol"]["x-etiketler"],
-            {"sahip": "Sahip", "muhasebe": "Muhasebe", "operasyon": "Operasyon"},
+            {"sahip": "Sahip", "muhasebe": "Muhasebe", "operasyon": "Operasyon", "destek": "Müşteri desteği"},
         )
         self.assertEqual(sema["properties"]["eposta"]["x-yardim"], "Davet bu adrese gider.")
 
@@ -630,10 +635,10 @@ class TestKullanicilar(YonetimTesti):
         self.assertRegex(yanit["kod"], r"^KLN-\d{4}$")
         veri = yonetim.kullanici_listesi(self.b)
         self.assertEqual(
-            veri["cumle"], "Projede 8 kullanıcı var. 1 kullanıcının hesabı kapalı. 1 kullanıcı daveti bekliyor."
+            veri["cumle"], "Projede 9 kullanıcı var. 1 kullanıcının hesabı kapalı. 1 kullanıcı daveti bekliyor."
         )
         self.assertEqual(
-            veri["sinir_cumlesi"], "Planınız 10 kullanıcıya izin verir. 3 kullanıcı daha davet edebilirsiniz."
+            veri["sinir_cumlesi"], "Planınız 10 kullanıcıya izin verir. 2 kullanıcı daha davet edebilirsiniz."
         )
         self.assertEqual(
             denetim.denetim_listesi(self.b, "kullanici", None, None)["kayitlar"][0]["cumle"],
@@ -659,10 +664,10 @@ class TestKullanicilar(YonetimTesti):
         self.assertEqual(rol.mesaj, "Rolü alanını düzeltin.")
         ayni = self.davet_reddi(409, ad="Başka Elif", eposta="MUHASEBE@ornek.test", rol="muhasebe")
         self.assertEqual([ayni.kod, ayni.mesaj], ["eposta-var", "Bu e-posta adresiyle bir kullanıcı zaten var."])
-        self.assertEqual(len(yonetim.kullanici_listesi(self.b)["kullanicilar"]), 7)
+        self.assertEqual(len(yonetim.kullanici_listesi(self.b)["kullanicilar"]), 8)
 
     def test_planin_kullanici_siniri_dolunca_daveti_yalin_cumleyle_reddeder(self):
-        for no in range(1, 5):
+        for no in range(1, 4):
             self.davet(ad=f"Kullanıcı {no}", eposta=f"yeni{no}@ornek.test", rol="operasyon")
         dolu = yonetim.kullanici_listesi(self.b)
         self.assertFalse(dolu["davet_edilebilir"])
@@ -712,6 +717,7 @@ class TestDenetimKaydi(EpostaTesti, YonetimTesti):
                 "cumle": "Kerem Polat “Gül Aydın” adlı adayı Seda Özdemir adlı sorumluya atadı.",
                 "kayit_kodu": "ADY-0005",
                 "kayit_adi": "Gül Aydın",
+                "kayit_baglantisi": {"tur": "aday", "kod": "ADY-0005"},
                 # Yalnız yapay zekâ isteğinin satırında doludur.
                 "yapay_zeka": None,
             },
@@ -767,7 +773,7 @@ class TestDenetimKaydi(EpostaTesti, YonetimTesti):
 
     def test_her_yazma_islemini_kim_yaptiysa_onun_adiyla_kaydeder(self):
         self.ol(ORTAK)
-        kayitlar.aday_ekle(self.b, {"alanlar": {"ad": "Zeki Demir", "kurum_adi": "Demir Nalbur", "kaynak": "fuar"}})
+        kayitlar.aday_ekle(self.b, {"alanlar": {"ad": "Zeki Demir", "kurum_adi": "Demir Nalbur", "kaynak": "fuar", "eposta": "zeki@demir.test"}})
         kayitlar.aday_guncelle(self.b, "ADY-0001", {"durum": "gorusuluyor", "surum": self.surum("ADY-0001")})
         firsat = kayitlar.firsat_getir(self.b, "FRS-0002")["firsat"]
         kayitlar.firsat_guncelle(self.b, "FRS-0002", {"asama": "teklif", "surum": firsat["surum"]})
@@ -778,7 +784,7 @@ class TestDenetimKaydi(EpostaTesti, YonetimTesti):
         ek = self.ekle("aday", "ADY-0002", "liste.pdf")
         ekler.ek_sil(self.b, ek["kod"])
         aktarim.disa_aktar(self.b, "kisi")
-        aktarim.ice_aktar(self.b, {"csv": "Ad;Kurum\r\nDeniz Aktaş;Aktaş Züccaciye\r\n", "kaynak": "fuar"})
+        aktarim.ice_aktar(self.b, {"csv": "Ad;Kurum;E-posta\r\nDeniz Aktaş;Aktaş Züccaciye;deniz@aktas.test\r\n", "kaynak": "fuar"})
         eposta.gonder(self.b, tanitim("ADY-0001"), "denetim-1")
         self.ol(SAHIP)
         ozel_alan.ozel_alan_ekle(self.b, {"alanlar": {"etiket": "Bölge", "tur": "metin"}})
@@ -805,11 +811,11 @@ class TestDenetimKaydi(EpostaTesti, YonetimTesti):
                 ["dosya", "Seda Özdemir “Mehmet Öztürk” kaydından “liste.pdf” dosyasını sildi."],
                 ["disa-aktarma", "Seda Özdemir kişi listesini dışa aktardı."],
                 ["ice-aktarma", "Seda Özdemir dosyadan 1 aday ekledi."],
-                ["eposta", "Seda Özdemir “Ayşe Korkmaz” kaydına e-posta gönderdi."],
+                ["eposta", "Seda Özdemir “Ayşe Korkmaz” kaydına gidecek e-postayı gönderim sırasına aldı."],
                 ["ayar", "Murat Bey “Bölge” adlı özel alanı ekledi."],
                 ["kullanici", "Murat Bey Elif Aksoy adlı kullanıcının rolünü “Operasyon” yaptı."],
                 ["kullanici", "Murat Bey Seda Özdemir adlı kullanıcının hesabını kapattı."],
-                ["birlestirme", "Murat Bey iki kurum kaydını “Ege Ambalaj” adlı kayıtta birleştirdi."],
+                ["birlestirme", "Murat Bey iki kurum kaydını “Ege Ambalaj” adlı kayıtta birleştirdi. Silinen kaydın kodu KRM-0009."],
             ],
         )
         self.assertEqual(veri["kayitlar"][0]["kayit_kodu"], "KRM-0005")
@@ -891,7 +897,7 @@ class TestAbonelik(YonetimTesti):
             veri["cumleler"],
             [
                 "Planınız Ekip planıdır. Bu plan en çok 10 kullanıcıya izin verir.",
-                "Şu an 6 etkin kullanıcınız var.",
+                "Şu an 7 etkin kullanıcınız var.",
                 "Aboneliğiniz etkin. Abonelik 30 Kasım 2026 Pazartesi günü biter.",
                 "Ödeme aylık yapılır. Bir dönemin tutarı 4.500 ₺ olur.",
             ],
@@ -1013,6 +1019,10 @@ class TestAbonelik(YonetimTesti):
 class TestIzinler(YonetimTesti):
     HEPSI = {
         "kayit_yazabilir": True,
+        "firsat_yazabilir": True,
+        "satis_raporu_gorebilir": True,
+        "hakedis_gorebilir": True,
+        "ice_aktarabilir": True,
         "kayit_silebilir": True,
         "kayit_birlestirebilir": True,
         "teklif_durumu_degistirebilir": True,
@@ -1021,6 +1031,7 @@ class TestIzinler(YonetimTesti):
         "hazir_yanit_yonetebilir": True,
         "sorumlu_atayabilir": True,
         "urun_yonetebilir": True,
+        "kural_yonetebilir": True,
     }
     ORTAK_IZINLERI = {
         **HEPSI,
@@ -1029,11 +1040,16 @@ class TestIzinler(YonetimTesti):
         "hazir_yanit_yonetebilir": False,
         "sorumlu_atayabilir": False,
         "urun_yonetebilir": False,
+        "kural_yonetebilir": False,
     }
     TABLO = {
         SAHIP: HEPSI,
         MUHASEBE: {
             "kayit_yazabilir": False,
+            "firsat_yazabilir": False,
+            "satis_raporu_gorebilir": True,
+            "hakedis_gorebilir": True,
+            "ice_aktarabilir": False,
             "kayit_silebilir": False,
             "kayit_birlestirebilir": False,
             "teklif_durumu_degistirebilir": True,
@@ -1042,6 +1058,7 @@ class TestIzinler(YonetimTesti):
             "hazir_yanit_yonetebilir": False,
             "sorumlu_atayabilir": False,
             "urun_yonetebilir": False,
+            "kural_yonetebilir": False,
         },
         OPERASYON: {
             **HEPSI,
@@ -1049,6 +1066,11 @@ class TestIzinler(YonetimTesti):
             "kayit_birlestirebilir": False,
             "odeme_onaylayabilir": False,
             "ayar_yonetebilir": False,
+        },
+        "destek@ornek.test": {
+            **dict.fromkeys(HEPSI, False),
+            "kayit_yazabilir": True,
+            "hazir_yanit_yonetebilir": True,
         },
         LIDER: ORTAK_IZINLERI,
         ORTAK: ORTAK_IZINLERI,
@@ -1066,7 +1088,9 @@ class TestIzinler(YonetimTesti):
     def test_izin_yazma_ucunun_karariyla_aynidir(self):
         # Ekranın gösterdiği düğme ile sunucunun kararı birbirini tutar.
         esler = {
-            "kayit_yazabilir": ("kayit", "ice-aktar", "ek", "teklif-ekle", "destek"),
+            "kayit_yazabilir": ("kayit", "ek", "destek"),
+            "firsat_yazabilir": ("teklif-ekle",),
+            "ice_aktarabilir": ("ice-aktar",),
             "kayit_silebilir": ("ek-sil",),
             "kayit_birlestirebilir": ("birlestir",),
             "teklif_durumu_degistirebilir": ("teklif-durumu",),

@@ -80,6 +80,8 @@ BUGUN_IZINLERI = {
     "operasyon": OPERASYON_IZINLERI,
     "ag-lideri": [*ORTAK_IZINLERI, *AG],
     "ortak": ORTAK_IZINLERI,
+    # Bu izinler hakediş ve ödeme bölümlerinindir. Müşteri desteği hiçbirini görmez.
+    "destek": [],
 }
 
 EKRANLAR = ("bugun",)

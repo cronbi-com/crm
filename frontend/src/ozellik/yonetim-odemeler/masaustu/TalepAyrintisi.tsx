@@ -4,6 +4,7 @@ import { AiBaslikSatiri } from '@/katalog/AiDugmesi';
 import { UCLU_EYLEMLER } from '@/katalog/ai';
 import { AnaDugme } from '@/katalog/AnaDugme';
 import { DurumEtiketi } from '@/katalog/DurumEtiketi';
+import { EylemSatiri } from '@/katalog/EylemSatiri';
 import { IkincilDugme } from '@/katalog/IkincilDugme';
 import { TutarCumlesi } from '@/katalog/TutarCumlesi';
 import { tarihGunu } from '@/uygulama/bicim';
@@ -99,7 +100,7 @@ export function TalepAyrintisi({ talep, topluVar, isleSec }: TalepAyrintisiOzell
       </p>
 
       {talep.secenekler.length > 0 ? (
-        <div className={stiller.dugmeler}>
+        <EylemSatiri>
           {talep.secenekler.includes('onayla') ? (
             <OnayDugmesi
               aria-describedby={baslikKimligi}
@@ -116,7 +117,7 @@ export function TalepAyrintisi({ talep, topluVar, isleSec }: TalepAyrintisiOzell
               {t('yonetim-odemeler:telefon.kart.bekletin')}
             </IkincilDugme>
           ) : null}
-        </div>
+        </EylemSatiri>
       ) : (
         <p className={stiller.ikincil}>{t('yonetim-odemeler:masaustu.islemYok')}</p>
       )}

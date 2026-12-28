@@ -1,12 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { ayir, bicimle, birlestir, telefonSorunu } from './numara';
-import { ULKELER, ulkeBul, ulkeUyarMi } from './ulkeler';
+import { ULKELER, ulkeBul } from './ulkeler';
 
 const oku = (metin: string, iso?: string) => {
   const p = ayir(metin, iso);
   return [p.ulke.iso, p.numara];
 };
-const ara = (soz: string) => ULKELER.filter((u) => ulkeUyarMi(u, soz)).map((u) => u.iso);
 
 describe('ülke listesi', () => {
   it('Türkiye ile başlar ve her ülke bir kez geçer', () => {
@@ -17,15 +16,6 @@ describe('ülke listesi', () => {
       expect(u.kod).toMatch(/^[1-9]\d{0,3}$/);
       expect(u.ad, u.iso).not.toBe(u.iso);
     }
-  });
-
-  it('adla, sade harfle, takma adla ve kodla bulur', () => {
-    expect(ara('turkiye')).toEqual(['TR']);
-    expect(ara('İNGİLTERE')).toEqual(['GB']);
-    expect(ara('abd')).toContain('US');
-    expect(ara('+90')).toEqual(['TR']);
-    expect(ara('0049')).toEqual(['DE']);
-    expect(ara('zzz')).toEqual([]);
   });
 });
 

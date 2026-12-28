@@ -36,6 +36,8 @@ export type TalepMesajiKaydi = Pick<Sema<'CrmTalepMesaji'>, 'kod' | 'tur' | 'zam
   yazan_adi: string;
   /** Yazan kullanıcı: ortağın kodu ya da `personel:` önekiyle e-posta. Müşteride ve sistemde boştur. */
   yazan: string | null;
+  /** Yanıtla giden dosyaların adları. */
+  ekler?: string[];
 };
 
 export type HazirYanitKaydi = Sema<'CrmHazirYanit'>;

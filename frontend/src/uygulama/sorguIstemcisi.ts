@@ -1,10 +1,12 @@
 import { MutationCache, QueryCache, QueryClient, keepPreviousData } from '@tanstack/react-query';
-import { ApiHatasi } from '@/baglanti/api/istemci';
+import { ApiHatasi, BELIRTEC_ESKI } from '@/baglanti/api/istemci';
 import { OTURUM_SORGU_ANAHTARI } from '@/baglanti/oturum';
 
 function oturumKapandiMi(hata: unknown): boolean {
   return hata instanceof ApiHatasi && hata.durum === 401;
 }
+const belirtecEskidiMi = (hata: unknown): boolean =>
+  hata instanceof ApiHatasi && hata.kod === BELIRTEC_ESKI;
 
 /**
  * Sorgu istemcisini kurar.
@@ -28,10 +30,18 @@ export function sorguIstemcisiOlustur(): QueryClient {
     }),
     mutationCache: new MutationCache({
       onError: (hata) => {
-        if (oturumKapandiMi(hata)) oturumuYenile();
+        // Oturum yeniden okununca belirteç de yenilenir. Kullanıcının ikinci denemesi geçer.
+        if (oturumKapandiMi(hata) || belirtecEskidiMi(hata)) oturumuYenile();
       },
     }),
     defaultOptions: {
+      mutations: {
+        /*
+         * İnternet yokken yazma işi hemen hata verir. Varsayılan ayarda iş bekletilir:
+         * pencere kilitli kalır ve iş, bağlantı gelince kullanıcı istemeden gider.
+         */
+        networkMode: 'always',
+      },
       queries: {
         retry: 1,
         refetchOnWindowFocus: !import.meta.env.DEV,

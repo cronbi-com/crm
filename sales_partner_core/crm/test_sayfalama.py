@@ -62,6 +62,28 @@ class TestArama(unittest.TestCase):
         # Boş metin arama yok demektir.
         self.assertTrue(s.aramaya_uyar("", None))
 
+    def test_telefon_yazim_farkindan_etkilenmez(self):
+        for yazim in ("5321112233", "05321112233", "+90 532 111 22 33", "0 (532) 111-22-33", "0090 532 1112233", "905321112233"):
+            self.assertEqual(s.telefon_rakamlari(yazim), "5321112233", yazim)
+            self.assertTrue(s.telefon_uyar(yazim, "+90 532 111 22 33"), yazim)
+            self.assertTrue(s.telefon_uyar(yazim, "0532 111 22 33"), yazim)
+        for parca in ("0532", "+90 532", "111 22", "2233"):
+            self.assertTrue(s.telefon_uyar(parca, "+905321112233"), parca)
+        # Kısa metin, harfli metin ve yalnız ülke kodu telefonda aranmaz.
+        for metin in ("22", "+90", "ali 532", "", "0"):
+            self.assertFalse(s.telefon_uyar(metin, "+905321112233"), metin)
+        self.assertFalse(s.telefon_uyar("5321112233", None))
+        # Yabancı ülke kodu silinmez.
+        self.assertEqual(s.telefon_rakamlari("+49 170 1112233"), "491701112233")
+
+    def test_kod_rakam_tasiyan_metinle_bulunur(self):
+        for metin in ("ady-0003", "0003", "003", "dy-00"):
+            self.assertTrue(s.kod_uyar(metin, "ADY-0003"), metin)
+        self.assertTrue(s.kod_uyar(s.arama_oku("KSI-0001"), "KSI-0001"))
+        self.assertTrue(s.kod_uyar(s.arama_oku("ksi-0001"), "KSI-0001"))
+        for metin in ("ady", "a", "03", ""):
+            self.assertFalse(s.kod_uyar(metin, "ADY-0003"), metin)
+
 
 class TestSayacCumlesi(unittest.TestCase):
     def test_dort_kalip(self):

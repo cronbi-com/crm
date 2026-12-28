@@ -10,7 +10,7 @@ Güvenlik:
 - Uç oturum istemez. Her haber, isteğin sırrını taşımalıdır. Kayıtta yalnız sırrın özeti durur.
 - Haberin içeriğine güvenilmez. Haber yalnız "takvimi yeniden oku" demektir. Veri Microsoft'tan okunur.
 
-Bu yol gerçek bir Microsoft hesabıyla hiç denenmedi. Kaynak: Microsoft Graph "change notifications" belgesi.
+Bu yol 26 Aralık 2026 günü gerçek bir hesapla denendi. Kaynak: Microsoft Graph "change notifications" belgesi.
 """
 
 import datetime
@@ -19,8 +19,9 @@ import hmac
 import secrets
 
 import frappe
+from frappe.rate_limiter import rate_limit
 
-from sales_partner_core.baglam import ayni_anda_yazmaya_izin_ver
+from sales_partner_core.baglam import ApiHatasi, ayni_anda_yazmaya_izin_ver
 from sales_partner_core.crm import baglanti
 from sales_partner_core.crm.adres import acik_sayfa_adresi
 from sales_partner_core.crm.takvim_aboneligi import internetten_ulasilir
@@ -37,6 +38,10 @@ YENILEME_PAYI = datetime.timedelta(days=2)
 # Bir istekte bu kadar haber işlenir. Dış istek sınırsız iş açamaz.
 HABER_SINIRI = 100
 DOGRULAMA_EN_UZUN = 2048
+# Bir adresten bir dakikada en çok bu kadar istek gelir. Microsoft bütün kullanıcıların haberini az sayıda adresten yollar.
+UC_SINIRI = 600
+UC_SURESI = 60
+SAYAC_ADI = "sales_partner_core.takvim_haberi"
 NOKTA = "sp_takvim_haberi"
 
 
@@ -106,6 +111,25 @@ def _sagla(kullanici: str, zorla: bool) -> None:
 def dogrulama_yaniti(deger) -> str | None:
     """Microsoft adresi ilk kez denerken bir değer yollar. Uç aynı değeri düz yazı olarak geri verir."""
     return deger if isinstance(deger, str) and 0 < len(deger) <= DOGRULAMA_EN_UZUN else None
+
+
+@rate_limit(limit=UC_SINIRI, seconds=UC_SURESI)
+def _sinirli(is_):
+    return is_()
+
+
+def sayacla(is_):
+    """Ucun işini istek sınırıyla yapar. Sınırı aşan istek 429 alır. Microsoft bu haberi sonra yeniden yollar."""
+    # Frappe sayacı `cmd` değerine göre tutar. Değer sabitlenir: istemci başka bir `cmd` yazıp yeni sayaç açamaz.
+    onceki = frappe.local.form_dict.get("cmd")
+    frappe.local.form_dict["cmd"] = SAYAC_ADI
+    try:
+        return _sinirli(is_)
+    except frappe.RateLimitExceededError as hata:
+        frappe.clear_messages()
+        raise ApiHatasi(429, "cok-istek", "Çok fazla istek geldi. Biraz sonra yeniden deneyin.") from hata
+    finally:
+        frappe.local.form_dict["cmd"] = onceki
 
 
 def haberleri_al(govde) -> int:

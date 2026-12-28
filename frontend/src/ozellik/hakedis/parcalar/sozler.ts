@@ -34,7 +34,13 @@ export function ayDurumuSozu(t: TFunction, durum: AyDurumu, bicim?: OdemeBicimi)
   }
 }
 
-export function ayDurumuCumlesi(t: TFunction, durum: AyDurumu, bicim?: OdemeBicimi): string {
+/** `bitti`: ay bitti ama kapanmadı. Süren ayın cümlesi o ay için yanlış olur. */
+export function ayDurumuCumlesi(
+  t: TFunction,
+  durum: AyDurumu,
+  bicim?: OdemeBicimi,
+  bitti = false,
+): string {
   if (bicim === 'ucretsiz_kullanim' && durum === 'odendi') {
     return t('hakedis:ortak.durumCumlesi.ucretsizOdendi');
   }
@@ -43,7 +49,7 @@ export function ayDurumuCumlesi(t: TFunction, durum: AyDurumu, bicim?: OdemeBici
   }
   switch (durum) {
     case 'acik':
-      return t('hakedis:ortak.durumCumlesi.acik');
+      return bitti ? t('hakedis:ortak.durumCumlesi.bitti') : t('hakedis:ortak.durumCumlesi.acik');
     case 'on_kapanis':
       return t('hakedis:ortak.durumCumlesi.onKapanis');
     case 'onayli':

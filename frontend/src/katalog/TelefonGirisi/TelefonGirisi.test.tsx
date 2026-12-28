@@ -1,5 +1,6 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { ConfigProvider } from 'antd';
 import { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { TelefonGirisi } from './TelefonGirisi';
@@ -19,12 +20,17 @@ function kur(ilk = '') {
       />
     );
   }
-  render(<Kap />);
+  // Sahte tarayıcıda kapanış hareketi bitmez. Hareket kapalıyken pencere hemen kalkar.
+  render(
+    <ConfigProvider theme={{ token: { motion: false } }}>
+      <Kap />
+    </ConfigProvider>,
+  );
   return {
     degisti,
     kullanici: userEvent.setup(),
     numara: screen.getByRole<HTMLInputElement>('textbox', { name: 'Telefon' }),
-    ulke: screen.getByRole('combobox', { name: 'Ülke kodu' }),
+    ulke: screen.getByRole('button', { name: /^Ülkeyi değiştirin/ }),
   };
 }
 
@@ -45,29 +51,73 @@ describe('TelefonGirisi', () => {
     expect(degisti).toHaveBeenLastCalledWith('');
   });
 
-  it('ülke aranır ve seçilir, numara korunur', async () => {
-    const { degisti, kullanici, ulke } = kur('+90 555 123');
-    await kullanici.click(ulke);
-    await kullanici.type(ulke, 'alman');
-    const almanya = document.querySelector('.ant-select-item-option');
-    expect(almanya).toHaveTextContent('Almanya');
-    expect(almanya).toHaveTextContent('+49');
-    fireEvent.click(almanya as Element);
-    expect(degisti).toHaveBeenLastCalledWith('+49 555 123');
-    expect(screen.getAllByText('+49').length).toBeGreaterThan(0);
+  it('ülke düğmesi bayrağı ve kodu gösterir, seçili ülkeyi adıyla söyler', () => {
+    const { ulke } = kur();
+    expect(ulke).toHaveAccessibleName('Ülkeyi değiştirin: Türkiye, +90');
+    expect(ulke).toHaveTextContent('🇹🇷');
+    expect(ulke).toHaveTextContent('+90');
   });
 
-  it('numara yokken seçilen ülke kalır', async () => {
+  it('ülke pencerede aranır ve seçilir, numara korunur', async () => {
+    const { degisti, kullanici, ulke } = kur('+90 555 123');
+    await kullanici.click(ulke);
+    const pencere = await screen.findByRole('dialog', { name: 'Ülkeyi seçin' });
+    await kullanici.type(within(pencere).getByRole('combobox', { name: 'Ülke arayın' }), 'germany');
+    const almanya = within(pencere).getByRole('option', { name: /Almanya/ });
+    expect(almanya).toHaveTextContent('🇩🇪');
+    expect(almanya).toHaveTextContent('+49');
+    await kullanici.click(almanya);
+    expect(degisti).toHaveBeenLastCalledWith('+49 555 123');
+    expect(ulke).toHaveAccessibleName('Ülkeyi değiştirin: Almanya, +49');
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  });
+
+  it('numara yokken Enter ilk sonucu seçer ve ülke kalır', async () => {
     const { degisti, kullanici, numara, ulke } = kur();
     await kullanici.click(ulke);
-    await kullanici.type(ulke, 'kanada');
-    fireEvent.click(document.querySelector('.ant-select-item-option') as Element);
+    await kullanici.type(
+      await screen.findByRole('combobox', { name: 'Ülke arayın' }),
+      'kanada{Enter}',
+    );
     expect(degisti).not.toHaveBeenCalled();
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     await kullanici.type(numara, '4165550000');
     expect(degisti).toHaveBeenLastCalledWith('+1 4165550000');
-    expect(document.querySelector('.ant-select-content, .ant-select-selector')).toHaveTextContent(
-      '🇨🇦',
+    expect(ulke).toHaveTextContent('🇨🇦');
+  });
+
+  it('ok tuşları seçenekler arasında gezer', async () => {
+    const { kullanici, ulke } = kur();
+    await kullanici.click(ulke);
+    const arama = await screen.findByRole('combobox', { name: 'Ülke arayın' });
+    await kullanici.type(arama, 'gine{ArrowDown}');
+    const secenekler = screen.getAllByRole('option');
+    expect(arama).toHaveAttribute('aria-activedescendant', secenekler[1]?.id);
+    await kullanici.keyboard('{ArrowUp}{ArrowUp}');
+    expect(arama).toHaveAttribute('aria-activedescendant', secenekler.at(-1)?.id);
+  });
+
+  it('hiçbir ülkeye uymayan yazıda Türkiye yine seçilebilir', async () => {
+    const { kullanici, ulke } = kur('+49 30123456');
+    await kullanici.click(ulke);
+    await kullanici.type(
+      await screen.findByRole('combobox', { name: 'Ülke arayın' }),
+      'gibigegege',
     );
+    expect(screen.getByRole('status')).toHaveTextContent('Bu ada uyan ülke yok.');
+    await kullanici.click(screen.getByRole('option', { name: /Türkiye/ }));
+    expect(ulke).toHaveAccessibleName('Ülkeyi değiştirin: Türkiye, +90');
+  });
+
+  it('Türkiye dışındaki ülkede Türkiye numarası örnek gösterilmez', async () => {
+    const { kullanici, numara, ulke } = kur();
+    expect(numara).toHaveAttribute('placeholder', '555 000 00 00');
+    await kullanici.click(ulke);
+    await kullanici.type(
+      await screen.findByRole('combobox', { name: 'Ülke arayın' }),
+      'almanya{Enter}',
+    );
+    expect(numara).toHaveAttribute('placeholder', 'Numarayı yazın');
   });
 
   it('elle yazılan ülke kodu ülkeyi seçer', async () => {

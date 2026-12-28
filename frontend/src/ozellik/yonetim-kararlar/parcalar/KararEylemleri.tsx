@@ -1,5 +1,6 @@
 import { Link } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
+import { EylemSatiri } from '@/katalog/EylemSatiri';
 import { IkincilDugme } from '@/katalog/IkincilDugme';
 import type { KararSecimi } from '../model';
 import type { KararKartVerisi } from '../useKararlar';
@@ -38,32 +39,24 @@ export function KararEylemleri({ karar, secimiAc, baslikKimligi }: KararEylemler
   return (
     <div className={stiller.alan}>
       {not ? <p className={stiller.not}>{not}</p> : null}
-      <div className={stiller.eylemler}>
-        {karar.eylem === 'sec' ? (
-          <>
-            <IkincilDugme
-              aria-describedby={baslikKimligi}
-              onClick={() => secimiAc(karar, 'onayla')}
-            >
-              {t('yonetim-kararlar:kart.onayla')}
-            </IkincilDugme>
-            <IkincilDugme
-              aria-describedby={baslikKimligi}
-              onClick={() => secimiAc(karar, 'reddet')}
-            >
-              {t('yonetim-kararlar:kart.reddet')}
-            </IkincilDugme>
-          </>
-        ) : null}
-        <Link
-          to={karar.baglanti.to}
-          search={karar.baglanti.search}
-          className={stiller.baglanti}
-          aria-describedby={baslikKimligi}
-        >
-          {kapanis ? t('yonetim-kararlar:kart.kapanisiAc') : t('yonetim-kararlar:kart.incele')}
-        </Link>
-      </div>
+      {karar.eylem === 'sec' ? (
+        <EylemSatiri>
+          <IkincilDugme aria-describedby={baslikKimligi} onClick={() => secimiAc(karar, 'onayla')}>
+            {t('yonetim-kararlar:kart.onayla')}
+          </IkincilDugme>
+          <IkincilDugme aria-describedby={baslikKimligi} onClick={() => secimiAc(karar, 'reddet')}>
+            {t('yonetim-kararlar:kart.reddet')}
+          </IkincilDugme>
+        </EylemSatiri>
+      ) : null}
+      <Link
+        to={karar.baglanti.to}
+        search={karar.baglanti.search}
+        className={stiller.baglanti}
+        aria-describedby={baslikKimligi}
+      >
+        {kapanis ? t('yonetim-kararlar:kart.kapanisiAc') : t('yonetim-kararlar:kart.incele')}
+      </Link>
     </div>
   );
 }

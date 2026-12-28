@@ -1,0 +1,172 @@
+/* Çekilen kartlar ve kişilerin kontrolü. Önce 320 piksel için kurulur, yer varsa yan yana dizilir. */
+
+.bolum {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-bosluk-b2);
+  min-inline-size: 0;
+}
+
+.bolumAdi {
+  display: flex;
+  gap: var(--sp-bosluk-b2);
+  align-items: center;
+  margin: 0;
+  color: var(--sp-renk-baslik);
+  font-size: var(--sp-yazi-govde);
+  font-weight: var(--sp-agirlik-kalin);
+  line-height: var(--sp-satir-baslik);
+}
+
+.bolumAdi > svg {
+  flex: none;
+}
+
+/* Uzun ekranda düğmeler başparmağın yetiştiği alt yarıya iner. Yer yoksa boşluk kalmaz. */
+.altaYakin {
+  margin-block-start: auto;
+}
+
+.kameraIci {
+  display: flex;
+  flex: 1;
+  gap: var(--sp-bosluk-b3);
+  align-items: center;
+  min-inline-size: 0;
+  text-align: start;
+  white-space: normal;
+}
+
+.kameraIci > :nth-child(2) {
+  flex: 1;
+  min-inline-size: 0;
+}
+
+.kameraIci > svg {
+  flex: none;
+}
+
+.kameraKarti {
+  flex: none;
+  inline-size: 5.5rem;
+}
+
+.yuzler {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--sp-bosluk-b3);
+  max-inline-size: 28rem;
+}
+
+.yuz {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-bosluk-b1);
+  min-inline-size: 0;
+}
+
+.fotografDugmesi {
+  display: block;
+  inline-size: 100%;
+  min-block-size: var(--sp-dokunma-alani);
+  padding: 0;
+  border: 0;
+  border-radius: var(--sp-yaricap-orta);
+  background: transparent;
+  cursor: pointer;
+}
+
+.resim {
+  display: block;
+  inline-size: 100%;
+  aspect-ratio: 8 / 5;
+  /* Beyaz kart beyaz sayfada kaybolmaz. Çizgi fotoğrafın sınırıdır. */
+  border: 1px solid var(--sp-renk-kenar);
+  border-radius: var(--sp-yaricap-orta);
+  background: var(--sp-renk-yuzey-ikincil);
+  object-fit: cover;
+}
+
+.parilti {
+  display: block;
+  border-radius: var(--sp-yaricap-orta);
+}
+
+.cekildi {
+  display: flex;
+  gap: var(--sp-bosluk-b1);
+  align-items: center;
+  min-block-size: var(--sp-dokunma-alani);
+  margin: 0;
+  color: var(--sp-durum-basari-metin);
+  font-weight: var(--sp-agirlik-orta);
+}
+
+.uyari {
+  display: flex;
+  gap: var(--sp-bosluk-b2);
+  align-items: start;
+  margin: 0;
+  color: var(--sp-durum-uyari-metin);
+}
+
+.uyari > svg {
+  flex: none;
+  margin-block-start: 0.15em;
+}
+
+/* Kişi satırı: küçük kart, yazı ve düğme. Yer yetmezse düğme alt satıra iner. */
+.kisiler {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-bosluk-b4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.kisi {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-bosluk-b2) var(--sp-bosluk-b3);
+  align-items: center;
+  min-inline-size: 0;
+}
+
+.kucukKart {
+  flex: none;
+  inline-size: 4rem;
+}
+
+.kisiYazisi {
+  display: flex;
+  flex: 1 1 8rem;
+  flex-direction: column;
+  min-inline-size: 0;
+  overflow-wrap: break-word;
+}
+
+.kisiYazisi > strong {
+  color: var(--sp-renk-baslik);
+}
+
+.icin {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-bosluk-b2);
+  align-items: center;
+  justify-content: space-between;
+  margin: 0;
+  color: var(--sp-renk-baslik);
+}
+
+/* Kişi kartın resminden seçilir. Resim, adın altında satırın genişliği kadar yer tutar. */
+.secimKarti {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-bosluk-b1);
+}
+
+.secimKarti > span:last-child:not(:first-child) {
+  inline-size: min(100%, 12rem);
+}

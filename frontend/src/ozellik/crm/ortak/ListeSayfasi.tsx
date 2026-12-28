@@ -8,12 +8,15 @@ import { HataDurumu } from '@/katalog/HataDurumu';
 import { IkincilDugme } from '@/katalog/IkincilDugme';
 import { ListeDuzeni, type GorunumSecenegi } from '@/katalog/ListeDuzeni';
 import { YukleniyorDurumu } from '@/katalog/YukleniyorDurumu';
+import { useYerlesim } from '@/uygulama/hooks/useYerlesim';
 import stiller from './crm.module.css';
 import { DisaAktar } from './DisaAktar';
 import type { DisaAktarilanListe } from '../sorgular';
 import { FiltreBos, FiltreHatasi } from './liste/FiltreDurumlari';
 import { filtreUygulanirMi, ListeEkleri, listeIsleri } from './liste/ListeEkleri';
 import type { ListeDenetimi } from './liste/useListeDenetimi';
+import { TopluAraclar, topluIsi } from './toplu/TopluAraclar';
+import type { TopluSecim } from './toplu/useTopluSecim';
 import { useIzinler } from './useIzinler';
 
 /** Listenin görünüm seçimi. `icerik` boşsa kart listesi çizilir. */
@@ -67,30 +70,43 @@ export function ListeSayfasi({
   model,
   metinler,
   eylem,
+  bilgi,
+  altBilgi,
   disaAktar,
+  yeniKayit,
   iceAktar,
   gorunum,
+  secim,
   children,
 }: {
   model: ListeModeli;
   metinler: ListeMetinleri;
   /** Süzgecin altındaki ek eylem. Örneğin mükerrer kayıtlar bağlantısı. */
   eylem?: ReactNode;
+  /** Listede ne durduğunu söyleyen kısa açıklama. Başlığın altında yazar. */
+  bilgi?: ReactNode;
+  /** Listenin sonundaki açıklama. */
+  altBilgi?: ReactNode;
   /** Verilirse liste dışa aktarılabilir. */
   disaAktar?: DisaAktarilanListe;
+  /** Verilirse kayda yazabilen kullanıcı yeni kayıt ekler. Sayfanın ana düğmesidir. */
+  yeniKayit?: { adres: string; etiket: string };
   /** Verilirse kayda yazabilen kullanıcı listeye dosyadan kayıt ekler. Liste boşken de görünür. */
   iceAktar?: { adres: string; etiket: string };
   /** Verilirse liste birden çok görünümle açılır. Görünüm adreste durur. */
   gorunum?: ListeGorunumu;
+  /** Çoklu seçim. Seçilen kayıtlar birlikte değişir. */
+  secim: TopluSecim;
   /** Kart listesi. Liste sayfa sayfa açılır: `KartListesi` parçasıdır. */
   children: ReactNode;
 }) {
   const { t } = useTranslation();
   const izin = useIzinler();
   const gezin = useNavigate();
+  const yerlesim = useYerlesim();
   // Yazamayan kullanıcı içe aktarma düğmesini görmez. İzni sunucu verir.
   const iceAktarDugmesi =
-    iceAktar && izin.yazabilir && !CRM_KIPI ? (
+    iceAktar && izin.iceAktarabilir && !CRM_KIPI ? (
       <IkincilDugme onClick={() => void gezin({ to: iceAktar.adres })}>
         {iceAktar.etiket}
       </IkincilDugme>
@@ -137,6 +153,18 @@ export function ListeSayfasi({
     <ListeDuzeni
       baslik={metinler.baslik}
       soru={metinler.soru}
+      anaEylem={
+        yeniKayit && izin.yazabilir && !model.yukleniyor && !model.yetkiYok && !model.hata
+          ? {
+              etiket: yeniKayit.etiket,
+              tikla: () => void gezin({ to: yeniKayit.adres }),
+              // Liste ve ayrıntı görünümünde açık kaydın kendi ana düğmesi vardır.
+              ikincil: gorunumKodu === 'bolunmus' && yerlesim === 'masaustu',
+            }
+          : null
+      }
+      bilgi={bilgi}
+      altBilgi={altBilgi}
       suzgec={
         suzgecGorunur
           ? {
@@ -149,10 +177,15 @@ export function ListeSayfasi({
             }
           : null
       }
-      isler={suzgecGorunur ? listeIsleri(t, model.denetim, gorunumKodu) : []}
+      isler={
+        suzgecGorunur ? [...listeIsleri(t, model.denetim, gorunumKodu), ...topluIsi(t, secim)] : []
+      }
       etkinFiltre={
         suzgecGorunur ? (
-          <ListeEkleri denetim={model.denetim} gorunum={gorunumKodu} toplam={model.toplam} />
+          <>
+            <ListeEkleri denetim={model.denetim} gorunum={gorunumKodu} toplam={model.toplam} />
+            <TopluAraclar secim={secim} denetim={model.denetim} />
+          </>
         ) : null
       }
       gorunum={suzgecGorunur && !model.aramadaYok ? (gorunum ?? null) : null}

@@ -5,7 +5,7 @@
  */
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { ApiHatasi, istemciOlustur } from '../istemci';
-import { crmDeposu, crmSifirla } from './crm';
+import { adayGruplari, crmDeposu, crmSifirla } from './crm';
 import { oturumDurumunuSifirla } from './oturumDurumu';
 import { ornekRolSec } from './oturumSecimi';
 import { sunucu } from './sunucu';
@@ -158,32 +158,14 @@ describe('CRM örnek API: e-posta gönderimi', () => {
     const ilk = await gonder();
     expect(ilk.response.status).toBe(202);
     expect(ilk.data).toMatchObject({ kod: 'EPG-0001', durum: 'kuyrukta' });
-    expect(ilk.data?.cumle).toBe(
-      'E-postayı gönderim kuyruğuna aldık. Örnek sunucu e-postayı gerçekten göndermez.',
-    );
+    expect(ilk.data?.cumle).toBe('E-posta gönderim sırasında bekliyor.');
     const ikinci = await gonder();
     expect(ikinci.data?.kod).toBe('EPG-0001');
     const aday = (await api.GET('/crm/adaylar/{kod}', { params: { path: { kod: 'ADY-0001' } } }))
       .data;
     const epostalar = aday?.hareketler.filter((h) => h.tur === 'eposta') ?? [];
     expect(epostalar).toHaveLength(1);
-    expect(epostalar[0]?.cumle).toBe('E-posta gönderdiniz.');
-  });
-
-  it('taslak teklifi gönderince teklifi gönderildi yapar', async () => {
-    ornekRolSec('ortak');
-    const yeni = await api.POST('/crm/teklifler', {
-      body: {
-        firsat_kodu: 'FRS-0001',
-        alanlar: { para_birimi: 'TRY', kalemler: [{ urun_kodu: 'URN-0001', miktar: 1 }] },
-      },
-    });
-    const kod = yeni.data?.kod ?? '';
-    expect(yeni.data?.durum).toBe('taslak');
-    const sonuc = await api.POST('/crm/eposta/gonder', { body: teklif(kod) });
-    expect(sonuc.data?.durum).toBe('kuyrukta');
-    const guncel = await api.GET('/crm/teklifler/{kod}', { params: { path: { kod } } });
-    expect(guncel.data?.durum).toBe('gonderildi');
+    expect(epostalar[0]?.cumle).toBe('E-postanız gönderim sırasında bekliyor.');
   });
 
   it('ayarlar eksikse göndermez ve bunu seçeneklerde söyler', async () => {
@@ -498,5 +480,53 @@ describe('CRM örnek API: şablonun üstünde değişen metin ve taslak', () => 
       body: { ...tanitim('ADY-0001', { kitle: 'mali-musavir' }), metinler },
     });
     expect(await taslakOku()).toEqual({ alanlar: {}, metinler: {} });
+  });
+});
+
+describe('kısa e-posta, CC, BCC ve dosya', () => {
+  const kisa = (ek: object = {}) => ({
+    tur: 'kisa' as const,
+    kayit_turu: 'aday' as const,
+    kayit_kodu: 'ADY-0001',
+    alanlar: {},
+    metinler: { 'kisa:konu': 'Yarınki arama', 'kisa:govde': 'Merhaba,\n\nBir.\nİki <b>.' },
+    ...ek,
+  });
+  const durumu = (ek: object) => hataDurumu(api.POST('/crm/eposta/gonder', { body: kisa(ek) }));
+
+  it('düz metni satırlarıyla ve imzayla hazırlar, adayın e-posta durumunu değiştirmez', async () => {
+    const { data } = await api.POST('/crm/eposta/onizle', { body: kisa() });
+    expect(data?.html).toContain('Bir.<br>İki &lt;b&gt;.</td>');
+    expect(data?.html).not.toContain('<svg');
+    expect(data?.html).toContain('Bu e-postaları almak istemiyorsanız');
+    const onceki = crmDeposu().adaylar.find((a) => a.kod === 'ADY-0001')?.gruplar;
+    await api.POST('/crm/eposta/gonder', { body: kisa() });
+    expect(crmDeposu().adaylar.find((a) => a.kod === 'ADY-0001')?.gruplar).toEqual(onceki);
+  });
+
+  it('boş metni, bozuk adresi, görülmeyen dosyayı ve aranmak istemeyen adresi reddeder', async () => {
+    expect(await durumu({ metinler: { 'kisa:konu': 'a' } })).toBe(400);
+    expect(await durumu({ cc: ['yok'] })).toBe(400);
+    expect(await durumu({ bcc: ['a@ornek.test\nBcc: x@ornek.test'] })).toBe(400);
+    expect(await durumu({ ekler: ['EK-9999'] })).toBe(404);
+    const aday = crmDeposu().adaylar.find((a) => a.kod === 'ADY-0002');
+    if (!aday?.eposta) throw new Error('Örnek aday yok.');
+    aday.gruplar = { ...adayGruplari(aday), arama: 'aramayin' };
+    expect(await durumu({ cc: [aday.eposta] })).toBe(400);
+    expect(await durumu({ kayit_kodu: 'ADY-0002' })).toBe(409);
+    expect(await durumu({ cc: ['cc@ornek.test'], bcc: ['bcc@ornek.test'] })).toBeUndefined();
+  });
+
+  it('taslak adresleri saklar ve tanıtım taslağına karışmaz', async () => {
+    const icerik = { alanlar: {}, metinler: { 'kisa:govde': 'Merhaba' }, cc: ['cc@ornek.test'] };
+    await api.PUT('/crm/eposta/taslak', { body: { ...kisa(), ...icerik } });
+    const oku = async (tur: 'kisa' | 'tanitim') =>
+      (
+        await api.GET('/crm/eposta/taslak', {
+          params: { query: { tur, kayit_turu: 'aday', kayit_kodu: 'ADY-0001' } },
+        })
+      ).data;
+    expect(await oku('kisa')).toEqual(icerik);
+    expect(await oku('tanitim')).toEqual({ alanlar: {}, metinler: {} });
   });
 });

@@ -1,4 +1,5 @@
 export { SemaForm, type SemaFormOzellikleri } from './SemaForm';
+export { IKINCI_GONDER_OZNITELIGI } from './ikinciGonder';
 export { alanTuruBelirle, KONTROL_ESLEMESI, type AlanTuru } from './eslestirme';
 export {
   alanHatasi,
@@ -10,9 +11,11 @@ export {
 export {
   asilTur,
   jsonSemaMi,
+  secenekEtiketi,
   siraliAlanlar,
   type FormVerisi,
   type JsonSema,
   type SemaBicimi,
   type SemaTuru,
 } from './sema';
+export type { SemaFormOnerileri } from './OneriliMetin';

@@ -7,7 +7,14 @@
  */
 import { http, HttpResponse, type HttpHandler } from 'msw';
 import { haftaGunluTarih } from './bicim';
-import { acikMi, crmDeposu, gorunenFirsatlar, gorunenGorevler, kayitBul } from './crm';
+import {
+  acikMi,
+  crmDeposu,
+  gorunenFirsatlar,
+  gorunenGorevler,
+  kayitBul,
+  gitmeyenEposta,
+} from './crm';
 import { cozumBitisi, gorunenTalepler } from './crmDestek';
 import { gunEkle, haftaBasi, haftaGunu } from './crmGorunum';
 import type { Sema } from './tipler';
@@ -140,7 +147,7 @@ function kisiSatirlari(b: Baglam, gunler: readonly string[]): Satir[] {
   const firsatKisisi = new Map(gorunenFirsatlar(b).map((f) => [f.kod, f.kisi_kodu]));
   const sayilar = new Map<string, Map<string, number>>();
   for (const h of depo.hareketler) {
-    if (!GORUSME_TURLERI.has(h.tur) || !hafta.has(h.tarih)) continue;
+    if (!GORUSME_TURLERI.has(h.tur) || gitmeyenEposta(h) || !hafta.has(h.tarih)) continue;
     let kisiKodu: string | null | undefined = null;
     if (h.kayit_turu === 'kisi') kisiKodu = h.kayit_kodu;
     else if (h.kayit_turu === 'firsat') kisiKodu = firsatKisisi.get(h.kayit_kodu);

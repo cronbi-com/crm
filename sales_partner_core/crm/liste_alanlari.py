@@ -81,6 +81,7 @@ ALANLAR = {
         ("telefon", "Telefon", "metin", None, True),
         ("eposta", "E-posta", "metin", None, True),
         ("acik_firsat_sayisi", "Açık fırsat sayısı", "sayi", None, True),
+        ("sahip_adi", "Sorumlu", "secim", SATIRDAN, False),
     ),
     "kurum": (
         ("ad", "Kurum", "metin", None, True),
@@ -90,6 +91,7 @@ ALANLAR = {
         ("acik_firsat_sayisi", "Açık fırsat sayısı", "sayi", None, True),
         ("acik_firsat_tutari", "Açık fırsat tutarı", "tutar", None, True),
         ("ust_kurum_adi", "Üst kurum", "metin", None, False),
+        ("sahip_adi", "Sorumlu", "secim", SATIRDAN, False),
     ),
     "gorev": (
         ("baslik", "Görev", "metin", None, True),

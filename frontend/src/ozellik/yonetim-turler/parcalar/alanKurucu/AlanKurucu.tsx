@@ -1,6 +1,7 @@
 import { Input, Switch } from 'antd';
 import { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { EylemSatiri } from '@/katalog/EylemSatiri';
 import { IkincilDugme } from '@/katalog/IkincilDugme';
 import { MarkaliSecim } from '@/katalog/MarkaliSecim';
 import { ALAN_TURLERI, alanKimligi, type AlanTaslagi, type AlanTuru } from './alanlar';
@@ -232,7 +233,7 @@ export function AlanKurucu({
                     </div>
                   ) : null}
 
-                  <div className={stiller.eylemler}>
+                  <EylemSatiri>
                     <IkincilDugme
                       id={alanKimligi.yukari(k)}
                       disabled={yer === 0}
@@ -255,7 +256,7 @@ export function AlanKurucu({
                     >
                       {t('yonetim-turler:alanKurucu.silin')}
                     </IkincilDugme>
-                  </div>
+                  </EylemSatiri>
                 </fieldset>
               </li>
             );

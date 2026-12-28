@@ -23,6 +23,7 @@ Kabuğun üstünde tek satır vardır. Satır yapışıktır.
 | Parça | Yeri | Ne yapar? |
 | --- | --- | --- |
 | Ekran adı | Solda | Kullanıcıya nerede olduğunu söyler. |
+| Kayıt araması | Asistan girişinin solunda | Kayıt aramasını tek dokunuşla açar. Yalnız simge görünür. |
 | Asistan girişi | Sağda | Asistanı tek dokunuşla açar. |
 | Rol | Geniş satırda ortada | Dar ekranda "Daha fazla" sayfasında yazar. |
 
@@ -35,6 +36,18 @@ Kabuğun üstünde tek satır vardır. Satır yapışıktır.
 
 Bu işi `useKabukBasligi` kancası yapar. Kabuk adı verir, `SayfaBasligi` parçası okur.
 Masaüstü kabuğu ve panel modülü ad vermez. Orada sayfa başlığı değişmez.
+
+## Alt menü
+
+Alt menüde dört yer vardır. Hazır sıra "Bugün, Adaylar, Fırsatlar, Daha fazla" olur.
+Ortadaki artı düğmesi hızlı kaydı açar. Düğme 48 pikseldir ve yalnız aday ekleyebilen kullanıcıda görünür.
+
+- "Bugün" ilk yerde, "Daha fazla" son yerde kalır.
+- 2. ve 3. yeri kullanıcı seçer. Ayar "Daha fazla" sayfasının sonundadır.
+- Ayar yalnız kullanıcının açabildiği ekranları listeler. Seçim kullanıcının hesabında durur.
+- Kullanıcı öteki yerdeki ekranı seçerse iki ekran yer değiştirir.
+- Panele gömülü modülde ve masaüstünde alt menü yoktur. Orada ayar da görünmez.
+- Hazır Frappe CRM sitesinde seçimi saklayacak yer yoktur. O kurulumda ayar görünmez.
 
 ## Sayfa başlığı
 
@@ -111,6 +124,34 @@ Başlık ve alt alan o zaman gövdeyle birlikte kayar. Kullanıcı yazdığı al
 Ana düğme formun sonundadır ve kaydırınca gelir.
 
 Gerçek iOS ve Android klavyesiyle denenmedi. Testler görünen alanı taklit eder.
+
+## Alt eylem çubuğu
+
+Uzun formda ve kayıt sayfasında geri bağlantısı ve ana düğme telefonda altta sabit durur.
+
+1. Çubuğu `ozellik/crm/ortak/altCubuk/AltEylemCubugu.tsx` içindeki `AltCubukluSayfa` çizer.
+2. Sayfa ana düğmesini `SabitAnaEylem` ile sarar. Düğme telefonda çubuğa taşınır, sayfada ikinci kez çizilmez.
+3. Çubuk alt sekmelerin üstüne yapışır. Panele gömülü modülde ekranın en altındadır.
+4. Yükseklik 420 pikseli geçmezse çubuk yapışmaz. İçerik bu ekranda örtülmez.
+5. Yükseklik 421 ile 500 piksel arasındaysa alt sekmeler yerini çubuğa bırakır.
+   Böylece çubuklar ekranın yüzde 30'unu geçmez.
+6. Masaüstünde çubuk yoktur. Geri bağlantısı başlığın üstündedir.
+
+## Hızlı kayıt ekranı
+
+Ekran `ozellik/crm/saha/` klasöründedir. Telefonda bütün ekranı kaplar, alt menü görünmez.
+
+- Bir ekranda tek soru ve altta tek ana düğme vardır.
+- Kutu görünen alana oturur. Klavye açılınca ana düğme klavyenin üstünde kalır.
+- Dokunma alanı en az 48 piksel, yazı en az 16 pikseldir.
+- Klavye açıkken alan kısaysa üst satır gizlenir. Soru ve yazılan alan kalır.
+- Yazılan her şey cihazda saklanır. Geri dönmek ve sayfayı yenilemek yazılanı silmez.
+- Karttan dolan alanın altında "Karttan okundu." yazar. Kişinin yazdığı alan değişmez.
+
+## Telefondaki araç düğmeleri
+
+Liste sayfasındaki düğmeler ne yaptığını yazıyla söyler: "Bulun", "Filtre", "Ayarlayın" ve "Ekleyin".
+Tam ad ekran okuyucuda kalır. Örneğin "Ekleyin" düğmesinin tam adı "Yeni aday ekleyin" olur.
 
 ## Açılan seçim listesi
 

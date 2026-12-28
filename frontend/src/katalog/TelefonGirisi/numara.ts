@@ -108,3 +108,6 @@ export function telefonSorunu(metin: string): 'turkiye' | 'uzunluk' | null {
   const toplam = ulke.kod.length + hane.length;
   return toplam >= 8 && toplam <= 15 ? null : 'uzunluk';
 }
+
+/** Türkiye cep numarasının biçimi. Kişi yalnız bu haneleri yazar, +90 hazırdır. */
+export const CEP_BICIMI = '5xx xxx xx xx';

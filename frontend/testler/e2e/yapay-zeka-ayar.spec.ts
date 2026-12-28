@@ -144,13 +144,14 @@ test.describe('Yapay zekâ ayarı: yetki', () => {
     await axeDenetle(page);
   });
 
-  test('sistem yöneticisi menüden sayfayı fareyle açar', async ({ page }) => {
+  test('sistem yöneticisi sayfayı “Ayarlar” içinden fareyle açar', async ({ page }) => {
     await ekraniAc(page, { genislik: MASAUSTU, yol: '/crm/adaylar' });
-    const baglanti = page
+    await page
       .getByRole('navigation', { name: 'Ana menü' })
-      .getByRole('link', { name: 'Yapay zekâ' });
-    await expect(baglanti).toBeVisible({ timeout: 15_000 });
-    await baglanti.click();
+      .getByRole('link', { name: 'Ayarlar', exact: true })
+      .click();
+    const genel = page.getByRole('region', { name: 'Genel ayarlar' });
+    await genel.getByRole('link', { name: /^Yapay zekâ/ }).click({ timeout: 15_000 });
     await expect(page).toHaveURL(/\/crm\/ayarlar\/yapay-zeka$/);
     await hazirBekle(page);
   });
@@ -318,7 +319,7 @@ test.describe('Yapay zekâ ayarı: dokunma (320 × 480)', () => {
     await saglayici(page, 'anthropic').locator('button[aria-expanded]').tap();
     const frappe = anahtar(page, 'flow:anthropic');
     await expect(frappe.getByText('Salt okunur')).toBeVisible();
-    await expect(frappe.getByText('Bu anahtar Frappe ekranında yönetilir.')).toBeVisible();
+    await expect(frappe.getByText('Bu anahtar sistem yönetimi ekranında durur.')).toBeVisible();
     await expect(frappe.getByRole('button', { name: /silin/ })).toHaveCount(0);
     await expect(frappe.getByRole('button', { name: /Değeri değiştirin/ })).toHaveCount(0);
     await expect(frappe.getByRole('switch')).toHaveCount(0);

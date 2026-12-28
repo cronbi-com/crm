@@ -4,6 +4,7 @@
  * Aşamaların sayısı ve toplamı sunucudan gelir. Burada toplam hesaplanmaz.
  * Fırsatları aşamasına göre ayırmak yalnız gösterim işidir.
  */
+import { useSearch } from '@tanstack/react-router';
 import type { TFunction } from 'i18next';
 import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -13,6 +14,7 @@ import { useOturum, yonetimRoluMu } from '@/baglanti/oturum';
 import { sayi } from '@/uygulama/bicim';
 import { asamaEtiketi, hataMesaji } from '../ortak/model';
 import { useListeDenetimi } from '../ortak/liste/useListeDenetimi';
+import { useListeAramasi } from '../ortak/useListeAramasi';
 import {
   useFirsatPanosuSorgusu,
   type AsamaKodu,
@@ -20,6 +22,8 @@ import {
   type FirsatPanosu,
   type IsZamani,
 } from '../sorgular';
+import { firsatAdresi } from './firsatAdresi';
+import { gorunumOku } from './gorunumler/model';
 
 export interface FirsatKarti {
   kod: string;
@@ -37,6 +41,8 @@ export interface FirsatKarti {
   isZamani: IsZamani | null;
   isGunu: string | null;
   adres: string;
+  /** Karttaki arama düğmesinin numarası: ilgili kişinin telefonu. Kuralı sunucu uygular. */
+  aramaTelefonu: string | null;
   /** Sunucudan gelen kayıt. Tablo sütunlarını buradan okur. */
   kayit: Firsat;
 }
@@ -47,13 +53,21 @@ export interface AsamaSutunu {
   acik: boolean;
   etiket: EtiketDurumu;
   firsatSayisi: number;
-  /** Sunucunun verdiği toplam. */
-  toplamTutar: number;
+  /** Sunucunun verdiği toplam. Satış toplamını göremeyen kullanıcıda `null` gelir. */
+  toplamTutar: number | null;
   sayiCumlesi: string;
   kartlar: FirsatKarti[];
 }
 
-export function firsatKarti(firsat: Firsat, acik: boolean): FirsatKarti {
+type Arama = Record<string, unknown>;
+
+/** `arama` listenin süzgecidir. "Sıradaki fırsat" aynı listede, `sutun` varsa aynı sütunda ilerler. */
+export function firsatKarti(
+  firsat: Firsat,
+  acik: boolean,
+  arama: Arama = {},
+  sutun: AsamaKodu | null = null,
+): FirsatKarti {
   return {
     kod: firsat.kod,
     surum: firsat.surum,
@@ -67,12 +81,14 @@ export function firsatKarti(firsat: Firsat, acik: boolean): FirsatKarti {
     is: firsat.siradaki_is,
     isZamani: firsat.siradaki_is_zamani,
     isGunu: firsat.siradaki_is_tarihi,
-    adres: `/crm/firsatlar/${firsat.kod}`,
+    adres: firsatAdresi(firsat.kod, arama, sutun),
+    aramaTelefonu: firsat.arama_telefonu,
     kayit: firsat,
   };
 }
 
-function sutunlar(t: TFunction, pano: FirsatPanosu): AsamaSutunu[] {
+function sutunlar(t: TFunction, pano: FirsatPanosu, arama: Arama): AsamaSutunu[] {
+  const panoda = gorunumOku(arama.gorunum) === 'pano';
   return [...pano.asamalar]
     .sort((x, y) => x.sira - y.sira)
     .map((asama) => ({
@@ -88,20 +104,22 @@ function sutunlar(t: TFunction, pano: FirsatPanosu): AsamaSutunu[] {
           : t('crm:firsatlar.pano.bos'),
       kartlar: pano.firsatlar
         .filter((firsat) => firsat.asama === asama.kod)
-        .map((firsat) => firsatKarti(firsat, asama.acik)),
+        .map((firsat) => firsatKarti(firsat, asama.acik, arama, panoda ? asama.kod : null)),
     }));
 }
 
 export function useFirsatPanosu() {
   const { t } = useTranslation();
+  const arama: Arama = useSearch({ strict: false });
   const { oturum, yukleniyor: oturumYukleniyor } = useOturum();
   const personel = oturum ? yonetimRoluMu(oturum.aktifRol) : false;
-  const denetim = useListeDenetimi('firsat', '/crm/firsatlar');
-  const sorgu = useFirsatPanosuSorgusu(oturum !== null, denetim.sorgu);
+  const { ara, sorgu: aramaSorgusu, aramaYap, temizle } = useListeAramasi('/crm/firsatlar');
+  const denetim = useListeDenetimi('firsat', '/crm/firsatlar', aramaSorgusu);
+  const sorgu = useFirsatPanosuSorgusu(oturum !== null, { ...denetim.sorgu, ...aramaSorgusu });
   const pano = sorgu.data;
   const sirali = denetim.siralar.length > 0;
 
-  const asamalar = useMemo(() => (pano ? sutunlar(t, pano) : []), [pano, t]);
+  const asamalar = useMemo(() => (pano ? sutunlar(t, pano, arama) : []), [arama, pano, t]);
 
   const hata = sorgu.error;
   const yetkiYok = hata instanceof ApiHatasi && hata.durum === 403;
@@ -129,7 +147,16 @@ export function useFirsatPanosu() {
     yenileniyor: sorgu.isPlaceholderData,
     toplam: pano && !sorgu.isPlaceholderData ? pano.firsatlar.length : null,
     filtreHatasi: denetim.filtreHatasiMi(hata),
-    filtredeYok: !sorgu.isPlaceholderData && pano?.firsatlar.length === 0 && denetim.kosul !== null,
+    filtredeYok:
+      !sorgu.isPlaceholderData && pano?.firsatlar.length === 0 && denetim.kosul !== null && !ara,
+    ara,
+    aramaYap,
+    temizle,
+    aramaSonucu:
+      pano && !sorgu.isPlaceholderData && ara
+        ? t('crm:firsatlar.liste.aramaSonucu', { ara, sayi: sayi(pano.firsatlar.length) })
+        : null,
+    aramadaYok: !sorgu.isPlaceholderData && pano?.firsatlar.length === 0 && Boolean(ara),
     hata: hata !== null && !yetkiYok,
     yetkiYok,
     hataMesaji: hataMesaji(hata),
@@ -147,7 +174,8 @@ export function useFirsatPanosu() {
       sorgu.isSuccess &&
       !sorgu.isPlaceholderData &&
       (pano?.firsatlar.length ?? 0) === 0 &&
-      denetim.kosul === null,
+      denetim.kosul === null &&
+      !ara,
     asamalar,
     /**
      * Bütün fırsatlar. Tablo ve liste görünümü bunu kullanır.
@@ -156,9 +184,9 @@ export function useFirsatPanosu() {
     kartlar: useMemo(
       () =>
         sirali && pano
-          ? pano.firsatlar.map((firsat) => firsatKarti(firsat, firsat.acik))
+          ? pano.firsatlar.map((firsat) => firsatKarti(firsat, firsat.acik, arama))
           : asamalar.flatMap((asama) => asama.kartlar),
-      [asamalar, pano, sirali],
+      [arama, asamalar, pano, sirali],
     ),
   };
 }

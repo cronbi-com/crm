@@ -40,7 +40,8 @@ function Icerik({ model }: { model: DestekRaporuModeli }) {
         },
       ],
       satirlar: [...model.sorumlular],
-      satirAnahtari: (s) => s.kod,
+      satirAnahtari: (s) => s.anahtar,
+      satirBaglantisi: (s) => s.adres,
     }),
     [model.sorumlular, t],
   );

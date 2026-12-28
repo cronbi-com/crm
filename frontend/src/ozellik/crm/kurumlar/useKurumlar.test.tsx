@@ -142,6 +142,7 @@ describe('kurumun ve kişinin düzenlenmesi', () => {
       unvan: 'Satın alma müdürü',
       telefon: '+90 555 000 02 01',
       eposta: 'kisi01@ornek.test',
+      kurum_kodu: 'KRM-0001',
     });
     await act(() => ilk.duzenle({ ad: 'Selin Akın', unvan: 'Genel müdür', takma_ad: 'Selo' }));
     const sonra = await bekle(kayit, (x) => x.kisi?.unvan === 'Genel müdür');

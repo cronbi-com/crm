@@ -32,6 +32,7 @@ from sales_partner_core.crm import proje_izni
 from sales_partner_core.crm.test_crm import LIDER, MUHASEBE, OPERASYON, ORTAK, SAHIP
 from sales_partner_core.crm.test_proje_yalitimi import YalitimTesti
 
+DESTEK = "destek@ornek.test"
 BIRINCI_PROJE = (SAHIP, MUHASEBE, OPERASYON, LIDER, ORTAK)
 # Sözleşme kodu -> tablo. Kayıtların Frappe adı `sp_kod` alanından bulunur.
 TABLOLAR = {
@@ -757,6 +758,7 @@ class TestKancaninSinirlari(FrappeYoluTesti):
         "frappe.client.get",
         "frappe.client.get_count",
         "frappe.client.validate_link",
+        "frappe.client.validate_link_and_fetch",
         "frappe.client.set_value",
         "frappe.desk.reportview.get",
         "frappe.desk.search.search_link",
@@ -843,7 +845,7 @@ class TestKancaninSinirlari(FrappeYoluTesti):
         "/Files/a.png", "/assets", "/files", "/private/a.pdf", "/files/../app", "/assets/../CRM Lead/x", "/files/..", "/assets\\..\\app",
     )  # fmt: skip
 
-    def frappe_istegi(self, kullanici: str, yol: str, sorgu: dict | None = None, form: dict | None = None, govde=None, basliklar: dict | None = None):
+    def frappe_istegi(self, kullanici: str, yol: str, sorgu: dict | None = None, form: dict | None = None, govde=None, basliklar: dict | None = None, yontem: str | None = None):
         """`auth_hooks` kancasını gerçek bir istek nesnesiyle çalıştırır. Kanca reddederse hata fırlar.
 
         İstek nesnesini ve form sözlüğünü Frappe'nin kendi işlevi kurar. Böylece `cmd` alanı gerçek istekteki yerinden okunur.
@@ -854,7 +856,7 @@ class TestKancaninSinirlari(FrappeYoluTesti):
 
         frappe.set_user(kullanici)
         proje_izni.onbellegi_temizle()
-        yontem = "POST" if form is not None or govde is not None else "GET"
+        yontem = yontem or ("POST" if form is not None or govde is not None else "GET")
         ortam = EnvironBuilder(method=yontem, path=yol, query_string=sorgu, data=form, json=govde, headers=basliklar).get_environ()
         frappe.local.request = Request(ortam)
         make_form_dict(frappe.local.request)
@@ -903,7 +905,7 @@ class TestKancaninSinirlari(FrappeYoluTesti):
             for kullanici in (self.sahip2, self.ortak2, SAHIP):
                 for bicim in self.bicimler(uc):
                     self.assertIsNone(self.frappe_istegi(kullanici, **bicim), f"{kullanici} {uc} {bicim}")
-        self.assertIsNone(self.frappe_istegi(self.sahip2, "/api/method/upload_file", form={"method": "sales_partner_core.api.dosya"}))
+        self.assertIsNone(self.frappe_istegi(self.sahip2, "/api/method/upload_file", form={"method": "sales_partner_core.api.oturum"}))
         # Olumlu satır: bu uygulamanın ucundaki `method` girdisi işlev adı sayılmaz.
         self.assertIsNone(self.frappe_istegi(self.sahip2, "/api/method/sales_partner_core.rest.yonlendir", sorgu={"yol": "oturum", "method": "crm.x"}))
 
@@ -1025,6 +1027,196 @@ class TestKancaninSinirlari(FrappeYoluTesti):
                 self.assertIsNone(self.frappe_istegi(kullanici, "/api/method/frappe.ping", sorgu={"cmd": uc}), f"{kullanici} {uc}")
             for yol in self.KAPALI_ADRESLER:
                 self.assertIsNone(self.frappe_istegi(kullanici, yol), f"{kullanici} {yol}")
+
+    YAZAN_UCLAR = (
+        "frappe.client.set_value", "frappe.client.insert", "frappe.client.insert_many", "frappe.client.save",
+        "frappe.client.delete", "frappe.client.bulk_update", "frappe.client.rename_doc", "frappe.client.attach_file",
+        "frappe.desk.form.save.savedocs", "frappe.desk.form.save.cancel", "frappe.desk.reportview.delete_items",
+        "frappe.desk.doctype.bulk_update.bulk_update.submit_cancel_or_update_docs", "frappe.desk.form.assign_to.add",
+        "frappe.model.mapper.make_mapped_doc", "frappe.model.rename_doc.update_document_title", "run_doc_method", "runserverobj",
+        "crm.api.doc.delete_bulk_docs", "crm.fcrm.doctype.crm_deal.crm_deal.create_deal",
+        "crm.fcrm.doctype.crm_lead.crm_lead.convert_to_deal", "tradehub_core.api.seller_crm.lead_to_deal",
+        "tradehub_core.api.v1.crm_overrides.save_contact", "tradehub_core.api.public.bulk_update_tickets",
+    )  # fmt: skip
+
+    def tek_projeye_indir(self):
+        frappe.set_user("Administrator")
+        frappe.db.delete("SP Proje", {"name": ("!=", "istoc")})
+        proje_izni.onbellegi_temizle()
+
+    def kisitlilar(self) -> list[str]:
+        """Müşteri desteği, muhasebe ve profili olmayan muhasebe kullanıcısı."""
+        muhasebeci = [self.profilsiz_kullanici("CRM Accountant", eposta="muhasebeci@ornek.test")] if frappe.db.exists("Role", "CRM Accountant") else []
+        return [DESTEK, MUHASEBE, *muhasebeci]
+
+    def test_tek_projeli_sitede_destek_ve_muhasebe_frappe_adresinden_yazamaz(self):
+        self.tek_projeye_indir()
+        kisitlilar = self.kisitlilar()
+        yazmalar = [{"yol": yol, "form": {}} for yol in ("/api/resource/CRM Deal", "/api/v2/document/CRM Deal", "/app/crm-deal")]
+        yazmalar += [
+            {"yol": f"{kok}/CRM Deal/ad", "govde": {"deal_value": 1}, "yontem": yontem}
+            for kok in ("/api/resource", "/api/v1/resource", "/api/v2/document")
+            for yontem in ("PUT", "PATCH", "DELETE")
+        ]
+        # Okuma gibi görünen ama belgenin ya da girdinin işlevini çalıştıran istekler.
+        yazmalar += [
+            {"yol": "/api/resource/CRM Deal/ad", "sorgu": {"run_method": "x"}},
+            {"yol": "/api/v2/document/CRM Deal/ad/method/x"},
+            {"yol": "/api/v2/method/CRM Deal/x"},
+            {"yol": "/api/method/frappe.desk.search.search_link", "form": {"doctype": "CRM Deal", "txt": "", "query": "frappe.client.delete"}},
+            {"yol": "/api/method/upload_file", "form": {"method": "frappe.client.set_value"}},
+            {"yol": "/api/resource/CRM Deal", "sorgu": {"cmd": "frappe.client.set_value"}},
+        ]
+        yazmalar += [bicim for uc in self.YAZAN_UCLAR for bicim in self.bicimler(uc)]
+        for kullanici in kisitlilar:
+            for istek in yazmalar:
+                with self.assertRaises(frappe.PermissionError, msg=f"{kullanici} {istek}"):
+                    self.frappe_istegi(kullanici, **istek)
+        # Öteki rollerde tek projeli sitenin davranışı değişmez.
+        for kullanici in (SAHIP, OPERASYON, LIDER, ORTAK):
+            for istek in yazmalar:
+                self.assertIsNone(self.frappe_istegi(kullanici, **istek), f"{kullanici} {istek}")
+
+    def test_tek_projeli_sitede_destek_ve_muhasebenin_okumasi_ve_kendi_uclari_acik_kalir(self):
+        self.tek_projeye_indir()
+        okumalar = [{"yol": yol} for yol in ("/api/resource/CRM Deal", "/api/resource/CRM Deal/ad", "/api/v2/document/CRM Deal/ad", "/app", "/crm/deals")]
+        okumalar += [{"yol": yol} for yol in self.ACIK_ADRESLER]
+        okumalar += [{"yol": f"/api/method/{uc}", "form": {"doctype": "CRM Deal"}} for uc in sorted(proje_izni.OKUMA_UCLARI)]
+        okumalar += [{"yol": f"/api/method/{uc}", "form": {}} for uc in (*self.IZINLI_UCLAR, "tradehub_core.api.v1.crm_overrides.crm_search_leads")]
+        for kullanici in self.kisitlilar():
+            for istek in okumalar:
+                self.assertIsNone(self.frappe_istegi(kullanici, **istek), f"{kullanici} {istek}")
+        # Sistem yöneticisi kuralın dışındadır. Rol okunamazsa yazan istek kapalı tarafa düşer.
+        frappe.set_user("Administrator")
+        with patch.object(proje_izni, "kisitli_rol_mu", side_effect=RuntimeError("deneme hatası")):
+            with self.assertRaises(frappe.PermissionError):
+                self.frappe_istegi(DESTEK, "/api/resource/CRM Deal", form={})
+        # Çok projeli sitedeki kural değişmez: orada okuma da kapalıdır.
+        with patch.object(proje_izni, "cok_projeli_mi", return_value=True):
+            with self.assertRaises(frappe.PermissionError):
+                self.frappe_istegi(DESTEK, "/api/resource/CRM Deal")
+
+    def test_okuma_listesindeki_her_islev_sitede_vardir(self):
+        """Listede yazım hatası kalmaz. Kurulu olmayan uygulamanın işlevi atlanır."""
+        # Frappe 16 bu işlevlerin adını değiştirdi. Her sürümde eski ya da yeni ad vardır.
+        degisen = (
+            ("frappe.client.validate_link", "frappe.client.validate_link_and_fetch"),
+            ("frappe.desk.desktop.get_workspace_sidebar_items", "frappe.desk.desktop.get_workspaces"),
+        )
+
+        def var_mi(uc: str) -> bool:
+            modul, ad = uc.rsplit(".", 1)
+            return callable(getattr(frappe.get_module(modul), ad, None))
+
+        for adlar in degisen:
+            self.assertTrue(any(var_mi(uc) for uc in adlar), adlar)
+            self.assertLessEqual(set(adlar), proje_izni.OKUMA_UCLARI)
+        for uc in sorted(proje_izni.OKUMA_UCLARI - {uc for adlar in degisen for uc in adlar}):
+            if uc.split(".")[0] in frappe.get_installed_apps():
+                self.assertTrue(var_mi(uc), uc)
+
+    def test_muhasebe_crm_kaydina_dosya_yukleyemez(self):
+        """Yasak tek ve çok projeli sitede aynıdır. Tablo adı sorgudan, formdan ya da JSON gövdeden gelebilir."""
+        yasaklar = [
+            {"yol": yol, alan: {"doctype": tablo, "docname": "x"}}
+            for yol in ("/api/method/upload_file", "/api/v2/method/upload_file")
+            for tablo in (*proje_izni.KAYIT_TABLOLARI, "crm deal", "CRM DEAL", "Communication", "Comment")
+            for alan in ("sorgu", "form", "govde")
+            if frappe.db.exists("DocType", tablo)
+        ]
+        self.assertGreater(len(yasaklar), 30)
+        yasaklar += [
+            {"yol": "/", "form": {"cmd": "upload_file", "doctype": "CRM Deal", "docname": "x"}},
+            {"yol": "/api/method/upload_file", "sorgu": {"doctype": "ToDo"}, "form": {"doctype": "CRM Deal", "docname": "x"}},
+            {"yol": "/api/method/upload_file", "govde": {"doctype": ["CRM Deal"], "docname": "x"}},
+        ]
+        acik = ({"form": {"is_private": "1"}}, {"form": {"doctype": "", "docname": ""}}, {"form": {"doctype": "ToDo", "docname": "x"}})
+        yonetici = self.profilsiz_kullanici("System Manager", eposta="yonetici.muhasebe@ornek.test")
+        frappe.get_doc({"doctype": "SP Kullanici Profili", "kullanici": yonetici, "rol": "muhasebe", "proje": "istoc"}).insert(ignore_permissions=True)
+        for tek in (False, True):
+            if tek:
+                self.tek_projeye_indir()
+            for istek in yasaklar:
+                with self.assertRaises(frappe.PermissionError, msg=f"tek proje: {tek} {istek}"):
+                    self.frappe_istegi(MUHASEBE, **istek)
+            # Öteki roller ve sistem yöneticisi etkilenmez. Kayda bağlı olmayan yükleme muhasebeye de açıktır.
+            for kullanici in (DESTEK, SAHIP, ORTAK, yonetici):
+                self.assertIsNone(self.frappe_istegi(kullanici, **yasaklar[1]), kullanici)
+            for girdi in acik:
+                self.assertIsNone(self.frappe_istegi(MUHASEBE, "/api/method/upload_file", **girdi), str(girdi))
+            # Rol okunamazsa dosya bağlayan istek kapalı tarafa düşer.
+            with patch.object(proje_izni, "_rolu", side_effect=RuntimeError("deneme hatası")), self.assertRaises(frappe.PermissionError):
+                self.frappe_istegi(DESTEK, **yasaklar[1])
+
+    # Test modülleri Frappe işlevlerini kendi adlarıyla içe aktarır. Örnek: bu dosyanın başındaki satırlar.
+    ICE_AKTARILAN_UCLAR = tuple(f"sales_partner_core.crm.test_frappe_yollari.{ad}" for ad in ("search_link", "rapor_listesi", "rapor_sayisi", "getdoc"))
+
+    def test_test_modulundeki_frappe_islevi_bu_uygulamanin_adiyla_cagrilamaz(self):
+        for uc in self.ICE_AKTARILAN_UCLAR:
+            self.assertIn(frappe.get_attr(uc), frappe.whitelisted, uc)
+        kapali = (*self.ICE_AKTARILAN_UCLAR, "tradehub_core.tests.test_x.set_value", "tradehub_core.api.test_x.get_list")
+        for tek, kullanicilar in ((False, (self.sahip2, self.ortak2, ORTAK)), (True, (DESTEK, MUHASEBE))):
+            if tek:
+                self.tek_projeye_indir()
+            for kullanici in kullanicilar:
+                for uc in kapali:
+                    for bicim in self.bicimler(uc):
+                        with self.assertRaises(frappe.PermissionError, msg=f"{kullanici} {bicim}"):
+                            self.frappe_istegi(kullanici, **bicim)
+
+    def test_onek_yalniz_o_uygulamada_tanimlanan_islevi_acar(self):
+        """Test olmayan bir modül de Frappe işlevini içe aktarabilir. Ada değil, işlevin tanımına bakılır."""
+        from sales_partner_core import api
+        from sales_partner_core.crm import tradehub_modulleri
+
+        with patch.object(api, "yabanci", search_link, create=True):
+            self.assertFalse(proje_izni.uc_izinli("sales_partner_core.api.yabanci"))
+        # Dışarıya açık olmayan ve var olmayan işlev de izinli değildir.
+        self.assertFalse(proje_izni.uc_izinli("sales_partner_core.crm.proje_izni.onbellegi_temizle"))
+        self.assertFalse(proje_izni.uc_izinli("sales_partner_core.api.olmayan"))
+        # Kapalı modüldeki bir okuma adı, içe aktarılmış Frappe işlevi olabilir.
+        kapali_modul = tradehub_modulleri.KAPALI_TRADEHUB_MODULLERI[0]
+        for tanim, okuma in (("frappe.desk.search", False), (kapali_modul, True)):
+            with patch.object(proje_izni, "_tanim_modulu", return_value=tanim):
+                self.assertFalse(proje_izni.uc_izinli("tradehub_core.api.order.search_x"), tanim)
+                self.assertEqual(proje_izni.okuma_ucu(f"{kapali_modul}.search_x"), okuma, tanim)
+
+    def test_uygulama_modulleri_baska_uygulamanin_acik_islevini_tasimaz(self):
+        """Test olmayan bir modül başka uygulamanın açık işlevini içe aktarırsa bu test kalır. İşlevi modülüyle çağırın."""
+        import importlib
+        import os
+
+        kok = frappe.get_app_path("sales_partner_core")
+        yabancilar, bakilan = [], 0
+        for klasor, alt_klasorler, dosyalar in os.walk(kok):
+            alt_klasorler[:] = [k for k in alt_klasorler if k not in ("tests", "node_modules", "__pycache__")]
+            for dosya in dosyalar:
+                if not dosya.endswith(".py") or dosya.startswith("test_"):
+                    continue
+                ad = "sales_partner_core." + os.path.relpath(os.path.join(klasor, dosya), kok)[: -len(".py")].replace(os.sep, ".")
+                try:
+                    modul = importlib.import_module(ad.removesuffix(".__init__"))
+                except ImportError:
+                    # Kurulu olmayan isteğe bağlı bir uygulamayı kullanan modül. O modülü Frappe de yükleyemez.
+                    continue
+                bakilan += 1
+                for islev_adi, islev in vars(modul).items():
+                    modulu = getattr(islev, "__module__", None) or ""
+                    if callable(islev) and any(islev is acik for acik in frappe.whitelisted) and not modulu.startswith("sales_partner_core."):
+                        yabancilar.append(f"{ad}.{islev_adi}")
+        self.assertGreater(bakilan, 50)
+        self.assertEqual(yabancilar, [])
+
+    def test_adi_okuma_olan_ama_yazan_tradehub_islevleri_kisitli_role_kapalidir(self):
+        self.tek_projeye_indir()
+        uc = "/api/method/tradehub_core.api.seller.get_inquiry"
+        for kullanici in (DESTEK, MUHASEBE):
+            with self.assertRaises(frappe.PermissionError, msg=kullanici):
+                self.frappe_istegi(kullanici, uc)
+            # Mağaza sayfası oturumsuz ziyaretçiye açıktır. Oturumu açık çalışana da açılır.
+            self.assertIsNone(self.frappe_istegi(kullanici, "/api/method/tradehub_core.api.seller.get_storefront_layout"), kullanici)
+        self.assertIsNone(self.frappe_istegi(SAHIP, uc))
+        self.assertIsNone(self.frappe_istegi(DESTEK, "/api/method/tradehub_core.api.seller.get_reviews"))
 
     def test_izinli_istekte_sorgu_calismaz_ve_kanca_hata_verirse_istek_surer(self):
         # Kanca önce isteğe bakar. İzinli istekte kullanıcının projesi ve proje sayısı okunmaz.

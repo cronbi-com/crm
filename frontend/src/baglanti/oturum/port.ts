@@ -5,7 +5,7 @@
  * oturumudur. Keycloak'a geçişte yalnız uyarlayıcı değişir, ekranlar değişmez.
  */
 
-export const ROLLER = ['sahip', 'muhasebe', 'operasyon', 'ag-lideri', 'ortak'] as const;
+export const ROLLER = ['sahip', 'muhasebe', 'operasyon', 'destek', 'ag-lideri', 'ortak'] as const;
 export type Rol = (typeof ROLLER)[number];
 
 /**
@@ -27,9 +27,13 @@ export type Oturum = {
   roller: Rol[];
   aktifRol: Rol;
   ortakKodu: string | null;
+  /** Ortağın ekranda yazan adı. Backend verir. Kullanıcı ortak değilse boştur. */
+  ortakAdi?: string | null;
   proje: Proje;
   /** Projenin ekranda yazan adı. Backend verir. Backend göndermediyse boştur. */
   projeAdi?: string | null;
+  /** Kullanıcı yapay zekâ ayarını açabilir mi? Eski backend bu alanı göndermez. O zaman boştur. */
+  sistemYoneticisi?: boolean;
 };
 
 /** Projenin ekranda yazan adı. Backend ad göndermediyse projenin kodu yazar. Etiket boş kalmaz. */
@@ -76,7 +80,14 @@ export class OturumHatasi extends Error {
   }
 }
 
-export const YONETIM_ROLLERI: readonly Rol[] = ['sahip', 'muhasebe', 'operasyon'];
+export const YONETIM_ROLLERI: readonly Rol[] = ['sahip', 'muhasebe', 'operasyon', 'destek'];
+
+/** Hakediş ve ödeme bilgisini görebilen roller. Yetkiyi sunucu denetler. */
+const HAKEDIS_ROLLERI: readonly Rol[] = ['sahip', 'muhasebe', 'operasyon', 'ag-lideri', 'ortak'];
+
+export function hakedisGorurMu(rol: Rol): boolean {
+  return HAKEDIS_ROLLERI.includes(rol);
+}
 
 export function yonetimRoluMu(rol: Rol): boolean {
   return YONETIM_ROLLERI.includes(rol);

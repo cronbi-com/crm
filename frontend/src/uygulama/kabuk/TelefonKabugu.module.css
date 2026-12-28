@@ -20,7 +20,7 @@
   z-index: 2;
   display: flex;
   align-items: center;
-  gap: var(--sp-bosluk-b3);
+  gap: var(--sp-bosluk-b1);
   /* Asistan girişi olmayan ekranda da satır aynı boydadır. Böylece sayfa değişince içerik zıplamaz. */
   box-sizing: content-box;
   min-block-size: var(--sp-dokunma-alani);
@@ -97,6 +97,45 @@
   list-style: none;
 }
 
+/* Yazabilen kullanıcıda ortada "+" düğmesi vardır. Dört sekme kalan yeri yazısına göre paylaşır. */
+.sekmeListesi[data-eklemeli] {
+  grid-template-columns:
+    repeat(2, minmax(min-content, auto)) calc(var(--sp-dokunma-alani) + var(--sp-bosluk-b1))
+    repeat(2, minmax(min-content, auto));
+  /* Uzun yazılı sekme dar ekranda daha çok yer alır. Yazı tek satırda kalır ve kenara değmez. */
+  padding-inline: var(--sp-bosluk-b1);
+}
+
+.sekmeListesi[data-eklemeli] .sekme {
+  padding-inline: 0;
+}
+
+.eklemeOgesi {
+  display: flex;
+  grid-row: 1;
+  grid-column: 3;
+}
+
+.ekleme {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  min-block-size: max(var(--kabuk-alt-sekme), var(--sp-dokunma-alani));
+}
+
+.eklemeSimgesi {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  inline-size: var(--sp-dokunma-alani);
+  block-size: var(--sp-dokunma-alani);
+  border-radius: var(--sp-yaricap-tam);
+  background: var(--sp-renk-birincil);
+  color: var(--sp-renk-birincil-ustu-metin);
+  font-size: var(--sp-yazi-buyuk);
+}
+
 .sekmeOgesi {
   display: flex;
   min-inline-size: 0;
@@ -137,6 +176,7 @@
 }
 
 .ikon {
+  position: relative;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -170,6 +210,9 @@
 }
 
 .cikis {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-bosluk-b2);
   padding-block-start: var(--sp-bosluk-b2);
 }
 
@@ -243,7 +286,7 @@
 }
 
 /*
- * Süren işler bütün sayfalarda aynıdır. Sayfanın kendi içeriğinden ayrı durur:
+ * Süren işler yalnız yönetim sayfalarındadır. Sayfanın kendi içeriğinden ayrı durur:
  * önünde bölüm arası boşluk vardır ve bölüm ekranın iki kenarına kadar ikincil yüzeydedir.
  * Kabın öğe arası boşluğu bu boşluğa eklenir. Toplam, boşluk ölçeğindeki 48 pikseldir.
  */
@@ -253,6 +296,26 @@
   margin-inline: calc(-1 * var(--kenar-bas)) calc(-1 * var(--kenar-son));
   padding: var(--sp-bosluk-b5) var(--kenar-son) var(--sp-bosluk-b5) var(--kenar-bas);
   background: var(--sp-renk-yuzey-ikincil);
+}
+
+/* Bildirimler. Simge dokunma alanının ortasındadır. Sayı simgenin köşesine biner, satır kaymaz. */
+.bildirimler {
+  position: relative;
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  inline-size: var(--sp-dokunma-alani);
+  block-size: var(--sp-dokunma-alani);
+  border-radius: var(--sp-yaricap-orta);
+  color: var(--sp-renk-metin);
+  font-size: var(--sp-yazi-baslik3);
+  transition: background-color var(--sp-sure-kisa-kapanis) var(--sp-egri);
+}
+
+.bildirimler:hover {
+  background-color: var(--sp-renk-yuzey-ikincil);
+  transition-duration: var(--sp-sure-kisa-acilis);
 }
 
 /* Asistan girişi içeriği kadar yer tutar. Ekran adı kalan yeri alır. */
@@ -267,35 +330,6 @@
   .altSekmeler {
     display: none;
   }
-}
-
-/*
- * Menü sayacı: okunmamış bildirim sayısı. Marka sarısı dolgu üstünde mürekkep yazı.
- * Yazı 14 pikselin altına inmez. Sayaç bir düğme değildir, bağlantının parçasıdır.
- */
-.menuSayaci {
-  flex-shrink: 0;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-inline-size: var(--sp-bosluk-b5);
-  block-size: var(--sp-bosluk-b5);
-  padding-inline: var(--sp-bosluk-b2);
-  border-radius: var(--sp-yaricap-tam);
-  background: var(--sp-renk-vurgu-dolgu);
-  color: var(--sp-renk-vurgu-ustu-metin);
-  font-size: var(--sp-yazi-taban);
-  font-weight: var(--sp-agirlik-kalin);
-  line-height: 1;
-  font-variant-numeric: tabular-nums;
-}
-
-/*
- * Sayı öznitelikten çizilir. Bağlantının erişilebilir adı sayıyı zaten söyler.
- * Böylece görünen yazı ("Bildirimler") adın içinde kalır (WCAG 2.5.3).
- */
-.menuSayaci::before {
-  content: attr(data-menu-sayaci);
 }
 
 /* Etiket kalan alanı alır. Böylece sayaç satırın sağ ucunda durur. */
@@ -314,6 +348,21 @@
 
 .cekmeceRolEtiketi {
   color: var(--sp-renk-metin-ikincil);
+}
+
+/*
+ * Altta tek çubuk vardır. Alt eylem çubuğu açıkken alt sekmeler yerini ona bırakır.
+ * "Dönün" düğmesi listeye götürür, sekmeler orada yeniden görünür.
+ * Yatay telefonda eylem çubuğu yapışmaz. Orada sekmeler kalır.
+ */
+@media (min-height: 421px) {
+  .kok:has([data-parca='alt-eylem-cubugu']) {
+    --kabuk-alt-sekme: 0px;
+  }
+
+  .kok:has([data-parca='alt-eylem-cubugu']) .altSekmeler {
+    display: none;
+  }
 }
 
 /*
@@ -340,4 +389,10 @@
     min-inline-size: 0;
     padding-inline: var(--sp-bosluk-b2);
   }
+}
+
+/* Hızlı kayıt telefonda bütün ekranı kullanır. Kendi başlığı ve ana düğmesi vardır. */
+:global(body):has([data-tam-ekran]) .ustCubuk,
+:global(body):has([data-tam-ekran]) .altSekmeler {
+  display: none;
 }

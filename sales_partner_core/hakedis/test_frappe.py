@@ -183,7 +183,7 @@ class TestKancalar(HakedisTesti):
     def kazanilan_firsat(self) -> str:
         """Yönetim ekibi adayı ortak adına girer, fırsata dönüştürür ve fırsatı kazanır. Fırsatın kodunu döner."""
         self.ol(OPERASYON)
-        alanlar = {"ad": "Kartvizit Müşterisi", "kurum_adi": "Kartvizit Ltd", "kaynak": "fuar", "sahip_kodu": "istoc-cozum-05"}
+        alanlar = {"ad": "Kartvizit Müşterisi", "kurum_adi": "Kartvizit Ltd", "kaynak": "fuar", "eposta": "kartvizit@ornek.test", "sahip_kodu": "istoc-cozum-05"}
         aday = kayitlar.aday_ekle(self.b, {"alanlar": alanlar})["aday"]
         donusum = {"surum": aday["surum"], "alanlar": {"firsat_adi": "Kartvizit paketi", "tutar": 5000}}
         kod = kayitlar.aday_donustur(self.b, aday["kod"], donusum)["firsat_kodu"]

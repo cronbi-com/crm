@@ -24,13 +24,13 @@ from dataclasses import dataclass, replace
 from . import saglayicilar
 from .turler import AnahtarBilgisi, SaglayiciAyari
 
-FLOW_ANAHTAR_ETIKETI = "Frappe ekranındaki anahtar"
+FLOW_ANAHTAR_ETIKETI = "Sistem yönetimi ekranındaki anahtar"
 FLOW_KIMLIK_ONEKI = "flow:"
 # Frappe ekranındaki anahtar sağlayıcının ilk anahtarıdır. Kendi eklediğimiz anahtarlar ondan sonra gelir.
 FLOW_ANAHTAR_SIRASI = -1000
 # `Flow Model` kaydı kendi anahtarını taşıyabilir. Frappe 16'da bir sağlayıcının ek anahtarlarının yeri orasıdır.
 FLOW_MODEL_KIMLIK_ONEKI = "flowmodel:"
-FLOW_MODEL_ETIKET_ONEKI = "Frappe modeli: "
+FLOW_MODEL_ETIKET_ONEKI = "Sistem yönetimi modeli: "
 # Model anahtarları sağlayıcı kaydındaki anahtardan sonra, kendi eklediğimiz anahtarlardan önce gelir.
 FLOW_MODEL_ILK_SIRA = -900
 

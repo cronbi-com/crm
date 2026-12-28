@@ -1,5 +1,5 @@
-import { Input } from 'antd';
-import { useId, useState, type FormEvent, type ReactNode } from 'react';
+import { Input, type InputRef } from 'antd';
+import { useId, useState, type FormEvent, type ReactNode, type Ref } from 'react';
 import { useTranslation } from 'react-i18next';
 import { aiOznitelikleri, type AiBaglami } from '@/katalog/ai';
 import { AnaDugme } from '@/katalog/AnaDugme';
@@ -9,7 +9,9 @@ import { IkincilDugme } from '@/katalog/IkincilDugme';
 import { MarkaliSecim } from '@/katalog/MarkaliSecim';
 import { SayfaBasligi } from '@/katalog/SayfaBasligi';
 import { useYerlesim } from '@/uygulama/hooks/useYerlesim';
+import { kisaAd } from '@/katalog/kisaAd';
 import { MagnifyingGlassIcon, PlusIcon, SlidersHorizontalIcon } from '@/tasarim/simge';
+import { ARAC_KURALLARI, kararVer } from '@/tasarim/sistem/kurallar';
 import { aracaOdaklan } from './aracaOdaklan';
 import stiller from './ListeDuzeni.module.css';
 import { tanim } from './tanim';
@@ -42,6 +44,11 @@ export interface ListeSuzgeci {
   ara?: string;
   /** Verilmezse arama kutusu çizilmez. */
   aramaYap?: (ara: string) => void;
+  /**
+   * Telefonda arama kutusu ayar bölümünde açılır. Üst alanı zaten dolu olan liste kullanır.
+   * Böylece ilk kayıt ilk ekranda kalır. Üst çubuktaki kayıt araması yine tek dokunuştadır.
+   */
+  aramaAyarda?: boolean;
   /** Süzgeç seçiliyse temizleme düğmesi görünür. */
   secili: boolean;
   temizle: () => void;
@@ -77,6 +84,8 @@ export interface ListeIsi {
   sayi: number;
   /** Sayı varken düğmenin tam adı. Örnek: "Filtre, 2 koşul etkin". */
   sayiEtiketi: string;
+  /** Verilirse düğme pencere açmaz, bir kipi açar ve kapatır. */
+  basili?: boolean;
   tikla: () => void;
 }
 
@@ -108,12 +117,14 @@ export interface ListeDuzeniOzellikleri {
   /** Kullanıcı yazamıyorsa nedenini söyleyen cümle. */
   bilgi?: ReactNode;
   suzgec?: ListeSuzgeci | null;
+  /** Arama kutusunun kendisi. Sayfa kutuya odak vermek isterse kullanır. */
+  aramaKutusu?: Ref<InputRef>;
   /** Araç satırının başındaki seçim. Örnek: "Açık" ve "Tamamlanan" görevler. */
   onSecim?: ReactNode;
   gorunum?: ListeGorunumSecimi | null;
   /**
    * Pencere açan araçlar, önem sırasıyla. Geniş ekranda hepsi araç satırındadır.
-   * Telefonda ilk araç satırda simge olarak, ötekiler ayar bölümünde durur.
+   * Telefonda ilk araç satırda, ötekiler ayar bölümünde durur.
    */
   isler?: readonly ListeIsi[];
   /** Araç satırının altındaki çubuk. Hangi filtrenin etkin olduğunu söyler. */
@@ -134,8 +145,13 @@ export interface ListeDuzeniOzellikleri {
 function AramaAlani({
   suzgec,
   aramaYap,
+  yazili,
+  kutu,
 }: {
   suzgec: ListeSuzgeci;
+  /** Telefonda düğmenin adı yazıyla görünür. Fare olmadığı için ipucu açılmaz. */
+  yazili: boolean;
+  kutu?: Ref<InputRef>;
   aramaYap: (ara: string) => void;
 }) {
   const { t } = useTranslation();
@@ -158,6 +174,7 @@ function AramaAlani({
         {suzgec.araEtiketi}
       </label>
       <Input
+        ref={kutu}
         id={kimlik}
         type="search"
         enterKeyHint="search"
@@ -170,10 +187,11 @@ function AramaAlani({
       <button
         type="submit"
         className={stiller.bul}
-        aria-label={t('katalog:listeDuzeni.bul')}
-        title={t('katalog:listeDuzeni.bul')}
+        aria-label={yazili ? undefined : t('katalog:listeDuzeni.bul')}
+        title={yazili ? undefined : t('katalog:listeDuzeni.bul')}
+        data-yazili={yazili ? '' : undefined}
       >
-        <MagnifyingGlassIcon aria-hidden size="1.25em" />
+        {yazili ? t('katalog:listeDuzeni.bul') : <MagnifyingGlassIcon aria-hidden size="1.25em" />}
       </button>
     </form>
   );
@@ -186,6 +204,7 @@ function AramaAlani({
  * 1. Başlık satırı: ekranın adı, kısa özet ve ana düğme.
  * 2. Araç satırı: arama, süzgeçler, görünüm ve seyrek araçlar.
  * Telefonda ekran adını kabuk yazar. Araç satırında arama, ayar düğmesi ve ana düğme durur.
+ * Telefondaki düğmeler ne yaptığını yazıyla söyler. Arama bu yüzden dar ekranda kendi satırındadır.
  * Süzgeç, görünüm ve seyrek araçlar ayar düğmesinin altında açılır.
  */
 export function ListeDuzeni({
@@ -195,6 +214,7 @@ export function ListeDuzeni({
   anaEylem,
   bilgi,
   suzgec,
+  aramaKutusu,
   onSecim,
   gorunum,
   isler = [],
@@ -215,7 +235,8 @@ export function ListeDuzeni({
   const listeBasligi = useId();
   const secimler = suzgec?.secimler ?? [];
   // Araması olmayan listede yer boştur. Görünüm ya da ilk süzgeç telefonda da araç satırındadır.
-  const yerBos = !suzgec?.aramaYap && !onSecim;
+  const aramaBolumde = Boolean(suzgec?.aramaYap && suzgec.aramaAyarda && !masaustu);
+  const yerBos = (!suzgec?.aramaYap || aramaBolumde) && !onSecim;
   const gorunumSatirda = gorunum && (masaustu || yerBos);
   const satirSecimleri = masaustu ? secimler : yerBos && !gorunum ? secimler.slice(0, 1) : [];
   const bolumSecimleri = masaustu ? [] : secimler.slice(satirSecimleri.length);
@@ -249,6 +270,10 @@ export function ListeDuzeni({
     />
   );
 
+  const aramaAlani = suzgec?.aramaYap ? (
+    <AramaAlani suzgec={suzgec} aramaYap={suzgec.aramaYap} yazili={!masaustu} kutu={aramaKutusu} />
+  ) : null;
+
   const temizle = suzgec?.secili ? (
     <IkincilDugme
       onClick={() => {
@@ -261,7 +286,7 @@ export function ListeDuzeni({
     </IkincilDugme>
   ) : null;
 
-  /** `daralan` düğme, liste alanı darsa yalnız simgesini gösterir. Adını ekran okuyucu yine okur. */
+  /** `simge` düğme telefondadır, adı simgenin altında yazar. `daralan` düğme, liste alanı darsa yalnız simgesini gösterir. Adını ekran okuyucu yine okur. */
   const isDugmesi = (is: ListeIsi, simge: boolean, daralan = false) => (
     <IkincilDugme
       key={is.kod}
@@ -276,13 +301,13 @@ export function ListeDuzeni({
         .filter(Boolean)
         .join(' ')}
       icon={is.simge}
-      aria-label={simge ? (is.sayi > 0 ? is.sayiEtiketi : is.etiket) : undefined}
       title={simge || daralan ? is.etiket : undefined}
-      aria-haspopup="dialog"
+      aria-haspopup={is.basili === undefined ? 'dialog' : undefined}
+      aria-pressed={is.basili}
       data-etkin={is.sayi > 0 ? '' : undefined}
       onClick={is.tikla}
     >
-      {simge ? null : is.sayi > 0 ? (
+      {is.sayi > 0 ? (
         // Göz sözü ve sayıyı görür. Ekran okuyucu ikisini tek cümle olarak okur.
         <>
           <span className={stiller.yazi} aria-hidden="true">
@@ -305,7 +330,12 @@ export function ListeDuzeni({
 
   const Dugme = anaEylem?.ikincil ? IkincilDugme : AnaDugme;
   const aracVar = Boolean(
-    suzgec || onSecim || gorunum || isler.length > 0 || acilanlar.length > 0 || baglanti,
+    suzgec ||
+    onSecim ||
+    gorunum ||
+    isler.length > 0 ||
+    acilanlar.length > 0 ||
+    (baglanti && !masaustu),
   );
   // Telefonda ayar bölümünde bir şey yoksa düğme çizilmez.
   const ayarVar =
@@ -313,12 +343,20 @@ export function ListeDuzeni({
     Boolean(
       acilanlar.length > 0 ||
       baglanti ||
+      aramaBolumde ||
       bolumIsleri.length > 0 ||
       bolumSecimleri.length > 0 ||
       (gorunum && !gorunumSatirda),
     );
-  // Telefonda ana düğme araç satırındaki artı simgesidir. Araç satırı yoksa yazılı düğme çizilir.
+  // Telefonda ana düğme araç satırındadır ve kısa adını yazar. Araç satırı yoksa yazılı düğme çizilir.
   const kisaEylem = anaEylem && !masaustu && aracVar;
+  const aracBicimi = kararVer(ARAC_KURALLARI, {
+    telefonda: !masaustu,
+    sayi:
+      satirSecimleri.length +
+      satirIsleri.length +
+      [onSecim, gorunumSatirda, ayarVar, kisaEylem].filter(Boolean).length,
+  });
   const etkin = !masaustu && !bolumAcik ? (suzgec?.etkinSecimler ?? []) : [];
 
   const ilkGorunum = gorunum?.secili === (gorunum?.varsayilan ?? gorunum?.secenekler[0]?.kod);
@@ -343,26 +381,31 @@ export function ListeDuzeni({
           ) : undefined
         }
         eylem={
-          anaEylem && !kisaEylem ? (
-            <Dugme id={anaEylem.id} onClick={anaEylem.tikla}>
-              {anaEylem.etiket}
-            </Dugme>
+          (anaEylem && !kisaEylem) || (masaustu && baglanti) ? (
+            // Geniş ekranda bağlantı ana düğmenin yanındadır. Araç satırı tek satır kalır.
+            <>
+              {masaustu ? baglanti : null}
+              {anaEylem && !kisaEylem ? (
+                <Dugme id={anaEylem.id} onClick={anaEylem.tikla}>
+                  {anaEylem.etiket}
+                </Dugme>
+              ) : null}
+            </>
           ) : undefined
         }
       />
       {bilgi}
       {aracVar ? (
         <div className={stiller.araclar} data-parca="liste-araclari" data-suzgec-secimleri>
-          <div className={stiller.satir}>
+          <div className={stiller.satir} data-bicim={aracBicimi}>
             {onSecim ? <div className={stiller.onSecim}>{onSecim}</div> : null}
-            {suzgec?.aramaYap ? <AramaAlani suzgec={suzgec} aramaYap={suzgec.aramaYap} /> : null}
+            {aramaBolumde ? null : aramaAlani}
             {satirSecimleri.map((secim) => secimKutusu(secim, true))}
             {gorunumSatirda ? gorunumSecimi(true) : null}
             {satirIsleri.map((is, sira) => isDugmesi(is, !masaustu, masaustu && sira > 0))}
             {masaustu ? temizle : null}
-            {masaustu && (baglanti || acilanlar.length > 0) ? (
+            {masaustu && acilanlar.length > 0 ? (
               <div className={stiller.sagda}>
-                {baglanti}
                 {acilanlar.map((a) => (
                   <IkincilDugme
                     key={a.kod}
@@ -384,7 +427,9 @@ export function ListeDuzeni({
                 aria-expanded={bolumAcik}
                 aria-controls={bolumKimligi}
                 onClick={() => bolumuDegistir('ayar')}
-              />
+              >
+                {kisaAd(t('katalog:listeDuzeni.ayarla'))}
+              </IkincilDugme>
             ) : null}
             {kisaEylem ? (
               <Dugme
@@ -394,7 +439,9 @@ export function ListeDuzeni({
                 aria-label={anaEylem.etiket}
                 title={anaEylem.etiket}
                 onClick={anaEylem.tikla}
-              />
+              >
+                {kisaAd(anaEylem.etiket)}
+              </Dugme>
             ) : null}
           </div>
           {!masaustu && (etkin.length > 0 || temizle) ? (
@@ -411,6 +458,7 @@ export function ListeDuzeni({
                     gosterilen?.icerik
                   ) : (
                     <>
+                      {aramaBolumde ? aramaAlani : null}
                       {bolumSecimleri.length > 0 || (gorunum && !gorunumSatirda) ? (
                         <div className={stiller.secimler}>
                           {gorunumSatirda ? null : gorunumSecimi(false)}

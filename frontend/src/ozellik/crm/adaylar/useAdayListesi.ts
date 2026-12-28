@@ -12,6 +12,7 @@ import { useTranslation } from 'react-i18next';
 import { ApiHatasi } from '@/baglanti/api';
 import { useOturum, yonetimRoluMu } from '@/baglanti/oturum';
 import { sayi } from '@/uygulama/bicim';
+import { adayAdresi } from './adayAdresi';
 import { adayAdimiCoz, adayDurumMetni, aramaMetni, hataMesaji } from '../ortak/model';
 import { useListeDenetimi } from '../ortak/liste/useListeDenetimi';
 import { listeyiKoru } from '../ortak/useGorunum';
@@ -37,7 +38,11 @@ export interface AdayKarti {
   is: string | null;
   isZamani: IsZamani | null;
   isGunu: string | null;
+  /** İş kaç gün gecikti? Sayıyı sunucu verir. Gecikme yoksa `null`. */
+  gecikmeGunu: number | null;
   adres: string;
+  /** Karttaki arama düğmesinin numarası. Kuralı sunucu uygular. */
+  aramaTelefonu: string | null;
   /** Kaydın sürümü. Panoda durum değişirken sunucuya geri gönderilir. */
   surum: string;
   /** Sunucudan gelen kayıt. Tablo sütunlarını buradan okur. */
@@ -51,7 +56,12 @@ export function adaySuzgeciOku(arama: Record<string, unknown>): AdaySuzgeci {
   return { ...(adim ? { adim } : {}), ...(ara ? { ara } : {}) };
 }
 
-function kart(t: TFunction, aday: Aday): AdayKarti {
+function kart(
+  t: TFunction,
+  aday: Aday,
+  arama: Record<string, unknown>,
+  sutun: AdayAdimi | null,
+): AdayKarti {
   return {
     kod: aday.kod,
     ad: aday.ad,
@@ -61,7 +71,10 @@ function kart(t: TFunction, aday: Aday): AdayKarti {
     is: aday.siradaki_is,
     isZamani: aday.siradaki_is_zamani,
     isGunu: aday.siradaki_is_tarihi,
-    adres: `${LISTE_ADRESI}/${aday.kod}`,
+    gecikmeGunu: aday.siradaki_is_gecikme_gunu ?? null,
+    // Listenin süzgeci adreste taşınır. "Sıradaki aday" aynı listede ilerler.
+    adres: adayAdresi(aday.kod, arama, sutun),
+    aramaTelefonu: aday.arama_telefonu,
     surum: aday.surum,
     kayit: aday,
   };
@@ -99,14 +112,15 @@ export function useAdayKartlari(
   secenek?: Parameters<typeof useAdaylarSorgusu>[2],
 ) {
   const { t } = useTranslation();
+  const arama: Record<string, unknown> = useSearch({ strict: false });
   const sorgu = useAdaylarSorgusu(adim, ara, secenek);
   const { data, hasNextPage, isFetching, isFetchingNextPage, fetchNextPage, refetch } = sorgu;
   const kartlar = useMemo(() => {
     const adaylar = (data?.pages ?? []).flatMap((parca) => parca.adaylar);
     return [...new Map(adaylar.map((aday) => [aday.kod, aday])).values()].map((aday) =>
-      kart(t, aday),
+      kart(t, aday, arama, adim),
     );
-  }, [data, t]);
+  }, [data, t, arama, adim]);
   const uzak: UzakListe = {
     // Bütün parçalar geldiyse sayı eldeki kartlardır. Böylece düğme boş yere kalmaz.
     toplam: hasNextPage ? (data?.pages.at(-1)?.sayfalama?.toplam ?? 0) : kartlar.length,

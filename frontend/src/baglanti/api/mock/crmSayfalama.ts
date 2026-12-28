@@ -9,7 +9,7 @@
 import type { Sema } from './tipler';
 import { hata, type OrnekYanit } from './yardimci';
 
-export type SayfaliListe = 'aday' | 'firsat' | 'kisi' | 'kurum' | 'gorev' | 'talep';
+export type SayfaliListe = 'aday' | 'firsat' | 'kisi' | 'kurum' | 'gorev' | 'talep' | 'grup';
 
 export const VARSAYILAN_SAYFA_BOYUTU = 50;
 export const EN_BUYUK_SAYFA_BOYUTU = 200;
@@ -23,6 +23,7 @@ const ADLAR: Record<SayfaliListe, readonly [yalin: string, ekli: string]> = {
   kurum: ['kurum', 'kurumun'],
   gorev: ['görev', 'görevin'],
   talep: ['talep', 'talebin'],
+  grup: ['grup', 'grubun'],
 };
 
 const tamSayi = (metin: string) => (/^\d+$/.test(metin) ? Number(metin) : Number.NaN);
@@ -101,4 +102,57 @@ export function aramaOku(sorgu: URLSearchParams): string {
 export function aramayaUyar(aranan: string, ...alanlar: (string | null | undefined)[]): boolean {
   if (aranan === '') return true;
   return alanlar.some((alan) => (alan ?? '').toLocaleLowerCase('tr').includes(aranan));
+}
+
+type AranilanListe = Exclude<SayfaliListe, 'grup'>;
+
+/** Metin olarak aranan alanlar. Kod ve telefonun kendi eşleme kuralı vardır. */
+const ARANAN_ALANLAR: Record<AranilanListe, readonly string[]> = {
+  aday: ['ad', 'kurum_adi', 'eposta'],
+  firsat: ['ad', 'kurum_adi', 'kisi_adi', 'iletisim_epostasi'],
+  kisi: ['ad', 'kurum_adi', 'eposta'],
+  kurum: ['ad', 'sehir'],
+  gorev: ['baslik', 'kayit_adi', 'iletisim_epostasi'],
+  // Talebin kodu harfle de aranır. Telefon satırda yoktur, talep listesi ekler.
+  talep: ['konu', 'musteri_adi', 'musteri_eposta', 'kod'],
+};
+/** Daha kısa metin kodda ve telefonda aranmaz. Yoksa "a" araması bütün `ADY` kodlarını bulurdu. */
+const EN_KISA_KOD = 3;
+
+/** Telefonun ülke kodu ve baştaki sıfır olmadan rakamları. "+90 (532) 111 22 33" ile "05321112233" aynıdır. */
+export function telefonRakamlari(metin: string | null | undefined): string {
+  const yazi = (metin ?? '').trim();
+  let rakamlar = yazi.replace(/[^0-9]/g, '');
+  let ulkeli = yazi.startsWith('+');
+  if (rakamlar.startsWith('00')) {
+    rakamlar = rakamlar.slice(2);
+    ulkeli = true;
+  }
+  if (rakamlar.startsWith('90') && (ulkeli || rakamlar.length === 12)) return rakamlar.slice(2);
+  return rakamlar.startsWith('0') ? rakamlar.slice(1) : rakamlar;
+}
+
+/** Yazılan rakamlar telefonda geçiyor mu? Boşluk, ayraç, baştaki sıfır ve ülke kodu farkı önemsizdir. */
+export function telefonUyar(aranan: string, telefon: string | null | undefined): boolean {
+  if (!telefon || !/^[0-9\s()+./-]+$/.test(aranan)) return false;
+  const rakamlar = telefonRakamlari(aranan);
+  return rakamlar.length >= EN_KISA_KOD && telefonRakamlari(telefon).includes(rakamlar);
+}
+
+/** Yazılan metin kayıt kodunun içinde geçiyor mu? Metinde rakam olmalıdır. Örnek: `ady-0003` ya da `0003`. */
+export function kodUyar(aranan: string, kod: string | null | undefined): boolean {
+  if (!kod || aranan.length < EN_KISA_KOD || !/[0-9]/.test(aranan)) return false;
+  return kod.toLowerCase().includes(aranan.replaceAll('ı', 'i'));
+}
+
+/** Liste satırı aranan metne uyuyor mu? Kural backend'deki `sayfalama.satir_uyar` ile aynıdır. */
+export function satirUyar(aranan: string, liste: AranilanListe, satir: object): boolean {
+  if (aranan === '') return true;
+  const s = satir as Record<string, unknown>;
+  const al = (ad: string) => (typeof s[ad] === 'string' ? s[ad] : null);
+  return (
+    aramayaUyar(aranan, ...ARANAN_ALANLAR[liste].map(al)) ||
+    ['kod', 'kayit_kodu'].some((ad) => kodUyar(aranan, al(ad))) ||
+    ['telefon', 'iletisim_telefonu'].some((ad) => telefonUyar(aranan, al(ad)))
+  );
 }

@@ -58,8 +58,10 @@ export function oturumaCevir(govde: unknown): OkunanOturum {
   const roller: unknown = govde.roller;
   const aktifRol: unknown = govde.aktif_rol;
   const ortakKodu: unknown = govde.ortak_kodu;
+  const ortakAdi: unknown = govde.ortak_adi;
   const proje: unknown = govde.proje;
   const projeAdi: unknown = govde.proje_adi;
+  const sistemYoneticisi: unknown = govde.sistem_yoneticisi;
   const csrf: unknown = govde.csrf_belirteci;
   if (typeof ad !== 'string' || typeof eposta !== 'string') throw gecersizYanit();
   if (!Array.isArray(roller) || roller.length === 0 || !roller.every(rolMu)) throw gecersizYanit();
@@ -76,8 +78,11 @@ export function oturumaCevir(govde: unknown): OkunanOturum {
       roller: [...roller],
       aktifRol,
       ortakKodu,
+      // Ortağın adı seçmelidir. Gelmezse ekran kodu yazmaz, genel bir ad yazar.
+      ...(typeof ortakAdi === 'string' && ortakAdi.trim() ? { ortakAdi: ortakAdi.trim() } : {}),
       proje,
       ...(okunanAd === null ? {} : { projeAdi: okunanAd }),
+      ...(typeof sistemYoneticisi === 'boolean' ? { sistemYoneticisi } : {}),
     },
     csrf: typeof csrf === 'string' && csrf !== '' ? csrf : null,
   };

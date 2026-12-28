@@ -3,7 +3,7 @@
  *
  * Sınananlar:
  * - Alan Türkiye ve +90 ile başlar. Bayrak yazı tipi yüklenir.
- * - Liste 320 piksele sığar, adla ve kodla aranır.
+ * - Pencere 320 piksele sığar. Ülke adla, kısaltmayla, para birimiyle ve şehirle bulunur.
  * - Eksik numara formda hata verir.
  */
 import { expect, test } from '@playwright/test';
@@ -15,7 +15,7 @@ for (const genislik of [ILK_GENISLIK, masaustu]) {
   test(`${genislik.width} pikselde ülke seçilir ve numara yazılır`, async ({ page }, bilgi) => {
     await ac(page, '/crm/adaylar/yeni', { rol: 'ortak', genislik });
     const numara = page.getByRole('textbox', { name: 'Telefon' });
-    const ulke = page.getByRole('combobox', { name: 'Ülke kodu' });
+    const ulke = page.getByRole('button', { name: /^Ülkeyi değiştirin/ });
     await numara.scrollIntoViewIfNeeded();
     await expect(page.getByText('+90', { exact: true })).toBeVisible();
     await expect
@@ -37,22 +37,36 @@ for (const genislik of [ILK_GENISLIK, masaustu]) {
     await page.screenshot({ path: bilgi.outputPath('kapali.png') });
 
     await ulke.click();
-    const secenekler = page.locator('.ant-select-item-option:visible');
+    const pencere = page.getByRole('dialog', { name: 'Ülkeyi seçin' });
+    const secenekler = pencere.getByRole('option');
+    const arama = pencere.getByRole('combobox', { name: 'Ülke arayın' });
     await expect(secenekler.first()).toContainText('Türkiye');
-    const acilir = page.locator('.ant-select-dropdown:visible');
     // Açılış hareketi bitince ölçülür.
-    await acilir.evaluate((o) => Promise.all(o.getAnimations().map((a) => a.finished)));
-    await expect(acilir).toHaveCSS('opacity', '1');
-    const liste = await acilir.boundingBox();
-    expect(liste).not.toBeNull();
-    expect(liste?.x ?? -1).toBeGreaterThanOrEqual(0);
-    expect((liste?.x ?? 0) + (liste?.width ?? 9999)).toBeLessThanOrEqual(genislik.width);
+    await pencere.evaluate((o) =>
+      Promise.all(o.getAnimations({ subtree: true }).map((a) => a.finished)),
+    );
+    const kutu = await pencere.boundingBox();
+    expect(kutu?.x ?? -1).toBeGreaterThanOrEqual(0);
+    expect((kutu?.x ?? 0) + (kutu?.width ?? 9999)).toBeLessThanOrEqual(genislik.width);
+    expect((kutu?.y ?? 0) + (kutu?.height ?? 9999)).toBeLessThanOrEqual(genislik.height);
+    expect((await secenekler.first().boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
     await page.screenshot({ path: bilgi.outputPath('acik.png') });
     await axeDenetle(page);
 
-    await ulke.fill('alman');
-    await expect(secenekler).toHaveCount(1);
+    for (const [soz, ad, kod] of [
+      ['try', 'Türkiye', '+90'],
+      ['gibigegege', 'Türkiye', '+90'],
+      ['usd', 'Amerika Birleşik Devletleri', '+1'],
+      ['münih', 'Almanya', '+49'],
+    ] as const) {
+      await arama.fill(soz);
+      await expect(secenekler.first()).toContainText(ad);
+      await expect(secenekler.first()).toContainText(kod);
+      await page.screenshot({ path: bilgi.outputPath(`ara-${soz}.png`) });
+    }
     await secenekler.first().click();
+    await expect(pencere).toBeHidden();
+    await expect(ulke).toBeFocused();
     await expect(page.getByText('+49', { exact: true }).first()).toBeVisible();
     await expect(numara).toHaveValue('555 123 45 67');
 

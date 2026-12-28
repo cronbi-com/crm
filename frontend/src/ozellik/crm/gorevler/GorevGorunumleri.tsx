@@ -12,10 +12,12 @@ import { IsCizelgesi } from '../ortak/IsCizelgesi';
 import { KayitTablosu, type Hucreler } from '../ortak/liste/KayitTablosu';
 import { ListeHunisi } from '../ortak/ListeHunisi';
 import { isZamaniCumlesi, zamanAdi, ZAMAN_ETIKETI } from '../ortak/model';
+import { KartEylemleri, type KartDegisimi } from '../ortak/kart/KartEylemleri';
 import { KayitKarti } from '../ortak/parcalar';
 import { Sayfali } from '../ortak/Sayfali';
 import { SAYFA_BOYUTU } from '../ortak/useSayfalama';
 import { SayimGorunumu } from '../ortak/SayimGorunumu';
+import { secilenGorev, type TopluSecim } from '../ortak/toplu/useTopluSecim';
 import type { GorevIslemi } from '../ortak/useGorevIslemi';
 import { useGorevlerSorgusu, type Gorev, type ListeSuzgeciSorgusu } from '../sorgular';
 import type { GorevGorunumu } from './gorunumler';
@@ -49,10 +51,12 @@ function GorevKarti({
   gorev,
   seviye,
   suruklenir,
+  degistir,
 }: {
   gorev: Gorev;
   seviye?: 3 | 4;
   suruklenir?: boolean;
+  degistir?: KartDegisimi;
 }) {
   const gunCumlesi = useGunCumlesi();
   return (
@@ -62,6 +66,9 @@ function GorevKarti({
       baslik={gorev.baslik}
       seviye={seviye}
       suruklenir={suruklenir}
+      eylemler={
+        <KartEylemleri ad={gorev.baslik} telefon={gorev.arama_telefonu} degistir={degistir} />
+      }
     >
       <p className={stiller.ikincilCumle}>{gorev.kayit_adi}</p>
       <p className={stiller.cumle}>{gunCumlesi(gorev)}</p>
@@ -85,10 +92,17 @@ function PanoGorunumu({ yazabilir, suzgec }: { yazabilir: boolean; suzgec: Liste
           etiket={t('crm:gorevler.pano.etiket')}
           kartlar={veri.gorevler}
           kosul={suzgec.kosul}
+          ara={suzgec.ara}
           sirali={Boolean(suzgec.sirala)}
           sayiCumlesi={(adet) => t('crm:gorevler.pano.sayi', { sayi: sayi(adet) })}
-          kartCiz={(gorev, suruklenir) => (
-            <GorevKarti key={gorev.kod} gorev={gorev} seviye={4} suruklenir={suruklenir} />
+          kartCiz={(gorev, suruklenir, degistir) => (
+            <GorevKarti
+              key={gorev.kod}
+              gorev={gorev}
+              seviye={4}
+              suruklenir={suruklenir}
+              degistir={degistir}
+            />
           )}
           // Yazamayan kullanıcı kartı sürükleyemez. Pano yalnız okunur.
           tasima={
@@ -146,11 +160,13 @@ export default function GorevGorunumleri({
   gorunum,
   gorevler,
   model,
+  secim,
 }: {
   gorunum: Exclude<GorevGorunumu, 'liste'>;
   /** Sayfadaki seçime göre gelen görevler: açık görevler ya da tamamlananlar. */
   gorevler: readonly Gorev[];
   model: GorevlerModeli;
+  secim: TopluSecim;
 }) {
   const { t } = useTranslation();
   const { islem } = model;
@@ -169,13 +185,14 @@ export default function GorevGorunumleri({
                 kayit: gorev,
               }))}
               hucreler={HUCRELER}
+              secim={secim.tabloSecimi(gorunen.map(secilenGorev))}
               bekliyor={model.yenileniyor}
             />
           )}
         </Sayfali>
       );
     case 'pano':
-      return <PanoGorunumu yazabilir={islem.yazabilir} suzgec={model.denetim.sorgu} />;
+      return <PanoGorunumu yazabilir={islem.yazabilir} suzgec={model.suzgec} />;
     case 'bolunmus':
       return (
         <Bolunmus

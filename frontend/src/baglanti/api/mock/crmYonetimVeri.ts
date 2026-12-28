@@ -25,7 +25,21 @@ export type EkKaydi = {
   personel_adi?: string;
   personel_eposta?: string;
   tarih: string;
+  /** Dosya kartvizit fotoğrafıysa dolu olur. */
+  kart?: KartBilgisi;
 };
+
+export interface KartBilgisi {
+  /** Aynı kartın iki yüzünde aynıdır. */
+  kimlik: string;
+  yuz: Sema<'CrmKartYuzu'>;
+  /** Aynı fotoğrafı gösteren bağlı satırlarda aynıdır. */
+  foto: string;
+  /** Kart adayın kendi kartıdır. */
+  ana: boolean;
+  /** Karttaki öteki kişinin kodu. */
+  kisi?: string | undefined;
+}
 
 const metinDosyasi = (metin: string) => new TextEncoder().encode(metin);
 
@@ -187,6 +201,7 @@ export const ROL_ADLARI: Readonly<Record<Rol, string>> = {
   sahip: 'Sahip',
   muhasebe: 'Muhasebe',
   operasyon: 'Operasyon',
+  destek: 'Müşteri desteği',
   'ag-lideri': 'Ağ lideri',
   ortak: 'Ortak',
 };
@@ -218,7 +233,7 @@ const ortakKullanicisi = (
 
 /**
  * Her projenin kullanıcıları ayrıdır. Kullanıcı sınırı yalnız kendi projesinin kullanıcılarını sayar.
- * Yönetim ekibindeki üç kişi iki projede de çalışır. Her projede ayrı kullanıcı satırları vardır.
+ * Yönetim ekibindeki dört kişi iki projede de çalışır. Her projede ayrı kullanıcı satırları vardır.
  * Bu yüzden bir projedeki rol değişikliği öteki projeye geçmez.
  * Segika'nın örnek kodları 5001'den başlar. Böylece iki projenin kodları karışmaz.
  */
@@ -231,6 +246,7 @@ export const PROJE_KULLANICILARI: Record<Proje, readonly KullaniciKaydi[]> = {
     ortakKullanicisi(5, 'istoc-cozum-02', 'ortak', 'kapali'),
     ortakKullanicisi(6, 'istoc-cozum-03', 'ag-lideri'),
     ortakKullanicisi(7, 'istoc-cozum-05', 'ortak'),
+    personel(8, 'Derya Acar', 'destek@ornek.test', 'destek'),
   ],
   segika: [
     personel(5001, 'Murat Bey', 'murat@ornek.test', 'sahip'),
@@ -238,12 +254,14 @@ export const PROJE_KULLANICILARI: Record<Proje, readonly KullaniciKaydi[]> = {
     personel(5003, 'Kerem Polat', 'operasyon@ornek.test', 'operasyon'),
     ortakKullanicisi(5004, 'segika-cozum-03', 'ag-lideri'),
     ortakKullanicisi(5005, 'segika-cozum-05', 'ortak'),
+    personel(5006, 'Derya Acar', 'destek@ornek.test', 'destek'),
   ],
   // Üçüncü örnek projede yalnız yönetim ekibi vardır. Kodlar 8001'den başlar.
   canli: [
     personel(8001, 'Murat Bey', 'murat@ornek.test', 'sahip'),
     personel(8002, 'Elif Aksoy', 'muhasebe@ornek.test', 'muhasebe'),
     personel(8003, 'Kerem Polat', 'operasyon@ornek.test', 'operasyon'),
+    personel(8004, 'Derya Acar', 'destek@ornek.test', 'destek'),
   ],
 };
 
@@ -351,7 +369,7 @@ export const PROJE_ABONELIKLERI: Record<Proje, AbonelikKaydi> = {
   },
   segika: {
     plan_adi: 'Başlangıç',
-    kullanici_siniri: 6,
+    kullanici_siniri: 7,
     donem: 'aylik',
     donem_tutari: 8000,
     durum: 'etkin',

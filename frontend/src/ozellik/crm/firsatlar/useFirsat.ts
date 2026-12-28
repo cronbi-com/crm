@@ -10,12 +10,19 @@ import type { TFunction } from 'i18next';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { Adim } from '@/katalog/NumaraliAdimlar';
-import { asamaEtiketi, gecerliKodMu, hataMesaji, sayfaDurumu } from '../ortak/model';
+import {
+  asamaEtiketi,
+  gecerliKodMu,
+  hataMesaji,
+  sayfaDurumu,
+  telefonBaglantisi,
+} from '../ortak/model';
 import { useGorevIslemi, useNotIslemi } from '../ortak/useGorevIslemi';
-import { useIzinler } from '../ortak/useIzinler';
+import { useFirsatIzinleri } from '../ortak/useIzinler';
 import {
   useFirsatGuncelle,
   useFirsatSorgusu,
+  useSorumlularSorgusu,
   type Asama,
   type AsamaKodu,
   type Firsat,
@@ -58,9 +65,13 @@ export function useFirsat(kod: string) {
   const guncelle = useFirsatGuncelle(kod);
   const gorevIslemi = useGorevIslemi();
   const notIslemi = useNotIslemi('firsat', kod);
-  const izin = useIzinler();
+  const izin = useFirsatIzinleri();
   const [asamaSonucu, setAsamaSonucu] = useState<string | null>(null);
   const [asamaHatasi, setAsamaHatasi] = useState<string | null>(null);
+  // Satış temsilcisini kimin değiştirebildiğini sunucu söyler. Rol adına bakılmaz.
+  const sorumlular = useSorumlularSorgusu(izin.sorumluAtayabilir && gecerli);
+  const [sorumluSonucu, setSorumluSonucu] = useState<string | null>(null);
+  const [sorumluHatasi, setSorumluHatasi] = useState<string | null>(null);
 
   const ayrinti = sorgu.data;
   const firsat = ayrinti?.firsat ?? null;
@@ -95,6 +106,21 @@ export function useFirsat(kod: string) {
     setAsamaSonucu(t('crm:firsat.asamaDegisti', { asama: yeni.firsat.asama_adi }));
   }
 
+  /** Fırsatı başka satış temsilcisine devreder. İzni ve sürümü sunucu yine denetler. */
+  function sorumluDegistir(sahipKodu: string) {
+    if (!firsat || guncelle.isPending || sahipKodu === firsat.sahip_kodu) return;
+    if (!izin.sorumluAtayabilir) return;
+    setSorumluSonucu(null);
+    setSorumluHatasi(null);
+    guncelle.mutate(
+      { sahip_kodu: sahipKodu, surum: firsat.surum },
+      {
+        onSuccess: () => setSorumluSonucu(t('crm:aday.sorumluDegisti')),
+        onError: (hata) => setSorumluHatasi(hataMesaji(hata) ?? t('crm:durum.islemHatasi')),
+      },
+    );
+  }
+
   /** Tutarı, beklenen kapanış gününü ve ihtiyacı değiştirir. */
   async function duzenle(alanlar: FormVerisi): Promise<void> {
     if (!firsat) throw new Error('Fırsat yok.');
@@ -102,6 +128,8 @@ export function useFirsat(kod: string) {
     setAsamaHatasi(null);
     setAsamaSonucu(t('crm:islem.bilgilerKaydedildi'));
   }
+
+  const kisi = ayrinti?.ilgili_kisi ?? null;
 
   let kapali: 'kazanildi' | 'kaybedildi' | null = null;
   if (firsat?.asama === 'kazanildi' || firsat?.asama === 'kaybedildi') kapali = firsat.asama;
@@ -121,13 +149,23 @@ export function useFirsat(kod: string) {
     /** Sıradaki aşamayı sunucu verir. Kapalı fırsatta yoktur. */
     sonrakiAsama: ayrinti?.sonraki_asama ?? null,
     kapali,
+    /** İlgili kişi. `arama` alanı `tel:` bağlantısıdır. Müşteri aranmak istemiyorsa `null` olur. */
+    ilgiliKisi: kisi
+      ? { ...kisi, arama: kisi.aranmasin ? null : telefonBaglantisi(kisi.telefon) }
+      : null,
     eksikler: (firsat?.eksikler ?? []).map((eksik) => eksikCumlesi(t, eksik)),
     gorevler: ayrinti?.gorevler ?? [],
+    /** Kayıttaki kişiler. Ana kişi en üsttedir. */
+    kisiler: ayrinti?.kisiler ?? [],
     notlar: ayrinti?.notlar ?? [],
     destekTalepleri: ayrinti?.destek_talepleri,
     hareketler: ayrinti?.hareketler ?? [],
     oneriler: ayrinti?.oneriler ?? [],
     asamaDegistir,
+    sorumlular: sorumlular.data ?? [],
+    sorumluDegistir,
+    sorumluSonucu,
+    sorumluHatasi,
     kaybet,
     duzenle,
     asamaBekliyor: guncelle.isPending,

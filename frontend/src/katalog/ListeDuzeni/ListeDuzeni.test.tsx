@@ -106,9 +106,32 @@ describe('ListeDuzeni', () => {
     const tikla = vi.fn();
     ciz(320, { anaEylem: { etiket: 'Yeni aday ekleyin', tikla } });
     const dugme = screen.getByRole('button', { name: 'Yeni aday ekleyin' });
+    // Telefondaki düğmeler ne yaptığını yazıyla da söyler.
+    expect(dugme).toHaveTextContent('Ekleyin');
+    expect(screen.getByRole('button', { name: 'Bulun' })).toHaveTextContent('Bulun');
+    expect(screen.getByRole('button', { name: 'Listeyi ayarlayın' })).toHaveTextContent(
+      'Ayarlayın',
+    );
     expect(dugme.closest('[data-parca="liste-araclari"]')).not.toBeNull();
     await userEvent.click(dugme);
     expect(tikla).toHaveBeenCalledTimes(1);
+  });
+
+  it('telefonda araçların biçimini sayıları seçer', () => {
+    const bicim = (kap: HTMLElement) =>
+      kap.querySelector('[data-parca="liste-araclari"] > [data-bicim]')?.getAttribute('data-bicim');
+    const { container, unmount } = ciz(320, { gorunum: null, anaEylem: null });
+    expect(bicim(container)).toBe('dogal');
+    unmount();
+    const is = {
+      kod: 'f',
+      etiket: 'Filtre',
+      simge: null,
+      sayi: 0,
+      sayiEtiketi: '',
+      tikla: vi.fn(),
+    };
+    expect(bicim(ciz(320, { gorunum: null, isler: [is] }).container)).toBe('karo');
   });
 
   it('pencere açan araçlar telefonda ayar bölümündedir, etkin koşul sayısını düğmenin adı söyler', async () => {

@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { SayfaBasligi, SayfaKapsami } from '@/katalog/SayfaBasligi';
+import { SayfaBasligi } from '@/katalog/SayfaBasligi';
 import { useYerlesim } from '@/uygulama/hooks/useYerlesim';
 import stiller from './ortak.module.css';
 
@@ -15,8 +15,8 @@ export interface SayfaBasiOzellikleri {
 
 /**
  * İki sayfanın başı. Telefonda ilk ekran küçüktür: 320 × 480 pikselde alt sekmeler 64 piksel alır.
- * Bu yüzden telefonda başlığın hemen altında en önemli içerik durur.
- * Tarih, soru ve asistanın gördüğü kapsam onun altına iner.
+ * Bu yüzden telefonda yalnız tarih ve en önemli içerik görünür. Soruyu ekran okuyucu okur.
+ * Asistanın gördüğü kapsam asistan açılınca yazar.
  * Masaüstünde yer vardır. Tarih başlığın üstünde, soru ve kapsam başlığın altında durur.
  */
 export function SayfaBasi({ baslik, soru, tarih, children }: SayfaBasiOzellikleri) {
@@ -36,16 +36,13 @@ export function SayfaBasi({ baslik, soru, tarih, children }: SayfaBasiOzellikler
   return (
     <div className={stiller.bas} data-yerlesim="telefon">
       <SayfaBasligi baslik={baslik} kapsam={false} />
+      <p className={stiller.gorunmez}>{soru}</p>
+      {tarih ? (
+        <p className={stiller.basTarihi} data-alan="tarih">
+          {tarih}
+        </p>
+      ) : null}
       {children}
-      <div className={stiller.basAlti}>
-        {tarih ? (
-          <p className={stiller.basTarihi} data-alan="tarih">
-            {tarih}
-          </p>
-        ) : null}
-        <p className={stiller.basSorusu}>{soru}</p>
-        <SayfaKapsami />
-      </div>
     </div>
   );
 }

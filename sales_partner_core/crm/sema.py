@@ -140,6 +140,44 @@ def _ozel_alan_formu(tur_ile: bool) -> dict:
     }
 
 
+ILETISIM_EKSIK = "Telefon ya da e-posta yazın. Biri yeterli."
+
+
+def _kurum_adi(sira: float) -> dict:
+    """Kurumun adı. Alan serbest metindir. `x-oneri` ekrana var olan kurumları önermesini söyler."""
+    return {
+        "type": "string",
+        "title": "Kurum",
+        "minLength": 1,
+        "maxLength": 100,
+        "x-oneri": "kurum",
+        "x-sira": sira,
+    }
+
+
+def _aday_alanlari(temsilci: dict | None = None) -> dict:
+    """Aday ekleme ve düzenleme formunun ortak alanları. `temsilci` yalnız ekleme formunda vardır."""
+    return {
+        "ad": {"type": "string", "title": "Ad ve soyad", "minLength": 1, "maxLength": 100, "x-sira": 1},
+        "kurum_adi": {**_kurum_adi(2), "x-yardim": "Kurumu bilmiyorsanız boş bırakabilirsiniz."},
+        "unvan": {"type": "string", "title": "Görevi", "maxLength": 100, "x-sira": 2.5},
+        "telefon": {
+            "type": "string",
+            "format": "telefon",
+            "title": "Telefon",
+            "maxLength": 20,
+            "pattern": "^[+0-9 ()-]{7,20}$",
+            "x-yardim": "Ülkeyi seçin. Numarayı 555 000 00 00 gibi yazın.",
+            "x-sira": 3,
+        },
+        "eposta": {"type": "string", "format": "email", "title": "E-posta", "maxLength": 120, "x-sira": 4},
+        "sehir": {"type": "string", "title": "Şehir", "maxLength": 60, "x-sira": 4.5},
+        "kaynak": secim("Aday nereden geldi?", [{"kod": k, "ad": ad} for k, ad in KAYNAK_ADLARI.items()], 5),
+        **(temsilci or {}),
+        "ihtiyac": {**_ihtiyac(), "title": "Adayın ihtiyacı", "x-sira": 7},
+    }
+
+
 def temsilci_alani(temsilciler: list[dict], sira: float, yardim: str) -> dict:
     """Satış temsilcisi alanı. Yalnız yönetim ekibinin formunda vardır.
 
@@ -229,31 +267,27 @@ def form_semasi(form: str, secenekler: dict, ozel_alanlar: dict | list | None = 
         ozel_zorunlu, ozel_alanlari = hedefin_alanlari(ozel_alanlar, "aday")
         return {
             "type": "object",
-            "required": ["ad", "kurum_adi", "kaynak", *(["sahip_kodu"] if temsilciler else []), *ozel_zorunlu],
+            "required": ["ad", "kaynak", *(["sahip_kodu"] if temsilciler else []), *ozel_zorunlu],
+            # Kurum isteğe bağlıdır. Adaya ulaşmak için telefon ya da e-posta gerekir.
+            "x-en-az-biri": {"alanlar": ["telefon", "eposta"], "mesaj": ILETISIM_EKSIK},
             "properties": {
-                "ad": {"type": "string", "title": "Ad ve soyad", "minLength": 1, "maxLength": 100, "x-sira": 1},
-                "kurum_adi": {"type": "string", "title": "Kurum", "minLength": 1, "maxLength": 100, "x-sira": 2},
-                "telefon": {
-                    "type": "string",
-                    "format": "telefon",
-                    "title": "Telefon",
-                    "maxLength": 20,
-                    "pattern": "^[+0-9 ()-]{7,20}$",
-                    "x-yardim": "Ülkeyi seçin. Numarayı 555 000 00 00 gibi yazın.",
-                    "x-sira": 3,
-                },
-                "eposta": {"type": "string", "format": "email", "title": "E-posta", "maxLength": 120, "x-sira": 4},
-                "kaynak": secim(
-                    "Aday nereden geldi?", [{"kod": k, "ad": ad} for k, ad in KAYNAK_ADLARI.items()], 5
+                **_aday_alanlari(
+                    temsilci_alani(
+                        temsilciler,
+                        6,
+                        "Adayı getiren kişiyi seçin. Müşteri satın alırsa hakediş bu kişiye yazılır.",
+                    )
                 ),
-                **temsilci_alani(
-                    temsilciler,
-                    6,
-                    "Adayı getiren kişiyi seçin. Müşteri satın alırsa hakediş bu kişiye yazılır.",
-                ),
-                "ihtiyac": {**_ihtiyac(), "title": "Adayın ihtiyacı", "x-sira": 7},
                 **ozel_alanlari,
             },
+        }
+    if form == "aday-duzenle":
+        # Satış temsilcisi ve durum kendi yoluyla değişir. Bu yüzden formda yoktur.
+        ozel_zorunlu, ozel_alanlari = hedefin_alanlari(ozel_alanlar, "aday")
+        return {
+            "type": "object",
+            "required": ["ad", "kaynak", *ozel_zorunlu],
+            "properties": {**_aday_alanlari(), **ozel_alanlari},
         }
     if form == "firsat":
         firsat_zorunlu, firsat_alanlari = hedefin_alanlari(ozel_alanlar, "firsat")
@@ -287,23 +321,27 @@ def form_semasi(form: str, secenekler: dict, ozel_alanlar: dict | list | None = 
                 **firsat_alanlari,
             },
         }
-    if form == "kurum-duzenle":
+    if form in ("kurum", "kurum-duzenle"):
+        # Yeni kurumun formunda satış temsilcisi de vardır. Kurumun temsilcisi sonradan bu formla değişmez.
+        temsilci = temsilci_alani(temsilciler, 4, "Kurumla ilgilenecek kişiyi seçin.") if form == "kurum" else {}
         kurum_zorunlu, kurum_alanlari = hedefin_alanlari(ozel_alanlar, "kurum")
         return {
             "type": "object",
-            "required": ["ad", "sektor", "sehir", *kurum_zorunlu],
+            "required": ["ad", "sektor", "sehir", *temsilci, *kurum_zorunlu],
             "properties": {
                 "ad": {"type": "string", "title": "Kurumun adı", "minLength": 1, "maxLength": 120, "x-sira": 1},
                 "sektor": {"type": "string", "title": "Sektör", "minLength": 1, "maxLength": 60, "x-sira": 2},
                 "sehir": {"type": "string", "title": "Şehir", "minLength": 1, "maxLength": 60, "x-sira": 3},
+                **temsilci,
                 **kurum_alanlari,
             },
         }
-    if form == "kisi-duzenle":
+    if form in ("kisi", "kisi-duzenle"):
+        temsilci = temsilci_alani(temsilciler, 6, "Kişiyle ilgilenecek kişiyi seçin.") if form == "kisi" else {}
         kisi_zorunlu, kisi_alanlari = hedefin_alanlari(ozel_alanlar, "kisi")
         return {
             "type": "object",
-            "required": ["ad", *kisi_zorunlu],
+            "required": ["ad", *temsilci, *kisi_zorunlu],
             "properties": {
                 "ad": {"type": "string", "title": "Ad ve soyad", "minLength": 1, "maxLength": 100, "x-sira": 1},
                 "unvan": {"type": "string", "title": "Kurumdaki görevi", "maxLength": 100, "x-sira": 2},
@@ -317,6 +355,12 @@ def form_semasi(form: str, secenekler: dict, ozel_alanlar: dict | list | None = 
                     "x-sira": 3,
                 },
                 "eposta": {"type": "string", "format": "email", "title": "E-posta", "maxLength": 120, "x-sira": 4},
+                "kurum_kodu": {
+                    **secim("Kurum", secenekler.get("kurumlar", []), 1.5),
+                    "x-arama": True,
+                    "x-yardim": "Kişinin çalıştığı kurumu seçin. Kurum yoksa boş bırakın.",
+                },
+                **temsilci,
                 **kisi_alanlari,
             },
         }
@@ -401,10 +445,12 @@ def form_semasi(form: str, secenekler: dict, ozel_alanlar: dict | list | None = 
                 },
             },
         }
-    if form == "donusum":
+    if form in ("donusum", "donusum-kurumsuz"):
+        # Fırsat bir kuruma bağlıdır. Adayın kurumu yoksa form kurumu burada sorar.
+        kurumsuz = form == "donusum-kurumsuz"
         return {
             "type": "object",
-            "required": ["firsat_adi", "tutar"],
+            "required": ["firsat_adi", *(["kurum_adi"] if kurumsuz else []), "tutar"],
             "properties": {
                 "firsat_adi": {
                     "type": "string",
@@ -413,6 +459,7 @@ def form_semasi(form: str, secenekler: dict, ozel_alanlar: dict | list | None = 
                     "maxLength": 120,
                     "x-sira": 1,
                 },
+                **({"kurum_adi": {**_kurum_adi(1.5), "x-yardim": "Fırsat bu kuruma bağlanır."}} if kurumsuz else {}),
                 "tutar": {**_tutar(), "x-sira": 2},
                 "beklenen_kapanis": {**_kapanis(), "x-sira": 3},
             },
@@ -482,6 +529,8 @@ def form_semasi(form: str, secenekler: dict, ozel_alanlar: dict | list | None = 
         return {"type": "object", "required": [], "properties": _eposta_metin_alanlari(1)}
     if form == "eposta-ayarlari":
         return _eposta_ayar_semasi()
+    if form in AYAR_BOLUMLERI:
+        return ayar_bolumu_semasi(form)
     if form == "kurum-ust":
         return {
             "type": "object",
@@ -732,6 +781,25 @@ def _randevu_alanlari(turler: list[dict] | None) -> dict:
     }
 
 
+# Ayar kaydının bölümleri. Her bölümün kendi ekranı vardır. Bölüm yalnız kendi alanlarını gösterir ve yazar.
+# Kayıt tektir: `SP Eposta Ayarlari`. "E-posta ayarları" bölümü öteki bölümlerin alanı olmayan her alandır.
+# Böylece sonradan eklenen alan kaybolmaz, e-posta ayarlarında görünür.
+AYAR_BOLUMLERI = {
+    "eposta-gonderimi": None,
+    "teklif-kosullari": ("teklif_kosullari",),
+    "yardim-kisileri": tuple(f"yardim_{rol}_{ek}" for rol in ("muhasebe", "operasyon", "sahip") for ek in ("adi", "eposta")),
+}
+
+
+def ayar_bolumu_semasi(bolum: str) -> dict:
+    """Ayar formunun bir bölümü. Alanların tanımı bütün formdaki tanımın aynısıdır."""
+    sema = _eposta_ayar_semasi()
+    secilen = AYAR_BOLUMLERI[bolum]
+    ayrilan = {ad for alanlar in AYAR_BOLUMLERI.values() if alanlar for ad in alanlar}
+    alanlar = {ad: a for ad, a in sema["properties"].items() if (ad in secilen if secilen else ad not in ayrilan)}
+    return {"type": "object", "required": [ad for ad in sema["required"] if ad in alanlar], "properties": alanlar}
+
+
 def _eposta_ayar_semasi() -> dict:
     return {
         "type": "object",
@@ -741,8 +809,8 @@ def _eposta_ayar_semasi() -> dict:
                 **secim(
                     "E-posta hangi yoldan gönderilsin?",
                     [
-                        {"kod": "frappe-hesabi", "ad": "Frappe e-posta hesabı (Mailgun SMTP)"},
-                        {"kod": "mailgun-api", "ad": "Mailgun API"},
+                        {"kod": "frappe-hesabi", "ad": "Kayıtlı e-posta hesabıyla"},
+                        {"kod": "mailgun-api", "ad": "Doğrudan Mailgun ile"},
                     ],
                     1,
                 ),
@@ -750,9 +818,9 @@ def _eposta_ayar_semasi() -> dict:
             },
             "eposta_hesabi": {
                 "type": "string",
-                "title": "Frappe e-posta hesabının adı",
+                "title": "Kayıtlı e-posta hesabının adı",
                 "maxLength": 140,
-                "x-yardim": "Örneğin: Mailgun. Bu hesap Frappe içindeki e-posta hesabı kaydıdır.",
+                "x-yardim": "Örneğin: Mailgun. Bu hesabı sistem yöneticiniz önceden kaydeder.",
                 "x-sira": 2,
             },
             "gonderen_adi": {"type": "string", "title": "Gönderen adı", "x-sira": 3, "maxLength": 80},
@@ -773,10 +841,10 @@ def _eposta_ayar_semasi() -> dict:
             "yanit_adresi": {"type": "string", "title": "Yanıtların gideceği adres", "x-sira": 5, "format": "email"},
             "api_tabani": {
                 **secim(
-                    "Mailgun API adresi",
+                    "Mailgun hesabınız hangi bölgede?",
                     [
-                        {"kod": "https://api.mailgun.net", "ad": "ABD bölgesi (api.mailgun.net)"},
-                        {"kod": "https://api.eu.mailgun.net", "ad": "AB bölgesi (api.eu.mailgun.net)"},
+                        {"kod": "https://api.mailgun.net", "ad": "ABD bölgesi"},
+                        {"kod": "https://api.eu.mailgun.net", "ad": "Avrupa bölgesi"},
                     ],
                     6,
                 ),
@@ -793,7 +861,7 @@ def _eposta_ayar_semasi() -> dict:
             "api_anahtari": {
                 "type": "string",
                 "format": "password",
-                "title": "Mailgun API anahtarı",
+                "title": "Mailgun gönderim anahtarı",
                 "maxLength": 200,
                 "x-yardim": "Boş bırakırsanız kayıtlı anahtar değişmez. Anahtar bir daha gösterilmez.",
                 "x-sira": 8,
@@ -801,9 +869,9 @@ def _eposta_ayar_semasi() -> dict:
             "webhook_anahtari": {
                 "type": "string",
                 "format": "password",
-                "title": "Mailgun bildirim imza anahtarı",
+                "title": "Mailgun bildirim anahtarı",
                 "maxLength": 200,
-                "x-yardim": "Boş bırakırsanız kayıtlı anahtar değişmez.",
+                "x-yardim": "Mailgun teslim sonucunu bu anahtarla bildirir. Boş bırakırsanız kayıtlı anahtar değişmez.",
                 "x-sira": 9,
             },
             "imza_unvani": {"type": "string", "title": "İmzadaki unvan", "x-sira": 10, "maxLength": 80},
@@ -818,6 +886,15 @@ def _eposta_ayar_semasi() -> dict:
             },
             "firma_telefonu": {"type": "string", "title": "Firma telefonu", "x-sira": 14, "maxLength": 40},
             "firma_sitesi": {"type": "string", "title": "Firma sitesi", "x-sira": 15, "format": "uri"},
+            # Kullanıcı şirket kutusunu bağlarken sunucu adı yazmaz. Sunucu bu listeden gelir: `crm/posta_sunucusu.py`.
+            "posta_sunuculari": {
+                "type": "string",
+                "format": "cok-satir",
+                "title": "Şirket posta sunucuları",
+                "maxLength": 2000,
+                "x-yardim": "Her satıra bir alan adı ve posta sunucusu yazın. Örneğin: ornek.com = mail.ornek.com",
+                "x-sira": 15.5,
+            },
             "teklif_kosullari": {
                 "type": "string",
                 "format": "cok-satir",
@@ -921,4 +998,7 @@ def semayla_dogrula(sema: dict | None, gelen: dict) -> tuple[dict | None, str | 
         elif tur == "boolean" and not isinstance(deger, bool):
             return hatali
         alanlar[ad] = deger
+    biri = sema.get("x-en-az-biri")
+    if biri and not any(ad in alanlar for ad in biri["alanlar"]):
+        return None, biri["mesaj"]
     return alanlar, None

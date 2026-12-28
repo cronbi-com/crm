@@ -1,5 +1,8 @@
-import { CRM_KIPI } from '@/baglanti/kip';
+import type { MenuEkrani, MenuTercihi } from '@/baglanti/api/menuTercihi';
+import { adresEtkinMi, CRM_KIPI } from '@/baglanti/kip';
 import { yonetimRoluMu, type Rol } from '@/baglanti/oturum';
+import { gorunenAyarGruplari } from '@/uygulama/hooks/ayarGruplari';
+import { kapanacakAy } from '@/uygulama/hooks/useKapsam';
 import { adresGorunurMu } from '@/ozellik/giris/rolGezinmesi';
 import { adresBul } from '@/uygulama/adresler';
 
@@ -26,8 +29,17 @@ export interface GezinmeOgesi {
 export interface MenuSayaci {
   /** Görünen sayı. Ekran okuyucuya okunmaz. */
   metin: string;
+  /** Kısaltılmamış sayı. Cümle içinde okunur. Örnek: "1.240". */
+  sayi: string;
   /** Bağlantının erişilebilir adı. Örnek: "Bildirimler, 3 okunmamış". */
   erisilebilirAd: string;
+}
+
+/** Menü sayacında yazan en büyük sayı. Daha büyüğü "99+" yazar. Rozet böylece taşmaz. */
+const SAYAC_SINIRI = 99;
+
+export function sayacMetni(deger: number, bicimle: (deger: number) => string): string {
+  return deger > SAYAC_SINIRI ? `${bicimle(SAYAC_SINIRI)}+` : bicimle(deger);
 }
 
 /** Sayacı olan menü öğesi: "Bildirimler". */
@@ -41,29 +53,36 @@ export interface TelefonSekmesi {
 }
 
 export interface SatisGrubu {
-  kimlik: 'satis' | 'destek' | 'satis-ayarlari';
+  kimlik: 'satis' | 'destek';
   baslik: string;
   ogeler: GezinmeOgesi[];
 }
 
-/** Yalnız satış yapan kullanıcıda telefonun alt sekmeleri. En çok kullanılan üç liste. */
+/** Kullanıcının alt menüsü: seçebildiği ekranlar ve 2. ile 3. yerdeki ekranlar. */
+export interface AltMenu {
+  secenekler: (GezinmeOgesi & { kimlik: MenuEkrani })[];
+  secili: readonly [MenuEkrani, MenuEkrani];
+  surum: string;
+}
+
 /** Telefonda "Daha fazla" sekmesinden önce bu kadar sekme sığar. */
 const TELEFON_SEKME_SAYISI = 3;
-const TELEFON_SATIS_SEKMELERI = new Set(['crm-adaylar', 'crm-firsatlar', 'crm-gorevler']);
-const DESTEK_KIMLIKLERI = new Set(['crm-destek', 'crm-destek-rapor', 'crm-destek-hazir-yanitlar']);
-const SATIS_AYAR_KIMLIKLERI = new Set([
-  'crm-eposta-ayarlari',
-  'crm-ozel-alanlar',
-  'crm-urunler',
-  'crm-kullanicilar',
-  'crm-denetim-kaydi',
-  'crm-abonelik',
-  'crm-baglantilar',
-  'crm-yapay-zeka',
-]);
+/**
+ * Satış ekranlarını gören rolün telefon sekmeleri, önem sırasıyla. "Bugün" ilk sekmedir.
+ * "Bugün" bu kurulumda yoksa boş kalan sekmeyi "Görevler" doldurur.
+ */
+const TELEFON_SATIS_SEKMELERI = ['crm-adaylar', 'crm-firsatlar', 'crm-gorevler'] as const;
+/** Müşteri desteğinin telefon sekmeleri. Günü taleple başlar. */
+const TELEFON_DESTEK_SEKMELERI = ['crm-destek', 'crm-gorevler', 'crm-adaylar'] as const;
 
-/** "Yapay zekâ" ayar sayfası. Menüde yalnız sistem yöneticisine görünür. */
-export const YAPAY_ZEKA_KIMLIGI = 'crm-yapay-zeka';
+function telefonSekmeKimlikleri(rol: Rol): readonly MenuEkrani[] {
+  return rol === 'destek' ? TELEFON_DESTEK_SEKMELERI : TELEFON_SATIS_SEKMELERI;
+}
+
+const DESTEK_KIMLIKLERI = new Set(['crm-destek', 'crm-destek-rapor']);
+
+/** Bütün CRM ayarlarının tek menü öğesi. Ayar ekranları bu sayfadan açılır. */
+export const AYARLAR_KIMLIGI = 'crm-ayarlar';
 
 /** Rolden bağımsız, sunucunun ayrıca verdiği izinler. */
 export interface EkIzinler {
@@ -75,12 +94,14 @@ export interface EkIzinler {
 
 export interface GezinmeModeli {
   telefonSekmeleri: TelefonSekmesi[];
+  /** Alt menü ayarı. Seçilecek ekran yoksa ya da seçim okunamadıysa `null` olur ve ayar görünmez. */
+  altMenu: AltMenu | null;
   dahaFazla: GezinmeOgesi[];
   masaustuAna: GezinmeOgesi[];
   /** Satış takibi (CRM) sayfaları: adaylar, fırsatlar, kişiler, kurumlar ve görevler. */
   satis: GezinmeOgesi[];
   /**
-   * Satış sayfalarının menüdeki grupları: satış takibi, müşteri desteği ve satış ayarları.
+   * Satış sayfalarının menüdeki grupları: satış takibi ve müşteri desteği.
    * Boş grup listede yer almaz. Uzun menü böylece okunur parçalara ayrılır.
    */
   satisGruplari: SatisGrubu[];
@@ -90,7 +111,7 @@ export interface GezinmeModeli {
 
 export const DAHA_FAZLA_KIMLIGI = 'daha-fazla';
 
-/** Yönetim grubunu görenler: Sahip, Muhasebe ve Operasyon. */
+/** Yönetim ekibi: Sahip, Muhasebe, Operasyon ve Müşteri desteği. */
 export function personelMi(rol: Rol): boolean {
   return yonetimRoluMu(rol);
 }
@@ -104,6 +125,8 @@ export function rolAdi(rol: Rol, t: Cevirmen): string {
       return t('ortak:roller.muhasebe');
     case 'operasyon':
       return t('ortak:roller.operasyon');
+    case 'destek':
+      return t('ortak:roller.destek');
     case 'ag-lideri':
       return t('ortak:roller.agLideri');
     case 'ortak':
@@ -124,14 +147,45 @@ function oge(kimlik: string, etiket: string, ay: string): GezinmeOgesi {
   return { kimlik, yol: yolBul(kimlik, ay), etiket };
 }
 
+/**
+ * Sunucunun verdiği seçimi menünün gösterebildiği ekranlarla birleştirir.
+ * Menüde olmayan ekran listede yer almaz. Örneğin destek bu kurulumda kapalı olabilir.
+ * Seçilen ekran artık yoksa yerine kullanılmayan ilk hazır ekran gelir.
+ */
+function altMenuKur(
+  tercih: MenuTercihi | null,
+  menu: readonly GezinmeOgesi[],
+  hazirSekmeler: readonly MenuEkrani[],
+): AltMenu | null {
+  if (!tercih) return null;
+  const secenekler = tercih.secenekler.flatMap((kimlik) => {
+    const bulunan = menu.find((o) => o.kimlik === kimlik);
+    return bulunan ? [{ ...bulunan, kimlik }] : [];
+  });
+  const acik = secenekler.map((o) => o.kimlik);
+  const hazir = [
+    ...hazirSekmeler.filter((k) => acik.includes(k)),
+    ...acik.filter((k) => k !== 'dashboard'),
+  ];
+  const bosYereGelen = (kullanilan: readonly (MenuEkrani | undefined)[]) =>
+    hazir.find((k) => !kullanilan.includes(k));
+  const [ilk, son] = tercih.sekmeler.map((k) => (acik.includes(k) ? k : undefined));
+  const ikinci = ilk ?? bosYereGelen([son]);
+  const ucuncu = son ?? bosYereGelen([ikinci]);
+  // İki ekrandan başka seçenek yoksa seçilecek bir şey de yoktur.
+  if (!ikinci || !ucuncu || secenekler.length < 3) return null;
+  return { secenekler, secili: [ikinci, ucuncu], surum: tercih.surum };
+}
+
 export function gezinmeModeli(
   rol: Rol,
   t: Cevirmen,
   ay: string,
   ekIzinler: EkIzinler = {},
+  tercih: MenuTercihi | null = null,
 ): GezinmeModeli {
   const yalnizSatis = ekIzinler.yalnizSatis ?? false;
-  // Menünün ilk öğesi "Dashboard", ikinci öğesi "Bugün" olur. Sıra her kabukta aynıdır.
+  // Menünün ilk öğesi "Genel özet", ikinci öğesi "Bugün" olur. Sıra her kabukta aynıdır.
   const dashboard = oge('dashboard', t('ortak:gezinme.dashboard'), ay);
   const bugun = oge('bugun', t('ortak:gezinme.bugun'), ay);
   const hakedis = oge('hakedis-aylar', t('ortak:gezinme.hakedis'), ay);
@@ -147,7 +201,7 @@ export function gezinmeModeli(
   const yonetim = personelMi(rol)
     ? gorunur([
         oge('yonetim-kararlar', t('ortak:gezinme.yonetimKararlar'), ay),
-        oge('yonetim-ay-kapanisi', t('ortak:gezinme.yonetimAyKapanisi'), ay),
+        oge('yonetim-ay-kapanisi', t('ortak:gezinme.yonetimAyKapanisi'), kapanacakAy(ay)),
         oge('yonetim-odemeler', t('ortak:gezinme.yonetimOdemeler'), ay),
         oge('yonetim-vergi', t('ortak:gezinme.yonetimVergi'), ay),
         oge('yonetim-ortaklar', t('ortak:gezinme.yonetimOrtaklar'), ay),
@@ -166,68 +220,83 @@ export function gezinmeModeli(
     oge(BILDIRIM_KIMLIGI, t('ortak:gezinme.crmBildirimler'), ay),
     oge('crm-destek', t('ortak:gezinme.crmDestek'), ay),
     oge('crm-destek-rapor', t('ortak:gezinme.crmDestekRapor'), ay),
-    oge('crm-destek-hazir-yanitlar', t('ortak:gezinme.crmHazirYanitlar'), ay),
     oge('crm-raporlar', t('ortak:gezinme.crmRaporlar'), ay),
     oge('crm-ara', t('ortak:gezinme.crmAra'), ay),
-    oge('crm-eposta-ayarlari', t('ortak:gezinme.crmEpostaAyarlari'), ay),
-    oge('crm-ozel-alanlar', t('ortak:gezinme.crmOzelAlanlar'), ay),
-    oge('crm-urunler', t('ortak:gezinme.crmUrunler'), ay),
-    oge('crm-kullanicilar', t('ortak:gezinme.crmKullanicilar'), ay),
-    oge('crm-denetim-kaydi', t('ortak:gezinme.crmDenetimKaydi'), ay),
-    oge('crm-abonelik', t('ortak:gezinme.crmAbonelik'), ay),
-    oge('crm-baglantilar', t('ortak:gezinme.crmBaglantilar'), ay),
   ]);
-  // Bu öğe rol listesinden gelmez. Sunucu kullanıcıyı sistem yöneticisi saydıysa eklenir.
-  const satis = ekIzinler.yapayZekaAyari
-    ? [...rolunSatisOgeleri, oge(YAPAY_ZEKA_KIMLIGI, t('ortak:gezinme.crmYapayZeka'), ay)]
-    : rolunSatisOgeleri;
 
-  const destekOgeleri = satis.filter((o) => DESTEK_KIMLIKLERI.has(o.kimlik));
-  const ayarOgeleri = satis.filter((o) => SATIS_AYAR_KIMLIKLERI.has(o.kimlik));
-  const takipOgeleri = satis.filter(
-    (o) => !DESTEK_KIMLIKLERI.has(o.kimlik) && !SATIS_AYAR_KIMLIKLERI.has(o.kimlik),
-  );
+  // Müşteri desteğinin menüsünde destek ekranları satış ekranlarından önce gelir.
+  const destekOnce = rol === 'destek';
+  const destekOgeleri = rolunSatisOgeleri.filter((o) => DESTEK_KIMLIKLERI.has(o.kimlik));
+  const takipOgeleri = rolunSatisOgeleri.filter((o) => !DESTEK_KIMLIKLERI.has(o.kimlik));
+  const satis = destekOnce ? [...destekOgeleri, ...takipOgeleri] : rolunSatisOgeleri;
+  const takipGrubu: SatisGrubu = {
+    kimlik: 'satis',
+    baslik: t('ortak:kabuk.satisGrubu'),
+    ogeler: takipOgeleri,
+  };
+  const destekGrubu: SatisGrubu = {
+    kimlik: 'destek',
+    baslik: t('ortak:kabuk.destekGrubu'),
+    ogeler: destekOgeleri,
+  };
   const satisGruplari: SatisGrubu[] = [
-    { kimlik: 'satis' as const, baslik: t('ortak:kabuk.satisGrubu'), ogeler: takipOgeleri },
-    { kimlik: 'destek' as const, baslik: t('ortak:kabuk.destekGrubu'), ogeler: destekOgeleri },
-    {
-      kimlik: 'satis-ayarlari' as const,
-      baslik: t('ortak:kabuk.satisAyarGrubu'),
-      ogeler: ayarOgeleri,
-    },
+    ...(destekOnce ? [destekGrubu, takipGrubu] : [takipGrubu, destekGrubu]),
   ].filter((grup) => grup.ogeler.length > 0);
 
-  const genel = gorunur([
-    oge('asistan', t('ortak:gezinme.asistan'), ay),
-    oge('sohbet', t('ortak:gezinme.sohbet'), ay),
-    oge('yardim', t('ortak:gezinme.yardim'), ay),
-    oge('profil', t('ortak:gezinme.profil'), ay),
-  ]);
+  // Açabileceği ayar olmayan kullanıcı "Ayarlar" öğesini görmez. Yapay zekâ izni sunucudan gelir.
+  const ayarVar =
+    adresEtkinMi(AYARLAR_KIMLIGI) &&
+    gorunenAyarGruplari(rol, ekIzinler.yapayZekaAyari ?? false).length > 0;
+  const genel = [
+    ...gorunur([
+      oge('asistan', t('ortak:gezinme.asistan'), ay),
+      oge('sohbet', t('ortak:gezinme.sohbet'), ay),
+    ]),
+    ...(ayarVar ? [oge(AYARLAR_KIMLIGI, t('ortak:gezinme.crmAyarlar'), ay)] : []),
+    ...gorunur([
+      oge('crm-baglantilar', t('ortak:gezinme.crmBaglantilar'), ay),
+      oge('yardim', t('ortak:gezinme.yardim'), ay),
+      oge('profil', t('ortak:gezinme.profil'), ay),
+    ]),
+  ];
 
   const isler = gorunur([musteriler, baglantilar, odemeler, belgeler]);
 
-  // Görünmeyen sekmenin yerini satış ekranı doldurur. Örneğin hakedişi olmayan satışçı "Adaylar"ı görür.
-  const altSekmeler = [
-    ...gorunur([dashboard, bugun, hakedis]),
-    ...satis.filter((o) => TELEFON_SATIS_SEKMELERI.has(o.kimlik)),
-  ].slice(0, TELEFON_SEKME_SAYISI);
+  // Satış ekranlarını gören rol telefonda işine "Bugün", "Adaylar" ve "Fırsatlar" ile başlar.
+  // Bu ekranları görmeyen rolde sekmeler Genel özet, Bugün ve Hakediş olarak kalır.
+  const anaSayfalar = gorunur([dashboard, bugun, hakedis]);
+  const hazirSekmeler = telefonSekmeKimlikleri(rol);
+  const satisSekmeleri = hazirSekmeler.flatMap((kimlik) =>
+    satis.filter((o) => o.kimlik === kimlik),
+  );
+  const altMenu =
+    satisSekmeleri.length > 0
+      ? altMenuKur(tercih, [...anaSayfalar, ...isler, ...satis], hazirSekmeler)
+      : null;
+  const secilenler = altMenu
+    ? altMenu.secili.flatMap((kimlik) => altMenu.secenekler.filter((o) => o.kimlik === kimlik))
+    : satisSekmeleri;
+  const altSekmeler = (
+    satisSekmeleri.length > 0 ? [...gorunur([bugun]), ...secilenler] : anaSayfalar
+  ).slice(0, TELEFON_SEKME_SAYISI);
   const sekmedekiler = new Set(altSekmeler.map((o) => o.kimlik));
 
   return {
-    // Telefonda dört sekme sığar: iki ana sayfa, hakediş ve "Daha fazla".
-    // Ağ ve ödemeler "Daha fazla" listesindedir.
+    // Telefonda dört sekme sığar. Sekmeye sığmayan ana sayfalar "Daha fazla" listesinin başındadır.
     telefonSekmeleri: [
       ...altSekmeler,
       { kimlik: DAHA_FAZLA_KIMLIGI, yol: null, etiket: t('ortak:kabuk.dahaFazla') },
     ],
+    altMenu,
     dahaFazla: [
+      ...anaSayfalar.filter((o) => !sekmedekiler.has(o.kimlik)),
       ...ag.map((o) => ({ ...o, etiket: t('ortak:gezinme.agim') })),
-      ...isler,
+      ...isler.filter((o) => !sekmedekiler.has(o.kimlik)),
       ...satis.filter((o) => !sekmedekiler.has(o.kimlik)),
       ...yonetim,
       ...genel,
     ],
-    masaustuAna: [...gorunur([dashboard, bugun, hakedis]), ...ag, ...isler],
+    masaustuAna: [...anaSayfalar, ...ag, ...isler],
     satis,
     satisGruplari,
     yonetim,

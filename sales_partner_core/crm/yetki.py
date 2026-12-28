@@ -15,7 +15,9 @@ Yazma izni role göre değişir. Kural tek yerdedir: `YAZMA_YASAKLARI` tablosu v
 Muhasebe kayıtları okur, yalnız teklifin durumunu değiştirir ve abonelik ödemesine karar verir.
 Muhasebenin yazma isteği 403 `salt-okur` alır. Operasyon yazar ama kayıt birleştiremez ve dosya silemez.
 Operasyonun bu isteği 403 `silemez` alır. Muhasebe destek talebine de yazamaz.
-Hazır yanıtı yalnız işletme sahibi ve operasyon değiştirir.
+Hazır yanıtı yalnız işletme sahibi, operasyon ve müşteri desteği değiştirir.
+Müşteri desteği talebi, kişiyi, kurumu, adayı ve görevi yazar. Fırsatı ve teklifi yalnız okur.
+Kaydın sorumlusunu değiştiremez, silemez, birleştiremez ve içe aktaramaz. Hakediş uçlarına hiç giremez.
 Her yazma ucu işe başlamadan önce `yazma_izni` işlevini çağırır.
 """
 
@@ -52,36 +54,48 @@ ROL_ESLEMESI = (
     (("Saha Pazarlama", "Sales User"), "ortak"),
 )
 
-IZIN_YOK = "Bu işlem için Frappe CRM izniniz yok."
+IZIN_YOK = "Bu işlemi yapma izniniz yok. Gerekirse yöneticinize haber verin."
 
 # Yazma işleri. Her yazma ucu bu adlardan birini `yazma_izni` işlevine verir.
-# "kayit" işi adayı, fırsatı, kurumu, görevi, notu ve görüşmeyi kapsar.
+# "kayit" işi adayı, kişiyi, kurumu, görevi, notu, randevuyu ve görüşmeyi kapsar.
+# "firsat" işi fırsatı açmayı, değiştirmeyi, aşamasını seçmeyi ve adayı fırsata dönüştürmeyi kapsar.
+# Kaydın satış temsilcisini değiştirme kapısı bu listede değildir. O kapı `devir.yeni_sorumlu` işlevidir ve `sorumlu_atayabilir` iznine bakar.
+# "teklif-ekle" işi teklifi hazırlamayı, düzenlemeyi, müşteriye göndermeyi ve web bağlantısını kapsar.
 # "destek" işi destek talebini açmayı, değiştirmeyi, yanıtlamayı ve iç notu kapsar.
 # "ek" işi kayda dosya eklemeyi, "ek-sil" işi dosyayı silmeyi kapsar.
+# "teklif-karari-duzelt" işi yazılmış kabul ya da ret kararını gerekçeyle değiştirmeyi kapsar.
 # "odeme-karari" işi abonelik ödemesini onaylamayı ve reddetmeyi kapsar.
 YAZMA_ISLERI = (
     "kayit",
+    "firsat",
     "birlestir",
     "ice-aktar",
     "ek",
     "ek-sil",
     "teklif-ekle",
     "teklif-durumu",
+    "teklif-karari-duzelt",
     "odeme-karari",
     "eposta",
     "destek",
     "hazir-yanit",
 )
-# Hazır yanıtı yalnız işletme sahibi ve operasyon yönetir. Öteki roller örnek API'deki genel reddi alır.
+# Hazır yanıtı işletme sahibi, operasyon ve müşteri desteği yönetir. Öteki roller örnek API'deki genel reddi alır.
 HAZIR_YANIT_YASAGI = "Bu bilgiyi görme izniniz yok."
 # Muhasebe rolü CRM kayıtlarını yalnız okur. Kod ve cümle ön yüzün örnek API'sindekiyle aynıdır.
 SALT_OKUR = ("salt-okur", "Muhasebe rolü bu kaydı değiştiremez. Kaydı yalnız okuyabilir.")
+# Kararı yönetim düzeltir. Ortak ve ağ lideri kararı yazar ama geri alamaz.
+KARAR_DUZELTEMEZ = ("yetki-yok", "Bu kararı yalnız yönetim düzeltir. Karar yanlışsa yöneticinize haber verin.")
 # Operasyon rolü kayıt silemez ve kayıt birleştiremez.
 SILEMEZ = ("silemez", "Operasyon rolü kayıt silemez ve kayıt birleştiremez.")
+# Müşteri desteği satışın kaydını okur ama değiştirmez.
+DESTEK_FIRSATI_OKUR = ("salt-okur", "Müşteri desteği rolü fırsatı ve teklifi değiştiremez. Yalnız okuyabilir.")
+DESTEK_SILEMEZ = ("silemez", "Müşteri desteği rolü kayıt silemez ve kayıt birleştiremez.")
 # Rolün yapamadığı yazma işleri. Değer hata kodu ve kullanıcıya dönen cümledir. Tabloda olmayan iş serbesttir.
 YAZMA_YASAKLARI: dict[str, dict[str, tuple[str, str]]] = {
     "muhasebe": {
         "kayit": SALT_OKUR,
+        "firsat": SALT_OKUR,
         "birlestir": SALT_OKUR,
         "ice-aktar": SALT_OKUR,
         "ek": SALT_OKUR,
@@ -93,8 +107,18 @@ YAZMA_YASAKLARI: dict[str, dict[str, tuple[str, str]]] = {
         "hazir-yanit": ("yetki-yok", HAZIR_YANIT_YASAGI),
     },
     "operasyon": {"birlestir": SILEMEZ, "ek-sil": SILEMEZ},
-    "ag-lideri": {"hazir-yanit": ("yetki-yok", HAZIR_YANIT_YASAGI)},
-    "ortak": {"hazir-yanit": ("yetki-yok", HAZIR_YANIT_YASAGI)},
+    "destek": {
+        "firsat": DESTEK_FIRSATI_OKUR,
+        "teklif-ekle": DESTEK_FIRSATI_OKUR,
+        "teklif-durumu": DESTEK_FIRSATI_OKUR,
+        "teklif-karari-duzelt": KARAR_DUZELTEMEZ,
+        "birlestir": DESTEK_SILEMEZ,
+        "ek-sil": DESTEK_SILEMEZ,
+        "ice-aktar": ("yetki-yok", "Müşteri desteği rolü içe aktarma yapamaz."),
+        "odeme-karari": ("yetki-yok", "Müşteri desteği rolü ödemeye karar veremez."),
+    },
+    "ag-lideri": {"hazir-yanit": ("yetki-yok", HAZIR_YANIT_YASAGI), "teklif-karari-duzelt": KARAR_DUZELTEMEZ},
+    "ortak": {"hazir-yanit": ("yetki-yok", HAZIR_YANIT_YASAGI), "teklif-karari-duzelt": KARAR_DUZELTEMEZ},
 }
 
 
@@ -115,15 +139,24 @@ def yazma_izni(b: Baglam, is_: str) -> None:
 # Ortak ve ağ lideri yalnız görebildiği kayda yazar. Kapsamı her uç ayrıca denetler.
 _BUTUN_IZINLER = {
     "kayit_yazabilir": True,
+    # Fırsatı ve teklifi yazma izni. Müşteri desteği ikisini de yalnız okur.
+    "firsat_yazabilir": True,
+    # Satış raporu, huni, tutar toplamları ve kazanma oranı. Müşteri desteği bunları görmez.
+    "satis_raporu_gorebilir": True,
     "kayit_silebilir": True,
     "kayit_birlestirebilir": True,
+    "ice_aktarabilir": True,
     "teklif_durumu_degistirebilir": True,
     "odeme_onaylayabilir": True,
     "ayar_yonetebilir": True,
     "hazir_yanit_yonetebilir": True,
     "sorumlu_atayabilir": True,
+    # Hakediş, prim ve ödeme bilgisi. Asıl kapı `baglam.hakedis_kapisi` işlevidir.
+    "hakedis_gorebilir": True,
     # Ürün kataloğunu yalnız işletme sahibi ve operasyon yönetir.
     "urun_yonetebilir": True,
+    # Otomatik kuralları yalnız işletme sahibi ve operasyon açar, kapatır ve ayarlar.
+    "kural_yonetebilir": True,
 }
 _ORTAK_IZINLERI = {
     **_BUTUN_IZINLER,
@@ -132,19 +165,25 @@ _ORTAK_IZINLERI = {
     "hazir_yanit_yonetebilir": False,
     "sorumlu_atayabilir": False,
     "urun_yonetebilir": False,
+    "kural_yonetebilir": False,
 }
 ROL_IZINLERI = {
     "sahip": _BUTUN_IZINLER,
     "muhasebe": {
         "kayit_yazabilir": False,
+        "firsat_yazabilir": False,
+        "satis_raporu_gorebilir": True,
+        "hakedis_gorebilir": True,
         "kayit_silebilir": False,
         "kayit_birlestirebilir": False,
+        "ice_aktarabilir": False,
         "teklif_durumu_degistirebilir": True,
         "odeme_onaylayabilir": True,
         "ayar_yonetebilir": False,
         "hazir_yanit_yonetebilir": False,
         "sorumlu_atayabilir": False,
         "urun_yonetebilir": False,
+        "kural_yonetebilir": False,
     },
     "operasyon": {
         **_BUTUN_IZINLER,
@@ -152,6 +191,24 @@ ROL_IZINLERI = {
         "kayit_birlestirebilir": False,
         "odeme_onaylayabilir": False,
         "ayar_yonetebilir": False,
+    },
+    # Satış sonrası destek ekibi. Destek talebini ve hazır yanıtı yönetir, satışı yalnız okur.
+    "destek": {
+        "kayit_yazabilir": True,
+        "firsat_yazabilir": False,
+        "satis_raporu_gorebilir": False,
+        "hakedis_gorebilir": False,
+        "kayit_silebilir": False,
+        "kayit_birlestirebilir": False,
+        "ice_aktarabilir": False,
+        "teklif_durumu_degistirebilir": False,
+        "odeme_onaylayabilir": False,
+        "ayar_yonetebilir": False,
+        "hazir_yanit_yonetebilir": True,
+        # Bu izin adayın ve kaydın sorumlusudur. Destek talebini atama kuralı `destek.ATAYAN_ROLLER` listesindedir.
+        "sorumlu_atayabilir": False,
+        "urun_yonetebilir": False,
+        "kural_yonetebilir": False,
     },
     "ag-lideri": _ORTAK_IZINLERI,
     "ortak": _ORTAK_IZINLERI,
@@ -161,6 +218,16 @@ ROL_IZINLERI = {
 def izinler(b: Baglam) -> dict[str, bool]:
     """Oturumdaki kullanıcının CRM izinleri. Sunucu izinleri rolden hesaplar."""
     return dict(ROL_IZINLERI[b.rol])
+
+
+def satis_toplami_gorur(b: Baglam) -> bool:
+    """Satış toplamlarını ve kazanma oranını görebilir mi? Tek fırsatın kendi tutarı bu kuralın dışındadır."""
+    return izinler(b)["satis_raporu_gorebilir"]
+
+
+def satis_raporu_izni(b: Baglam) -> Baglam:
+    """Satış raporunun, huninin ve tutar tablosunun kapısı. Göremeyen rol 403 alır."""
+    return izin_gerekli(b, "satis_raporu_gorebilir")
 
 
 def izin_gerekli(b: Baglam, izin: str) -> Baglam:
@@ -377,3 +444,11 @@ class Kisiler:
         ]
         self.adlari_yukle([p.kullanici for p in secilen])
         return [{"kod": p.ortak_kodu, "ad": self._adlar[p.kullanici]} for p in secilen]
+
+    def atanabilenler(self) -> list[dict]:
+        """`sorumlular` listesinin hesabı açık olanları. Kapalı hesaba yeni kayıt verilmez. Rapor eski temsilciyi de gösterir."""
+        kisiler = self.sorumlular()
+        kullanicilar = {k["kod"]: self.kullanici(k["kod"]) for k in kisiler}
+        # Sistem işi: yalnız hesabın açık olup olmadığı okunur. Yanıta çıkmaz.
+        acik = set(frappe.get_all("User", filters={"name": ("in", list(kullanicilar.values())), "enabled": 1}, pluck="name", limit=5000)) if kisiler else set()
+        return [k for k in kisiler if kullanicilar[k["kod"]] in acik]

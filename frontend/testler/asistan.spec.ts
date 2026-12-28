@@ -1,4 +1,4 @@
-import { expect as temelBeklenti, test, type Page } from '@playwright/test';
+import { expect as temelBeklenti, test, type Locator, type Page } from '@playwright/test';
 import { GENISLIKLER } from './genislikler';
 import { kucukHedefleriBul, kucukMetinleriBul, yatayTasma } from './yardimci';
 
@@ -11,7 +11,9 @@ import { kucukHedefleriBul, kucukMetinleriBul, yatayTasma } from './yardimci';
  * 3. Sahip taslak ister. Taslak kartı "Taslak" yazar ve kaydedilmediğini söyler.
  * 4. Sahip süren işleri durumlarıyla görür ve bir işi açar.
  * 5. "Ara" kipi sayfayı bulur ve açar.
- * 6. Masaüstünde Ctrl+K niyet yüzeyini açar. Escape kapatır ve odak geri döner.
+ * 6. Soru kutusu her düzende görünür alanın içindedir. Konuşma boşken de doluyken de böyledir.
+ * 7. Asistanın cevabı kutusuz düz yazıdır. Cevabı kimin ürettiği altında yazar.
+ * 8. Masaüstünde Ctrl+K niyet yüzeyini açar. Escape kapatır ve odak geri döner.
  */
 
 /**
@@ -31,6 +33,28 @@ async function sayfaDenetimleri(page: Page): Promise<void> {
   expect(await kucukHedefleriBul(page), '44 pikselden küçük hedef olmamalı').toEqual([]);
 }
 
+/** Kapsam düğmeleri kapalı başlar. "Kapsam" düğmesi onları açar. */
+async function kapsamiAc(kok: Locator): Promise<void> {
+  const dugme = kok.getByRole('button', { name: /^Kapsam/ });
+  await expect(dugme).toHaveAttribute('aria-expanded', 'false');
+  await dugme.click();
+  await expect(dugme).toHaveAttribute('aria-expanded', 'true');
+}
+
+/** Soru kutusu bütünüyle görünür mü? Telefonda alt sekmelerin de üstünde durmalıdır. */
+async function kutuGorunur(page: Page): Promise<void> {
+  const kutu = page.locator('main').getByRole('region', { name: 'Soru kutusu' });
+  await expect(kutu).toBeInViewport({ ratio: 0.99 });
+  const yer = await kutu.boundingBox();
+  const sekmeler = page.locator('nav[data-kabuk-cubugu="alt"]');
+  const sinir = (await sekmeler.count())
+    ? ((await sekmeler.boundingBox())?.y ?? 0)
+    : (page.viewportSize()?.height ?? 0);
+  const alt = (yer?.y ?? 0) + (yer?.height ?? 0);
+  expect(alt, 'soru kutusu alt sekmelerin üstündedir').toBeLessThanOrEqual(sinir + 1);
+  expect(alt, 'soru kutusu sayfanın altındadır').toBeGreaterThan(sinir - 24);
+}
+
 for (const genislik of GENISLIKLER) {
   test.describe(`asistan ${genislik.ad}`, () => {
     test.beforeEach(async ({ page }) => {
@@ -44,6 +68,8 @@ for (const genislik of GENISLIKLER) {
       await expect(ana.getByRole('heading', { level: 1, name: 'Asistan' })).toBeVisible();
       await expect(ana.getByText('Örnek asistan').first()).toBeVisible();
       await expect(ana.getByRole('radio')).toHaveCount(4);
+      await expect(ana.getByRole('button', { name: 'Ay: Kasım 2026' })).toBeHidden();
+      await kapsamiAc(ana);
       await expect(ana.getByRole('button', { name: 'Ay: Kasım 2026' })).toBeVisible();
 
       await ana.getByRole('button', { name: 'Bu ay ne kadar kazandım?' }).click();
@@ -51,7 +77,13 @@ for (const genislik of GENISLIKLER) {
       const cevap = ana.getByRole('region', { name: 'Asistanın cevabı' });
       await expect(cevap).toContainText('Kasım 2026 ayında');
       await expect(cevap).toContainText('kazandınız');
+      await expect(cevap).toContainText('Kurallı cevap');
+      // Kaynaklar kapalı başlar. Açılınca bağlantılar görünür.
+      const kaynak = ana.getByRole('button', { name: /^\d+ kaynak$/ });
+      await expect(ana.getByText('Bu cevap şu kayıtlara dayanır.')).toBeHidden();
+      await kaynak.click();
       await expect(ana.getByText('Bu cevap şu kayıtlara dayanır.')).toBeVisible();
+      await expect(ana.getByRole('link', { name: 'Kasım 2026', exact: true })).toBeVisible();
       // Cevap önce gelir. Bakılan veriler cevabın altında kapalı durur ve dokununca açılır.
       const ayrinti = ana.getByText(/^Asistan \d+ veriye baktı$/);
       const cevapYeri = await cevap.boundingBox();
@@ -148,6 +180,7 @@ test.describe('masaüstü niyet yüzeyi', () => {
     await expect(cekmece).toBeVisible();
     await expect(cekmece.getByRole('textbox', { name: 'Sorunuz' })).toBeFocused();
     await expect(cekmece.getByText('Örnek asistan').first()).toBeVisible();
+    await kapsamiAc(cekmece);
     await expect(cekmece.getByRole('button', { name: /^Sayfa: / })).toBeVisible();
     await cekmece.getByRole('textbox', { name: 'Sorunuz' }).fill('Hangi kararlar beni bekliyor?');
     await cekmece.getByRole('textbox', { name: 'Sorunuz' }).press('Enter');
@@ -174,9 +207,12 @@ test.describe('masaüstü niyet yüzeyi', () => {
     expect(istekler.some(agir), 'çekmece açılınca parça inmeli').toBe(true);
   });
 
-  test('süren işler şeridi yönetim sayfasında görünür', async ({ page }) => {
+  test('süren işler şeridi yalnız yönetim sayfasında görünür', async ({ page }) => {
     await rolSec(page, 'sahip');
-    await page.goto('/yonetim');
+    await page.goto('/crm/adaylar');
+    await expect(page.locator('[data-yuva="niyet-yuzeyi"]')).toBeVisible();
+    await expect(page.getByRole('region', { name: 'Süren işler' })).toHaveCount(0);
+    await page.goto('/yonetim/kararlar');
     const yuva = page.locator('[data-yuva="calisma-seridi"]');
     await expect(yuva.getByRole('region', { name: 'Süren işler' })).toBeVisible();
     await expect(yuva.getByRole('listitem')).toHaveCount(4);
@@ -190,7 +226,7 @@ test.describe('masaüstü niyet yüzeyi', () => {
   });
 });
 
-test.describe('asistan klavye ve koyu bölüm', () => {
+test.describe('asistan klavye ve konuşmalar', () => {
   test.beforeEach(async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
   });
@@ -218,7 +254,7 @@ test.describe('asistan klavye ve koyu bölüm', () => {
     expect(stil.golge, 'alt çizgi gölgesi').toMatch(/0px 3px 0px 0px/);
   });
 
-  test('konuşmalar klavyeyle değişir ve tek koyu bölüm kalır', async ({ page }) => {
+  test('konuşmalar klavyeyle değişir ve cevaplar kutusuzdur', async ({ page }) => {
     await rolSec(page, 'ortak');
     await page.goto('/asistan');
     const ana = page.locator('main');
@@ -227,16 +263,88 @@ test.describe('asistan klavye ve koyu bölüm', () => {
     await ana.getByRole('textbox', { name: 'Sorunuz' }).fill('Ödemem ne zaman yapılacak?');
     await ana.getByRole('textbox', { name: 'Sorunuz' }).press('Enter');
     await expect(ana.getByRole('region', { name: 'Asistanın cevabı' })).toHaveCount(2);
-    expect(await ana.locator('.sp-koyu').count(), 'en çok bir koyu bölüm').toBe(1);
+    expect(await ana.locator('.sp-koyu').count(), 'cevap koyu kutuda değildir').toBe(0);
 
     await ana.getByRole('button', { name: 'Yeni konuşma' }).click();
     await expect(ana.getByRole('region', { name: 'Asistanın cevabı' })).toHaveCount(0);
-    const ilk = ana
-      .getByRole('region', { name: 'Konuşmalar' })
-      .getByRole('button', { name: 'Bu ay ne kadar kazandım?' });
+    // Dar ekranda konuşmalar tek satırlık kapalı bir parçadadır.
+    const konusmalar = ana.getByRole('region', { name: 'Konuşmalar' });
+    const ac = konusmalar.getByRole('button', { name: /^Konuşmalar/ });
+    await expect(ac).toHaveAttribute('aria-expanded', 'false');
+    await ac.focus();
+    await page.keyboard.press('Enter');
+    const ilk = konusmalar.getByRole('button', { name: 'Bu ay ne kadar kazandım?' });
     await ilk.focus();
     await page.keyboard.press('Enter');
     await expect(ana.getByRole('region', { name: 'Asistanın cevabı' })).toHaveCount(2);
     await sayfaDenetimleri(page);
+  });
+});
+
+test.describe('asistan yerleşimi', () => {
+  for (const boy of [
+    { width: 320, height: 640 },
+    { width: 1440, height: 900 },
+  ]) {
+    test(`soru kutusu görünür kalır ve cevap kutusuzdur: ${boy.width}`, async ({ page }) => {
+      await page.setViewportSize(boy);
+      await rolSec(page, 'ortak');
+      await page.goto('/asistan');
+      const ana = page.locator('main');
+      const girdi = ana.getByRole('textbox', { name: 'Sorunuz' });
+      await expect(girdi).toBeVisible();
+      await expect(ana.getByRole('button', { name: 'Bu ay ne kadar kazandım?' })).toBeVisible();
+      await kutuGorunur(page);
+
+      const sorular = ['Son tutarım neden bu kadar?', 'Bu ay ne kadar kazandım?'];
+      for (const [sira, soru] of sorular.entries()) {
+        await girdi.fill(soru);
+        await girdi.press('Enter');
+        // Geri bildirim düğmesi yalnız biten cevapta çıkar. Yeni soru ondan sonra gönderilir.
+        await expect(ana.getByRole('button', { name: 'Faydalı', exact: true })).toHaveCount(
+          sira + 1,
+        );
+      }
+      await kutuGorunur(page);
+
+      // Yeni cevabın başı üst çubuğun altında ve soru kutusunun üstünde görünür.
+      const cevap = ana.getByRole('region', { name: 'Asistanın cevabı' }).last();
+      const cevapYeri = await cevap.boundingBox();
+      const ustAlt = await page
+        .locator('[data-kabuk-cubugu="ust"]')
+        .evaluate((o) => o.getBoundingClientRect().bottom);
+      const kutu = await ana.getByRole('region', { name: 'Soru kutusu' }).boundingBox();
+      expect(cevapYeri?.y ?? 0).toBeGreaterThanOrEqual(ustAlt);
+      expect((cevapYeri?.y ?? 0) + 24).toBeLessThanOrEqual(kutu?.y ?? 0);
+
+      const gorunus = await cevap.evaluate((oge) => {
+        const s = getComputedStyle(oge);
+        return { zemin: s.backgroundColor, golge: s.boxShadow, kenar: s.borderTopWidth };
+      });
+      expect(gorunus).toEqual({ zemin: 'rgba(0, 0, 0, 0)', golge: 'none', kenar: '0px' });
+      expect(cevapYeri?.width ?? 0, 'okuma genişliği').toBeLessThanOrEqual(768);
+      await sayfaDenetimleri(page);
+    });
+  }
+
+  test('yatay telefonda soru kutusu yapışmaz', async ({ page }) => {
+    await page.setViewportSize({ width: 844, height: 390 });
+    await rolSec(page, 'ortak');
+    await page.goto('/asistan');
+    const kutu = page.locator('main').getByRole('region', { name: 'Soru kutusu' });
+    await expect(kutu).toHaveCSS('position', 'static');
+  });
+
+  test('geniş ekranda konuşmalar solda hep görünür', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await rolSec(page, 'ortak');
+    await page.goto('/asistan');
+    const ana = page.locator('main');
+    const liste = ana.getByRole('region', { name: 'Konuşmalar' });
+    await expect(liste.getByRole('button', { name: 'Yeni konuşma' })).toBeVisible();
+    const listeYeri = await liste.boundingBox();
+    const kutuYeri = await ana.getByRole('region', { name: 'Soru kutusu' }).boundingBox();
+    expect(listeYeri?.width ?? 0).toBeCloseTo(256, 0);
+    expect((listeYeri?.x ?? 0) + (listeYeri?.width ?? 0)).toBeLessThan(kutuYeri?.x ?? 0);
   });
 });

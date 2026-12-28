@@ -1,0 +1,20 @@
+/* Etiket ve kutu, yanındaki seçim kutularıyla aynı ölçüdedir. */
+.alan {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-bosluk-b2);
+  min-inline-size: 0;
+}
+
+.etiket {
+  color: var(--sp-renk-baslik);
+  font-size: var(--sp-yazi-govde);
+  font-weight: var(--sp-agirlik-orta);
+  line-height: var(--sp-satir-govde);
+}
+
+.kutu {
+  inline-size: 100%;
+  min-block-size: var(--sp-kontrol-yuksekligi);
+  font-size: var(--sp-yazi-govde);
+}

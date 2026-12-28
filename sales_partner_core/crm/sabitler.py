@@ -68,7 +68,7 @@ KAYIP_NEDENI_ADLARI = {n["kod"]: n["ad"] for n in KAYIP_NEDENLERI}
 
 # Teklif belgesi, tanıtım e-postası ve logosu hazır olan projeler. Her projenin dosyaları kendisine aittir (`crm/veri`).
 # Listede olmayan proje belge üretemez. Böylece müşteri yanlış firmanın adını ve logosunu görmez.
-HAZIR_METIN_PROJELERI = ("segika", "istoc")
+HAZIR_METIN_PROJELERI = ("segika", "istoc", "thoptan")
 
 GORUSME_TURLERI = ("arama", "eposta", "toplanti", "ziyaret")
 
@@ -190,15 +190,18 @@ DENETIM_EYLEM_ADLARI = {
     "odeme": "Ödeme ve abonelik",
     "yapay-zeka": "Yapay zekâ isteği",
 }
+# Şirket posta kutusunun türleri ve olayda yazan adları. Değer `Email Account.sp_kutu` alanındadır. Kural `crm/posta_kutusu.py` dosyasındadır.
+SIRKET_KUTULARI = {"kisisel": "Şirket e-postası", "ortak": "Ortak e-posta"}
 ROL_ADLARI = {
     "sahip": "Sahip",
     "muhasebe": "Muhasebe",
     "operasyon": "Operasyon",
+    "destek": "Müşteri desteği",
     "ag-lideri": "Ağ lideri",
     "ortak": "Ortak",
 }
 # Davetle verilebilen roller. Ortak hesabı ortak kaydından açılır, davetle açılmaz.
-DAVET_ROLLERI = ("sahip", "muhasebe", "operasyon")
+DAVET_ROLLERI = ("sahip", "muhasebe", "operasyon", "destek")
 # Destek formlarının uzunluk sınırları. Değerler ön yüzün örnek API'sindeki şemalarla aynıdır.
 TALEP_ACIKLAMASI_EN_UZUN = 4000
 HAZIR_YANIT_EN_UZUN = 2000

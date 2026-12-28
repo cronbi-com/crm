@@ -6,6 +6,7 @@ const ORTAK_KODLARI: Record<Rol, string | null> = {
   sahip: null,
   muhasebe: null,
   operasyon: null,
+  destek: null,
   'ag-lideri': 'istoc-cozum-03',
   ortak: 'istoc-cozum-05',
 };

@@ -1,8 +1,9 @@
-import { lazy, Suspense, type ReactNode } from 'react';
+import { lazy, Suspense, useMemo, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { BilgiKutusu } from '@/katalog/BilgiKutusu';
 import { BosDurum } from '@/katalog/BosDurum';
 import { HataDurumu } from '@/katalog/HataDurumu';
+import { IkincilDugme } from '@/katalog/IkincilDugme';
 import { SekmeGrubu } from '@/katalog/SekmeGrubu';
 import { YukleniyorDurumu } from '@/katalog/YukleniyorDurumu';
 import stiller from '../ortak/crm.module.css';
@@ -13,9 +14,12 @@ import { ListeEkleri, listeIsleri } from '../ortak/liste/ListeEkleri';
 import { Bolum } from '../ortak/parcalar';
 import { Sayfali } from '../ortak/Sayfali';
 import { SAYFA_BOYUTU } from '../ortak/useSayfalama';
+import { TopluAraclar, topluIsi } from '../ortak/toplu/TopluAraclar';
+import { secilenGorev, useTopluSecim } from '../ortak/toplu/useTopluSecim';
 import { useGorunum } from '../ortak/useGorunum';
 import { GOREV_GORUNUMLERI, type GorevGorunumu } from './gorunumler';
 import { useGorevler } from './useGorevler';
+import { YeniGorevCekmecesi } from './YeniGorevCekmecesi';
 
 const GorevGorunumleri = lazy(() => import('./GorevGorunumleri'));
 
@@ -28,8 +32,17 @@ const GorevGorunumleri = lazy(() => import('./GorevGorunumleri'));
 export default function GorevlerSayfasi({ adresKimligi }: { adresKimligi: string }) {
   const { t } = useTranslation();
   const model = useGorevler();
+  const [formAcik, setFormAcik] = useState(false);
   // Görev listede tamamlanır. Tabloda tamamlama kutusu yoktur.
   const gorunum = useGorunum('/crm/gorevler', GOREV_GORUNUMLERI, false);
+  const secilebilen = useMemo(() => model.gorevler.map(secilenGorev), [model.gorevler]);
+  const toplu = useTopluSecim({
+    tur: 'gorev',
+    denetim: model.denetim,
+    gorunum: gorunum.secili,
+    kartlar: secilebilen,
+    toplam: model.toplam,
+  });
 
   /** Görünümün adı ve cümlesi. Her anahtar açık yazılır. Çeviri denetimi böyle ister. */
   function gorunumAdi(kod: GorevGorunumu): string {
@@ -97,6 +110,14 @@ export default function GorevlerSayfasi({ adresKimligi }: { adresKimligi: string
     );
   } else if (model.filtredeYok && !kendiVerisiVar) {
     govde = <FiltreBos denetim={model.denetim} />;
+  } else if (model.aramadaYok && !kendiVerisiVar) {
+    govde = (
+      <BosDurum
+        baslik={t('crm:gorevler.liste.aramadaYok')}
+        aciklama={t('crm:gorevler.liste.aramadaYokAciklama')}
+        eylem={<IkincilDugme onClick={model.temizle}>{t('crm:suzgec.temizle')}</IkincilDugme>}
+      />
+    );
   } else if (model.bos && !kendiVerisiVar) {
     govde =
       model.secim === 'acik' ? (
@@ -138,6 +159,7 @@ export default function GorevlerSayfasi({ adresKimligi }: { adresKimligi: string
               : model.gruplar.flatMap((grup) => grup.gorevler)
           }
           model={model}
+          secim={toplu}
         />
       </Suspense>
     );
@@ -150,6 +172,14 @@ export default function GorevlerSayfasi({ adresKimligi }: { adresKimligi: string
       baslik={t(`crm:rotalar.${adresKimligi}.baslik`)}
       soru={t(`crm:rotalar.${adresKimligi}.soru`)}
       ozet={{ baslik: model.ozetBasligi, cumleler: model.ozet }}
+      anaEylem={
+        secimGorunur && model.islem.yazabilir
+          ? {
+              etiket: t('crm:gorevler.form.yeniDugme'),
+              tikla: () => setFormAcik(true),
+            }
+          : null
+      }
       // Yazamayan kullanıcı görevi işaretleyemez. Nedenini tek cümleyle okur.
       bilgi={
         secimGorunur && !model.islem.yazabilir ? (
@@ -174,15 +204,42 @@ export default function GorevlerSayfasi({ adresKimligi }: { adresKimligi: string
           />
         ) : null
       }
-      isler={secimGorunur ? listeIsleri(t, model.denetim, gorunum.secili) : []}
+      suzgec={
+        secimGorunur
+          ? {
+              baslik: t('crm:gorevler.suzgec.baslik'),
+              araEtiketi: t('crm:gorevler.suzgec.araEtiketi'),
+              ara: model.ara,
+              aramaYap: model.aramaYap,
+              aramaAyarda: true,
+              secili: Boolean(model.ara),
+              temizle: model.temizle,
+            }
+          : null
+      }
+      sonuc={
+        model.aramaSonucu && !model.aramadaYok && !kendiVerisiVar ? (
+          <p className={stiller.cumle} aria-live="polite">
+            {model.aramaSonucu}
+          </p>
+        ) : null
+      }
+      isler={
+        secimGorunur
+          ? [...listeIsleri(t, model.denetim, gorunum.secili), ...topluIsi(t, toplu)]
+          : []
+      }
       etkinFiltre={
         secimGorunur ? (
-          <ListeEkleri
-            denetim={model.denetim}
-            gorunum={gorunum.secili}
-            // Pano açık ve tamamlanan görevleri birlikte gösterir. Oradaki sayı bu listeninki değildir.
-            toplam={gorunum.secili === 'pano' ? null : model.toplam}
-          />
+          <>
+            <ListeEkleri
+              denetim={model.denetim}
+              gorunum={gorunum.secili}
+              // Pano açık ve tamamlanan görevleri birlikte gösterir. Oradaki sayı bu listeninki değildir.
+              toplam={gorunum.secili === 'pano' ? null : model.toplam}
+            />
+            <TopluAraclar secim={toplu} denetim={model.denetim} />
+          </>
         ) : null
       }
       gorunum={
@@ -203,6 +260,11 @@ export default function GorevlerSayfasi({ adresKimligi }: { adresKimligi: string
     >
       <IslemDurumu sonuc={model.islem.sonuc} hata={model.islem.hata} />
       {govde}
+      <YeniGorevCekmecesi
+        acik={formAcik}
+        kapat={() => setFormAcik(false)}
+        eklendi={model.eklendi}
+      />
     </ListeDuzeni>
   );
 }

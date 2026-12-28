@@ -5,7 +5,7 @@ import type { KapsamTuru } from '../model/kapsam';
 import type { CipGorunumu } from '../model/useNiyetYuzeyi';
 import stiller from './parcalar.module.css';
 
-/** Görünür kapsam düğmeleri. Her düğme açılıp kapanır. Durum hem ikonla hem renkle görünür. */
+/** Kapsam düğmeleri. Her düğme açılıp kapanır. Durum hem ikonla hem renkle görünür. */
 export function KapsamCipleri({
   cipler,
   cipDegistir,
@@ -14,19 +14,15 @@ export function KapsamCipleri({
   cipDegistir: (tur: KapsamTuru) => void;
 }) {
   const { t } = useTranslation();
-  const baslik = useId();
   const aciklama = useId();
   return (
     <div
       className={stiller.kapsam}
       role="group"
-      aria-labelledby={baslik}
+      aria-label={t('asistan:niyet.kapsamBasligi')}
       aria-describedby={aciklama}
     >
-      <p id={baslik} className={stiller.kapsamBasligi}>
-        {t('asistan:niyet.kapsamBasligi')}
-      </p>
-      <p id={aciklama} className={stiller.aciklama}>
+      <p id={aciklama} className={stiller.kucukMetin}>
         {t('asistan:niyet.kapsamAciklamasi')}
       </p>
       <ul className={stiller.cipListesi}>
@@ -44,6 +40,10 @@ export function KapsamCipleri({
           </li>
         ))}
       </ul>
+      {/* Dar panelde kutunun altındaki satıra sığmayan cümle burada yazar. */}
+      <p className={`${stiller.kucukMetin} ${stiller.kapsamSiniri}`}>
+        {t('asistan:etiket.yasakIsler')}
+      </p>
     </div>
   );
 }

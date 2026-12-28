@@ -1,6 +1,7 @@
 import type { TFunction } from 'i18next';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
+import { HucreBaglantisi } from '@/katalog/VeriGorunumu/HucreBaglantisi';
 import { TarihMetni } from '@/katalog/TarihMetni';
 import ortak from '../ortak/crm.module.css';
 import { Bolum } from '../ortak/parcalar';
@@ -32,28 +33,34 @@ export function AdayBilgileri({
   telefon,
   eposta,
   temsilciGoster,
+  children,
 }: {
   aday: Aday;
-  /** `tel:` ve `mailto:` bağlantıları. `null` ise değer düz yazı kalır. */
+  /** `tel:` bağlantısı. `null` ise değer düz yazı kalır. */
   telefon: string | null;
+  /** CRM'in e-posta sayfası ya da `mailto:` bağlantısı. `null` ise değer düz yazı kalır. */
   eposta: string | null;
   /** Satış temsilcisi ayrı bir seçim kutusunda duruyorsa yanlıştır. */
   temsilciGoster: boolean;
+  /** Bilgilerin altındaki işlem. Örneğin "Adayı düzenleyin" düğmesi. */
+  children?: ReactNode;
 }) {
   const { t } = useTranslation();
   const bagla = (adres: string | null, yazi: string): ReactNode =>
     adres === null ? (
       yazi
     ) : (
-      <a href={adres} className={stiller.baglanti}>
+      <HucreBaglantisi adres={adres} className={stiller.baglanti}>
         {yazi}
-      </a>
+      </HucreBaglantisi>
     );
   const satirlar: { kimlik?: string; etiket: string; deger: ReactNode }[] = [
     ...(aday.telefon
       ? [{ etiket: t('crm:alan.telefon'), deger: bagla(telefon, aday.telefon) }]
       : []),
+    ...(aday.unvan ? [{ etiket: t('saha:kart.unvan'), deger: aday.unvan }] : []),
     ...(aday.eposta ? [{ etiket: t('crm:alan.eposta'), deger: bagla(eposta, aday.eposta) }] : []),
+    ...(aday.sehir ? [{ etiket: t('saha:kart.sehir'), deger: aday.sehir }] : []),
     ...(temsilciGoster ? [{ etiket: t('crm:alan.sorumlu'), deger: aday.sahip_adi }] : []),
     { etiket: t('crm:aday.bilgi.kaynak'), deger: kaynakAdi(t, aday.kaynak) },
     { etiket: t('crm:alan.kayit'), deger: <TarihMetni deger={aday.kayit_tarihi} /> },
@@ -73,8 +80,6 @@ export function AdayBilgileri({
     })),
   ];
   const eksikler = [
-    ...(aday.telefon ? [] : [t('crm:aday.bilgi.eksik.telefon')]),
-    ...(aday.eposta ? [] : [t('crm:aday.bilgi.eksik.eposta')]),
     ...(aday.kurum_adi ? [] : [t('crm:aday.bilgi.eksik.kurum')]),
     ...(aday.ihtiyac ? [] : [t('crm:aday.bilgi.eksik.ihtiyac')]),
   ];
@@ -89,6 +94,10 @@ export function AdayBilgileri({
             </div>
           ))}
         </dl>
+        {/* Telefon ya da e-posta yeterlidir. Biri varsa öteki eksik sayılmaz. */}
+        {aday.telefon || aday.eposta ? null : (
+          <p className={ortak.ikincilCumle}>{t('crm:aday.bilgi.iletisimEksik')}</p>
+        )}
         {eksikler.length > 0 ? (
           <p className={ortak.ikincilCumle}>
             {t('crm:aday.bilgi.eksikler', {
@@ -97,6 +106,7 @@ export function AdayBilgileri({
           </p>
         ) : null}
       </div>
+      {children}
     </Bolum>
   );
 }

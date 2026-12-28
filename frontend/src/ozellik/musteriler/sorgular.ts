@@ -46,3 +46,18 @@ export function useMusteriOdemeleriSorgusu(kod: string) {
     enabled: kod.length > 0,
   });
 }
+
+/** Müşterinin CRM kurumu. Eşleşmeyi ve izni sunucu denetler. Eşleşme yoksa `null` gelir. */
+export function useMusteriKurumuSorgusu(kod: string) {
+  return useQuery({
+    queryKey: sorguAnahtari.musteriKurumu(kod),
+    queryFn: async ({ signal }) => {
+      const { data } = await api.GET('/musteriler/{kod}/kurum', {
+        params: { path: { kod } },
+        signal,
+      });
+      return data?.kurum ?? null;
+    },
+    enabled: kod.length > 0,
+  });
+}

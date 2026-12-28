@@ -12,6 +12,7 @@ Sunucunun kuralları şunlardır:
 İşlevler işlemi kesinleştirmez. İsteği Frappe kesinleştirir. Hata olursa yönlendirici geri alır.
 """
 
+import datetime
 import html
 import re
 
@@ -19,7 +20,8 @@ import frappe
 
 from sales_partner_core.baglam import ApiHatasi, Baglam, kayit_yok, yetki_yok
 from sales_partner_core.bicim import kurus
-from sales_partner_core.crm import baglanti, durum_gruplari
+from sales_partner_core.crm import baglanti, durum_gruplari, eposta_sonucu, gorev_islemleri, teklif_karari
+from sales_partner_core.crm.arama_numarasi import arama_telefonu
 from sales_partner_core.crm.denetim import denetim_yaz
 from sales_partner_core.crm.depo import Depo, sade, tr_anahtar
 from sales_partner_core.crm.sabitler import (
@@ -28,10 +30,12 @@ from sales_partner_core.crm.sabitler import (
     KAYIP_NEDENI_ADLARI,
     KAYIP_NEDENLERI,
     NOT_EN_UZUN,
+    SIRKET_KUTULARI,
     TABLOLAR,
 )
 from sales_partner_core.crm.sema import form_semasi, semayla_dogrula
-from sales_partner_core.crm.yetki import yazma_izni
+from sales_partner_core.crm.telefon import numara_anahtari
+from sales_partner_core.crm.yetki import satis_toplami_gorur, yazma_izni
 
 GOREV_DURUMLARI = ("acik", "tamamlandi")
 # Müşteri bu kadar ayrı gün telefonu açmazsa CRM başka bir yol önerir.
@@ -48,8 +52,12 @@ def surum_eski() -> ApiHatasi:
     return ApiHatasi(409, "surum-eski", "Bu kayıt siz bakarken değişti. Yeni hâline bakın ve yeniden deneyin.")
 
 
+def mukerrer_var() -> ApiHatasi:
+    return ApiHatasi(409, "mukerrer", "Benzer bir kayıt var. Önce o kaydı inceleyin.")
+
+
 def eslesme_yok() -> ApiHatasi:
-    return ApiHatasi(409, "eslesme-yok", "Bu seçim Frappe CRM kayıtlarına bağlanmamış. Yöneticinize haber verin.")
+    return ApiHatasi(409, "eslesme-yok", "Bu seçenek henüz kurulmamış. Yöneticinize haber verin.")
 
 
 def nesne(deger) -> dict:
@@ -64,6 +72,12 @@ def zaman(d: Depo, tarih: str) -> str:
     if tarih < d.bugun:
         return "gecikti"
     return "bugun" if tarih == d.bugun else "sonra"
+
+
+def gecikme_gunu(d: Depo, tarih: str) -> int | None:
+    """İşin günü kaç gün önce geçti? Gecikmeyen işte `None` döner."""
+    gun_sayisi = (datetime.date.fromisoformat(d.bugun) - datetime.date.fromisoformat(tarih)).days
+    return gun_sayisi if gun_sayisi > 0 else None
 
 
 # --- Okuma: satırlar -----------------------------------------------------------
@@ -82,6 +96,7 @@ def siradaki_is(d: Depo, tur: str, kod: str) -> dict:
         "siradaki_is": ilk["baslik"] if ilk else None,
         "siradaki_is_tarihi": ilk["bitis_tarihi"] if ilk else None,
         "siradaki_is_zamani": zaman(d, ilk["bitis_tarihi"]) if ilk else None,
+        "siradaki_is_gecikme_gunu": gecikme_gunu(d, ilk["bitis_tarihi"]) if ilk else None,
     }
 
 
@@ -125,8 +140,10 @@ def aday_satiri(d: Depo, a: dict) -> dict:
         **alanlar,
         "son_temas_tarihi": son_temas,
         "sahip_adi": d.kisi_rehberi.ad(a["_sahip"]),
+        "arama_telefonu": arama_telefonu(d, "aday", a),
         "ozel_alanlar": ozel_alanlar(d, ozel),
         **siradaki_is(d, "aday", a["kod"]),
+        "kartvizitler": d.kartvizitler("CRM Lead", a["_ad"], a["ad"]),
     }
 
 
@@ -136,6 +153,24 @@ def acik_mi(d: Depo, f: dict) -> bool:
 
 # Müşterinin yaptığı durum olayının işareti. İşaretten sonra randevunun günü ve saati yazar.
 MUSTERI_EKI = "musteri:"
+# Hızlı kayıtta verilen ziyaret ve arama randevusunun eki: `hizli_kayit.py`.
+RANDEVU_EKI = "randevu:"
+# Müşterinin açık teklif sayfasında verdiği onayın işareti. Olayı `teklif_onayi.py` yazar.
+MUSTERI_TEKLIF_ONAYI = "musteri-onayi"
+
+
+GORUSME_CUMLELERI = {
+    "arama": ("Telefonla görüştünüz.", "telefonla görüştü"),
+    "eposta": ("E-posta gönderdiniz.", "e-posta gönderdi"),
+    "toplanti": ("Toplantı yaptınız.", "toplantı yaptı"),
+    "ziyaret": ("Müşteriyi ziyaret ettiniz.", "müşteriyi ziyaret etti"),
+}
+
+
+def hareket_ozeti(h: dict) -> str | None:
+    """Olayın altındaki yazı. Olay not taşıyorsa not en sonda durur."""
+    not_ = f"Not: {h['not_metni']}" if h.get("not_metni") else None
+    return " ".join(p for p in (h["ozet"], not_) if p) or None
 
 
 def hareket_cumlesi(d: Depo, h: dict) -> str:
@@ -144,6 +179,10 @@ def hareket_cumlesi(d: Depo, h: dict) -> str:
     ad = d.kisi_rehberi.ad(h["yapan"])
     ek = h["ek"]
     tur = h["tur"]
+    if tur in GORUSME_TURLERI and h.get("grup"):
+        # Görüşme ve durum tek alandan kaydedildi: `gorusme_sonucu.py`.
+        gorusme = GORUSME_CUMLELERI[tur]
+        return f"{gorusme[0]} Durumu “{ek}” yaptınız." if siz else f"{ad} {gorusme[1]} ve durumu “{ek}” yaptı."
     if tur == "atama":
         return f"Sorumlu {ek} oldu."
     if tur == "eposta" and ek.startswith("yanit"):
@@ -152,22 +191,27 @@ def hareket_cumlesi(d: Depo, h: dict) -> str:
     if tur == "eposta" and ek.startswith("giden"):
         # Bağlı posta kutusundan gönderilen e-posta. `yapan` kutunun sahibidir.
         return "Posta kutunuzdan e-posta gönderdiniz." if siz else f"{ad} posta kutusundan e-posta gönderdi."
+    if tur.startswith("eposta"):
+        return eposta_sonucu.olay_cumlesi(d, h, siz, ad)
     if tur == "destek":
         cumle = DESTEK_CUMLELERI["cozuldu" if ek == "cozuldu" else "acildi"]
         return cumle[0] if siz else f"{ad} {cumle[1]}"
+    if tur == teklif_karari.OLAY:
+        return teklif_karari.karar_cumlesi(ek, siz, ad)
+    if tur == "teklif" and ek == MUSTERI_TEKLIF_ONAYI:
+        return "Müşteri teklifi web sayfasından onayladı."
     if tur == "durum" and ek.startswith(MUSTERI_EKI):
         # Müşterinin kendi bağlantısından aldığı randevu. Olayı `randevu.py` yazar. `yapan` kaydın satış temsilcisidir.
         return f"Müşteri {ek[len(MUSTERI_EKI):]} için randevu aldı."
+    if tur == "durum" and ek.startswith(RANDEVU_EKI):
+        return f"{ek[len(RANDEVU_EKI):]} planladınız." if siz else f"{ad} {ek[len(RANDEVU_EKI):]} planladı."
     if tur == "durum":
         if h["asama"]:
             return f"Fırsatı “{ek}” aşamasına taşıdınız." if siz else f"{ad} fırsatı “{ek}” aşamasına taşıdı."
         return f"Durumu “{ek}” yaptınız." if siz else f"{ad} durumu “{ek}” yaptı."
     cumleler = {
         "kayit": ("Bu kaydı siz açtınız.", f"{ad} bu kaydı açtı."),
-        "arama": ("Telefonla görüştünüz.", f"{ad} telefonla görüştü."),
-        "eposta": ("E-posta gönderdiniz.", f"{ad} e-posta gönderdi."),
-        "toplanti": ("Toplantı yaptınız.", f"{ad} toplantı yaptı."),
-        "ziyaret": ("Müşteriyi ziyaret ettiniz.", f"{ad} müşteriyi ziyaret etti."),
+        **{t: (cumle[0], f"{ad} {cumle[1]}.") for t, cumle in GORUSME_CUMLELERI.items()},
         "not": ("Not yazdınız.", f"{ad} not yazdı."),
         "donusum": ("Adayı fırsata dönüştürdünüz.", f"{ad} adayı fırsata dönüştürdü."),
         "teklif": ("Teklif hazırladınız.", f"{ad} teklif hazırladı."),
@@ -188,7 +232,7 @@ def son_gorusme(d: Depo, tur: str, kod: str) -> dict:
     ]
     son = max(gorusmeler, key=hareket_sirasi) if gorusmeler else None
     return {
-        "son_gorusme": (son["ozet"] or hareket_cumlesi(d, son)) if son else None,
+        "son_gorusme": (hareket_ozeti(son) or hareket_cumlesi(d, son)) if son else None,
         "son_gorusme_tarihi": son["tarih"] if son else None,
     }
 
@@ -229,10 +273,12 @@ def firsat_satiri(d: Depo, f: dict) -> dict:
             eksikler.append("kapanis")
     temel = {"tutar": f["tutar"], "beklenen_kapanis": f["beklenen_kapanis"], "ihtiyac": f["ihtiyac"]}
     return {
+        "kartvizitler": d.kartvizitler("CRM Deal", f["_ad"]),
         **acik_alanlar(f),
         **ozel_bolum(d, "firsat", f, temel),
         "kurum_adi": gorunen_ad(d, "kurum", f["kurum_kodu"]) or "",
         "kisi_adi": gorunen_ad(d, "kisi", f["kisi_kodu"]),
+        "arama_telefonu": arama_telefonu(d, "firsat", f),
         "asama_adi": asama["ad"],
         "acik": acik,
         "sahip_adi": d.kisi_rehberi.ad(f["_sahip"]),
@@ -246,11 +292,14 @@ def firsat_satiri(d: Depo, f: dict) -> dict:
 
 
 def kisi_satiri(d: Depo, k: dict) -> dict:
-    temel = {"ad": k["ad"], "unvan": k["unvan"], "telefon": k["telefon"], "eposta": k["eposta"]}
+    temel = {"ad": k["ad"], "unvan": k["unvan"], "telefon": k["telefon"], "eposta": k["eposta"], "kurum_kodu": k["kurum_kodu"]}
     return {
         **acik_alanlar(k),
         **ozel_bolum(d, "kisi", k, temel),
+        "kartvizitler": d.kartvizitler("Contact", k["_ad"]),
         "kurum_adi": gorunen_ad(d, "kurum", k["kurum_kodu"]),
+        "sahip_adi": d.kisi_rehberi.ad(k["_sahip"]),
+        "arama_telefonu": arama_telefonu(d, "kisi", k),
         "acik_firsat_sayisi": len([f for f in d.firsatlar if f["kisi_kodu"] == k["kod"] and acik_mi(d, f)]),
     }
 
@@ -280,7 +329,9 @@ def kurum_satiri(d: Depo, k: dict) -> dict:
     return {
         **acik_alanlar(k),
         **ozel_bolum(d, "kurum", k, temel),
+        "kartvizitler": d.kartvizitler("CRM Organization", k["_ad"]),
         **ust_kurum(d, k),
+        "sahip_adi": d.kisi_rehberi.ad(k["_sahip"]),
         "kisi_sayisi": len([kisi for kisi in d.kisiler if kisi["kurum_kodu"] == k["kod"]]),
         "acik_firsat_sayisi": len(acik),
         "acik_firsat_tutari": kurus(sum(f["tutar"] for f in acik)),
@@ -292,9 +343,6 @@ def kayit_adi(d: Depo, tur: str, kod: str) -> str:
     return kayit["ad"] if kayit else ""
 
 
-GOREV_GRUPLARI = ("gecikti", "bugun", "sonra", "tamamlandi")
-
-
 def gorev_grubu(d: Depo, g: dict) -> str:
     """Görevin pano sütunu: tamamlanan görev ayrı sütundadır, açık görev gününe göre dizilir."""
     return "tamamlandi" if g["durum"] == "tamamlandi" else zaman(d, g["bitis_tarihi"])
@@ -302,34 +350,49 @@ def gorev_grubu(d: Depo, g: dict) -> str:
 
 def gorev_satiri(d: Depo, g: dict) -> dict:
     kayit = d.bul(g["kayit_turu"], g["kayit_kodu"])
-    takvim = takvim_cumlesi(d, kayit["_sahip"] if kayit else None)
+    takvimde, takvim = takvim_durumu(d, g, kayit["_sahip"] if kayit else None)
     return {
         **acik_alanlar(g),
         "zaman": zaman(d, g["bitis_tarihi"]),
         "kayit_adi": kayit["ad"] if kayit else "",
+        "arama_telefonu": arama_telefonu(d, g["kayit_turu"], kayit),
         # Görevin sorumlusu, bağlı olduğu kaydın satış temsilcisidir.
         "sorumlu_adi": d.kisi_rehberi.ad(kayit["_sahip"]) if kayit else "",
-        "takvimde": takvim is not None,
+        "takvimde": takvimde,
         "takvim_cumlesi": takvim,
     }
 
 
-def takvim_cumlesi(d: Depo, sorumlu: str | None) -> str | None:
-    """Görevin takvim cümlesi. Görev, sorumlusunun bağlı takvimlerine yazılır. Bağlı takvim yoksa `None` döner.
+def takvim_durumu(d: Depo, g: dict, sorumlu: str | None) -> tuple[bool, str | None]:
+    """Görev takvime yazıldı mı ve ekrandaki cümlesi nedir? Bağlı takvim yoksa cümle `None` olur.
 
     Sorumlu, görevin bağlı olduğu kaydın satış temsilcisidir. Posta kutusu bağlantısı görevi takvime yazmaz.
+    Cümle yalnız sağlayıcının kabul ettiği kaydı "yazıldı" sayar.
     """
     if not sorumlu:
-        return None
-    # Bir istekte bütün sorumluların bağlı takvimleri bir kez okunur.
+        return False, None
+    # Bir istekte bütün sorumluların bağlı takvimleri ve yazılan görevler bir kez okunur.
     if "_bagli_takvimler" not in d.__dict__:
         d.__dict__["_bagli_takvimler"] = baglanti.takvim_baglilari(d.b.proje)
     takvimler = d.__dict__["_bagli_takvimler"].get(sorumlu)
     if not takvimler:
-        return None
+        return False, None
+    google = baglanti.TURLER["google-takvim"]["ad"]
+    if google in takvimler and "_googledaki_gorevler" not in d.__dict__:
+        d.__dict__["_googledaki_gorevler"] = baglanti.googlea_yazilan_gorevler()
+    yazilan = [ad for ad in takvimler if (str(g["_ad"]) in d.__dict__["_googledaki_gorevler"] if ad == google else g["_ms_takvimde"])]
+    # Biten görev takvime sonradan yazılmaz. Onun için "yazılmadı" denmez.
+    bekleyen = [ad for ad in takvimler if ad not in yazilan] if g["durum"] == "acik" else []
     if sorumlu != d.b.kullanici:
-        return "Bu görev sorumlusunun takvimine yazıldı."
-    return f"Bu görev {' ve '.join(takvimler)} hesabınıza yazıldı."
+        if bekleyen:
+            return bool(yazilan), "Bu görev henüz sorumlusunun takvimine yazılmadı."
+        return bool(yazilan), "Bu görev sorumlusunun takvimine yazıldı." if yazilan else None
+    cumleler = []
+    if yazilan:
+        cumleler.append(f"Bu görev {' ve '.join(yazilan)} hesabınıza yazıldı.")
+    if bekleyen:
+        cumleler.append(f"Bu görev henüz {' ve '.join(bekleyen)} hesabınıza yazılmadı.")
+    return bool(yazilan), " ".join(cumleler) or None
 
 
 def gorev_sirasi(g: dict):
@@ -355,20 +418,35 @@ def not_satiri(d: Depo, n: dict) -> dict:
 
 def kayit_notlari(d: Depo, tur: str, kod: str) -> list[dict]:
     secilen = [n for n in d.notlar if n["kayit_turu"] == tur and n["kayit_kodu"] == kod]
-    return [not_satiri(d, n) for n in sorted(secilen, key=lambda n: (n["tarih"], n["_sira"]))]
+    sirali = sorted(secilen, key=lambda n: (n["tarih"], n["_sira"]))
+    # Görüşme sonucuyla yazılan not olayın içindedir. Liste onu da gösterir, ikinci kayıt açılmaz.
+    olay_notlari = [
+        {**h, "metin": h["not_metni"], "yazan": h["yapan"]}
+        for h in d.hareketler
+        if h["not_metni"] and h["kayit_turu"] == tur and h["kayit_kodu"] == kod
+    ]
+    if olay_notlari:
+        sirali = sorted([*sirali, *olay_notlari], key=lambda n: (n["tarih"], n["zaman"]))
+    return [not_satiri(d, n) for n in sirali]
+
+
+# Kayıttaki iç tür -> sözleşmedeki tür. İç tür sayesinde raporlar gitmeyen e-postayı saymaz.
+GORUNEN_TURLER = {"eposta-sirada": "eposta", "eposta-gitmedi": "eposta", "teklif-karari": "teklif"}
 
 
 def hareket_satiri(d: Depo, h: dict) -> dict:
     return {
         "kod": h["kod"],
-        "tur": h["tur"],
+        "tur": GORUNEN_TURLER.get(h["tur"], h["tur"]),
         "cumle": hareket_cumlesi(d, h),
-        "ozet": h["ozet"],
+        "ozet": hareket_ozeti(h),
         "tarih": h["tarih"],
         "kayit_turu": h["kayit_turu"],
         "kayit_kodu": h["kayit_kodu"],
         "kayit_adi": kayit_adi(d, h["kayit_turu"], h["kayit_kodu"]),
         "eposta": posta_alani(h),
+        # CRM'den gönderilen e-postanın gerçek sonucu. Ekran hatada nedeni ve sonraki adımı gösterir.
+        "gonderim": eposta_sonucu.olayin_gonderimi(d, h),
     }
 
 
@@ -383,7 +461,7 @@ def posta_alani(h: dict) -> dict | None:
     return {
         "yon": posta["yon"],
         "etiket": POSTA_ETIKETLERI[posta["yon"]],
-        "kutu_adi": baglanti.TURLER.get(posta["kutu"], {}).get("ad", ""),
+        "kutu_adi": SIRKET_KUTULARI.get(posta["kutu"]) or baglanti.TURLER.get(posta["kutu"], {}).get("ad", ""),
         "gonderen": posta["gonderen"],
         "konu": h["ozet"] or "",
         "alinti": posta["alinti"],
@@ -471,12 +549,14 @@ def durum_onerileri(d: Depo, a: dict) -> list[dict]:
 
 def aday_onerileri(d: Depo, a: dict, satir: dict) -> list[dict]:
     """Öneriyi kural üretir. Yapay zekâ kullanılmaz."""
+    from sales_partner_core.crm import aday_durumu
+
     if a["durum"] in ("kayip", "donustu"):
         return []
     oneriler = [*geciken_onerisi(d, "aday", a["kod"]), *durum_onerileri(d, a)]
     if a["durum"] == "yeni" and satir["son_temas_tarihi"] is None:
         oneriler.append(
-            {"kimlik": "ilk-arama", "metin": "Adayı bugün arayın.", "neden": "Bu adayla henüz görüşmediniz."}
+            {"kimlik": "ilk-arama", "metin": aday_durumu.ilk_arama_metni(d, a), "neden": "Bu adayla henüz görüşmediniz."}
         )
     if a["durum"] == "uygun":
         oneriler.append(
@@ -511,16 +591,46 @@ def destek_alani(d: Depo, tur: str, kayit: dict) -> dict:
     return {"destek_talepleri": destek.bagli_talepler(d, tur, kayit)} if destek.kurulu() else {}
 
 
+FIRSAT_GORULMEZ = "Bu fırsatı görme izniniz yok. Fırsatın satış temsilcisine sorun."
+FIRSAT_YOK = "Fırsat kaydı bulunamadı. Kayıt silinmiş olabilir."
+
+
+def donusen_firsat(d: Depo, a: dict) -> dict | None:
+    """Fırsata dönüşen adayın fırsatı. Kullanıcı fırsatı göremiyorsa kod ve ad gelmez, nedeni yazar."""
+    if a["durum"] != "donustu":
+        return None
+    # Sistem işi: aday görme kuralından geçti. Fırsatın kodu yalnız `bul` kaydı bulursa yanıta girer.
+    kodlar = frappe.get_all(
+        "CRM Deal", filters={"lead": a["_ad"], "sp_kod": ("is", "set")}, pluck="sp_kod", order_by="creation desc"
+    )
+    f = next(filter(None, (d.bul("firsat", kod) for kod in kodlar)), None)
+    if f:
+        return {"kod": f["kod"], "ad": f["ad"], "cumle": None}
+    return {"kod": None, "ad": None, "cumle": FIRSAT_GORULMEZ if kodlar else FIRSAT_YOK}
+
+
 def aday_ayrintisi(d: Depo, a: dict) -> dict:
+    from sales_partner_core.crm import aday_durumu, aday_duzenle, kayit_kisileri
+
     satir = aday_satiri(d, a)
     return {
         "aday": satir,
+        "form_degerleri": aday_duzenle.form_degerleri(d, a),
+        "duzenleme": aday_duzenle.duzenleme(d, a),
         "gorevler": kayit_gorevleri(d, "aday", a["kod"]),
         "notlar": kayit_notlari(d, "aday", a["kod"]),
         "hareketler": kayit_hareketleri(d, "aday", a["kod"]),
         "oneriler": aday_onerileri(d, a, satir),
+        "takip_onerileri": aday_durumu.takip_onerileri(d, a),
+        "donusen_firsat": donusen_firsat(d, a),
+        "kisiler": kayit_kisileri.kisiler(d, "aday", a),
         **destek_alani(d, "aday", a),
     }
+
+
+def tutar_toplami(d: Depo, firsatlar: list[dict]) -> float | None:
+    """Fırsatların toplam tutarı. Satış toplamını göremeyen rolde boştur. Örnek: müşteri desteği."""
+    return kurus(sum(f["tutar"] for f in firsatlar)) if satis_toplami_gorur(d.b) else None
 
 
 def asama_ozeti(d: Depo, firsatlar: list[dict]) -> list[dict]:
@@ -531,7 +641,7 @@ def asama_ozeti(d: Depo, firsatlar: list[dict]) -> list[dict]:
             {
                 **acik_alanlar(a),
                 "firsat_sayisi": len(icindekiler),
-                "toplam_tutar": kurus(sum(f["tutar"] for f in icindekiler)),
+                "toplam_tutar": tutar_toplami(d, icindekiler),
             }
         )
     return sonuc
@@ -546,9 +656,28 @@ def sonraki_asama(d: Depo, f: dict) -> dict | None:
     return {"kod": sonraki["kod"], "ad": sonraki["ad"]} if sonraki else None
 
 
+def ilgili_kisi(d: Depo, f: dict) -> dict | None:
+    """Fırsatın ilgili kişisi ve telefonu. Müşteri "Aramayın" dediyse ekran arama düğmesini çizmez."""
+    from sales_partner_core.crm.aday_durumu import tanitim_kapali_mi
+
+    kisi = d.bul("kisi", f["kisi_kodu"])
+    if not kisi:
+        return None
+    return {
+        "kod": kisi["kod"],
+        "ad": kisi["ad"],
+        "telefon": kisi["telefon"],
+        "aranmasin": tanitim_kapali_mi("firsat", f),
+    }
+
+
 def firsat_ayrintisi(d: Depo, f: dict) -> dict:
+    from sales_partner_core.crm import kayit_kisileri
+
     return {
         "firsat": firsat_satiri(d, f),
+        "kisiler": kayit_kisileri.kisiler(d, "firsat", f),
+        "ilgili_kisi": ilgili_kisi(d, f),
         "asamalar": asama_ozeti(d, d.firsatlar),
         "sonraki_asama": sonraki_asama(d, f),
         "gorevler": kayit_gorevleri(d, "firsat", f["kod"]),
@@ -573,7 +702,7 @@ def temsilciler(d: Depo) -> list[dict]:
     """
     if not d.b.personel:
         return []
-    return sorted(d.kisi_rehberi.sorumlular(), key=lambda s: tr_anahtar(s["ad"]))
+    return sorted(d.kisi_rehberi.atanabilenler(), key=lambda s: tr_anahtar(s["ad"]))
 
 
 def secenekler(d: Depo) -> dict:
@@ -639,9 +768,22 @@ def aday_listesi(b: Baglam, durum: str | None) -> dict:
     }
 
 
-def aday_getir(b: Baglam, kod: str) -> dict:
+def _guncel_kayit(b: Baglam, tur: str, kod: str) -> tuple[Depo, dict]:
+    """Kaydı okur. Kaydın bekleyen e-postası varsa önce onun sonucunu işler."""
+    from sales_partner_core.crm import eposta
+
     d = Depo(b)
-    return aday_ayrintisi(d, bul_ya_da_404(d, "aday", kod))
+    kayit = bul_ya_da_404(d, tur, kod)
+    if eposta.bekleyenleri_isle(tur, kayit["_ad"]):
+        # Frappe `GET` isteğinin yazdıklarını bu bayrak olmadan geri alır.
+        frappe.local.flags.commit = True
+        d = Depo(b)
+        kayit = bul_ya_da_404(d, tur, kod)
+    return d, kayit
+
+
+def aday_getir(b: Baglam, kod: str) -> dict:
+    return aday_ayrintisi(*_guncel_kayit(b, "aday", kod))
 
 
 def firsat_panosu(b: Baglam) -> dict:
@@ -653,16 +795,15 @@ def firsat_panosu(b: Baglam) -> dict:
         "firsatlar": sorted((firsat_satiri(d, f) for f in d.firsatlar), key=is_sirasi),
         "ozet": {
             "acik_sayisi": len(acik),
-            "acik_tutar": kurus(sum(f["tutar"] for f in acik)),
+            "acik_tutar": tutar_toplami(d, acik),
             "kazanilan_sayisi": len(kazanilan),
-            "kazanilan_tutar": kurus(sum(f["tutar"] for f in kazanilan)),
+            "kazanilan_tutar": tutar_toplami(d, kazanilan),
         },
     }
 
 
 def firsat_getir(b: Baglam, kod: str) -> dict:
-    d = Depo(b)
-    return firsat_ayrintisi(d, bul_ya_da_404(d, "firsat", kod))
+    return firsat_ayrintisi(*_guncel_kayit(b, "firsat", kod))
 
 
 def kisi_listesi(b: Baglam) -> dict:
@@ -757,7 +898,7 @@ def sorumlu_listesi(b: Baglam) -> dict:
     if not b.personel:
         raise yetki_yok()
     d = Depo(b)
-    return {"sorumlular": sorted(d.kisi_rehberi.sorumlular(), key=lambda s: tr_anahtar(s["ad"]))}
+    return {"sorumlular": sorted(d.kisi_rehberi.atanabilenler(), key=lambda s: tr_anahtar(s["ad"]))}
 
 
 # --- Yazma ---------------------------------------------------------------------
@@ -816,29 +957,39 @@ def eposta_anahtari(adres) -> str:
     return (adres or "").strip().lower() if isinstance(adres, str) else ""
 
 
-def kayit_alanlarini_dogrula(d: Depo, form: str, alanlar: dict) -> tuple[dict | None, str | None]:
-    """Kişi ve kurum formunun değerlerini şemayla doğrular. İçe aktarma düzenleme formunun kuralını kullanır."""
-    return semayla_dogrula(form_semasi(form, secenekler(d), d.ozel_gruplari), nesne(alanlar))
+def kayit_alanlarini_dogrula(d: Depo, form: str, alanlar: dict, sema: dict | None = None) -> tuple[dict | None, str | None]:
+    """Kişi ve kurum formunun değerlerini şemayla doğrular. İçe aktarma düzenleme formunun kuralını kullanır.
+
+    `sema` verilirse form yeniden kurulmaz. Binlerce satırlık dosya aynı şemayla doğrulanır.
+    """
+    return semayla_dogrula(sema or form_semasi(form, secenekler(d), d.ozel_gruplari), nesne(alanlar))
 
 
-def benzer_kayitlar(d: Depo, alanlar: dict) -> list[dict]:
-    """Yeni adaya benzeyen aday ve kişiler. Yalnız kullanıcının görebildiği kayıtlar döner."""
+def benzer_kayitlar(d: Depo, alanlar: dict, haric: str | None = None) -> list[dict]:
+    """Yeni adaya benzeyen aday ve kişiler. Yalnız kullanıcının görebildiği kayıtlar döner.
+
+    Ad, yalnız kurumla birlikte eşleşir. Kurumu yazılmamış iki adaşın aynı kişi olduğu bilinmez.
+    `haric` düzenlenen adayın kodudur. Aday kendisine benzemez.
+    """
     eposta = eposta_anahtari(metin(alanlar.get("eposta")))
-    telefon = sade(metin(alanlar.get("telefon")))
-    ad_ve_kurum = f"{sade(metin(alanlar.get('ad')))}|{sade(metin(alanlar.get('kurum_adi')))}"
+    telefon = numara_anahtari(metin(alanlar.get("telefon")))
+    kurum = sade(metin(alanlar.get("kurum_adi")))
+    ad_ve_kurum = f"{sade(metin(alanlar.get('ad')))}|{kurum}" if kurum else None
+    if not (eposta or telefon or ad_ve_kurum):
+        return []
 
     def uyar(k: dict) -> bool:
-        return bool((eposta and eposta_anahtari(k["eposta"]) == eposta) or (telefon and sade(k["telefon"]) == telefon))
+        return bool((eposta and eposta_anahtari(k["eposta"]) == eposta) or (telefon and numara_anahtari(k["telefon"]) == telefon))
 
     adaylar = [
         {
             "kayit_turu": "aday",
             "kayit_kodu": a["kod"],
             "ad": a["ad"],
-            "aciklama": f"{a['kurum_adi']} adlı kurumdan bir aday.",
+            "aciklama": f"{a['kurum_adi']} adlı kurumdan bir aday." if a["kurum_adi"] else "Kurumu yazılmamış bir aday.",
         }
         for a in d.adaylar
-        if uyar(a) or f"{sade(a['ad'])}|{sade(a['kurum_adi'])}" == ad_ve_kurum
+        if a["kod"] != haric and (uyar(a) or (ad_ve_kurum and f"{sade(a['ad'])}|{sade(a['kurum_adi'])}" == ad_ve_kurum))
     ]
     kisiler = [
         {"kayit_turu": "kisi", "kayit_kodu": k["kod"], "ad": k["ad"], "aciklama": "Kişiler listesinde kayıtlı."}
@@ -848,22 +999,31 @@ def benzer_kayitlar(d: Depo, alanlar: dict) -> list[dict]:
     return [*adaylar, *kisiler]
 
 
-def aday_alanlarini_dogrula(d: Depo, gelen) -> tuple[dict | None, str | None]:
+def telefonu_dogrula(telefon: str | None) -> None:
+    """Frappe'nin telefon denetimi. Frappe ülke kodu olmayan numarayı kabul etmez."""
+    if not telefon:
+        return
+    try:
+        frappe.utils.validate_phone_number_with_country_code(telefon, "mobile_no")
+    except frappe.ValidationError:
+        # Frappe hatayı ileti kutusuna da yazar. Yanıt bu uygulamanın cümlesidir.
+        frappe.clear_messages()
+        raise ApiHatasi(400, "alan-gecersiz", "Telefon alanını düzeltin.") from None
+
+
+def aday_alanlarini_dogrula(d: Depo, gelen, sema: dict | None = None) -> tuple[dict | None, str | None]:
     """Aday formunun değerlerini doğrular. `(alanlar, None)` ya da `(None, hata cümlesi)` döner.
 
     Aday ekleme ve dosyadan içe aktarma aynı doğrulamayı kullanır.
     Telefonu ayrıca Frappe'nin telefon denetimi inceler. Frappe ülke kodu olmayan numarayı kabul etmez.
     """
-    alanlar, mesaj = semayla_dogrula(form_semasi("aday", secenekler(d), d.ozel_gruplari), nesne(gelen))
+    alanlar, mesaj = semayla_dogrula(sema or form_semasi("aday", secenekler(d), d.ozel_gruplari), nesne(gelen))
     if mesaj:
         return None, mesaj
-    if alanlar.get("telefon"):
-        try:
-            frappe.utils.validate_phone_number_with_country_code(alanlar["telefon"], "mobile_no")
-        except frappe.ValidationError:
-            # Frappe hatayı ileti kutusuna da yazar. Yanıt bu uygulamanın cümlesidir.
-            frappe.clear_messages()
-            return None, "Telefon alanını düzeltin."
+    try:
+        telefonu_dogrula(alanlar.get("telefon"))
+    except ApiHatasi as hata:
+        return None, hata.mesaj
     return alanlar, None
 
 
@@ -876,24 +1036,25 @@ def aday_kurumu_bag_mi() -> bool:
     return bool(alan) and alan.fieldtype == "Link"
 
 
-def aday_kurumu(d: Depo, ad: str, sahip: str) -> str:
-    """Adayın kurum alanına yazılacak değer.
+def aday_kurumu(d: Depo, ad: str | None, sahip: str) -> str | None:
+    """Adayın kurum alanına yazılacak değer. Kurum yazılmadıysa alan boş kalır.
 
     Alan düz metinse ad olduğu gibi yazılır. Alan bağsa kurum kaydı gerekir:
     önce sorumlunun kurumu, sonra kullanıcının görebildiği aynı adlı kurum aranır. İkisi de yoksa kurum açılır.
     """
-    if not aday_kurumu_bag_mi():
-        return ad
+    if not ad or not aday_kurumu_bag_mi():
+        return ad or None
     ayni = [k for k in d.kurumlar if sade(k["ad"]) == sade(ad)]
     ayni.sort(key=lambda k: k["_sahip"] != sahip)
     return ayni[0]["_ad"] if ayni else yeni_kurum(ad, sahip, d.kisi_rehberi.kod(sahip))
 
 
-def aday_olustur(d: Depo, alanlar: dict):
+def aday_olustur(d: Depo, alanlar: dict, bildir: bool = True):
     """Doğrulanmış alanlardan aday kaydı açar ve geçmişe yazar.
 
     Ortak kendi adına kaydeder. Yönetim ekibi formda satış temsilcisini seçer. Sorumlu o kişidir.
-    Kaydı başkası girdiyse satış temsilcisine bildirim yazılır.
+    Kaydı başkası girdiyse satış temsilcisine bildirim yazılır. Büyük dosya aktarımı `bildir` değerini kapatır
+    ve aktarım bitince tek bildirim yazar.
     """
     from sales_partner_core.crm import bildirim, ozel_alan
 
@@ -908,7 +1069,7 @@ def aday_olustur(d: Depo, alanlar: dict):
             "doctype": "CRM Lead",
             "first_name": ilk_ad,
             "last_name": soyad,
-            "organization": aday_kurumu(d, alanlar["kurum_adi"], sahip),
+            "organization": aday_kurumu(d, alanlar.get("kurum_adi"), sahip),
             "mobile_no": alanlar.get("telefon"),
             "email": alanlar.get("eposta"),
             "source": kaynak,
@@ -916,14 +1077,17 @@ def aday_olustur(d: Depo, alanlar: dict):
             # Sorumlu satış temsilcisidir. `PATCH sahip_kodu` aynı alanı değiştirir.
             "lead_owner": sahip,
             "sp_ihtiyac": alanlar.get("ihtiyac"),
+            "job_title": alanlar.get("unvan"),
+            "sp_sehir": alanlar.get("sehir"),
             "sp_ozel": ozel_alan.degerleri_sec(d.ozel_alanlar, alanlar),
         }
     )
     belge.insert()
     hareket_yaz(d, "aday", {"_ad": belge.name}, {"tur": "kayit"})
-    bildirim.bildirim_ekle(
-        d.b, sahip, "atama", f"{d.b.ad} “{alanlar['ad']}” adlı adayı sizin adınıza kaydetti.", "aday", belge.sp_kod
-    )
+    if bildir:
+        bildirim.bildirim_ekle(
+            d.b, sahip, "atama", f"{d.b.ad} “{alanlar['ad']}” adlı adayı sizin adınıza kaydetti.", "aday", belge.sp_kod
+        )
     return belge
 
 
@@ -935,7 +1099,7 @@ def aday_ekle(b: Baglam, govde) -> dict:
     if mesaj:
         raise ApiHatasi(400, "alan-gecersiz", mesaj)
     if govde.get("mukerrer_onayi") is not True and benzer_kayitlar(d, alanlar):
-        raise ApiHatasi(409, "mukerrer", "Benzer bir kayıt var. Önce o kaydı inceleyin.")
+        raise mukerrer_var()
     belge = aday_olustur(d, alanlar)
     denetim_yaz(
         b, "kayit-ekleme", f"“{alanlar['ad']}” adlı aday kaydını ekledi.", {"kod": belge.sp_kod, "ad": alanlar["ad"]}
@@ -960,8 +1124,11 @@ def genel_durumu_yaz(d: Depo, belge, durum: str, not_: str) -> None:
 def aday_guncelle(b: Baglam, kod: str, govde) -> dict:
     yazma_izni(b, "kayit")
     govde = nesne(govde)
+    from sales_partner_core.crm import aday_durumu, aday_duzenle, devir
+
+    if govde.get("alanlar") is not None:
+        return aday_duzenle.duzenle(b, kod, govde)
     d = Depo(b)
-    from sales_partner_core.crm import aday_durumu
 
     a = bul_ya_da_404(d, "aday", kod)
     durum = govde.get("durum")
@@ -973,11 +1140,7 @@ def aday_guncelle(b: Baglam, kod: str, govde) -> dict:
         raise ApiHatasi(400, "durum-gecersiz", "Durum yeni, gorusuluyor, uygun ya da kayip olmalı.")
     yeni_sahip = None
     if sahip_kodu is not None:
-        if not b.personel:
-            raise yetki_yok()
-        yeni_sahip = d.kisi_rehberi.kullanici(sahip_kodu)
-        if not yeni_sahip or not d.kisi_rehberi.gorebilir(yeni_sahip):
-            raise ApiHatasi(400, "sorumlu-gecersiz", "Sorumlu listedeki kişilerden biri olmalı.")
+        yeni_sahip = devir.yeni_sorumlu(d, sahip_kodu)
     if durum is not None and durum != a["durum"] and a["arama"] == "aramayin":
         raise ApiHatasi(409, "aramayin", "Bu müşteri aranmak istemiyor. Önce Arama durumunu değiştirin.")
     belge = kilitli_belge("CRM Lead", a["_ad"], govde.get("surum"), d.kisi_rehberi.ekip_kaydi(a["_sahip"]))
@@ -1005,25 +1168,36 @@ def aday_guncelle(b: Baglam, kod: str, govde) -> dict:
         for cumle in denetimler:
             denetim_yaz(b, "kayit-degisikligi", cumle, a)
     if yeni_sahip and yeni_sahip != a["_sahip"]:
-        from sales_partner_core.crm import bildirim
+        from sales_partner_core.crm import bildirim, kayit_kisileri
 
+        kayit_kisileri.sorumluyu_degistir(a, yeni_sahip)
         bildirim.bildirim_ekle(b, yeni_sahip, "atama", f"{b.ad} “{a['ad']}” adlı adayı size atadı.", "aday", a["kod"])
+    if frappe.flags.sp_toplu_islem:
+        # Toplu işlem ayrıntıyı kullanmaz. Okuma atlanır.
+        return {}
     d = Depo(b)
     return aday_ayrintisi(d, bul_ya_da_404(d, "aday", kod))
 
 
 def aday_donustur(b: Baglam, kod: str, govde) -> dict:
-    """Adayı fırsata dönüştürür. İşi Frappe CRM'in kendi dönüştürme işlevi yapar."""
+    """Adayı fırsata dönüştürür. İşi Frappe CRM'in kendi dönüştürme işlevi yapar.
+
+    Fırsat bir kuruma bağlıdır. Adayın kurumu yoksa form kurumu sorar ve kurum adaya da yazılır.
+    """
     from crm.fcrm.doctype.crm_lead.crm_lead import convert_to_deal
 
-    yazma_izni(b, "kayit")
+    yazma_izni(b, "firsat")
     govde = nesne(govde)
     d = Depo(b)
     a = bul_ya_da_404(d, "aday", kod)
     if a["durum"] in ("donustu", "kayip") or a["arama"] == "aramayin":
         raise ApiHatasi(409, "durum-uygun-degil", "Bu aday fırsata dönüştürülemez.")
-    alanlar = formu_dogrula(d, "donusum", govde.get("alanlar"))
+    alanlar = formu_dogrula(d, "donusum" if a["kurum_adi"] else "donusum-kurumsuz", govde.get("alanlar"))
     belge = kilitli_belge("CRM Lead", a["_ad"], govde.get("surum"), d.kisi_rehberi.ekip_kaydi(a["_sahip"]))
+    if not a["kurum_adi"]:
+        a = {**a, "kurum_adi": aday_kurumu(d, alanlar["kurum_adi"], a["_sahip"])}
+        belge.organization = a["kurum_adi"]
+        belge.save()
     ilk_asama = d.asama_haritasi["gorusme"]["_ad"]
     if not ilk_asama:
         raise eslesme_yok()
@@ -1067,6 +1241,11 @@ def aday_donustur(b: Baglam, kod: str, govde) -> dict:
     kisi_adi = firsat.contacts[0].contact if firsat.contacts else None
     if kisi_adi:
         sorumlu_yaz("Contact", kisi_adi, a["_sahip"])
+    from sales_partner_core.crm import ekler, kayit_kisileri
+
+    kayit_kisileri.firsata_tasi(a, firsat, firsat.organization)
+    # Kartvizitin fotoğrafı adayla kalır ve yeni kayıtlarda da açılır.
+    ekler.kartlari_bagla(a, firsat_adi, kisi_adi, firsat.organization)
     d = Depo(b)
     hareket_yaz(d, "aday", bul_ya_da_404(d, "aday", kod), {"tur": "donusum"})
     denetim_yaz(b, "kayit-degisikligi", f"“{a['ad']}” adlı adayı fırsata dönüştürdü.", a)
@@ -1172,11 +1351,16 @@ def kurum_guncelle(b: Baglam, kod: str, govde) -> dict:
     """Kurumun üst kurumunu ya da bilgilerini değiştirir. Gövde `ust_kurum_kodu`, `alanlar` ya da ikisini taşır.
 
     Boş `ust_kurum_kodu` bağı kaldırır. `alanlar` "kurum-duzenle" şemasına uyar ve özel alanları da taşır.
+    `sahip_kodu` kurumu başka temsilciye geçirir ve tek başına gelir.
     """
-    from sales_partner_core.crm import ozel_alan
+    from sales_partner_core.crm import devir, ozel_alan
 
     yazma_izni(b, "kayit")
     govde = nesne(govde)
+    if govde.get("sahip_kodu") is not None:
+        devir.devret(b, "kurum", kod, govde)
+        # Toplu işlem ayrıntıyı kullanmaz. Okuma atlanır.
+        return {} if frappe.flags.sp_toplu_islem else kurum_getir(b, kod)
     d = Depo(b)
     k = bul_ya_da_404(d, "kurum", kod)
     ust_var = "ust_kurum_kodu" in govde
@@ -1242,12 +1426,18 @@ def kurum_guncelle(b: Baglam, kod: str, govde) -> dict:
 def kisi_guncelle(b: Baglam, kod: str, govde) -> dict:
     """Kişinin bilgilerini değiştirir. `alanlar` "kisi-duzenle" şemasına uyar ve özel alanları da taşır.
 
-    Form bütün alanlarıyla gelir. Gönderilmeyen unvan, telefon ve e-posta boşalır. Kişinin kurumu bu uçla değişmez.
+    Form bütün alanlarıyla gelir. Gönderilmeyen unvan, telefon ve e-posta boşalır.
+    Kurum yalnız `kurum_kodu` gönderilirse değişir. Boş değer kurumu kaldırır. Böylece kurumu sormayan
+    eski ekran kişinin kurumunu silmez. `sahip_kodu` kişiyi başka temsilciye geçirir ve tek başına gelir.
     """
-    from sales_partner_core.crm import ozel_alan
+    from sales_partner_core.crm import devir, ozel_alan
 
     yazma_izni(b, "kayit")
     govde = nesne(govde)
+    if govde.get("sahip_kodu") is not None:
+        devir.devret(b, "kisi", kod, govde)
+        # Toplu işlem ayrıntıyı kullanmaz. Okuma atlanır.
+        return {} if frappe.flags.sp_toplu_islem else kisi_getir(b, kod)
     d = Depo(b)
     k = bul_ya_da_404(d, "kisi", kod)
     if govde.get("alanlar") is None:
@@ -1255,6 +1445,9 @@ def kisi_guncelle(b: Baglam, kod: str, govde) -> dict:
     alanlar = formu_dogrula(d, "kisi-duzenle", govde["alanlar"])
     belge = kilitli_belge("Contact", k["_ad"], govde.get("surum"), d.kisi_rehberi.ekip_kaydi(k["_sahip"]))
     kisi_bilgilerini_yaz(belge, {alan: alanlar.get(alan) for alan in ("ad", "unvan", "eposta", "telefon")})
+    kurum_kodu = alanlar.get("kurum_kodu")
+    if "kurum_kodu" in nesne(govde["alanlar"]) and kurum_kodu != (k["kurum_kodu"] or None):
+        belge.company_name = d.bul("kurum", kurum_kodu)["_ad"] if kurum_kodu else None
     belge.sp_ozel = ozel_alan.degerleri_birlestir(d.ozel_gruplari["kisi"], alanlar, k["_ozel"])
     belge.save()
     yeni = {"kod": k["kod"], "ad": alanlar["ad"]}
@@ -1292,7 +1485,7 @@ def _birincil_satiri_yaz(belge, tablo: str, alan: str, isaretler: tuple[str, ...
 def firsat_ekle(b: Baglam, govde) -> dict:
     from sales_partner_core.crm import ozel_alan
 
-    yazma_izni(b, "kayit")
+    yazma_izni(b, "firsat")
     govde = nesne(govde)
     d = Depo(b)
     alanlar = formu_dogrula(d, "firsat", govde.get("alanlar"))
@@ -1329,8 +1522,15 @@ def firsat_ekle(b: Baglam, govde) -> dict:
 
 
 def firsat_guncelle(b: Baglam, kod: str, govde) -> dict:
-    yazma_izni(b, "kayit")
+    """Fırsatın aşamasını, bilgilerini ya da satış temsilcisini değiştirir."""
+    from sales_partner_core.crm import devir
+
+    yazma_izni(b, "firsat")
     govde = nesne(govde)
+    if govde.get("sahip_kodu") is not None:
+        devir.devret(b, "firsat", kod, govde)
+        # Toplu işlem ayrıntıyı kullanmaz. Okuma atlanır.
+        return {} if frappe.flags.sp_toplu_islem else firsat_getir(b, kod)
     d = Depo(b)
     f = bul_ya_da_404(d, "firsat", kod)
     asama = None
@@ -1378,6 +1578,9 @@ def firsat_guncelle(b: Baglam, kod: str, govde) -> dict:
         denetim_yaz(b, "kayit-degisikligi", f"“{f['ad']}” adlı fırsatı “{asama['ad']}” aşamasına taşıdı.", f)
     if alanlar:
         denetim_yaz(b, "kayit-degisikligi", f"“{f['ad']}” adlı fırsatın bilgilerini değiştirdi.", f)
+    if frappe.flags.sp_toplu_islem:
+        # Toplu işlem ayrıntıyı kullanmaz. Okuma atlanır.
+        return {}
     d = Depo(b)
     return firsat_ayrintisi(d, bul_ya_da_404(d, "firsat", kod))
 
@@ -1413,49 +1616,31 @@ def gorev_guncelle(b: Baglam, kod: str, govde) -> dict:
     g = next((x for x in d.gorevler if x["kod"] == kod), None)
     if not g:
         raise kayit_yok()
-    durum = govde.get("durum")
-    grup = govde.get("grup")
-    if grup is not None:
-        # Pano kartı bırakılınca `grup` gelir. Ne olacağına sunucu karar verir.
-        if not isinstance(grup, str) or grup not in GOREV_GRUPLARI:
-            raise ApiHatasi(400, "grup-gecersiz", "Sütun gecikti, bugun, sonra ya da tamamlandi olmalı.")
-        if grup == "tamamlandi":
-            durum = "tamamlandi"
-        elif g["durum"] == "tamamlandi":
-            durum = "acik"
-        elif grup != gorev_grubu(d, g):
-            raise ApiHatasi(
-                409,
-                "gun-degismez",
-                "Görevin günü panodan değişmez. Görevi yalnız “Tamamlandı” sütununa taşıyabilirsiniz.",
-            )
-        else:
-            durum = g["durum"]
-    if not isinstance(durum, str) or durum not in GOREV_DURUMLARI:
-        raise ApiHatasi(400, "durum-gecersiz", "Durum acik ya da tamamlandi olmalı.")
+    istek = gorev_islemleri.istegi_oku(d, g, govde, gorev_grubu(d, g))
     bagli = d.bul(g["kayit_turu"], g["kayit_kodu"])
     belge = kilitli_belge(
         "CRM Task", g["_ad"], govde.get("surum"), d.kisi_rehberi.ekip_kaydi(bagli["_sahip"] if bagli else None)
     )
-    if durum != g["durum"]:
-        belge.status = "Done" if durum == "tamamlandi" else "Todo"
-        # Sunucu tamamlanma gününü saklar. Yeniden açılan görevde gün silinir.
-        belge.sp_tamamlanma = d.bugun if durum == "tamamlandi" else None
-        belge.save()
-        yapilan = "tamamladı" if durum == "tamamlandi" else "yeniden açtı"
+    yapilanlar = gorev_islemleri.uygula(d, g, belge, istek)
+    for yapilan in yapilanlar:
         denetim_yaz(
             b,
             "kayit-degisikligi",
-            f"“{g['baslik']}” görevini {yapilan}.",
+            f"“{g['baslik']}” {yapilan}",
             {"kod": g["kayit_kodu"], "ad": bagli["ad"] if bagli else ""},
         )
-        if durum == "tamamlandi":
-            from sales_partner_core.crm import bildirim
-
-            # Tamamlanan görevin hatırlatması okundu olur.
-            bildirim.gorev_hatirlatmasini_kapat(g["kod"])
+    if frappe.flags.sp_toplu_islem:
+        # Toplu işlem ayrıntıyı kullanmaz. Değişmeyen görevin nedenini ise yazar.
+        if not yapilanlar:
+            raise ApiHatasi(409, "degismedi", "Görev zaten tamamlanmış." if istek.gun is None else "Görevin günü zaten bu.")
+        return {}
     d = Depo(b)
-    return gorev_satiri(d, next(x for x in d.gorevler if x["kod"] == kod))
+    yeni = next(x for x in d.gorevler if x["kod"] == kod)
+    return {
+        **gorev_satiri(d, yeni),
+        "siradaki_onerilir": yeni["durum"] == "tamamlandi"
+        and gorev_islemleri.siradaki_onerilir(d, yeni["kayit_turu"], yeni["kayit_kodu"]),
+    }
 
 
 def gorusme_ekle(b: Baglam, govde) -> dict:

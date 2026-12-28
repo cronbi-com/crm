@@ -195,6 +195,8 @@ function rolAdi(rol: Rol, t: (anahtar: string) => string): string {
       return t('giris:roller.muhasebe');
     case 'operasyon':
       return t('giris:roller.operasyon');
+    case 'destek':
+      return t('giris:roller.destek');
     case 'ag-lideri':
       return t('giris:roller.agLideri');
     case 'ortak':

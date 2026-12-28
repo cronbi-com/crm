@@ -6,6 +6,7 @@ import { useTranslation } from 'react-i18next';
 import { BosDurum } from '@/katalog/BosDurum';
 import { DurumEtiketi } from '@/katalog/DurumEtiketi';
 import { HataDurumu } from '@/katalog/HataDurumu';
+import { EylemSatiri } from '@/katalog/EylemSatiri';
 import { IkincilDugme } from '@/katalog/IkincilDugme';
 import { YukleniyorDurumu } from '@/katalog/YukleniyorDurumu';
 import { tarih, tarihGunu, tutar } from '@/uygulama/bicim';
@@ -17,6 +18,7 @@ import { BasHarf, Bolum, DURUM_ETIKETLERI, TABLO_TEMASI } from './parcalar';
 import { AiBaslikSatiri, AiDugmesi } from '@/katalog/AiDugmesi';
 import { SATIR_AI_EYLEMLERI } from '@/katalog/VeriGorunumu/model';
 import { aiOznitelikleri, type AiBaglami, UCLU_EYLEMLER } from '@/katalog/ai';
+import { MusterininKurumu } from '../parcalar/MusterininKurumu';
 import { bolumAi, musteriAi, ortakAi, yalnizBaglam } from '../ai';
 import stiller from './masaustu.module.css';
 
@@ -307,13 +309,13 @@ function OdemelerSekmesi({
         </ConfigProvider>
       </div>
       {model.dahaFazlaOdemeVar ? (
-        <div className={stiller.eylemler}>
+        <EylemSatiri>
           <IkincilDugme onClick={degistir}>
             {model.butunOdemeler
               ? t('musteriler:telefon.sonOdemeleriGorun')
               : t('musteriler:telefon.butunOdemeleriGorun')}
           </IkincilDugme>
-        </div>
+        </EylemSatiri>
       ) : null}
     </section>
   );
@@ -372,7 +374,12 @@ export default function MusteriPaneli({
           {
             key: 'ozet',
             label: t('musteriler:masaustu.sekme.ozet'),
-            children: <OzetSekmesi ayrinti={ayrinti} personel={model.personel} />,
+            children: (
+              <>
+                <OzetSekmesi ayrinti={ayrinti} personel={model.personel} />
+                <MusterininKurumu kod={ayrinti.musteri.kod} />
+              </>
+            ),
           },
           {
             key: 'odemeler',

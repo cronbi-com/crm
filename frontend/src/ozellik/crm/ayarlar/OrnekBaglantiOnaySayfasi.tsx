@@ -1,6 +1,7 @@
 import { useTranslation } from 'react-i18next';
 import { AnaDugme } from '@/katalog/AnaDugme';
 import { BilgiKutusu } from '@/katalog/BilgiKutusu';
+import { EylemSatiri } from '@/katalog/EylemSatiri';
 import stiller from '../ortak/crm.module.css';
 import { IslemDurumu } from '../ortak/GorevListesi';
 import { GeriBaglantisi } from '../ortak/parcalar';
@@ -27,11 +28,11 @@ export default function OrnekBaglantiOnaySayfasi({ adresKimligi }: { adresKimlig
       {model.gecerli && model.ad !== null ? (
         <>
           <p className={stiller.cumle}>{t('crm:baglanti.ornekOnay.soru', { ad: model.ad })}</p>
-          <div className={stiller.eylemler}>
+          <EylemSatiri>
             <AnaDugme loading={model.bekliyor} onClick={() => void model.onayla()}>
               {t('crm:baglanti.ornekOnay.onayla')}
             </AnaDugme>
-          </div>
+          </EylemSatiri>
           <IslemDurumu sonuc={null} hata={model.hata} />
         </>
       ) : (

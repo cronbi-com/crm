@@ -2,9 +2,10 @@ import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { AlanTuru, ListeAlani } from '@/baglanti/api/crmListeIslemleri';
 import { VeriGorunumu } from '@/katalog/VeriGorunumu';
-import type { SutunTuru, VeriModeli } from '@/katalog/VeriGorunumu/model';
+import type { SutunTuru, VeriModeli, VeriSecimi, VeriSutunu } from '@/katalog/VeriGorunumu/model';
 import { YukleniyorDurumu } from '@/katalog/YukleniyorDurumu';
 import { sayi, tarih, tutar } from '@/uygulama/bicim';
+import { epostaBaglantisi, telefonBaglantisi } from '../model';
 import { yonAdi } from './cumleler';
 import { AlanlarYok } from './FiltreDurumlari';
 import { siradakiSiralama } from './kosul';
@@ -23,8 +24,35 @@ const TURLER: Record<AlanTuru, SutunTuru> = {
 };
 /** Uzun metin taşıyan alanlar. Bu sütunlar kalan yeri alır ve satır satır sarılır. */
 const UZUN_ALANLAR = new Set(['ihtiyac', 'konu', 'baslik']);
-/** Tam cümle taşıyan alanlar. Sütun dar kalırsa cümle beş satıra bölünürdü. */
-const CUMLE_GENISLIGI: Partial<Record<string, number>> = { sla_durumu: 18 };
+/**
+ * Kendi genişliği olan alanlar, `rem` olarak. Çözüm süresi tam cümledir, dar kalırsa beş satıra bölünürdü.
+ * Öncelik tek kısa sözdür. Kişi adı iki kelimedir ve kelime arasından sarılır.
+ * Değerler birlikte, 1440 pikselde seçim kutusu varken de çözüm süresinin kesilmesini önler.
+ */
+const ALAN_GENISLIGI: Partial<Record<string, number>> = {
+  sla_durumu: 14,
+  oncelik: 8,
+  musteri_adi: 9,
+  sorumlu_adi: 9,
+};
+
+/**
+ * Telefon ve e-posta sütunu tıklanınca arama ya da yeni e-posta açılır.
+ * Liste kendi e-posta adresini verirse o açılır. CRM'den giden e-posta kayıtta izlenir.
+ */
+function iletisimBaglantisi<K extends object>(
+  alan: string,
+  epostaAdresi?: (kayit: K) => string | null,
+) {
+  const kur =
+    alan === 'telefon' ? telefonBaglantisi : alan === 'eposta' ? epostaBaglantisi : undefined;
+  if (!kur) return undefined;
+  return ({ kayit }: { kayit: K }) => {
+    if (alan === 'eposta' && epostaAdresi) return epostaAdresi(kayit);
+    const deger = (kayit as Record<string, unknown>)[alan];
+    return typeof deger === 'string' ? kur(deger) : null;
+  };
+}
 
 export interface TabloSatiri<K> {
   kod: string;
@@ -47,6 +75,9 @@ export function KayitTablosu<K extends object>({
   satirlar,
   hucreler,
   bekliyor = false,
+  secim,
+  ekSutun,
+  epostaAdresi,
 }: {
   denetim: ListeDenetimi;
   baslik: string;
@@ -54,6 +85,12 @@ export function KayitTablosu<K extends object>({
   hucreler: Hucreler<K>;
   /** Yeni liste yoldaysa doğrudur. Eski satırlar ekranda kalır, odak kaybolmaz. */
   bekliyor?: boolean;
+  /** Verilirse satırlar seçilir. Toplu işlem bu seçimi kullanır. */
+  secim?: VeriSecimi<TabloSatiri<K>>;
+  /** Kullanıcının seçmediği son sütun. Örneğin satırın düğmesi. */
+  ekSutun?: VeriSutunu<TabloSatiri<K>> | undefined;
+  /** Verilirse e-posta hücresi bu adresi açar. `null` dönerse adres düz yazıdır. */
+  epostaAdresi?: (kayit: K) => string | null;
 }) {
   const { t } = useTranslation();
   const bos = t('crm:sutunlar.bosDeger');
@@ -76,16 +113,17 @@ export function KayitTablosu<K extends object>({
     return alan.secenekler.find((s) => s.kod === deger)?.ad ?? String(deger);
   };
   const model: VeriModeli<TabloSatiri<K>> = {
-    sutunlar: denetim.sutunlar.map((alan) => {
+    sutunlar: denetim.sutunlar.map((alan): VeriSutunu<TabloSatiri<K>> => {
       const sira = denetim.siralar.find((s) => s.alan === alan.alan);
       const [sonraki] = siradakiSiralama(denetim.siralar, alan.alan);
       return {
         anahtar: alan.alan,
         baslik: alan.ad,
         tur: UZUN_ALANLAR.has(alan.alan) ? 'aciklama' : TURLER[alan.tur],
-        enAzGenislik: CUMLE_GENISLIGI[alan.alan],
+        enAzGenislik: ALAN_GENISLIGI[alan.alan],
         birincil: alan === denetim.alanlar[0],
         deger: (satir) => yaz(alan, satir.kayit),
+        baglanti: iletisimBaglantisi(alan.alan, epostaAdresi),
         siralama: {
           yon: sira ? (sira.ters ? 'azalan' : 'artan') : null,
           aciklama: sonraki
@@ -102,7 +140,10 @@ export function KayitTablosu<K extends object>({
     satirlar: [...satirlar],
     satirAnahtari: (s) => s.kod,
     satirBaglantisi: (s) => s.adres,
+    secim,
   };
+
+  if (ekSutun) model.sutunlar.push(ekSutun);
 
   if (denetim.sutunlar.length === 0) return <AlanlarYok denetim={denetim} />;
   // Eski liste boştu ve yenisi yolda. Boş tablo yerine yüklendiği yazar.

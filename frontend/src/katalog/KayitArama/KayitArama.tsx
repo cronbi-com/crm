@@ -55,8 +55,8 @@ const IKONLAR: Record<string, ReactNode> = {
  * Üstte açılan liste telefonda başlığı örter. Bu yüzden üst yerleşimler alta açılır.
  */
 const ALTTA_ACILIM = {
-  topLeft: { points: ['tl', 'bl'], offset: [0, 4], overflow: { adjustX: true, adjustY: false } },
-  topRight: { points: ['tr', 'br'], offset: [0, 4], overflow: { adjustX: true, adjustY: false } },
+  topLeft: { points: ['tl', 'bl'], offset: [0, 4], overflow: { adjustX: true, adjustY: true } },
+  topRight: { points: ['tr', 'br'], offset: [0, 4], overflow: { adjustX: true, adjustY: true } },
 };
 
 /**

@@ -1,0 +1,13 @@
+/* Panonun üstündeki kaydırma satırı. Yalnız pano yana taşınca çizilir. */
+.satir {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-bosluk-b2);
+  justify-content: space-between;
+  min-inline-size: 0;
+}
+
+.dugme[aria-disabled='true'] {
+  color: var(--sp-renk-metin-ikincil);
+  cursor: default;
+}

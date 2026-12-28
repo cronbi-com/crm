@@ -167,11 +167,13 @@ class TestSozlesme(SozlesmeTesti):
         self.satir_turlerini_cogalt()
         segika = sinama.ikinci_proje_ekibini_kur()
         kullanicilar = {**ROLLER, **{f"segika-{rol}": k for rol, k in segika.items()}}
-        gorulen_turler, gorulen_kayitlar, sayac = set(), set(), {200: 0, 404: 0}
+        gorulen_turler, gorulen_kayitlar, sayac = set(), set(), {200: 0, 403: 0, 404: 0}
         for etiket, kullanici in kullanicilar.items():
             for yol, sorgu in ALTI_UC:
                 durum, govde = self.al(kullanici, yol, **(sorgu or {}))
-                self.assertIn(durum, (200, 404), f"{etiket} {yol}: {govde}")
+                # Müşteri desteği hakediş kapısından geçemez ve 403 alır. Öteki roller görmediği parçada 404 alır.
+                kapali = 403 if etiket.endswith("destek") and yol == "dashboard/hakedis" else 404
+                self.assertIn(durum, (200, kapali), f"{etiket} {yol}: {govde}")
                 sayac[durum] += 1
                 self.uyar(sema_adi(yol) if durum == 200 else "Hata", govde, f"{etiket} {yol} {sorgu}")
                 if durum == 200:

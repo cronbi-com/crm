@@ -10,7 +10,7 @@ import re
 
 from sales_partner_core import kararlar
 from sales_partner_core import ornek_veri as v
-from sales_partner_core.baglam import Baglam
+from sales_partner_core.baglam import Baglam, hakedis_kapisi
 from sales_partner_core.bicim import ay_metni, ayin_son_gunu, gun_metni, kucuk, odeme_tarihi, tutar_metni
 from sales_partner_core.kararlar import bekleyen_karar_sayisi, dosya_kararlari
 from sales_partner_core.hakedis.sayi import yuvarla
@@ -25,6 +25,7 @@ ORTAK_ONERILERI = [
     {"kod": "odeme-tarihi", "soru": "Ödemem ne zaman yapılacak?", "kip": "sor"},
     {"kod": "sonraki-seviye", "soru": "Sonraki seviyeye ne kadar kaldı?", "kip": "sor"},
 ]
+HAKEDIS_KAPALI = "Hakediş ve ödeme bilgisini görme izniniz yok. Destek taleplerini, müşterileri ve görevleri sorabilirsiniz."
 YONETIM_ONERILERI = [
     {"kod": "bu-ay-odeme", "soru": "Bu ay ortaklara ne ödeyeceğim?", "kip": "sor"},
     {"kod": "bekleyen-kararlar", "soru": "Hangi kararlar beni bekliyor?", "kip": "sor"},
@@ -122,6 +123,7 @@ def _karar_cevabi(b: Baglam, girdi: dict) -> dict:
 
 def gorunum(b: Baglam):
     """Projenin canlı hakediş görünümü. Dashboard ve ay kapanışı da aynı görünümü okur, bu yüzden tutarlar aynıdır."""
+    hakedis_kapisi(b)
     from sales_partner_core.hakedis.frappe_depo import FrappeDepo
     from sales_partner_core.hakedis.gorunum import Gorunum
 
@@ -428,12 +430,20 @@ def _projenin_ortagi(b: Baglam, ortak_kodu: str) -> bool:
     return ortak_kodu.startswith(f"{b.proje}-")
 
 
+def ornekten_mi(b: Baglam) -> bool:
+    """Cevap örnek hakediş kurallarından mı gelir? Hakedişi göremeyen rol her sitede CRM kayıtlarından cevap alır."""
+    return b.hakedis_gorur and kararlar.ornek_veri_mi()
+
+
 def cevapla(b: Baglam, soru: str, kip: str, kapsam: dict) -> dict:
     s = kucuk(soru)
     if any(k in YASAK_EMIRLER for k in re.findall(r"[^\W\d_]+", s)):
         return _reddet(
             "Asistan ödeme yapamaz, kural yayınlayamaz ve onay veremez. Bu işleri ilgili ekranda siz yaparsınız."
         )
+    if not b.hakedis_gorur:
+        # Bu dosyanın bütün cevapları hakediş, ödeme ve karar bilgisi taşır.
+        return {**_reddet(HAKEDIS_KAPALI), "bilinmeyen": True}
     if kip == "taslak":
         if not b.personel:
             return _reddet('Kural taslağını yönetim ekibi hazırlar. Sorunuzu "Sor" kipinde yazabilirsiniz.')

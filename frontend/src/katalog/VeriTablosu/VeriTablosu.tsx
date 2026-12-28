@@ -1,8 +1,9 @@
 import { ArrowDownIcon, ArrowsDownUpIcon, ArrowUpIcon } from '@/tasarim/simge';
-import { ConfigProvider, Table } from 'antd';
+import { Checkbox, ConfigProvider, Table } from 'antd';
 import type { TableColumnsType, ThemeConfig } from 'antd';
 import type { HTMLAttributes } from 'react';
 import { useTranslation } from 'react-i18next';
+import { HucreBaglantisi } from '@/katalog/VeriGorunumu/HucreBaglantisi';
 import { birincilSutun, enAzGenislik } from '@/katalog/VeriGorunumu/model';
 import { SATIR_AI_EYLEMLERI } from '@/katalog/VeriGorunumu/model';
 import type { SatirAi, VeriModeli, VeriSutunu } from '@/katalog/VeriGorunumu/model';
@@ -118,7 +119,17 @@ export function VeriTablosu<T extends object>({
       onCell: () => ({ style: { minWidth: genislik }, 'data-tur': tur }) as object,
       render: (_: unknown, satir: T) => {
         const icerik = sutun.deger(satir);
-        const adres = sutun === birincil ? model.satirBaglantisi?.(satir) : undefined;
+        if (sutun !== birincil) {
+          const hedef = sutun.baglanti?.(satir);
+          return hedef ? (
+            <HucreBaglantisi adres={hedef} className={stiller.baglanti}>
+              {icerik}
+            </HucreBaglantisi>
+          ) : (
+            icerik
+          );
+        }
+        const adres = model.satirBaglantisi?.(satir);
         return adres ? (
           <a href={adres} className={stiller.baglanti}>
             {icerik}
@@ -129,6 +140,33 @@ export function VeriTablosu<T extends object>({
       },
     };
   });
+
+  const { secim } = model;
+  if (secim) {
+    sutunlar.unshift({
+      key: 'secim',
+      title: (
+        <Checkbox
+          className={stiller.kutu}
+          aria-label={secim.hepsi.etiket}
+          checked={secim.hepsi.durum === 'hepsi'}
+          indeterminate={secim.hepsi.durum === 'bazi'}
+          onChange={(olay) => secim.hepsi.degistir(olay.target.checked)}
+        />
+      ),
+      onHeaderCell: () => ({ className: stiller.kutuHucresi }),
+      onCell: () => ({ className: stiller.kutuHucresi }),
+      render: (_: unknown, satir: T) => (
+        <Checkbox
+          className={stiller.kutu}
+          data-coklu-secim=""
+          aria-label={secim.etiket(satir)}
+          checked={secim.seciliMi(satir)}
+          onChange={(olay) => secim.degistir(satir, olay.target.checked)}
+        />
+      ),
+    });
+  }
 
   // AI düğmesi son sütundadır. Sütun başlığı yalnız ekran okuyucu içindir.
   if (dugmeSutunuVar) {

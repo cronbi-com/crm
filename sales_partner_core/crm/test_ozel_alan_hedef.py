@@ -15,7 +15,7 @@ from sales_partner_core.crm.test_crm import MUHASEBE, ORTAK, SAHIP, CrmTesti
 from sales_partner_core.crm.yetki import satis_ekibi_var
 
 KURUM = {"ad": "Akın Mobilya", "sektor": "Mobilya", "sehir": "Bursa"}
-KISI = {"ad": "Selin Akın", "unvan": "Satın alma müdürü", "telefon": "+90 555 000 02 01", "eposta": "kisi01@ornek.test"}
+KISI = {"ad": "Selin Akın", "unvan": "Satın alma müdürü", "telefon": "+90 555 000 02 01", "eposta": "kisi01@ornek.test", "kurum_kodu": "KRM-0001"}
 AD_VAR = [409, "ad-var", "Bu formda bu adla bir alan zaten var."]
 
 
@@ -289,7 +289,7 @@ class TestKisininDuzenlemeFormu(HedefTesti):
         self.ekle(etiket="Doğum günü", tur="tarih", hedef="kisi")
         s = self.sema("kisi-duzenle")
         self.assertEqual(s["required"], ["ad"])
-        self.assertEqual(list(s["properties"]), ["ad", "unvan", "telefon", "eposta", "dogum_gunu"])
+        self.assertEqual(list(s["properties"]), ["ad", "unvan", "telefon", "eposta", "kurum_kodu", "dogum_gunu"])
         self.assertEqual(
             [s["properties"][a]["title"] for a in ("ad", "unvan", "telefon", "eposta")], ["Ad ve soyad", "Kurumdaki görevi", "Telefon", "E-posta"]
         )
@@ -309,7 +309,7 @@ class TestKisininDuzenlemeFormu(HedefTesti):
         self.assertEqual([kisi[a] for a in ("ad", "unvan", "telefon", "eposta")], ["Selin Akın Yılmaz", "Genel müdür", None, None])
         self.assertNotEqual(kisi["surum"], ilk["surum"])
         self.assertEqual(kisi["ozel_alanlar"], [{"anahtar": "dogum_gunu", "etiket": "Doğum günü", "deger": "8 Mayıs 1990 Salı"}])
-        self.assertEqual(kisi["form_degerleri"], {"ad": "Selin Akın Yılmaz", "unvan": "Genel müdür", "dogum_gunu": "1990-05-08"})
+        self.assertEqual(kisi["form_degerleri"], {"ad": "Selin Akın Yılmaz", "unvan": "Genel müdür", "kurum_kodu": "KRM-0001", "dogum_gunu": "1990-05-08"})
         # Kişinin kurumu bu uçla değişmez.
         self.assertEqual(kisi["kurum_kodu"], "KRM-0001")
         satirlar = self.csv("kisi")

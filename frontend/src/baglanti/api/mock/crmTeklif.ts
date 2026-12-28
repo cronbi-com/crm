@@ -12,6 +12,7 @@ import {
   bildirimEkle,
   crmDeposu,
   denetimYaz,
+  FIRSATI_OKUR,
   gorunenAd,
   hareketEkle,
   izinliBaglam,
@@ -19,8 +20,11 @@ import {
   sonrakiKod,
   sonrakiSurum,
   SURUM_ESKI,
-  yazanBaglami,
+  firsatYazanBaglami,
 } from './crm';
+import { gonderimSuruyor } from './crmEpostaGonderimleri';
+import { gonderimYaniti } from './crmEpostaSonucu';
+import { kararBilgisi } from './crmTeklifKarari';
 import {
   kalemiSabitle,
   type FirsatKaydi,
@@ -35,7 +39,7 @@ import { API, baglamAl, gorebilir, hata, HATALAR, yanit, type Baglam } from './y
 type ParaBirimi = Sema<'CrmParaBirimi'>;
 
 const TARIH = /^\d{4}-\d{2}-\d{2}$/;
-const DURUM_ADLARI: Record<Sema<'CrmTeklifDurumu'>, string> = {
+export const DURUM_ADLARI: Record<Sema<'CrmTeklifDurumu'>, string> = {
   taslak: 'Taslak',
   gonderildi: 'Gönderildi',
   kabul: 'Kabul edildi',
@@ -50,7 +54,7 @@ const GECISLER: Record<Sema<'CrmTeklifDurumu'>, readonly Sema<'CrmTeklifDurumu'>
   red: [],
 };
 
-const FIRSAT_KAPALI = () =>
+export const FIRSAT_KAPALI = () =>
   hata(409, 'firsat-kapali', 'Bu fırsat kapandı. Kapalı fırsata teklif hazırlanmaz.');
 
 /** Oranı on binde bire çevirir. Böylece hesap tam sayıyla yapılır. */
@@ -112,7 +116,7 @@ function nesne(deger: unknown): Record<string, unknown> {
 }
 
 /** Teklif formunun değerlerini doğrular. Kalem listesi iç içe olduğu için ayrı doğrulanır. */
-function dogrula(alanlar: unknown): Dogrulama {
+export function dogrula(alanlar: unknown): Dogrulama {
   const a = nesne(alanlar);
   const paraBirimi = a.para_birimi;
   if (paraBirimi !== 'TRY' && paraBirimi !== 'USD' && paraBirimi !== 'EUR') {
@@ -180,6 +184,9 @@ export function baglantiSatiri(k: TeklifBaglantisiKaydi): Sema<'CrmTeklifBaglant
     yol,
     bitis_tarihi: k.bitis_tarihi,
     cumle: baglantiCumlesi(k.bitis_tarihi),
+    acilma_cumlesi: k.ilk_acilma
+      ? `Müşteri sayfayı ilk kez ${haftaGunluTarih(k.ilk_acilma)} günü açtı.`
+      : null,
   };
 }
 
@@ -188,8 +195,46 @@ export function gorunenFirsat(b: Baglam, kod: unknown): FirsatKaydi | null {
   return firsat && gorebilir(b, firsat.sahip_kodu) ? firsat : null;
 }
 
-function teklifSatiri(b: Baglam, t: TeklifKaydi, firsat: FirsatKaydi): Sema<'CrmTeklif'> {
+/** Düzenleme ve kopyalama formunun ilk değerleri. Kapanan ürün ve geçmiş gün boş gelir. */
+function formDegerleri(t: TeklifKaydi): Record<string, unknown> {
+  const acik = new Set(
+    crmDeposu()
+      .urunler.filter((u) => u.etkin)
+      .map((u) => u.kod),
+  );
+  return {
+    para_birimi: t.para_birimi,
+    gecerlilik_tarihi:
+      t.gecerlilik_tarihi !== null && t.gecerlilik_tarihi >= meta.bugun
+        ? t.gecerlilik_tarihi
+        : null,
+    kalemler: t.kalemler.map((k) => ({
+      ...(acik.has(k.urun_kodu) ? { urun_kodu: k.urun_kodu } : {}),
+      miktar: k.miktar,
+      iskonto_yuzdesi: onBinde(k.iskonto_orani) / 100,
+    })),
+  };
+}
+
+/** Kabul edilen teklifin fırsata önerdiği tutar. Tutar KDV hariç liradır. */
+export function firsatOnerisi(
+  t: TeklifKaydi,
+  firsat: FirsatKaydi,
+): Sema<'CrmTeklif'>['firsat_onerisi'] {
+  if (t.durum !== 'kabul' || !acikMi(firsat)) return null;
+  const hesap = hesapla(t.kalemler, t.para_birimi);
+  const haric = hesap.ara_toplam - hesap.iskonto_tutari;
+  return {
+    firsat_surumu: firsat.surum,
+    firsat_tutari: firsat.tutar,
+    yeni_tutar: Math.round(haric * crmDeposu().kurlar[t.para_birimi] * 100) / 100,
+  };
+}
+
+export function teklifSatiri(b: Baglam, t: TeklifKaydi, firsat: FirsatKaydi): Sema<'CrmTeklif'> {
   const baglanti = gecerliBaglanti(t.kod);
+  const { eposta } = crmDeposu();
+  const gonderim = eposta.gonderimler.findLast((g) => g.teklif === t.kod);
   return {
     kod: t.kod,
     firsat_kodu: t.firsat_kodu,
@@ -202,6 +247,12 @@ function teklifSatiri(b: Baglam, t: TeklifKaydi, firsat: FirsatKaydi): Sema<'Crm
     gecerlilik_tarihi: t.gecerlilik_tarihi,
     ...hesapla(t.kalemler, t.para_birimi),
     baglanti: baglanti ? baglantiSatiri(baglanti) : null,
+    firsat_acik: acikMi(firsat),
+    kaynak_teklif: t.kaynak_teklif ?? null,
+    form_degerleri: formDegerleri(t),
+    firsat_onerisi: firsatOnerisi(t, firsat),
+    eposta_gonderimi: gonderim ? gonderimYaniti(gonderim, eposta) : null,
+    ...kararBilgisi(b, t, firsat),
     surum: t.surum,
   };
 }
@@ -242,15 +293,24 @@ export const crmTeklifIsleyicileri: HttpHandler[] = [
   }),
 
   http.post(`${API}/crm/teklifler`, async ({ request }) => {
-    const b = yazanBaglami();
+    const b = firsatYazanBaglami();
     if (b instanceof HttpResponse) return b;
     const govde = await govdeOku(request);
     const firsat = gorunenFirsat(b, govde?.firsat_kodu);
     if (!firsat) return HATALAR.kayitYok();
     if (!acikMi(firsat)) return FIRSAT_KAPALI();
+    const depo = crmDeposu();
+    const kaynak = govde?.kaynak_teklif ?? null;
+    // Kaynak teklif aynı fırsatın teklifi olmalıdır. Fırsatı görebilen kullanıcı teklifi de görür.
+    if (
+      kaynak !== null &&
+      !depo.teklifler.some((x) => x.kod === kaynak && x.firsat_kodu === firsat.kod)
+    ) {
+      return HATALAR.kayitYok();
+    }
+    const kaynakKodu = kaynak === null ? null : String(kaynak);
     const sonuc = dogrula(govde?.alanlar);
     if (!sonuc.gecerli) return hata(400, 'alan-gecersiz', sonuc.mesaj);
-    const depo = crmDeposu();
     const yeni: TeklifKaydi = {
       kod: sonrakiKod(
         'TKL',
@@ -262,14 +322,19 @@ export const crmTeklifIsleyicileri: HttpHandler[] = [
       olusturma_tarihi: meta.bugun,
       gecerlilik_tarihi: sonuc.gecerlilik,
       kalemler: sonuc.kalemler,
+      kaynak_teklif: kaynakKodu,
       surum: '1',
     };
     depo.teklifler.push(yeni);
     hareketEkle(b, 'firsat', firsat.kod, firsat.sahip_kodu, { tur: 'teklif' });
-    denetimYaz(b, 'kayit-ekleme', `${yeni.kod} numaralı teklifi hazırladı.`, {
-      kod: yeni.kod,
-      ad: `${yeni.kod} numaralı teklif`,
-    });
+    denetimYaz(
+      b,
+      'kayit-ekleme',
+      kaynakKodu
+        ? `${yeni.kod} numaralı teklifi ${kaynakKodu} numaralı tekliften hazırladı.`
+        : `${yeni.kod} numaralı teklifi hazırladı.`,
+      { kod: yeni.kod, ad: `${yeni.kod} numaralı teklif` },
+    );
     return yanit(teklifSatiri(b, yeni, firsat), 201);
   }),
 
@@ -283,7 +348,7 @@ export const crmTeklifIsleyicileri: HttpHandler[] = [
   }),
 
   http.patch(`${API}/crm/teklifler/:kod`, async ({ params, request }) => {
-    const b = izinliBaglam('teklif_durumu_degistirebilir');
+    const b = izinliBaglam('teklif_durumu_degistirebilir', FIRSATI_OKUR);
     if (b instanceof HttpResponse) return b;
     const teklif = crmDeposu().teklifler.find((t) => t.kod === String(params.kod));
     const firsat = teklif ? gorunenFirsat(b, teklif.firsat_kodu) : null;
@@ -299,6 +364,8 @@ export const crmTeklifIsleyicileri: HttpHandler[] = [
       if (!GECISLER[teklif.durum].includes(yeniDurum)) {
         return hata(409, 'gecis-yok', 'Teklif bu duruma geçemez.');
       }
+      const suren = teklif.durum === 'taslak' ? gonderimSuruyor(teklif.kod) : null;
+      if (suren) return suren;
       teklif.durum = yeniDurum;
       teklif.surum = sonrakiSurum(teklif.surum);
       denetimYaz(
@@ -308,6 +375,10 @@ export const crmTeklifIsleyicileri: HttpHandler[] = [
         { kod: teklif.kod, ad: `${teklif.kod} numaralı teklif` },
       );
       if (yeniDurum === 'kabul' || yeniDurum === 'red') {
+        hareketEkle(b, 'firsat', firsat.kod, firsat.sahip_kodu, {
+          tur: 'teklif',
+          karar: { teklif: teklif.kod, durum: DURUM_ADLARI[yeniDurum] },
+        });
         bildirimEkle(b, firsat.sahip_kodu, {
           tur: 'teklif',
           cumle: `${teklif.kod} numaralı teklif ${yeniDurum === 'kabul' ? 'kabul edildi' : 'reddedildi'}.`,

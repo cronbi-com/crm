@@ -24,6 +24,7 @@ const TUR_ETIKETI: Record<Bildirim['tur'], EtiketDurumu> = {
   dosya: 'taslak',
   talep: 'uyari',
   'musteri-yaniti': 'bekliyor',
+  'eposta-hatasi': 'uyari',
 };
 
 function adres(bildirim: Bildirim): string {
@@ -57,6 +58,8 @@ export function useBildirimler() {
         return t('crm:bildirim.tur.talep');
       case 'musteri-yaniti':
         return t('crm:bildirim.tur.musteriYaniti');
+      case 'eposta-hatasi':
+        return t('crm:bildirim.tur.epostaHatasi');
     }
   }
 

@@ -1,10 +1,11 @@
 import { DownOutlined, TeamOutlined, UpOutlined } from '@ant-design/icons';
 import { Link } from '@tanstack/react-router';
-import { Avatar, Button, Tag } from 'antd';
+import { Avatar, Tag } from 'antd';
 import { forwardRef, useId, type Ref } from 'react';
 import { useTranslation } from 'react-i18next';
 import { aiOznitelikleri, UCLU_EYLEMLER } from '@/katalog/ai';
 import { AiBaslikSatiri } from '@/katalog/AiDugmesi';
+import { IkincilDugme } from '@/katalog/IkincilDugme';
 import { TutarCumlesi } from '@/katalog/TutarCumlesi';
 import type { AgSatiri } from '../useAgEkrani';
 import { KisiAvatari } from '../parcalar/KisiAvatari';
@@ -96,7 +97,7 @@ function Dal({ satir, aciklik, baglantiRef }: DalOzellikleri) {
               )}
             </div>
             {satir.derinMetni ? <p className={stiller.gizli}>{satir.derinMetni}</p> : null}
-            <Button
+            <IkincilDugme
               className={stiller.acKapa}
               aria-expanded={acik}
               aria-controls={listeKimligi}
@@ -105,7 +106,7 @@ function Dal({ satir, aciklik, baglantiRef }: DalOzellikleri) {
               onClick={() => aciklik.degistir(satir)}
             >
               {acik ? t('ag:agac.gizle') : t('ag:agac.goster')}
-            </Button>
+            </IkincilDugme>
           </div>
         ) : null}
       </div>

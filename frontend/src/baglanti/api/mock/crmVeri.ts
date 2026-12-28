@@ -9,7 +9,7 @@ import type { PostaIletisi } from './crmBaglantiVeri';
 import type { GrupBilgisi, Gruplar } from './durumGruplari';
 import type { Proje, Sema } from './tipler';
 
-type KayitTuru = Sema<'CrmKayitTuru'>;
+export type KayitTuru = Sema<'CrmKayitTuru'>;
 
 /** Örnek veride adayların ve fırsatların sahibi olan ortaklar. */
 const A = 'istoc-cozum-05';
@@ -24,8 +24,11 @@ export type AdayKaydi = Omit<
   | 'siradaki_is'
   | 'siradaki_is_tarihi'
   | 'siradaki_is_zamani'
+  | 'siradaki_is_gecikme_gunu'
   | 'sahip_adi'
+  | 'arama_telefonu'
   | 'ozel_alanlar'
+  | 'kartvizitler'
   | keyof GrupBilgisi
 > & {
   /** Kayda yazılan durum grupları. Yazılmamışsa gruplar genel durumdan bulunur. */
@@ -47,10 +50,17 @@ export type FirsatKaydi = Pick<
   | 'ihtiyac'
   | 'kayip_nedeni'
   | 'surum'
-> & { ozel?: OzelDegerler };
+> & { ozel?: OzelDegerler; /** Fırsata dönüşen aday. */ aday_kodu?: string };
 export type KisiKaydi = Omit<
   Sema<'CrmKisi'>,
-  'kurum_adi' | 'acik_firsat_sayisi' | 'surum' | 'ozel_alanlar' | 'form_degerleri'
+  | 'kurum_adi'
+  | 'sahip_adi'
+  | 'acik_firsat_sayisi'
+  | 'surum'
+  | 'ozel_alanlar'
+  | 'form_degerleri'
+  | 'arama_telefonu'
+  | 'kartvizitler'
 > & {
   sahip_kodu: string;
   surum?: string;
@@ -65,7 +75,13 @@ export type KurumKaydi = Pick<Sema<'CrmKurum'>, 'kod' | 'ad' | 'sektor' | 'sehir
 };
 export type GorevKaydi = Omit<
   Sema<'CrmGorev'>,
-  'zaman' | 'kayit_adi' | 'sorumlu_adi' | 'takvimde' | 'takvim_cumlesi'
+  | 'zaman'
+  | 'kayit_adi'
+  | 'sorumlu_adi'
+  | 'takvimde'
+  | 'takvim_cumlesi'
+  | 'ertelenebilir'
+  | 'arama_telefonu'
 > & {
   /**
    * Görevin tamamlandığı gün. Açık görevde boştur. Sözleşmede yoktur, yanıtta dönmez.
@@ -74,6 +90,8 @@ export type GorevKaydi = Omit<
   tamamlanma_tarihi?: string | null;
   /** Görevi durum seçimi açtıysa doğrudur. Yeni durum seçilince bu görev kapanır. Yanıtta dönmez. */
   durum_gorevi?: boolean;
+  /** Görevi açan kullanıcı. Müşteri desteği “Bugün” sayfasında kendi görevini böyle bulur. Yanıtta dönmez. */
+  ekleyen?: string;
 };
 export type NotKaydi = {
   kod: string;
@@ -95,6 +113,10 @@ export type HareketKaydi = {
   tur: Sema<'CrmHareket'>['tur'];
   /** Görüşmede ne olduğu. */
   ozet?: string;
+  /** Görüşme sonucuyla birlikte yazılan not. */
+  not_metni?: string;
+  /** Notun yazıldığı saat. Yalnız not taşıyan olayda vardır. */
+  saat?: string;
   /** Olayı yapan ortağın kodu. */
   yapan_kodu: string;
   /** Olayı yönetim ekibinden biri yaptıysa o kişinin adı ve e-postası. */
@@ -104,11 +126,17 @@ export type HareketKaydi = {
   ek?: string;
   /** Aşama olayı mı? Cümle buna göre kurulur. */
   asama?: boolean;
+  /** Hızlı kayıtta verilen ziyaret ya da arama randevusu mu? */
+  randevu?: boolean;
   /** Durum olayında grubun ve durumun kodu. Yanıtta dönmez. */
   grup?: string;
   sonuc?: string;
   /** Olay bağlı bir posta kutusundan düştüyse iletinin bilgisi. */
   posta?: PostaIletisi;
+  /** CRM'den gönderilen e-postanın gönderim kodu. Cümle gönderimin sonucuna göre kurulur. */
+  gonderim?: string;
+  /** Teklifin kabul, ret ya da düzeltme kararı. */
+  karar?: { teklif: string; durum: string; duzeltme?: boolean };
   tarih: string;
 };
 
@@ -712,7 +740,11 @@ export type TeklifKaydi = Pick<
   | 'olusturma_tarihi'
   | 'gecerlilik_tarihi'
   | 'surum'
-> & { kalemler: TeklifKalemiKaydi[] };
+> & {
+  kalemler: TeklifKalemiKaydi[];
+  /** Teklif kopyaysa kaynağının kodu. */
+  kaynak_teklif?: string | null;
+};
 
 export const TEKLIFLER: readonly TeklifKaydi[] = [
   {
@@ -749,4 +781,26 @@ export type TeklifBaglantisiKaydi = {
   bitis_tarihi: string;
   iptal: boolean;
   belge_html: string;
+  /** Müşterinin sayfayı ilk açtığı gün. */
+  ilk_acilma?: string;
+  /** Müşterinin onay günü. */
+  onay_gunu?: string;
 };
+
+/** Arka planda süren dosya aktarımı. İş bitince `govde` boşalır. */
+export interface AktarimKaydi {
+  kod: string;
+  /** İşi başlatan kullanıcı. İşi yalnız o görür. */
+  sahibi: string;
+  liste: Sema<'CrmIceAktarmaListesi'>;
+  dosya_adi: string;
+  durum: Sema<'CrmIceAktarmaIsi'>['durum'];
+  toplam: number;
+  islenen: number;
+  eklenen: number;
+  mukerrer: number;
+  hatali: number;
+  sorunlar: Sema<'CrmIceAktarmaIsi'>['sorunlar'];
+  baslangic: string;
+  govde: Record<string, unknown>;
+}

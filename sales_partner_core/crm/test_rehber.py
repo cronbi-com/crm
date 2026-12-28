@@ -701,7 +701,7 @@ class TestRehberIstegi(RehberTesti):
         yama.start()
         self.addCleanup(yama.stop)
         self.sonra = []
-        geri = patch.object(frappe.db, "after_commit", frappe._dict(add=self.sonra.append))
+        geri = patch.object(frappe.db, "after_commit", frappe._dict(add=self.sonra.append, _functions=self.sonra))
         geri.start()
         self.addCleanup(geri.stop)
 

@@ -8,7 +8,7 @@ O zaman cümleyi ve özeti kurallar yazar ve cevap öyle etiketlenir.
 
 Kaydı ve listeyi uygulamanın kendi okuma işlevi okur. Kullanıcının göremediği kayıt burada da görünmez.
 
-“Bugün” ve “Dashboard” sayıları için giriş `sayi_kaydet` işlevidir. Sayının sahibi bir işlev kaydeder.
+“Bugün” ve “Genel özet” sayıları için giriş `sayi_kaydet` işlevidir. Sayının sahibi bir işlev kaydeder.
 İşlev sayının adını, tanımını, değerini ve arkasındaki satırları döner. Açıklama bu dört bilgiden kurulur.
 """
 
@@ -22,6 +22,7 @@ from sales_partner_core.baglam import ApiHatasi, Baglam, kayit_yok
 from sales_partner_core.crm import destek, gorunum, kayitlar, teklif
 from sales_partner_core.crm.depo import Depo, bugun
 from sales_partner_core.crm.sabitler import ADAY_DURUM_ADLARI
+from sales_partner_core.crm.yetki import satis_raporu_izni, satis_toplami_gorur
 from sales_partner_core.yapay_zeka import crm_veri, ozellik
 from sales_partner_core.yapay_zeka.cekirdek import dogrulama, istem, sozler
 
@@ -283,6 +284,14 @@ def _aday_listesi(b: Baglam, t: Taslak) -> None:
 def _firsat_listesi(b: Baglam, t: Taslak) -> None:
     veri = kayitlar.firsat_panosu(b)
     ozet = veri["ozet"]
+    if not satis_toplami_gorur(b):
+        # Müşteri desteği fırsatları okur ama satış toplamını görmez. Açıklama yalnız sayı söyler.
+        t.adim("acik", f"{ozet['acik_sayisi']} açık fırsat var.", {"acik_sayisi": ozet["acik_sayisi"]})
+        for a in veri["asamalar"]:
+            if a["firsat_sayisi"]:
+                t.adim("asama", f"“{a['ad']}” aşamasında {a['firsat_sayisi']} fırsat var.", {"asama": a["kod"]}, {"firsat_sayisi": a["firsat_sayisi"]})
+        _satir_kaynaklari(t, "crm-firsat", veri["firsatlar"], "ad", ["asama_adi", "beklenen_kapanis"])
+        return
     t.adim("acik", f"{ozet['acik_sayisi']} açık fırsat var. Açık fırsatların tutarı {para(ozet['acik_tutar'])}.", {"acik_sayisi": ozet["acik_sayisi"], "acik_tutar": ozet["acik_tutar"]})
     t.adim("kazanilan", f"{ozet['kazanilan_sayisi']} fırsat kazanıldı. Kazanılan tutar {para(ozet['kazanilan_tutar'])}.", {"kazanilan_sayisi": ozet["kazanilan_sayisi"], "kazanilan_tutar": ozet["kazanilan_tutar"]})
     for a in veri["asamalar"]:
@@ -326,7 +335,7 @@ def _teklif_listesi(b: Baglam, t: Taslak) -> None:
     toplamlar: Counter = Counter()
     for tk in teklifler:
         toplamlar[tk.get("para_birimi") or "TRY"] += float(tk.get("genel_toplam") or 0)
-    for birim, toplam in toplamlar.items():
+    for birim, toplam in toplamlar.items() if satis_toplami_gorur(b) else ():
         t.adim("toplam-tutar", f"Tekliflerin genel toplamı {para(toplam).replace('₺', birim)}.", {"para_birimi": birim}, {"genel_toplam": round(toplam, 2)})
     _satir_kaynaklari(t, "crm-teklif", [{**tk, "ad": f"{tk.get('firsat_adi') or tk['kod']} teklifi"} for tk in teklifler], "ad", ["durum_adi", "genel_toplam", "gecerlilik_tarihi"])
 
@@ -350,13 +359,13 @@ def _satis_raporu(b: Baglam, t: Taslak) -> None:
     hat = rapor["hat"]
     t.adim(
         "hat",
-        f"{hat['acik_sayisi']} açık fırsat var. Tutarı {para(hat['acik_tutar'])}. Beklenen tutar {para(hat['beklenen_tutar'])}.",
+        f"Bugün {hat['acik_sayisi']} açık fırsat var. Tutarı {para(hat['acik_tutar'])}. Beklenen tutar {para(hat['beklenen_tutar'])}.",
         {"acik_sayisi": hat["acik_sayisi"], "acik_tutar": hat["acik_tutar"]},
         {"beklenen_tutar": hat["beklenen_tutar"]},
     )
     t.adim(
         "kazanma",
-        f"{hat['kazanilan_sayisi']} fırsat kazanıldı. {hat['kaybedilen_sayisi']} fırsat kaybedildi. Kazanma oranı yüzde {yuzde(hat['kazanma_orani'])}.",
+        f"Bütün tarihlerde {hat['kazanilan_sayisi']} fırsat kazanıldı. {hat['kaybedilen_sayisi']} fırsat kaybedildi. Kapanan fırsatları kazanma oranı yüzde {yuzde(hat['kazanma_orani'])}.",
         {"kazanilan_sayisi": hat["kazanilan_sayisi"], "kaybedilen_sayisi": hat["kaybedilen_sayisi"]},
         {"kazanma_orani": hat["kazanma_orani"]},
     )
@@ -388,7 +397,7 @@ _LISTE_KURUCULARI = {
 
 
 def _ekran_sayisi(b: Baglam, kod: str, donem: str | None) -> dict | None:
-    """“Bugün” ve “Dashboard” ekranlarının sayıları. O ekranların kendi okuma işlevleri çağrılır: izin orada uygulanır.
+    """“Bugün” ve “Genel özet” ekranlarının sayıları. O ekranların kendi okuma işlevleri çağrılır: izin orada uygulanır.
 
     Kod üç biçimdedir: `bugun.<bölüm>`, `dashboard.<gösterge anahtarı>` ve `grafik.<grafik kimliği>`.
     Tanım cümlesini o ekranın backend'i yazar. Bu dosya o cümleyi değiştirmez.
@@ -511,7 +520,8 @@ def turler(b: Baglam) -> dict:
         except ApiHatasi:
             # Kullanıcının göremediği sayı listeye girmez.
             continue
-    return {"turler": [{"nesne": n, "ad": NESNE_ADLARI[n], "kimlik": kimlik(n)} for n in NESNELER], "sayilar": sayilar}
+    gorunen = [n for n in NESNELER if n != "crm-satis-raporu" or satis_toplami_gorur(b)]
+    return {"turler": [{"nesne": n, "ad": NESNE_ADLARI[n], "kimlik": kimlik(n)} for n in gorunen], "sayilar": sayilar}
 
 
 def ornek_kimlikler(b: Baglam) -> dict:
@@ -539,6 +549,7 @@ def _geciken_gorev(b: Baglam) -> dict:
 
 
 def _acik_firsat_tutari(b: Baglam) -> dict:
+    satis_raporu_izni(b)
     pano = kayitlar.firsat_panosu(b)
     acik = [f for f in pano["firsatlar"] if f.get("acik")]
     return {

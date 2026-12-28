@@ -1,0 +1,95 @@
+/*
+ * Kayıtlı görünümler: listenin üstündeki şerit ve kaydetme penceresi.
+ * 320 piksel önce gelir. Seçili görünüm dolgu ve kalın yazıyla ayrılır.
+ */
+.serit {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-bosluk-b2);
+  align-items: center;
+  min-inline-size: 0;
+}
+
+.gorunumler {
+  display: flex;
+  flex: 0 1 auto;
+  gap: var(--sp-bosluk-b2);
+  min-inline-size: 0;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+}
+
+.gorunum {
+  display: inline-flex;
+  flex: none;
+  gap: var(--sp-bosluk-b2);
+  align-items: center;
+  min-inline-size: var(--sp-dokunma-alani);
+  min-block-size: var(--sp-dokunma-alani);
+  padding: var(--sp-bosluk-b1) var(--sp-bosluk-b4);
+  border: none;
+  border-radius: var(--sp-yaricap-tam);
+  background: transparent;
+  color: var(--sp-renk-metin);
+  font: inherit;
+  font-size: var(--sp-yazi-govde);
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color var(--sp-sure-kisa-kapanis) var(--sp-egri);
+}
+
+.gorunum:hover {
+  color: var(--sp-renk-baglanti);
+}
+
+.gorunum[aria-pressed='true'] {
+  background: var(--sp-renk-yuzey-ikincil);
+  color: var(--sp-renk-baslik);
+  font-weight: var(--sp-agirlik-kalin);
+  transition-duration: var(--sp-sure-kisa-acilis);
+}
+
+.hata {
+  flex: 1 1 100%;
+  margin: 0;
+  color: var(--sp-durum-hata-metin);
+  font-size: var(--sp-yazi-govde);
+  line-height: var(--sp-satir-govde);
+}
+
+.form {
+  display: grid;
+  gap: var(--sp-bosluk-b4);
+  min-inline-size: 0;
+}
+
+.alan {
+  display: grid;
+  gap: var(--sp-bosluk-b2);
+  color: var(--sp-renk-metin);
+  font-size: var(--sp-yazi-govde);
+  line-height: var(--sp-satir-govde);
+}
+
+.kutu.kutu {
+  min-block-size: var(--sp-dokunma-alani);
+  font-size: var(--sp-yazi-govde);
+}
+
+.onay.onay {
+  align-items: center;
+  min-block-size: var(--sp-dokunma-alani);
+  font-size: var(--sp-yazi-govde);
+}
+
+/* Yalnız ekran okuyucunun okuduğu ad. */
+.gizli {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

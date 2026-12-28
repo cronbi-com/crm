@@ -1,0 +1,152 @@
+{
+ "actions": [],
+ "allow_rename": 0,
+ "creation": "2026-12-26 15:00:00.000000",
+ "description": "Kullanıcının bildirimleri hangi yoldan aldığı. Bütün yollar kapalı başlar.",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "kullanici",
+  "proje",
+  "hatirlatma_eposta",
+  "hatirlatma_anlik",
+  "atama_eposta",
+  "atama_anlik",
+  "teklif_eposta",
+  "teklif_anlik",
+  "dosya_eposta",
+  "dosya_anlik",
+  "talep_eposta",
+  "talep_anlik",
+  "musteri_yaniti_eposta",
+  "musteri_yaniti_anlik",
+  "eposta_hatasi_eposta",
+  "eposta_hatasi_anlik"
+ ],
+ "fields": [
+  {
+   "fieldname": "kullanici",
+   "fieldtype": "Link",
+   "label": "Kullanıcı",
+   "options": "User",
+   "reqd": 1,
+   "search_index": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "proje",
+   "fieldtype": "Link",
+   "label": "Proje",
+   "options": "SP Proje",
+   "reqd": 1,
+   "search_index": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "hatirlatma_eposta",
+   "fieldtype": "Check",
+   "label": "Hatırlatma: e-posta",
+   "default": "0"
+  },
+  {
+   "fieldname": "hatirlatma_anlik",
+   "fieldtype": "Check",
+   "label": "Hatırlatma: anlık bildirim",
+   "default": "0"
+  },
+  {
+   "fieldname": "atama_eposta",
+   "fieldtype": "Check",
+   "label": "Atama: e-posta",
+   "default": "0"
+  },
+  {
+   "fieldname": "atama_anlik",
+   "fieldtype": "Check",
+   "label": "Atama: anlık bildirim",
+   "default": "0"
+  },
+  {
+   "fieldname": "teklif_eposta",
+   "fieldtype": "Check",
+   "label": "Teklif: e-posta",
+   "default": "0"
+  },
+  {
+   "fieldname": "teklif_anlik",
+   "fieldtype": "Check",
+   "label": "Teklif: anlık bildirim",
+   "default": "0"
+  },
+  {
+   "fieldname": "dosya_eposta",
+   "fieldtype": "Check",
+   "label": "Dosya: e-posta",
+   "default": "0"
+  },
+  {
+   "fieldname": "dosya_anlik",
+   "fieldtype": "Check",
+   "label": "Dosya: anlık bildirim",
+   "default": "0"
+  },
+  {
+   "fieldname": "talep_eposta",
+   "fieldtype": "Check",
+   "label": "Destek: e-posta",
+   "default": "0"
+  },
+  {
+   "fieldname": "talep_anlik",
+   "fieldtype": "Check",
+   "label": "Destek: anlık bildirim",
+   "default": "0"
+  },
+  {
+   "fieldname": "musteri_yaniti_eposta",
+   "fieldtype": "Check",
+   "label": "Müşteri yanıtı: e-posta",
+   "default": "0"
+  },
+  {
+   "fieldname": "musteri_yaniti_anlik",
+   "fieldtype": "Check",
+   "label": "Müşteri yanıtı: anlık bildirim",
+   "default": "0"
+  },
+  {
+   "fieldname": "eposta_hatasi_eposta",
+   "fieldtype": "Check",
+   "label": "Gitmeyen e-posta: e-posta",
+   "default": "0"
+  },
+  {
+   "fieldname": "eposta_hatasi_anlik",
+   "fieldtype": "Check",
+   "label": "Gitmeyen e-posta: anlık bildirim",
+   "default": "0"
+  }
+ ],
+ "index_web_pages_for_search": 0,
+ "links": [],
+ "modified": "2026-12-26 18:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Sales Partner Core",
+ "name": "SP CRM Bildirim Tercihi",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 1,
+   "delete": 1,
+   "export": 1,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager",
+   "write": 1
+  }
+ ],
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": [],
+ "track_changes": 0
+}

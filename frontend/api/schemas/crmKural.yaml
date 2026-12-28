@@ -1,0 +1,85 @@
+CrmOtomatikKural:
+  type: object
+  description: Bir otomatik kural ve projedeki ayarı.
+  required: [kod, cumle, aciklama, acik, gun]
+  properties:
+    kod:
+      type: string
+      description: Kuralın değişmeyen kodu. Örneğin `gorev-gecikti`.
+    cumle:
+      type: string
+      description: >-
+        Kuralı anlatan tam cümle. Gün sayısının yerinde `{gun}` yazar. Ekran oraya sayıyı koyar.
+    aciklama:
+      type: [string, 'null']
+      description: Kuralın ek açıklaması. Açıklaması olmayan kuralda boştur.
+    acik:
+      type: boolean
+      description: Kural bu projede çalışıyorsa doğrudur.
+    gun:
+      type: [integer, 'null']
+      description: Kuralın beklediği gün sayısı. Gün beklemeyen kuralda boştur.
+CrmKuralCalismasi:
+  type: object
+  description: Kuralların son sabah çalışması. Bilgi gerçek çalışma kaydından gelir.
+  required: [calisti, sorunlu, cumle]
+  properties:
+    calisti:
+      type: boolean
+      description: Kurallar bu projede en az bir kez çalıştıysa doğrudur.
+    sorunlu:
+      type: boolean
+      description: Son çalışma yarıda kaldıysa ya da bir bölümü tamamlanmadıysa doğrudur.
+    cumle:
+      type: string
+      description: Son çalışmanın gününü, saatini ve bildirim sayısını söyleyen cümle.
+CrmOtomatikKurallar:
+  type: object
+  description: Projenin otomatik kuralları.
+  required: [kurallar, gun_en_az, gun_en_cok, son_calisma, surum]
+  properties:
+    kurallar:
+      type: array
+      items:
+        $ref: ../openapi.yaml#/components/schemas/CrmOtomatikKural
+    gun_en_az:
+      type: integer
+      description: Seçilebilen en küçük gün sayısı.
+    gun_en_cok:
+      type: integer
+      description: Seçilebilen en büyük gün sayısı.
+    son_calisma:
+      $ref: ../openapi.yaml#/components/schemas/CrmKuralCalismasi
+    surum:
+      type: string
+      description: Ayarların sürümü. Ayar hiç kaydedilmediyse "0" olur.
+CrmOtomatikKuralDegisikligi:
+  type: object
+  additionalProperties: false
+  required: [kod, acik, gun]
+  properties:
+    kod:
+      type: string
+      description: Kuralın kodu.
+    acik:
+      type: boolean
+      description: Kural çalışsın mı?
+    gun:
+      type: [integer, 'null']
+      minimum: 1
+      maximum: 30
+      description: Beklenecek gün sayısı. Gün beklemeyen kuralda boş gönderilir.
+CrmOtomatikKurallarGuncelleme:
+  type: object
+  additionalProperties: false
+  required: [kurallar, surum]
+  properties:
+    kurallar:
+      type: array
+      minItems: 1
+      description: Değişen kurallar. Listede olmayan kural değişmez.
+      items:
+        $ref: ../openapi.yaml#/components/schemas/CrmOtomatikKuralDegisikligi
+    surum:
+      type: string
+      description: Ekranın okuduğu sürüm. Eski sürüm 409 alır.

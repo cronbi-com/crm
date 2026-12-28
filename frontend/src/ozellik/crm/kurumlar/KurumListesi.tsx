@@ -1,7 +1,8 @@
 import { Tag } from 'antd';
 import { Link } from '@tanstack/react-router';
-import { lazy, Suspense } from 'react';
+import { lazy, Suspense, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
+import { CRM_KIPI } from '@/baglanti/kip';
 import { YukleniyorDurumu } from '@/katalog/YukleniyorDurumu';
 import { TutarCumlesi } from '@/katalog/TutarCumlesi';
 import { TUTAR } from '../firsatlar/FirsatPanosu';
@@ -9,7 +10,11 @@ import stiller from '../ortak/crm.module.css';
 import { ListeSayfasi } from '../ortak/ListeSayfasi';
 import { KayitKarti } from '../ortak/parcalar';
 import { KartListesi } from '../ortak/Sayfali';
+import { SecimKutusu } from '../ortak/toplu/TopluAraclar';
+import { useTopluSecim } from '../ortak/toplu/useTopluSecim';
 import { useGorunum } from '../ortak/useGorunum';
+import { useIzinler } from '../ortak/useIzinler';
+import { MusteriFarki } from './KurumunMusterileri';
 import { KURUM_GORUNUMLERI } from './gorunumler';
 import { useKurumListesi, type KurumKarti } from './useKurumlar';
 
@@ -50,7 +55,16 @@ const KurumGorunumleri = lazy(() => import('./KurumGorunumleri'));
 export default function KurumListesi({ adresKimligi }: { adresKimligi: string }) {
   const { t } = useTranslation();
   const model = useKurumListesi();
+  const izin = useIzinler();
   const gorunum = useGorunum('/crm/kurumlar', KURUM_GORUNUMLERI);
+  const kayitlar = useMemo(() => model.kartlar.map((kart) => kart.kayit), [model.kartlar]);
+  const secim = useTopluSecim({
+    tur: 'kurum',
+    denetim: model.denetim,
+    gorunum: gorunum.secili,
+    kartlar: kayitlar,
+    toplam: model.toplam,
+  });
   return (
     <ListeSayfasi
       gorunum={{
@@ -95,7 +109,10 @@ export default function KurumListesi({ adresKimligi }: { adresKimligi: string })
             ad: t('crm:gorunum.ad.zaman'),
             aciklama: t('crm:kurumlar.gorunum.aciklama.zaman'),
           },
-        ],
+        ].filter(
+          // Huni satışa dönüşme oranını gösterir. Satış raporunu göremeyen kullanıcı bu görünümü görmez.
+          (secenek) => secenek.kod !== 'huni' || izin.satisRaporuGorebilir,
+        ),
         secili: gorunum.secili,
         varsayilan: gorunum.varsayilan,
         sec: gorunum.sec,
@@ -104,13 +121,19 @@ export default function KurumListesi({ adresKimligi }: { adresKimligi: string })
             <Suspense
               fallback={<YukleniyorDurumu bicim="liste" metin={t('crm:durum.yukleniyor')} />}
             >
-              <KurumGorunumleri gorunum={gorunum.secili} model={model} />
+              <KurumGorunumleri gorunum={gorunum.secili} model={model} secim={secim} />
             </Suspense>
           ),
       }}
       disaAktar="kurum"
+      yeniKayit={{ adres: '/crm/kurumlar/yeni', etiket: t('crm:yeniKurum.ekle') }}
       iceAktar={{ adres: '/crm/kurumlar/ice-aktar', etiket: t('crm:aktarim.kurum.iceAktar') }}
       model={model}
+      secim={secim}
+      bilgi={
+        CRM_KIPI ? null : <p className={stiller.ikincilCumle}>{t('crm:kurum.musteri.farkKisa')}</p>
+      }
+      altBilgi={<MusteriFarki />}
       eylem={
         <Link to="/crm/mukerrerler" className={stiller.kayitBaglantisi}>
           {t('crm:mukerrer.gor')}
@@ -129,7 +152,13 @@ export default function KurumListesi({ adresKimligi }: { adresKimligi: string })
     >
       <KartListesi kartlar={model.kartlar} tur="kurum" etiket={t('crm:kurumlar.liste.baslik')}>
         {(kart) => (
-          <KayitKarti key={kart.kod} kod={kart.kod} adres={kart.adres} baslik={kart.ad}>
+          <KayitKarti
+            key={kart.kod}
+            kod={kart.kod}
+            adres={kart.adres}
+            baslik={kart.ad}
+            secim={secim.acik ? <SecimKutusu secim={secim} kayit={kart.kayit} /> : null}
+          >
             <KurumOzeti kart={kart} />
           </KayitKarti>
         )}

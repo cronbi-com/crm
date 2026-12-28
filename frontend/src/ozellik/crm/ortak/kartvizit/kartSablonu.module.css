@@ -1,0 +1,98 @@
+/*
+ * Kartın taslak resmi. Ön yüz mavi, arka yüz sarıdır. Renkler durum tokenlarından gelir,
+ * karanlık temada da ayrılır. Ölçüler kutunun genişliğine göredir (cqi).
+ */
+.sablon {
+  container-type: inline-size;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 5%;
+  inline-size: 100%;
+  aspect-ratio: 8 / 5;
+  padding: 6%;
+  border-radius: var(--sp-yaricap-orta);
+  overflow: hidden;
+}
+
+.sablon[data-yuz='on'] {
+  background: var(--sp-durum-bilgi-zemin);
+  color: var(--sp-durum-bilgi-ikon);
+}
+
+.sablon[data-yuz='arka'] {
+  align-items: center;
+  background: var(--sp-durum-uyari-zemin);
+  color: var(--sp-durum-uyari-ikon);
+}
+
+.satir {
+  display: flex;
+  gap: 5cqi;
+  align-items: center;
+  inline-size: 100%;
+}
+
+.sablon[data-yuz='arka'] .satir {
+  inline-size: 60%;
+}
+
+.buyukSimge {
+  flex: none;
+  inline-size: 20cqi;
+  block-size: 20cqi;
+}
+
+.kucukSimge {
+  flex: none;
+  inline-size: 9cqi;
+  block-size: 9cqi;
+}
+
+.cizgiler {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 3cqi;
+}
+
+.koyu,
+.cizgi,
+.kisa {
+  display: block;
+  block-size: 4cqi;
+  border-radius: var(--sp-yaricap-kucuk);
+  background: currentcolor;
+}
+
+.koyu {
+  inline-size: 80%;
+  block-size: 6cqi;
+}
+
+.sablon[data-yuz='arka'] .koyu {
+  inline-size: 55%;
+}
+
+.kisa {
+  inline-size: 50%;
+}
+
+.cizgi {
+  flex: 1;
+  max-inline-size: 70%;
+}
+
+.kisa,
+.cizgi {
+  opacity: 0.55;
+}
+
+.yuzAdi {
+  display: inline-flex;
+  gap: var(--sp-bosluk-b1);
+  align-items: center;
+  color: var(--sp-renk-metin);
+  font-size: var(--sp-yazi-govde);
+  font-weight: var(--sp-agirlik-orta);
+}

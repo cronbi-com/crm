@@ -127,20 +127,8 @@
   flex: 0 0 auto;
 }
 
-.eylemler {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--sp-bosluk-b2);
-}
-
 .ekle {
   align-self: flex-start;
-}
-
-.kurucu :global(.ant-btn) {
-  min-height: var(--sp-dokunma-alani);
-  white-space: normal;
-  height: auto;
 }
 
 /* Ekran okuyucu duyurusu görünmez. Yer kaplamaz. */

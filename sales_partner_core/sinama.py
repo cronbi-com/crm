@@ -36,6 +36,18 @@ YAZAN_YONTEMLER = ("POST", "PUT", "DELETE", "PATCH")
 son_istek = frappe._dict(bayrak=False, kesinlestirme=0)
 
 
+def hata_adlari() -> set:
+    """Hata kayıtlarının adları. Test, işlemden önce ve sonra okur."""
+    return set(frappe.get_all("Error Log", pluck="name", limit_page_length=0))
+
+
+def yeni_hata_kaydi(onceki: set):
+    """İşlemin yazdığı tek hata kaydı. En son kayda bakılmaz: testin saati geride olabilir ve başka uygulama da hata yazar."""
+    yeni = hata_adlari() - onceki
+    assert len(yeni) == 1, f"Bir yeni hata kaydı bekleniyordu, {len(yeni)} kayıt var."
+    return frappe.get_doc("Error Log", yeni.pop())
+
+
 def cagir(
     yontem: str,
     yol: str,
@@ -124,12 +136,13 @@ IKINCI_PROJE_KULLANICILARI = {
 IKINCI_PROJE_EK_KULLANICILARI = {
     "muhasebe": ("muhasebe.segika@ornek.test", "Sales Manager", None),
     "operasyon": ("operasyon.segika@ornek.test", "Sales Manager", None),
+    "destek": ("destek.segika@ornek.test", "Sales Manager", None),
     "ag-lideri": ("lider.segika@ornek.test", "Sales User", "segika-cozum-03"),
 }
 
 
 def ikinci_proje_ekibini_kur() -> dict[str, str]:
-    """İkinci projenin beş rolünü de hazırlar: sahip, ortak, muhasebe, operasyon ve ağ lideri. `rol -> kullanıcı` döner.
+    """İkinci projenin altı rolünü de hazırlar: sahip, ortak, muhasebe, operasyon, destek ve ağ lideri. `rol -> kullanıcı` döner.
 
     İşlev testin geri alma noktası içinde çağrılır. Test bitince eklenen kullanıcılar geri alınır.
     """

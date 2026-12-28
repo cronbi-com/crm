@@ -9,9 +9,13 @@ import { SayfaBasligi } from '@/katalog/SayfaBasligi';
 import { YukleniyorDurumu } from '@/katalog/YukleniyorDurumu';
 import { tarih } from '@/uygulama/bicim';
 import type { Hareket, Oneri } from '../sorgular';
+import { GonderimSonucu } from './gonderim/GonderimSonucu';
 import stiller from './crm.module.css';
 import type { SayfaDurumu } from './model';
-import { Bolum, GeriBaglantisi } from './parcalar';
+import { AltCubukluSayfa } from './altCubuk/AltEylemCubugu';
+import { Bolum } from './parcalar';
+import { Sayfali } from './Sayfali';
+import { ILK_OLAY, SAYFA_BOYUTU } from './useSayfalama';
 
 export interface KayitSayfasiOzellikleri {
   /** Ekranın adı. Tek `<h1>` budur. */
@@ -22,6 +26,8 @@ export interface KayitSayfasiOzellikleri {
   durum: SayfaDurumu;
   hataMesaji?: string;
   tekrarDene: () => void;
+  /** Geri bağlantısının yanındaki geçişler. Örneğin önceki ve sıradaki aday. */
+  gezinti?: ReactNode;
   /** Kayıt hazırken çizilen içerik. */
   children: ReactNode;
 }
@@ -60,7 +66,10 @@ export function KayitSayfasiGovdesi({
   return <div className={stiller.kayit}>{children}</div>;
 }
 
-/** Bir kaydın sayfa iskeleti: geri bağlantısı, başlık ve kaydın gövdesi. */
+/**
+ * Bir kaydın sayfa iskeleti: geri bağlantısı, başlık ve kaydın gövdesi.
+ * Telefonda geri bağlantısı altta sabittir. Sayfa ana düğmesini oraya `SabitAnaEylem` ile koyar.
+ */
 export function KayitSayfasi({
   baslik,
   soru,
@@ -68,19 +77,38 @@ export function KayitSayfasi({
   durum,
   hataMesaji,
   tekrarDene,
+  gezinti,
   children,
 }: KayitSayfasiOzellikleri) {
   return (
-    <div className={stiller.sayfa}>
-      <SayfaBasligi
-        baslik={baslik}
-        aciklama={soru}
-        ust={<GeriBaglantisi adres={geri.adres} metin={geri.metin} />}
-      />
-      <KayitSayfasiGovdesi durum={durum} hataMesaji={hataMesaji} tekrarDene={tekrarDene}>
-        {children}
-      </KayitSayfasiGovdesi>
-    </div>
+    <AltCubukluSayfa
+      geri={geri}
+      className={stiller.sayfa}
+      hazir={durum === 'hazir' || durum === 'yukleniyor'}
+      bekliyor={durum === 'yukleniyor'}
+    >
+      {(ust) => (
+        <>
+          <SayfaBasligi
+            baslik={baslik}
+            aciklama={soru}
+            ust={
+              gezinti ? (
+                <>
+                  {ust}
+                  {gezinti}
+                </>
+              ) : (
+                ust
+              )
+            }
+          />
+          <KayitSayfasiGovdesi durum={durum} hataMesaji={hataMesaji} tekrarDene={tekrarDene}>
+            {children}
+          </KayitSayfasiGovdesi>
+        </>
+      )}
+    </AltCubukluSayfa>
   );
 }
 
@@ -106,6 +134,7 @@ export function Oneriler({ oneriler }: { oneriler: readonly Oneri[] }) {
  * Görüşmenin özeti ve notun metni cümlenin altında yazar.
  * Bağlı posta kutusundan düşen e-posta etiketiyle, göndereniyle, konusuyla ve kısa alıntısıyla yazar.
  * `kayitGoster` doğruysa her olayın hangi kayda ait olduğu da yazar.
+ * Önce son olaylar görünür. "Daha fazla gösterin" düğmesi eskileri açar. Böylece telefonda sayfa uzamaz.
  * Kişi ve kurum sayfası müşterinin bütün geçmişini böyle tek akışta gösterir.
  */
 export function Gecmis({
@@ -121,51 +150,61 @@ export function Gecmis({
       {hareketler.length === 0 ? (
         <p className={stiller.ikincilCumle}>{t('crm:gecmis.bos')}</p>
       ) : (
-        <Timeline
-          className={stiller.gecmis}
-          items={hareketler.map((hareket) => ({
-            key: hareket.kod,
-            content: (
-              <div
-                className={stiller.cumleler}
-                data-tur={hareket.tur}
-                data-posta={hareket.eposta?.yon}
-              >
-                {/* Bağlı posta kutusundan düşen ileti kendi etiketiyle ayrılır. */}
-                {hareket.eposta ? (
-                  <div className={stiller.etiketler}>
-                    <DurumEtiketi
-                      durum={hareket.eposta.yon === 'gelen' ? 'acik' : 'taslak'}
-                      metin={hareket.eposta.etiket}
-                    />
-                    <span className={stiller.ikincilCumle}>{hareket.eposta.kutu_adi}</span>
+        <Sayfali satirlar={hareketler} ilk={ILK_OLAY} boyut={SAYFA_BOYUTU.olay} tur="olay">
+          {(gorunen) => (
+            <Timeline
+              className={stiller.gecmis}
+              items={gorunen.map((hareket) => ({
+                key: hareket.kod,
+                content: (
+                  <div
+                    className={stiller.cumleler}
+                    data-kod={hareket.kod}
+                    data-tur={hareket.tur}
+                    // Düğmeden sonra odak yeni gelen ilk olaya taşınır.
+                    tabIndex={-1}
+                    data-posta={hareket.eposta?.yon}
+                  >
+                    {/* Bağlı posta kutusundan düşen ileti kendi etiketiyle ayrılır. */}
+                    {hareket.eposta ? (
+                      <div className={stiller.etiketler}>
+                        <DurumEtiketi
+                          durum={hareket.eposta.yon === 'gelen' ? 'acik' : 'taslak'}
+                          metin={hareket.eposta.etiket}
+                        />
+                        <span className={stiller.ikincilCumle}>{hareket.eposta.kutu_adi}</span>
+                      </div>
+                    ) : null}
+                    <span className={stiller.cumle}>{hareket.cumle}</span>
+                    {hareket.eposta ? (
+                      <>
+                        <span className={stiller.cumle}>
+                          {t('crm:gecmis.gonderen', { gonderen: hareket.eposta.gonderen })}
+                        </span>
+                        <span className={stiller.cumle}>
+                          {t('crm:gecmis.konu', { konu: hareket.eposta.konu })}
+                        </span>
+                        <q className={stiller.ikincilCumle}>{hareket.eposta.alinti}</q>
+                      </>
+                    ) : null}
+                    {hareket.ozet && !hareket.eposta ? (
+                      <span className={stiller.cumle}>{hareket.ozet}</span>
+                    ) : null}
+                    {hareket.gonderim ? (
+                      <GonderimSonucu gonderim={hareket.gonderim} gecmiste />
+                    ) : null}
+                    <span className={stiller.gecmisTarihi}>{tarih(hareket.tarih)}</span>
+                    {kayitGoster ? (
+                      <span className={stiller.gecmisTarihi}>
+                        {t('crm:gecmis.kayit', { ad: hareket.kayit_adi })}
+                      </span>
+                    ) : null}
                   </div>
-                ) : null}
-                <span className={stiller.cumle}>{hareket.cumle}</span>
-                {hareket.eposta ? (
-                  <>
-                    <span className={stiller.cumle}>
-                      {t('crm:gecmis.gonderen', { gonderen: hareket.eposta.gonderen })}
-                    </span>
-                    <span className={stiller.cumle}>
-                      {t('crm:gecmis.konu', { konu: hareket.eposta.konu })}
-                    </span>
-                    <q className={stiller.ikincilCumle}>{hareket.eposta.alinti}</q>
-                  </>
-                ) : null}
-                {hareket.ozet && !hareket.eposta ? (
-                  <span className={stiller.cumle}>{hareket.ozet}</span>
-                ) : null}
-                <span className={stiller.gecmisTarihi}>{tarih(hareket.tarih)}</span>
-                {kayitGoster ? (
-                  <span className={stiller.gecmisTarihi}>
-                    {t('crm:gecmis.kayit', { ad: hareket.kayit_adi })}
-                  </span>
-                ) : null}
-              </div>
-            ),
-          }))}
-        />
+                ),
+              }))}
+            />
+          )}
+        </Sayfali>
       )}
     </Bolum>
   );

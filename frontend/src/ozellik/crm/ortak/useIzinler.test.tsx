@@ -9,7 +9,7 @@ import { oturumDurumunuSifirla } from '@/baglanti/api/mock/oturumDurumu';
 import { ornekRolSec } from '@/baglanti/api/mock/oturumSecimi';
 import { sunucu } from '@/baglanti/api/mock/sunucu';
 import { bekle, hookCiz } from '../test/hookCiz';
-import { useIzinler } from './useIzinler';
+import { useFirsatIzinleri, useIzinler } from './useIzinler';
 
 type RolAdi = Parameters<typeof hookCiz>[1];
 const ciz = (rol: RolAdi) => hookCiz(useIzinler, rol, '/crm', '/crm');
@@ -40,6 +40,8 @@ describe('useIzinler', () => {
       birlestirebilir: false,
       saltOkur: false,
       okunamadi: false,
+      firsatYazabilir: false,
+      satisRaporuGorebilir: false,
     });
   });
 
@@ -101,6 +103,42 @@ describe('useIzinler', () => {
     );
     const m = await bekle(ciz('sahip'), (x) => x.hazir);
     expect(m).toMatchObject({ yazabilir: false, saltOkur: true });
+  });
+
+  describe('fırsat ve satış raporu izni', () => {
+    const sun = (izinler: Record<string, boolean>) =>
+      sunucu.use(http.get('*/api/v1/crm/izinler', () => HttpResponse.json(izinler)));
+    const firsat = () => bekle(hookCiz(useFirsatIzinleri, 'sahip', '/crm', '/crm'), (x) => x.hazir);
+
+    it('eski sunucu alanı göndermezse fırsat izni kayıt iznidir ve rapor görünür', async () => {
+      sun({ kayit_yazabilir: true });
+      expect(await firsat()).toMatchObject({
+        yazabilir: true,
+        firsatYazabilir: true,
+        saltOkur: false,
+        satisRaporuGorebilir: true,
+      });
+    });
+
+    it('eski sunucuda kayda yazamayan rol fırsata da yazamaz', async () => {
+      sun({ kayit_yazabilir: false });
+      expect(await firsat()).toMatchObject({
+        yazabilir: false,
+        firsatYazabilir: false,
+        saltOkur: true,
+        satisRaporuGorebilir: true,
+      });
+    });
+
+    it('sunucu alanı gönderirse sunucunun sözü geçer', async () => {
+      sun({ kayit_yazabilir: true, firsat_yazabilir: false, satis_raporu_gorebilir: false });
+      expect(await firsat()).toMatchObject({
+        yazabilir: false,
+        firsatYazabilir: false,
+        saltOkur: true,
+        satisRaporuGorebilir: false,
+      });
+    });
   });
 
   it('izinler okunamazsa yazma düğmelerini açmaz ve bunu söyler', async () => {

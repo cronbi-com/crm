@@ -1,8 +1,8 @@
 import { useTranslation } from 'react-i18next';
 import { AnaDugme } from '@/katalog/AnaDugme';
 import { BilgiKutusu } from '@/katalog/BilgiKutusu';
-import { IkincilDugme } from '@/katalog/IkincilDugme';
 import { UyariKutusu } from '@/katalog/UyariKutusu';
+import { CikisEylemi } from './CikisEylemi';
 import stiller from './parcalar.module.css';
 
 /** Oturum zaten açıksa görünür. Kullanıcı devam eder ya da çıkış yapar. */
@@ -33,9 +33,7 @@ export function AcikOturum({
         <AnaDugme block onClick={devamEt}>
           {t('giris:acikOturum.devamEdin')}
         </AnaDugme>
-        <IkincilDugme block onClick={cikisYap} loading={cikiliyor}>
-          {t('giris:acikOturum.cikisYapin')}
-        </IkincilDugme>
+        <CikisEylemi block cikiliyor={cikiliyor} cikisYap={cikisYap} />
       </div>
     </section>
   );

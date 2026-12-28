@@ -5,10 +5,19 @@
  * - Kullanıcı yalnız kendi bildirimlerini görür. Başkasının bildirimi 404 döner.
  * - Günü gelen ve geçen açık görev, kaydın sorumlusuna hatırlatılır.
  * - Öteki bildirimleri olayın işleyicisi yazar: aday atama, teklif sonucu ve dosya ekleme.
- * - E-posta ve anlık bildirim gönderilmez. Bildirim yalnız bu ekranda görünür.
+ * - Kullanıcı bildirimin e-postayla ve anlık bildirimle de gelmesini seçer. İki yol da kapalı başlar.
+ *   Örnek API seçimi saklar. E-posta ve anlık bildirim göndermez.
  */
 import { http, HttpResponse, type HttpHandler } from 'msw';
-import { crmDeposu, hatirlatmalariUret, kayitBul, kullaniciKimligi } from './crm';
+import {
+  crmDeposu,
+  denetimYaz,
+  hatirlatmalariUret,
+  kayitBul,
+  kullaniciKimligi,
+  SURUM_ESKI,
+} from './crm';
+import { hazirMi } from './crmEposta';
 import type { BildirimKaydi } from './crmYonetimVeri';
 import type { Sema } from './tipler';
 import { API, baglamAl, hata, HATALAR, yanit, type Baglam } from './yardimci';
@@ -56,7 +65,80 @@ function sayiYaniti(b: Baglam): Sema<'CrmBildirimSayisi'> {
   return { okunmamis_sayisi, cumle };
 }
 
+type Tercih = Sema<'CrmBildirimTercihi'>;
+const TURLER: readonly Tercih['tur'][] = [
+  'hatirlatma',
+  'atama',
+  'teklif',
+  'dosya',
+  'talep',
+  'musteri-yaniti',
+  'eposta-hatasi',
+];
+
+function tercihYaniti(b: Baglam): Sema<'CrmBildirimTercihleri'> {
+  const kayit = crmDeposu().bildirimTercihleri.get(kullaniciKimligi(b));
+  const hazir = hazirMi(crmDeposu().eposta);
+  return {
+    turler: TURLER.map((tur) => ({
+      tur,
+      eposta: kayit?.acik.has(`${tur}:eposta`) ?? false,
+      anlik: kayit?.acik.has(`${tur}:anlik`) ?? false,
+    })),
+    eposta_hazir: hazir,
+    eposta_cumlesi: hazir
+      ? `E-postalar ${b.oturum.kullanici.eposta} adresine gider.`
+      : 'Şu an e-posta gitmez. İşletme sahibi önce e-posta ayarlarını tamamlamalı.',
+    surum: String(kayit?.surum ?? 0),
+  };
+}
+
+/** İstekteki tercihler. Bozuksa `null` döner. */
+function gelenTercihler(turler: unknown): Tercih[] | null {
+  if (!Array.isArray(turler) || turler.length === 0) return null;
+  const satirlar = turler as Partial<Tercih>[];
+  const gecerli = satirlar.every(
+    (s) =>
+      typeof s === 'object' &&
+      s !== null &&
+      TURLER.some((tur) => tur === s.tur) &&
+      typeof s.eposta === 'boolean' &&
+      typeof s.anlik === 'boolean',
+  );
+  if (!gecerli || new Set(satirlar.map((s) => s.tur)).size !== satirlar.length) return null;
+  return satirlar as Tercih[];
+}
+
 export const crmBildirimIsleyicileri: HttpHandler[] = [
+  http.get(`${API}/crm/bildirimler/tercihler`, () => {
+    const b = baglamAl();
+    if (b instanceof HttpResponse) return b;
+    return yanit(tercihYaniti(b));
+  }),
+
+  http.put(`${API}/crm/bildirimler/tercihler`, async ({ request }) => {
+    const b = baglamAl();
+    if (b instanceof HttpResponse) return b;
+    const govde = (await request.json().catch(() => null)) as Record<string, unknown> | null;
+    const gelen = gelenTercihler(govde?.turler);
+    if (!gelen) {
+      return hata(400, 'tercih-gecersiz', 'Bildirim tercihlerini eksiksiz gönderin.');
+    }
+    const tercihler = crmDeposu().bildirimTercihleri;
+    const alici = kullaniciKimligi(b);
+    const kayit = tercihler.get(alici) ?? { surum: 0, acik: new Set<string>() };
+    if (govde?.surum !== String(kayit.surum)) return SURUM_ESKI();
+    for (const s of gelen) {
+      for (const kanal of ['eposta', 'anlik'] as const) {
+        if (s[kanal]) kayit.acik.add(`${s.tur}:${kanal}`);
+        else kayit.acik.delete(`${s.tur}:${kanal}`);
+      }
+    }
+    tercihler.set(alici, { ...kayit, surum: kayit.surum + 1 });
+    denetimYaz(b, 'ayar', 'kendi bildirim tercihlerini değiştirdi.');
+    return yanit(tercihYaniti(b));
+  }),
+
   http.get(`${API}/crm/bildirimler/sayi`, () => {
     const b = baglamAl();
     if (b instanceof HttpResponse) return b;

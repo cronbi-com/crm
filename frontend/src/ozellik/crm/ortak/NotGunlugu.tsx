@@ -1,6 +1,7 @@
 import { Input } from 'antd';
 import { useId, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
+import { EylemSatiri } from '@/katalog/EylemSatiri';
 import { IkincilDugme } from '@/katalog/IkincilDugme';
 import { CaretDownIcon } from '@/tasarim/simge';
 import { tarih } from '@/uygulama/bicim';
@@ -20,6 +21,8 @@ export interface NotGunluguOzellikleri {
   /** Backend notları eskiden yeniye verir. */
   notlar: readonly Not[];
   islem: NotIslemi;
+  /** Not başka bir alanda yazılıyorsa yanlıştır. Örneğin aday sayfasında görüşme sonucuyla yazılır. */
+  yazmaAlani?: boolean;
 }
 
 /** Notun yazıldığı gün. Panel yeni, backend eskiyse `zaman` gelmez. O zaman `tarih` okunur. */
@@ -143,7 +146,7 @@ function NotSatiri({ ad, resim, metin, yan, an, gun, children }: NotSatiriOzelli
  * Burası bir sohbet değildir ve yapay zekâ kullanmaz. Notu insan yazar, sunucu saklar.
  * Not düz yazı olarak basılır.
  */
-export function NotGunlugu({ notlar, islem }: NotGunluguOzellikleri) {
+export function NotGunlugu({ notlar, islem, yazmaAlani = true }: NotGunluguOzellikleri) {
   const { t } = useTranslation();
   const listeKimligi = useId();
   const [hepsi, setHepsi] = useState(false);
@@ -164,7 +167,7 @@ export function NotGunlugu({ notlar, islem }: NotGunluguOzellikleri) {
   return (
     <div className={stiller.kok}>
       {/* Yazamayan kullanıcı notları yalnız okur. Yazma alanı çizilmez. */}
-      {islem.yazabilir ? <YeniNot islem={islem} /> : null}
+      {yazmaAlani && islem.yazabilir ? <YeniNot islem={islem} /> : null}
       {notlar.length === 0 && bekleyenler.length === 0 ? (
         <p className={stiller.bos}>{t('crm:notlar.bos')}</p>
       ) : (
@@ -188,14 +191,14 @@ export function NotGunlugu({ notlar, islem }: NotGunluguOzellikleri) {
                   <p role="alert" className={stiller.neden}>
                     {not.hata}
                   </p>
-                  <div className={stiller.eylemler}>
+                  <EylemSatiri>
                     <IkincilDugme onClick={() => islem.yenidenGonder(not.kimlik)}>
                       {t('crm:notlar.yenidenGonder')}
                     </IkincilDugme>
                     <IkincilDugme onClick={() => islem.sil(not.kimlik)}>
                       {t('crm:notlar.sil')}
                     </IkincilDugme>
-                  </div>
+                  </EylemSatiri>
                 </>
               ) : null}
             </NotSatiri>

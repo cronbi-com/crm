@@ -9,6 +9,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ApiHatasi } from '@/baglanti/api';
+import type { Gonderim } from '../ortak/gonderim/useGonderimSonucu';
 import { gecerliKodMu, hataMesaji, type SayfaDurumu } from '../ortak/model';
 import {
   epostaOnizlemeSorgusu,
@@ -27,7 +28,7 @@ import {
 import { useOtomatikKayit, type KayitDurumu } from './useOtomatikKayit';
 
 export interface EpostaHedefi {
-  tur: 'tanitim' | 'teklif';
+  tur: 'tanitim' | 'teklif' | 'kisa';
   kayitTuru: 'aday' | 'firsat';
   kayitKodu: string;
   teklifKodu?: string;
@@ -35,6 +36,8 @@ export interface EpostaHedefi {
 
 const BOS_TASLAK: EpostaTaslagi = { alanlar: {}, metinler: {} };
 const IMZA = 'imza:';
+/** Kısa e-postanın düz metninin anahtarı. Metin şablonun üstünde değil yazı alanında yazılır. */
+export const KISA_METIN = 'kisa:govde';
 const TAM_ADRES = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 /** Boş metni, boş listeyi ve tanımsız değeri atar. Sunucu boş alanı hazır değerle doldurur. */
@@ -47,6 +50,9 @@ function sade(alanlar: FormVerisi): FormVerisi {
     }),
   );
 }
+
+const ozelImzaVar = (metinler: EpostaTaslagi['metinler'] = {}) =>
+  Object.keys(metinler).some((ad) => ad.startsWith(IMZA));
 
 /** İki kaydın ortak durumu. Hata her şeyden önce gelir, sonra süren kayıt. */
 function ortakDurum(...durumlar: KayitDurumu[]): KayitDurumu {
@@ -64,7 +70,8 @@ export function useEpostaGonderimi(hedef: EpostaHedefi | null, gecerli: boolean)
   const secenekler = useEpostaSecenekleriSorgusu();
   const gonderme = useEpostaGonder();
   const imzaKaydetme = useEpostaImzaKaydet();
-  const [sonuc, setSonuc] = useState<string | null>(null);
+  /** Sıraya alınan e-posta. Metin artık değişmez. Gerçek sonucu `GonderimSonucu` izler. */
+  const [gonderim, setGonderim] = useState<Gonderim | null>(null);
   const [hata, setHata] = useState<string | null>(null);
   const [gonderiliyor, setGonderiliyor] = useState(false);
   const anahtar = useRef<string | null>(null);
@@ -106,7 +113,7 @@ export function useEpostaGonderimi(hedef: EpostaHedefi | null, gecerli: boolean)
       istekHedefi.tur === 'tanitim' && ilkKitle
         ? { kitle: ilkKitle, ...deger.alanlar }
         : deger.alanlar;
-    return { ...istekHedefi, alanlar, metinler: deger.metinler };
+    return { ...istekHedefi, ...deger, alanlar };
   };
   const istek = kararli ? istekKur(kararli) : null;
   const onizlemeSorgusu = useEpostaOnizlemeSorgusu(istek);
@@ -127,6 +134,11 @@ export function useEpostaGonderimi(hedef: EpostaHedefi | null, gecerli: boolean)
     // Kaydedilen alan bir daha gönderilmez. Kayıt sürerken yazılan alan beklemede kalır.
     if (imzaDegisen.current === alanlar) imzaDegisen.current = {};
   });
+  // Seçim yapılmadıysa taslak söyler. Taslakta özel imza varsa imza yalnız bu e-postadadır.
+  const [imzaSecimi, setImzaSecimi] = useState<boolean | null>(null);
+  // Teklif belgesi hesabın imzasını taşır. Bu yüzden teklifte bu seçim yoktur.
+  const ozelImzaOlur = hedef?.tur !== 'teklif';
+  const imzaBuEpostada = ozelImzaOlur && (imzaSecimi ?? ozelImzaVar(icerik?.metinler));
   const yarimAdres = useRef<string | null>(null);
   const kayitDurumu = ortakDurum(taslakKaydi.durum, imzaKaydi.durum);
   const kayitHatasi = taslakKaydi.hata ?? imzaKaydi.hata;
@@ -140,7 +152,7 @@ export function useEpostaGonderimi(hedef: EpostaHedefi | null, gecerli: boolean)
 
   /** Şablondaki bir metin değişti. Boş metin hazır metne döner. */
   function metinYaz(ad: string, deger: string, bitti = true) {
-    if (!icerik || gonderiliyor || sonuc !== null) return;
+    if (!icerik || gonderiliyor || gonderim !== null) return;
     if (ad.startsWith(IMZA)) {
       const alan = ad.slice(IMZA.length);
       // Yarım yazılmış adres kaydedilmez. Adres tamamlanınca ya da satırdan çıkılınca kaydedilir.
@@ -149,11 +161,19 @@ export function useEpostaGonderimi(hedef: EpostaHedefi | null, gecerli: boolean)
         yarimAdres.current = yarim ? deger : null;
         if (yarim) return;
       }
+      if (imzaBuEpostada) {
+        metniTaslagaYaz(ad, deger);
+        return;
+      }
       setHata(null);
       imzaDegisen.current = { ...imzaDegisen.current, [alan]: deger };
       imzaKaydi.degisti(imzaDegisen.current);
       return;
     }
+    metniTaslagaYaz(ad, deger);
+  }
+
+  function metniTaslagaYaz(ad: string, deger: string) {
     const onceki = guncelIcerik();
     if ((onceki.metinler[ad] ?? '') === deger.trim()) return;
     const kalan = Object.fromEntries(
@@ -163,9 +183,53 @@ export function useEpostaGonderimi(hedef: EpostaHedefi | null, gecerli: boolean)
     icerikYaz({ ...onceki, metinler: deger.trim() ? { ...kalan, [ad]: deger } : kalan });
   }
 
+  /** İmza değişikliği yalnız bu e-postada mı kalsın? Kapatınca kayıtlı imza geri gelir. */
+  function imzaKapsamiSec(yalnizBuEposta: boolean) {
+    if (!icerik || gonderiliyor || gonderim !== null) return;
+    setImzaSecimi(yalnizBuEposta);
+    const onceki = guncelIcerik();
+    if (yalnizBuEposta || !ozelImzaVar(onceki.metinler)) return;
+    const metinler = Object.fromEntries(
+      Object.entries(onceki.metinler).filter(([ad]) => !ad.startsWith(IMZA)),
+    );
+    icerikYaz({ ...onceki, metinler });
+    yenidenCiz();
+    void taslakKaydi.bosalt();
+  }
+
   /** Aynı anda gelen iki değişiklik birbirini ezmesin diye son hâl saklanır. */
   function guncelIcerik(): EpostaTaslagi {
     return son.current === BOS_TASLAK ? (icerik ?? BOS_TASLAK) : son.current;
+  }
+
+  /** CC ya da BCC satırı. Kullanıcı adresleri virgül, boşluk ya da yeni satırla ayırır. */
+  function adresYaz(satir: 'cc' | 'bcc', yazi: string) {
+    if (!icerik || gonderiliyor || gonderim !== null) return;
+    const adresler = yazi.split(/[\s,;]+/).filter(Boolean);
+    const onceki = guncelIcerik();
+    if ((onceki[satir] ?? []).join(' ') === adresler.join(' ')) return;
+    icerikYaz({ ...onceki, [satir]: adresler });
+  }
+
+  function dosyaSec(kod: string, secili: boolean) {
+    if (!icerik || gonderiliyor || gonderim !== null) return;
+    const onceki = guncelIcerik();
+    const kalan = (onceki.ekler ?? []).filter((ek) => ek !== kod);
+    icerikYaz({ ...onceki, ekler: secili ? [...kalan, kod] : kalan });
+  }
+
+  /** Adayın randevu bağlantısı e-postada olsun mu? Adresi önizlemede sunucu yazar. */
+  function randevuSec(eklensin: boolean) {
+    if (!icerik || gonderiliyor || gonderim !== null) return;
+    const { randevu_baglantisi: onceki, ...kalan } = guncelIcerik();
+    if (onceki === true && eklensin) {
+      // Eski bağlantı iptal edilmişti ve yenisi oluştu. Seçim aynıdır, önizleme yenilenir.
+      void onizlemeSorgusu.refetch();
+      return;
+    }
+    icerikYaz(eklensin ? { ...kalan, randevu_baglantisi: true } : kalan);
+    yenidenCiz();
+    void taslakKaydi.bosalt();
   }
 
   /** Kitle, kart, ürün ve görüşme seçimi. Sunucu seçimi reddederse seçim kaydedilmez. */
@@ -215,7 +279,7 @@ export function useEpostaGonderimi(hedef: EpostaHedefi | null, gecerli: boolean)
   }
 
   async function gonder() {
-    if (gonderiliyor || sonuc !== null || !icerik) return;
+    if (gonderiliyor || gonderim !== null || !icerik) return;
     if (yarimAdres.current !== null) metinYaz('imza:eposta', yarimAdres.current);
     setHata(null);
     setGonderiliyor(true);
@@ -230,12 +294,12 @@ export function useEpostaGonderimi(hedef: EpostaHedefi | null, gecerli: boolean)
       // Ekranda duran önizleme günceldir. Yalnız son saniyede değişen metnin önizlemesi yeniden istenir.
       await istemci.fetchQuery({ ...epostaOnizlemeSorgusu(sonIstek), staleTime: Infinity });
       anahtar.current ??= globalThis.crypto.randomUUID();
-      const gonderim = await gonderme.mutateAsync({
+      const yanit = await gonderme.mutateAsync({
         // Alıcı ya da teklif kullanıcı bakarken değiştiyse sunucu e-postayı göndermez.
         istek: { ...sonIstek, kaynak_izi: onizleme?.kaynak_izi },
         anahtar: anahtar.current,
       });
-      setSonuc(gonderim.cumle);
+      setGonderim(yanit);
     } catch (h) {
       // Önceki hâl gitti ve kullanıcı bunu okudu. Yeniden gönderirse yeni hâl ayrı bir e-postadır.
       if (h instanceof ApiHatasi && h.kod === 'onceki-gonderildi') anahtar.current = null;
@@ -258,6 +322,7 @@ export function useEpostaGonderimi(hedef: EpostaHedefi | null, gecerli: boolean)
     !onizlemeSorgusu.isPlaceholderData;
   const konuAnahtari = onizleme?.konu_anahtari ?? '';
   return {
+    hedef,
     durum,
     hataMesaji: hataMesaji(ilkHata),
     tekrarDene,
@@ -275,7 +340,19 @@ export function useEpostaGonderimi(hedef: EpostaHedefi | null, gecerli: boolean)
     belgeSurumu,
     konu: icerik?.metinler[konuAnahtari] ?? onizleme?.konu ?? '',
     konuAnahtari,
+    kisaMetin: icerik?.metinler[KISA_METIN] ?? '',
+    cc: icerik?.cc ?? [],
+    bcc: icerik?.bcc ?? [],
+    adresYaz,
+    ekler: icerik?.ekler ?? [],
+    dosyaSec,
+    /** Randevu bağlantısı e-postada var mı? İptal edilen bağlantı e-postada yoktur. */
+    randevuVar: icerik?.randevu_baglantisi === true && Boolean(onizleme?.randevu_baglantisi),
+    randevuSec,
     metinYaz,
+    ozelImzaOlur,
+    imzaBuEpostada,
+    imzaKapsamiSec,
     metinDegisti: icerik !== null && Object.keys(icerik.metinler).length > 0,
     hazirMetneDon,
     geriGetirilebilir: geriAlinacak !== null,
@@ -288,6 +365,21 @@ export function useEpostaGonderimi(hedef: EpostaHedefi | null, gecerli: boolean)
         void imzaKaydi.bosalt();
       },
     },
+    /** Göndermeden önce okunan kısa özet: alıcı, marka, konu, kopyalar, dosyalar ve yanıt adresi. */
+    ozet: onizleme
+      ? {
+          alici: t('crm:eposta.ozet.alici', {
+            ad: onizleme.alici_adi,
+            adres: onizleme.alici_adresi,
+          }),
+          marka: onizleme.marka,
+          konu: icerik?.metinler[konuAnahtari] ?? onizleme.konu,
+          cc: icerik?.cc ?? [],
+          bcc: icerik?.bcc ?? [],
+          dosyalar: onizleme.ekler.map((ek) => ek.ad),
+          yanit: onizleme.yanit_adresi,
+        }
+      : null,
     aliciCumlesi: onizleme
       ? t('crm:eposta.alici', { ad: onizleme.alici_adi, adres: onizleme.alici_adresi })
       : '',
@@ -295,8 +387,9 @@ export function useEpostaGonderimi(hedef: EpostaHedefi | null, gecerli: boolean)
     yanitCumlesi: onizleme ? t('crm:eposta.yanit', { adres: onizleme.yanit_adresi }) : '',
     gonder,
     bekliyor: gonderiliyor,
-    gonderildi: sonuc !== null,
-    sonuc,
+    /** E-posta sıraya alındı. Bu, e-postanın gittiği anlamına gelmez. */
+    kilitli: gonderim !== null,
+    gonderim,
     // Önizleme aynı cümleyi zaten gösteriyorsa ikinci kez yazılmaz.
     hata: hata === onizlemeHatasi ? null : hata,
   };
@@ -324,6 +417,14 @@ export function useEpostaSayfasi(adresKimligi: string, kod: string) {
       : null;
   }, [gecerli, teklifMi, adayMi, kod, firsatKodu]);
   const model = useEpostaGonderimi(hedef, gecerli && !(teklifMi && teklif.isError));
+  // Kısa e-postanın kendi taslağı vardır. Kullanıcı bölümü ilk açınca okunur ve sonra açık kalır.
+  // Böylece bölüm değiştirince yazılan metin kaybolmaz.
+  const [kisaIstendi, setKisaIstendi] = useState(false);
+  const kisaHedef = useMemo<EpostaHedefi | null>(
+    () => (kisaIstendi && hedef && !teklifMi ? { ...hedef, tur: 'kisa' } : null),
+    [kisaIstendi, hedef, teklifMi],
+  );
+  const kisa = useEpostaGonderimi(kisaHedef, gecerli);
   let geriTuru: 'aday' | 'firsat' | 'teklif' = 'firsat';
   if (teklifMi) geriTuru = 'teklif';
   else if (adayMi) geriTuru = 'aday';
@@ -332,5 +433,13 @@ export function useEpostaSayfasi(adresKimligi: string, kod: string) {
     firsat: `/crm/firsatlar/${kod}`,
     teklif: `/crm/teklifler/${kod}`,
   };
-  return { ...model, geriTuru, geriAdresi: geriAdresleri[geriTuru] };
+  return {
+    model,
+    /** Teklif sayfasında kısa e-posta yoktur. Teklif her zaman belgesiyle gider. */
+    kisaVar: !teklifMi,
+    kisa,
+    kisayiAc: () => setKisaIstendi(true),
+    geriTuru,
+    geriAdresi: geriAdresleri[geriTuru],
+  };
 }

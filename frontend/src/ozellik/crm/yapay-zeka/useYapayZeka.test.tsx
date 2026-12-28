@@ -163,7 +163,7 @@ describe('useYapayZeka: görünüm', () => {
     const m = await bekle(ciz(), (x) => x.durum === 'hazir');
     const anahtarlar = m.saglayicilar.flatMap((s) => s.anahtarlar);
     expect(anahtarlar.map((a) => [a.etiket, a.durumAdi, a.sonDort])).toEqual([
-      ['Frappe ekranındaki anahtar', 'Hazır', '•••• 7c3e'],
+      ['Sistem yönetimi ekranındaki anahtar', 'Hazır', '•••• 7c3e'],
       ['Ana anahtar', 'Hazır', '•••• 1111'],
       ['Yedek anahtar', 'Bekliyor', '•••• 2222'],
       ['Ekip anahtarı', 'Tükendi', '•••• 3333'],
@@ -506,8 +506,7 @@ describe('useYapayZeka: anahtar işlemleri', () => {
     const sonra = await bekle(kayit, (x) => x.sonuc !== null && x.bekleyen === null);
     expect(sonra.sonuc).toMatchObject({
       tur: 'hata',
-      metin:
-        "Bu anahtar Frappe ekranında yönetilir. Değişikliği Frappe'nin sağlayıcı ekranında yapın.",
+      metin: 'Bu anahtar sistem yönetimi ekranında durur. Değişikliği o ekranda yapın.',
     });
     expect(sonra.saglayicilar[0]?.anahtarlar).toHaveLength(3);
   });

@@ -1,7 +1,7 @@
 import { Link } from '@tanstack/react-router';
-import { useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { DurumEtiketi } from '@/katalog/DurumEtiketi';
+import { EylemSatiri } from '@/katalog/EylemSatiri';
 import { HataDurumu } from '@/katalog/HataDurumu';
 import { IkincilDugme } from '@/katalog/IkincilDugme';
 import { jsonSemaMi, SemaForm } from '@/katalog/semaForm';
@@ -14,7 +14,11 @@ import { IzinBilgisi } from '../ortak/IzinBilgisi';
 import { Bilgiler, Bolum, GeriBaglantisi } from '../ortak/parcalar';
 import { useIzinler } from '../ortak/useIzinler';
 import { useFormSemasiSorgusu, type IceAktarmaListesi } from '../sorgular';
-import { useIceAktarma, type IceAktarmaModeli } from './useIceAktarma';
+import { AktarimDurumu } from './AktarimDurumu';
+import { DosyaAlani } from './DosyaAlani';
+import { SutunEsleme } from './SutunEsleme';
+import { useOrnekDosya } from './useOrnekDosya';
+import { iceAktarmaMetinleri, useIceAktarma, type IceAktarmaModeli } from './useIceAktarma';
 
 function AktarmaFormu({ model }: { model: IceAktarmaModeli }) {
   const { t } = useTranslation();
@@ -48,69 +52,67 @@ function adresinListesi(adresKimligi: string): IceAktarmaListesi {
   return 'aday';
 }
 
-/**
- * İçe aktarma sayfası: adaylar, kişiler ve kurumlar. Kullanıcı CSV ya da Excel dosyasını seçer,
- * sunucunun denetimini görür, sonra yeni kayıtları ekler. Benzeri olan ve hatalı satırları sunucu
- * eklemez. Excel dosyası tarayıcıda yalnız satırlara çevrilir.
- */
-export default function IceAktarSayfasi({ adresKimligi }: { adresKimligi: string }) {
+/** Örnek dosyayı indirme düğmeleri. */
+function OrnekDosya({ liste }: { liste: IceAktarmaListesi }) {
   const { t } = useTranslation();
-  const model = useIceAktarma(adresinListesi(adresKimligi));
-  const girdi = useRef<HTMLInputElement>(null);
-  const izin = useIzinler();
-  const baslik = (
-    <SayfaBasligi
-      ust={<GeriBaglantisi adres={model.metinler.listeAdresi} metin={model.metinler.geri} />}
-      baslik={t(`crm:rotalar.${adresKimligi}.baslik`)}
-      aciklama={t(`crm:rotalar.${adresKimligi}.soru`)}
+  const ornek = useOrnekDosya(liste);
+  return (
+    <>
+      <p className={stiller.cumle}>{t('crm:aktarim.ornek.aciklama')}</p>
+      <EylemSatiri>
+        <IkincilDugme loading={ornek.inen === 'xlsx'} onClick={() => void ornek.indir('xlsx')}>
+          {t('crm:aktarim.ornek.xlsx')}
+        </IkincilDugme>
+        <IkincilDugme loading={ornek.inen === 'csv'} onClick={() => void ornek.indir('csv')}>
+          {t('crm:aktarim.ornek.csv')}
+        </IkincilDugme>
+      </EylemSatiri>
+      <IslemDurumu sonuc={ornek.sonuc} hata={ornek.hata} />
+    </>
+  );
+}
+
+/** Dosya, sütunlar, denetim ve aktarma adımları. Büyük dosyada ilerleme görünür. */
+function AktarmaAdimlari({ liste }: { liste: IceAktarmaListesi }) {
+  const { t } = useTranslation();
+  const model = useIceAktarma(liste);
+  if (model.is.yukleniyor) return <YukleniyorDurumu metin={t('crm:durum.yukleniyor')} />;
+  const durum = (
+    <AktarimDurumu
+      model={model.is}
+      listeAdresi={model.metinler.listeAdresi}
+      listeyeDon={model.metinler.listeyeDon}
     />
   );
-
-  // Yazamayan kullanıcı dosya seçemez. Formun yerine tek cümle okur. İzni sunucu verir.
-  if (!izin.yazabilir) {
-    return (
-      <div className={stiller.sayfa}>
-        {baslik}
-        {izin.hazir || izin.okunamadi ? (
-          <IzinBilgisi izin={izin} tur="form" />
-        ) : (
-          <YukleniyorDurumu metin={t('crm:durum.yukleniyor')} />
-        )}
-      </div>
-    );
-  }
+  // Aktarım sürerken ya da yarıda kalınca ilk iş odur. Yeni dosya sonra seçilir.
+  if (model.is.suruyor || model.is.is?.durdu) return durum;
 
   return (
-    <div className={stiller.sayfa}>
-      {baslik}
-
+    <>
+      {model.is.yeniBasladi ? durum : null}
       <Bolum baslik={t('crm:aktarim.dosyaBasligi')}>
         <p className={stiller.cumle}>{model.metinler.dosyaAciklama}</p>
         <p className={stiller.ikincilCumle}>{t('crm:aktarim.dosyaExcel')}</p>
         <p className={stiller.ikincilCumle}>{t('crm:aktarim.dosyaOzelAlan')}</p>
-        {/* Dosya girdisi ekranda görünmez. Düğme girdiyi açar. Ekran okuyucu girdinin etiketini okur. */}
-        <input
-          ref={girdi}
-          type="file"
-          accept=".csv,text/csv,.xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
-          aria-label={t('crm:aktarim.dosyaEtiketi')}
-          tabIndex={-1}
-          className={stiller.gorselGizli}
-          onChange={(olay) => {
-            void model.dosyaSec(olay.target.files?.[0] ?? null);
-            olay.target.value = '';
-          }}
-        />
-        <div className={stiller.eylemler}>
-          <IkincilDugme loading={model.denetleniyor} onClick={() => girdi.current?.click()}>
-            {t('crm:aktarim.dosyaSec')}
-          </IkincilDugme>
-        </div>
+        <OrnekDosya liste={liste} />
+        <DosyaAlani onDosya={(dosya) => void model.dosyaSec(dosya)} bekliyor={model.okunuyor} />
         <p role="status" className={stiller.cumle}>
           {model.dosyaCumlesi}
         </p>
         {model.dosyaHatasi ? <UyariKutusu>{model.dosyaHatasi}</UyariKutusu> : null}
       </Bolum>
+
+      {model.sutunlar.length > 0 ? (
+        <Bolum baslik={t('crm:aktarim.sutun.baslik')}>
+          <p className={stiller.cumle} role="status">
+            {model.sutunCumlesi}
+          </p>
+          <p className={stiller.ikincilCumle}>{t('crm:aktarim.sutun.aciklama')}</p>
+          <SutunEsleme model={model} />
+          {model.eslemeHatasi ? <UyariKutusu>{model.eslemeHatasi}</UyariKutusu> : null}
+          {model.denetleniyor ? <YukleniyorDurumu metin={t('crm:aktarim.denetleniyor')} /> : null}
+        </Bolum>
+      ) : null}
 
       {model.satirlar.length > 0 ? (
         <>
@@ -136,6 +138,11 @@ export default function IceAktarSayfasi({ adresKimligi }: { adresKimligi: string
                 </li>
               ))}
             </ol>
+            {model.kalanSatirlar ? (
+              <EylemSatiri>
+                <IkincilDugme onClick={model.hepsiniGoster}>{model.kalanSatirlar}</IkincilDugme>
+              </EylemSatiri>
+            ) : null}
           </Bolum>
 
           <Bolum baslik={t('crm:aktarim.aktarBasligi')}>
@@ -149,6 +156,40 @@ export default function IceAktarSayfasi({ adresKimligi }: { adresKimligi: string
           </Bolum>
         </>
       ) : null}
+      {/* Önceki ziyaretin sonucu yeni dosyanın altında durur. */}
+      {model.is.yeniBasladi ? null : durum}
+    </>
+  );
+}
+
+/**
+ * İçe aktarma sayfası: adaylar, kişiler ve kurumlar. Kullanıcı CSV ya da Excel dosyasını seçer,
+ * sütunları ve sunucunun denetimini görür, sonra yeni kayıtları ekler. Benzeri olan ve hatalı
+ * satırları sunucu eklemez.
+ */
+export default function IceAktarSayfasi({ adresKimligi }: { adresKimligi: string }) {
+  const { t } = useTranslation();
+  const liste = adresinListesi(adresKimligi);
+  const metinler = iceAktarmaMetinleri(t, liste);
+  const izin = useIzinler();
+  return (
+    <div className={stiller.sayfa}>
+      <SayfaBasligi
+        ust={<GeriBaglantisi adres={metinler.listeAdresi} metin={metinler.geri} />}
+        baslik={t(`crm:rotalar.${adresKimligi}.baslik`)}
+        aciklama={t(`crm:rotalar.${adresKimligi}.soru`)}
+      />
+      {/* Yazamayan kullanıcı dosya seçemez. Formun yerine tek cümle okur. İzni sunucu verir. */}
+      {izin.iceAktarabilir ? (
+        <AktarmaAdimlari liste={liste} />
+      ) : izin.hazir || izin.okunamadi ? (
+        <IzinBilgisi
+          izin={{ ...izin, saltOkur: izin.hazir }}
+          tur={izin.yazabilir ? 'aktarma' : 'form'}
+        />
+      ) : (
+        <YukleniyorDurumu metin={t('crm:durum.yukleniyor')} />
+      )}
     </div>
   );
 }

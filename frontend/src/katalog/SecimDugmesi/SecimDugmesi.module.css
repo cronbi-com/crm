@@ -1,0 +1,26 @@
+/*
+ * Seçim düğmesi bir listeyi açar. Görünüşü seçim kutusudur: beyaz zemin, kenarlık ve sonda aşağı ok.
+ * Yazı solda, ok sağdadır. Dolgulu düğmeyle karışmaz.
+ */
+.dugme {
+  composes: dugme from '../dugme.module.css';
+  display: inline-flex;
+  justify-content: space-between;
+  padding-inline: var(--sp-bosluk-b3);
+}
+
+.dugme:global(.ant-btn):not(:disabled, :global(.ant-btn-disabled)) {
+  border-color: var(--sp-renk-kenar);
+  background: var(--sp-renk-yuzey);
+  color: var(--sp-renk-metin);
+  box-shadow: none;
+}
+
+.dugme:global(.ant-btn):not(:disabled, :global(.ant-btn-disabled)):hover {
+  background: var(--sp-dugme-zemin);
+}
+
+.ok {
+  flex: none;
+  color: var(--sp-renk-metin-ikincil);
+}

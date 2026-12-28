@@ -1,0 +1,52 @@
+{
+  "aciklama": "Thoptan'ın teklif belgesinin hazır metinleri. Bilgiler thoptan.com satıcı sayfasından (26 Aralık 2026 Cumartesi günü okundu) ve onaylı tanıtım e-postasından alındı. Kaynağı olmayan sayı, fiyat ya da söz yazılmaz. Sitedeki bilgi değişirse bu dosya da değişir.",
+  "renk": {
+    "gece": "#1c3a72",
+    "gece2": "#23488d",
+    "murekkep": "#1c3a72",
+    "soluk": "#4a5a78",
+    "gece_yazi": "#ffffff",
+    "gece_soluk": "#d3ddec",
+    "yesil": "#23488d",
+    "canli": "#fcde00",
+    "nane": "#fff4bf",
+    "zemin": "#f7f9fc",
+    "cizgi": "#d3ddec"
+  },
+  "baslik": ["Toptan Ticaret", "Pazaryeri"],
+  "vurgu": "Fiyat Teklifi",
+  "slogan": "Listeleyin, satın, sevk edin.",
+  "giris": [
+    "Thoptan, üreticileri toptan alıcılarla aracısız buluşturan bir toptan ticaret pazaryeridir.",
+    "Thoptan sizi istoc.com ağına bağlar.",
+    "Size özel fiyat teklifimizi bu belgede bulacaksınız."
+  ],
+  "neden_basligi": "Neden Thoptan?",
+  "istatistikler": [
+    { "deger": "Şu an yok", "aciklama": "satış komisyonu" },
+    { "deger": "14 gün", "aciklama": "ücretsiz deneme süresi" },
+    { "deger": "4 dakika", "aciklama": "başvuru süresi" },
+    { "deger": "2 iş günü", "aciklama": "ortalama onay süresi" }
+  ],
+  "istatistik_kaynagi": "Kaynak: thoptan.com satıcı sayfası, Aralık 2026.",
+  "ozellik_basligi": "Thoptan ile neler yaparsınız?",
+  "ozellikler": [
+    { "baslik": "Katalog paylaşma", "metin": "Kataloğunuzu bir bağlantıyla paylaşırsınız. Alıcı sepetini kendisi doldurur." },
+    { "baslik": "Sipariş toplama", "metin": "WhatsApp’tan gelen siparişler tek ekranda toplanır." },
+    { "baslik": "Toplu ürün ekleme", "metin": "Ürünlerinizi tek tek değil, toplu olarak eklersiniz." },
+    { "baslik": "Ürün bilgisi", "metin": "Ölçü, ağırlık, malzeme ve üretildiği ülke ürün sayfasında yazar." },
+    { "baslik": "Sevkiyat takibi", "metin": "Siparişin sevkiyatını satıcı panelinden oluşturur ve izlersiniz." },
+    { "baslik": "Çoklu dil", "metin": "Vitrininiz birden çok dilde açılır. Dil sayısı pakete göre değişir." },
+    { "baslik": "Şirket doğrulama", "metin": "Thoptan şirket belgelerinizi inceler. Alıcı doğrulanmış satıcıyı görür." },
+    { "baslik": "Satış raporu", "metin": "Satış raporunuzu panelde görürsünüz." },
+    { "baslik": "Kalan stok", "metin": "Elinizde kalan ürünleri vitrininize eklersiniz. Toplu alıcı bu ürünleri görür." },
+    { "baslik": "Ekip kullanıcıları", "metin": "Ekibiniz aynı mağazayı kendi hesabıyla yönetir. Kişi sayısı pakete göre değişir." }
+  ],
+  "adimlar": [
+    { "baslik": "Onay", "metin": "Teklifi onaylarsınız." },
+    { "baslik": "Başvuru", "metin": "Şirket bilginizi girersiniz." },
+    { "baslik": "Listeleme", "metin": "Ürünlerinizi yüklersiniz." },
+    { "baslik": "Satış", "metin": "Siparişleri panelden yönetirsiniz." }
+  ],
+  "kapanis": "Sorularınız için bize her zaman yazabilirsiniz."
+}

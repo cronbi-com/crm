@@ -20,6 +20,7 @@ import os
 import frappe
 from frappe.utils import cint
 
+from sales_partner_core.bicim import json_kaydi
 from sales_partner_core.baglam import ApiHatasi, Baglam, denetim_yaz
 from sales_partner_core.yapay_zeka import belge_okuyucu, cagri
 from sales_partner_core.yapay_zeka import denetim as yz_denetim
@@ -162,7 +163,7 @@ class FrappeIsDeposu:
             "son": kayit.get("son"),
             "girdi": kayit.get("girdi", 0),
             "cikti": kayit.get("cikti", 0),
-            "kayit": json.dumps(kayit, ensure_ascii=False),
+            "kayit": json_kaydi(kayit),
         }
         if not frappe.db.exists(PARCA, ad):
             frappe.db.savepoint("yz_parca")

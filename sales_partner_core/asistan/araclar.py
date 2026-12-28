@@ -30,6 +30,11 @@ ORTAK_EN_COK = 15
 KAYNAK_EN_COK = 6
 # Yönetim ekibinde para bilgisini ve karar kuyruğunu gören roller. “Bugün” ekranı da aynı ayrımı yapar.
 PARA_GOREN_ROLLER = ("sahip", "muhasebe")
+# Müşteri desteğinin “Genel özet” ekranında yalnız destek rakamları vardır. Araç tarifi de bunu söyler.
+DESTEK_TARIFLERI = {
+    "donem_rakamlari": "Dönemin destek rakamları: açık, yeni ve çözülen talepler, kullanıcının kendi işleri. Genel “nasıl gidiyoruz” sorularında ilk bakılacak yer.",
+    "grafik_oku": "Genel özet grafiğinin verisi: talepler grafiği destek taleplerini gösterir.",
+}
 TURLER = tuple(crm_veri.ALANLAR)
 TUR_ADLARI = {"aday": "aday", "firsat": "fırsat", "kisi": "kişi", "kurum": "kurum", "gorev": "görev", "teklif": "teklif", "destek": "destek talebi"}
 # Kaydın ekrandaki yeri. Görevin kendi ekranı yoktur, görev listesi açılır.
@@ -289,7 +294,7 @@ class Okuyucu:
             ("donem_rakamlari", "Dönemin ana rakamlarını okudu.",
              "Dönemin ana rakamları: yeni aday, kazanılan fırsat ve tutarı, açık fırsatlar, tahsilat, destek. Genel “nasıl gidiyoruz” ve “ne kazandık” sorularında ilk bakılacak yer.",
              _nesne({"donem": donem}), self._donem),
-            ("grafik_oku", "Dashboard grafiğinin verisini okudu.",
+            ("grafik_oku", "Genel özet grafiğinin verisini okudu.",
              "Bir dashboard grafiğinin verisi: huni aşamaları, zaman satışın seyrini, temsilciler kişilere göre satışı, talepler desteği, kayip-nedenleri kaybın nedenini gösterir.",
              _nesne({"grafik": _metin("Grafik.", enum=rolun_grafikleri(self.b)), "donem": donem}, ("grafik",)), self._grafik),
             ("bugunun_isleri", "Bugünün işlerini okudu.",
@@ -312,6 +317,9 @@ class Okuyucu:
              "En son hakediş satırının adım adım hesabı. “Bu tutar ya da oran neden böyle” sorularında kullanın.",
              _nesne({"ay": ay}), lambda g: self._kuraldan(k._hakedis_acikla(self.b, self._ay_kapsami(g)))),
         ]  # fmt: skip
+        if not self.b.hakedis_gorur:
+            # Araç listesinde ve tarifinde para bilgisi yoktur. Model olmayan aracı çağıramaz.
+            tanimlar = [(ad, aciklama, DESTEK_TARIFLERI.get(ad, tarif), sema, is_) for ad, aciklama, tarif, sema, is_ in tanimlar]
         if self.b.personel and self.b.rol not in PARA_GOREN_ROLLER:
             tanimlar = [t for t in tanimlar if t[0] not in ("hakedis_ozeti", "hakedis_acikla")]
         if self.b.rol in PARA_GOREN_ROLLER:

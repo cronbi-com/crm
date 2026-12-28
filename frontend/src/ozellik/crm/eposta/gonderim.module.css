@@ -1,0 +1,91 @@
+/*
+ * Gönderme çubuğu. Ekranın altına yapışır. Sayfanın sonunda kendi yerinde durur.
+ * Telefonda alt sekmelerin üstünde kalır. `--kabuk-alt-sekme` değerini telefon kabuğu verir.
+ * Klavye açılınca alt sekmeler klavyenin altında kalır. Çubuk o zaman klavyenin üstüne çıkar.
+ */
+.cubuk {
+  --cubuk-alt-payi: calc(var(--kabuk-alt-sekme, 0px) + env(safe-area-inset-bottom, 0px));
+
+  position: sticky;
+  inset-block-end: max(var(--cubuk-alt-payi), var(--klavye-payi, 0px));
+  z-index: 2;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-bosluk-b2);
+  margin-inline: calc(-1 * var(--kenar-bas, 0px)) calc(-1 * var(--kenar-son, 0px));
+  padding-block: var(--sp-bosluk-b1);
+  padding-inline: max(var(--kenar-bas, 0px), var(--sp-bosluk-b2))
+    max(var(--kenar-son, 0px), var(--sp-bosluk-b2));
+  background: var(--sp-renk-yuzey);
+  box-shadow: var(--sp-golge-acilir);
+}
+
+.cubuk > button {
+  flex: 0 1 auto;
+}
+
+/* Telefon genişliğinde düğme satırı doldurur. Başparmak düğmeye kolay ulaşır. */
+@media (max-width: 30em) {
+  .cubuk > button {
+    flex: 1 1 auto;
+  }
+}
+
+/*
+ * Kısa ekranda üst satır, alt sekmeler ve çubuk birlikte okunacak yeri doldurur.
+ * Kalıcı çubuklar ekranın en çok yüzde 30'unu alır. Çubuk bu ekranda sayfanın sonunda durur.
+ */
+@media (max-height: 499px) {
+  .cubuk {
+    position: static;
+  }
+}
+
+.cubuk[data-gorunen-alan='kisa'] {
+  position: static;
+}
+
+/*
+ * Klavyeyle gelinen öğe çubuğun altında kalmaz. Alt sekmelerin payını `kaydirmaPayi.ts` yazar.
+ * Bu çubuk sekmelerin üstünde durur. Çubuğun boyu ve odak çizgisi kadar yer burada bırakılır.
+ */
+:has(> .cubuk)
+  :is(a, button, input, select, textarea, summary, [tabindex], [contenteditable]):not(.cubuk *) {
+  scroll-margin-block-end: calc(
+    var(--sp-dokunma-alani) + 2 * var(--sp-bosluk-b1) + var(--sp-odak-kalinlik) +
+      var(--sp-bosluk-b2)
+  );
+}
+
+/* Sonuç cümlesi ekrana getirilirken çubuğun ve alt sekmelerin arkasında kalmaz. */
+.bilgi {
+  scroll-margin-block-end: calc(
+    var(--kabuk-alt-sekme, 0px) + env(safe-area-inset-bottom, 0px) + 2 * var(--sp-dokunma-alani)
+  );
+}
+
+/* Özetin her satırı kısa bir addan ve altındaki değerden oluşur. Uzun adres satıra bölünür. */
+.ozet {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-bosluk-b3);
+  min-inline-size: 0;
+  margin: 0;
+}
+
+.ozet dt {
+  color: var(--sp-renk-metin-ikincil);
+}
+
+.ozet dd {
+  margin: 0;
+  color: var(--sp-renk-metin);
+  overflow-wrap: anywhere;
+}
+
+.adresler {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-bosluk-b4);
+  padding-block-start: var(--sp-bosluk-b3);
+}

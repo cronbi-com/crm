@@ -1,8 +1,9 @@
 import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
+import { EylemSatiri } from '@/katalog/EylemSatiri';
 import { IkincilDugme } from '@/katalog/IkincilDugme';
-import { useGorevEkle, useGorusmeEkle, type FormVerisi, type KayitTuru } from '../sorgular';
-import stiller from './crm.module.css';
+import { useGorevEkle } from '@/uygulama/hooks/useGorevYazma';
+import { useGorusmeEkle, type FormVerisi, type KayitTuru } from '../sorgular';
 import { FormCekmecesi } from './FormCekmecesi';
 import { IslemDurumu } from './GorevListesi';
 import { IzinBilgisi } from './IzinBilgisi';
@@ -27,6 +28,8 @@ export interface KayitIslemleriOzellikleri {
   ekSonuc?: string | null;
   /** Kayıt kapalıysa görüşme ve görev eklenmez. */
   kapali?: boolean;
+  /** Görüşme başka bir alanda kaydediliyorsa yanlıştır. O zaman ikinci bir görüşme düğmesi çizilmez. */
+  gorusmeDugmesi?: boolean;
   /** Ek işlemin düğmelerin altında duran ayrıntısı. Örneğin randevu bağlantısının adresi. */
   children?: ReactNode;
 }
@@ -44,6 +47,7 @@ export function KayitIslemleri({
   ekIslemler = [],
   ekSonuc = null,
   kapali = false,
+  gorusmeDugmesi = true,
   children,
 }: KayitIslemleriOzellikleri) {
   const { t } = useTranslation();
@@ -69,10 +73,14 @@ export function KayitIslemleri({
 
   return (
     <Bolum baslik={t('crm:islem.baslik')}>
-      <div className={stiller.eylemler}>
+      <EylemSatiri>
         {kapali ? null : (
           <>
-            <IkincilDugme onClick={() => setAcik('gorusme')}>{t('crm:islem.gorusme')}</IkincilDugme>
+            {gorusmeDugmesi ? (
+              <IkincilDugme onClick={() => setAcik('gorusme')}>
+                {t('crm:islem.gorusme')}
+              </IkincilDugme>
+            ) : null}
             <IkincilDugme onClick={() => setAcik('gorev')}>{t('crm:islem.gorev')}</IkincilDugme>
           </>
         )}
@@ -81,7 +89,7 @@ export function KayitIslemleri({
             {islem.etiket}
           </IkincilDugme>
         ))}
-      </div>
+      </EylemSatiri>
       <IslemDurumu sonuc={ekSonuc ?? sonuc} hata={null} />
       {children}
       <FormCekmecesi

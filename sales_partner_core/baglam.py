@@ -11,13 +11,17 @@ Profili olmayan kullanıcı için kural bütün uçlarda aynıdır:
 Varsayılan proje belirlenemiyorsa sistem yöneticisi de 403 alır. Yanıt eksik ayarın adını söyler.
 """
 
-import json
 from dataclasses import dataclass
 
 import frappe
+from sales_partner_core.bicim import json_kaydi
 from frappe.utils import now_datetime
 
-PERSONEL = ("sahip", "muhasebe", "operasyon")
+# Yönetim ekibinin rolleri. Bu roller kendi projesinin bütün CRM kayıtlarını görür.
+PERSONEL = ("sahip", "muhasebe", "operasyon", "destek")
+# Hakediş ve ödeme bilgisini gören roller. Listede olmayan rol hakediş uçlarında 403 alır.
+# Yeni rol eklenince kapı kapalı kalır. Kapı `hakedis_kapisi` işlevidir.
+HAKEDIS_ROLLERI = ("sahip", "muhasebe", "operasyon", "ag-lideri", "ortak")
 # Profili olmayan kullanıcının projesini veren site ayarı.
 VARSAYILAN_PROJE_AYARI = "sp_varsayilan_proje"
 # Profili olmasa da yönetim görünümünü alan Frappe rolü. `Administrator` hesabı bu rolü taşır.
@@ -85,6 +89,10 @@ class Baglam:
     @property
     def personel(self) -> bool:
         return self.rol in PERSONEL
+
+    @property
+    def hakedis_gorur(self) -> bool:
+        return self.rol in HAKEDIS_ROLLERI
 
 
 def varsayilan_proje() -> str | None:
@@ -162,9 +170,16 @@ def baglam_al() -> Baglam:
     )
 
 
+def hakedis_kapisi(b: Baglam) -> Baglam:
+    """Hakediş ve ödeme bilgisinin tek kapısı. Bu bilgiyi göremeyen rol 403 alır. Örnek: müşteri desteği."""
+    if not b.hakedis_gorur:
+        raise yetki_yok()
+    return b
+
+
 def personel_baglami() -> Baglam:
-    """Yalnız yönetim ekibi için. Ortak ve ağ lideri 403 alır."""
-    b = baglam_al()
+    """Hakediş kararlarını veren yönetim ekibi için. Ortak, ağ lideri ve müşteri desteği 403 alır."""
+    b = hakedis_kapisi(baglam_al())
     if not b.personel:
         raise yetki_yok()
     return b
@@ -198,6 +213,6 @@ def denetim_yaz(
             "belge_turu": belge_turu,
             "belge_adi": belge_adi,
             "ozet": ozet,
-            "veri": json.dumps(veri, ensure_ascii=False) if veri is not None else None,
+            "veri": json_kaydi(veri) if veri is not None else None,
         }
     ).insert(ignore_permissions=True)

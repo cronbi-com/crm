@@ -11,7 +11,9 @@ import {
   adayGruplari,
   crmDeposu,
   denetimYaz,
+  FIRSATI_OKUR,
   hareketEkle,
+  izinler,
   kayitBul,
   kurumBul,
   sonrakiKod,
@@ -26,6 +28,7 @@ import {
   KITLELER,
   URUN_TANITIMLARI,
   type EpostaDurumu,
+  type EpostaGonderimKaydi,
   type EpostaTaslagi,
   type ImzaAlani,
 } from './crmEpostaVeri';
@@ -36,8 +39,13 @@ import {
   metinSiniri,
   type EpostaGirdisi,
 } from './crmEpostaSablonu';
+import { adresleriCoz, dosyalariBul, ekSatirlari, istemeyeniReddet } from './crmEpostaEkleri';
+import { teklifIzi } from './crmEpostaGonderimleri';
+import { gonderimYaniti } from './crmEpostaSonucu';
 import { teklifBelgesi } from './crmTeklifBelgesi';
-import { formSemasi, semaylaDogrula } from './crmSema';
+import { postaListesiniCoz } from './crmPostaSunucusu';
+import { ayarBolumuMu, formSemasi, semaylaDogrula, type AyarBolumu } from './crmSema';
+import { calisanBaglanti } from './crmRandevuBaglantisi';
 import { baglantiSatiri, gecerliBaglanti, hesapla } from './crmTeklif';
 import type { TeklifKaydi } from './crmVeri';
 import type { Sema } from './tipler';
@@ -53,7 +61,7 @@ const GIZLI_ALANLAR = ['api_anahtari', 'webhook_anahtari'] as const;
 const TEKLIF_GIRISI =
   'Görüşmemizde konuştuğumuz fiyat teklifini hazırladık.\nTeklifin ayrıntısı ekteki PDF dosyasındadır.';
 const TEKLIF_KAPANISI = 'Sorunuz olursa bu e-postayı yanıtlayabilirsiniz.';
-const ADRES_YOK = () =>
+export const ADRES_YOK = () =>
   hata(409, 'eposta-yok', 'Bu kaydın e-posta adresi yok. Önce e-posta adresini yazın.');
 export const HAZIR_DEGIL = () =>
   hata(409, 'eposta-hazir-degil', 'E-posta ayarları eksik. İşletme sahibi ayarları tamamlamalı.');
@@ -62,7 +70,7 @@ const DOVIZ = {
   USD: new Intl.NumberFormat('tr-TR', { style: 'currency', currency: 'USD' }),
   EUR: new Intl.NumberFormat('tr-TR', { style: 'currency', currency: 'EUR' }),
 };
-const para = (deger: number, birim: Sema<'CrmParaBirimi'>) =>
+export const para = (deger: number, birim: Sema<'CrmParaBirimi'>) =>
   birim === 'TRY' ? kurussuzTutarMetni(deger) : DOVIZ[birim].format(deger);
 const yuzde = (oran: number) => `%${String(Math.round(oran * 10_000) / 100).replace('.', ',')}`;
 
@@ -137,27 +145,34 @@ function imzaBul(
   };
 }
 
+/** Bölümün denetim kaydındaki cümlesi. */
+const BOLUM_CUMLELERI: Record<AyarBolumu, string> = {
+  'eposta-gonderimi': 'e-posta ayarlarını değiştirdi.',
+  'teklif-kosullari': 'teklif koşullarını değiştirdi.',
+  'yardim-kisileri': 'yardım ekranındaki kişileri değiştirdi.',
+};
+
 function ucNoktalari(e: EpostaDurumu): Sema<'CrmEpostaUcNoktasi'>[] {
   const taban = e.alanlar.api_tabani ?? '';
   const alan = e.alanlar.alan_adi ?? '';
   return [
     {
-      ad: 'Frappe e-posta hesabı',
+      ad: 'Kayıtlı e-posta hesabı',
       yontem: 'SMTP',
       adres: e.alanlar.eposta_hesabi ?? '',
-      aciklama: 'Frappe e-postayı bu hesabın SMTP bilgisiyle Mailgun üzerinden gönderir.',
+      aciklama: 'Sistem e-postayı bu hesapla gönderir.',
     },
     {
       ad: 'Mailgun: e-posta gönderimi',
       yontem: 'POST',
       adres: `${taban}/v3/${alan}/messages`,
-      aciklama: 'Gönderim yolu Mailgun API ise sunucu e-postayı bu adrese yollar.',
+      aciklama: 'Gönderim yolu “Doğrudan Mailgun ile” ise sistem e-postayı bu adrese yollar.',
     },
     {
       ad: 'Mailgun: teslim olayları',
       yontem: 'GET',
       adres: `${taban}/v3/${alan}/events`,
-      aciklama: 'Sunucu e-postanın teslim edilip edilmediğini bu adresten okur.',
+      aciklama: 'Sistem e-postanın teslim edilip edilmediğini bu adresten okur.',
     },
     {
       ad: 'Mailgun: alan adı durumu',
@@ -203,7 +218,7 @@ function kodListesi(deger: unknown, gecerli: readonly string[]): string[] | null
 }
 
 /** Alıcıyı kayıttan bulur. Kayıt görünmüyorsa 404, adresi yoksa 409 döner. */
-function aliciBul(
+export function aliciBul(
   b: Baglam,
   tur: unknown,
   kod: unknown,
@@ -260,6 +275,7 @@ export function teklifBelgesiniKur(
   b: Baglam,
   teklif: TeklifKaydi,
   alici: { ad: string; firma: string },
+  gonderen = imzaBul(b, crmDeposu().eposta),
 ): string {
   const e = crmDeposu().eposta;
   const hesap = hesapla(teklif.kalemler, teklif.para_birimi);
@@ -292,7 +308,7 @@ export function teklifBelgesiniKur(
       ? `${haftaGunluTarih(teklif.gecerlilik_tarihi)} günü`
       : null,
     kosullar: (e.alanlar.teklif_kosullari ?? '').split(/\n+/).filter(Boolean),
-    gonderen: imzaBul(b, e),
+    gonderen,
     firma: {
       ad: e.alanlar.firma_adi ?? '',
       adres: (e.alanlar.firma_adresi ?? '').split(/\n+/).filter(Boolean),
@@ -302,7 +318,11 @@ export function teklifBelgesiniKur(
   });
 }
 
+const TURLER: readonly unknown[] = ['tanitim', 'teklif', 'kisa'];
+
 interface Hazirlanan {
+  /** CC, BCC ve dosya kodları. Aynı anahtarla gelen isteğin aynı e-posta olup olmadığını gösterir. */
+  kopyalar: { cc: string[]; bcc: string[]; ekler: string[] };
   onizleme: Onizleme;
   sahip: string;
   teklifKodu: string | null;
@@ -318,6 +338,12 @@ function konuKartlari(
   if (!kart || !KARTLAR.some((k) => k.kod === kart)) return [...kartlar];
   return [kart, ...kartlar.filter((k) => k !== kart)].slice(0, EN_COK_KART);
 }
+
+/** Yalnız bu e-postada kullanılan imza satırları. Kullanıcının kayıtlı imzası değişmez. */
+const epostayaOzelImza = (metinler: Record<string, string>) =>
+  Object.fromEntries(
+    IMZA_ALANLARI.map((ad) => [ad, metin(metinler[`imza:${ad}`])]).filter(([, yazi]) => yazi),
+  ) as Partial<ReturnType<typeof imzaBul>>;
 
 /** Kullanıcının değiştirdiği metinler. Biçimi bozuksa ya da metin uzunsa hata cümlesi döner. */
 function metinleriCoz(gelen: unknown): { metinler: Record<string, string> } | { mesaj: string } {
@@ -335,7 +361,21 @@ function metinleriCoz(gelen: unknown): { metinler: Record<string, string> } | { 
     }
     metinler[anahtar] = deger;
   }
+  const imza = semaylaDogrula(formSemasi('eposta-imza', BOS_SECENEK), epostayaOzelImza(metinler));
+  if (!imza.gecerli) return { mesaj: imza.mesaj };
   return Object.keys(metinler).length > 200 ? bozuk : { metinler };
+}
+
+/** Kullanıcı adayın randevu bağlantısını e-postada istedi mi? Hatalı istekte hata cümlesi döner. */
+function randevuIstegi(govde: Record<string, unknown> | null): boolean | { mesaj: string } {
+  const istek = govde?.randevu_baglantisi ?? false;
+  if (typeof istek !== 'boolean') {
+    return { mesaj: 'Randevu bağlantısı seçimi okunamadı. Sayfayı yeniden açın.' };
+  }
+  if (istek && govde?.kayit_turu !== 'aday') {
+    return { mesaj: 'Randevu bağlantısı yalnız adayın e-postasına eklenir.' };
+  }
+  return istek;
 }
 
 /** Konu satırı ve konunun `metinler` içindeki anahtarı. */
@@ -350,7 +390,7 @@ function taslakAnahtari(
   hedef: Record<string, unknown>,
 ): string | ReturnType<typeof hata> {
   const { tur, kayit_turu: kayitTuru, kayit_kodu: kod, teklif_kodu: teklifKodu } = hedef;
-  if ((tur !== 'tanitim' && tur !== 'teklif') || (kayitTuru !== 'aday' && kayitTuru !== 'firsat')) {
+  if (!TURLER.includes(tur) || (kayitTuru !== 'aday' && kayitTuru !== 'firsat')) {
     return hata(400, 'alan-gecersiz', 'E-postanın türünü seçin.');
   }
   const kayit = typeof kod === 'string' ? kayitBul(kayitTuru, kod) : undefined;
@@ -372,12 +412,35 @@ function taslagiYaz(anahtar: string, taslak: EpostaTaslagi | null): void {
 
 /** Önizlemeyi ve gönderimi aynı yoldan hazırlar. Böylece gönderilen e-posta önizlemeyle aynı olur. */
 function hazirla(b: Baglam, govde: Record<string, unknown> | null): Sonuc<Hazirlanan> {
+  const icerik = icerigiHazirla(b, govde);
+  if (!icerik.tamam || !govde) return icerik;
+  const { onizleme } = icerik.deger;
+  const adresler = adresleriCoz(govde, onizleme.alici_adresi);
+  if ('yanit' in adresler) return { tamam: false, yanit: adresler.yanit };
+  const istemeyen = istemeyeniReddet([...adresler.cc, ...adresler.bcc]);
+  if (istemeyen) return { tamam: false, yanit: istemeyen.yanit };
+  const dosyalar = dosyalariBul(b, govde.kayit_turu, govde.kayit_kodu, govde.ekler);
+  if ('yanit' in dosyalar) return { tamam: false, yanit: dosyalar.yanit };
+  return {
+    tamam: true,
+    deger: {
+      ...icerik.deger,
+      kopyalar: { ...adresler, ekler: dosyalar.map((ek) => ek.kod) },
+      onizleme: { ...onizleme, ekler: [...onizleme.ekler, ...ekSatirlari(dosyalar)] },
+    },
+  };
+}
+
+const KOPYASIZ: Hazirlanan['kopyalar'] = { cc: [], bcc: [], ekler: [] };
+
+/** E-postanın konusu, gövdesi ve teklif belgesi. CC, BCC ve dosyalar burada yoktur. */
+function icerigiHazirla(b: Baglam, govde: Record<string, unknown> | null): Sonuc<Hazirlanan> {
   const red = (mesaj: string): Sonuc<Hazirlanan> => ({
     tamam: false,
     yanit: hata(400, 'alan-gecersiz', mesaj),
   });
   const tur = govde?.tur;
-  if (tur !== 'tanitim' && tur !== 'teklif') return red('E-postanın türünü seçin.');
+  if (!TURLER.includes(tur)) return red('E-postanın türünü seçin.');
   if (tur === 'teklif' && govde?.kayit_turu !== 'firsat') return red('Teklif fırsata gönderilir.');
   const alici = aliciBul(b, govde?.kayit_turu, govde?.kayit_kodu);
   if (!alici.tamam) return alici;
@@ -394,24 +457,65 @@ function hazirla(b: Baglam, govde: Record<string, unknown> | null): Sonuc<Hazirl
   const coz = metinleriCoz(govde?.metinler);
   if ('mesaj' in coz) return red(coz.mesaj);
   const { metinler } = coz;
-  const gonderen = imzaBul(b, e);
+  const randevuIstendi = randevuIstegi(govde);
+  if (typeof randevuIstendi === 'object') return red(randevuIstendi.mesaj);
+  const randevu = randevuIstendi && adayKaydi ? (calisanBaglanti(adayKaydi)?.adres ?? null) : null;
+  // Teklif belgesi hesabın imzasını taşır. Teklifte özel imza yok sayılır.
+  const gonderen = { ...imzaBul(b, e), ...(tur === 'teklif' ? {} : epostayaOzelImza(metinler)) };
   const ortak = {
     alici: { ad: alici.deger.ad, unvan: alici.deger.unvan, firma: alici.deger.firma },
     gonderen,
     ...gonderenBilgisi(b, e),
   };
 
+  if (tur !== 'teklif' && gruplar?.arama === 'aramayin') {
+    const gitmeyen = tur === 'tanitim' ? 'Tanıtım e-postası' : 'E-posta';
+    return {
+      tamam: false,
+      yanit: hata(409, 'aramayin', `Bu müşteri aranmak istemiyor. ${gitmeyen} gönderilmez.`),
+    };
+  }
+
+  if (tur === 'kisa') {
+    const girdi: EpostaGirdisi = {
+      alici: ortak.alici,
+      konu: '',
+      kisa: true,
+      talep: false,
+      giris: '',
+      kapanis: '',
+      kartlar: [],
+      urunler: [],
+      gonderen,
+      metinler,
+      randevu_secimi: randevu,
+    };
+    return {
+      tamam: true,
+      deger: {
+        sahip: alici.deger.sahip,
+        teklifKodu: null,
+        kopyalar: KOPYASIZ,
+        onizleme: {
+          ...konuSatiri(girdi),
+          alici_adi: alici.deger.ad,
+          alici_adresi: alici.deger.adres,
+          marka: 'Segika',
+          gonderen: ortak.gonderenSatiri,
+          yanit_adresi: ortak.yanitAdresi,
+          html: epostaHtml(girdi),
+          duzenleme_html: epostaHtml({ ...girdi, duzenleme: true }),
+          duz_metin: epostaMetni(girdi),
+          ekler: [],
+          belge_html: null,
+          randevu_baglantisi: randevu,
+          kaynak_izi: JSON.stringify([ortak.alici, alici.deger.adres, ortak.yanitAdresi, randevu]),
+        },
+      },
+    };
+  }
+
   if (tur === 'tanitim') {
-    if (gruplar?.arama === 'aramayin') {
-      return {
-        tamam: false,
-        yanit: hata(
-          409,
-          'aramayin',
-          'Bu müşteri aranmak istemiyor. Tanıtım e-postası gönderilmez.',
-        ),
-      };
-    }
     const dogrulama = semaylaDogrula(formSemasi('eposta', BOS_SECENEK), alanlar);
     if (!dogrulama.gecerli) return red(dogrulama.mesaj);
     const kitle = KITLELER.find((k) => k.kod === alanlar.kitle);
@@ -437,16 +541,19 @@ function hazirla(b: Baglam, govde: Record<string, unknown> | null): Sonuc<Hazirl
       urunler: urunler.length > 0 ? urunler : kitle.urunler,
       gonderen,
       metinler,
+      randevu_secimi: randevu,
     };
     return {
       tamam: true,
       deger: {
         sahip: alici.deger.sahip,
         teklifKodu: null,
+        kopyalar: KOPYASIZ,
         onizleme: {
           ...konuSatiri(girdi),
           alici_adi: alici.deger.ad,
           alici_adresi: alici.deger.adres,
+          marka: 'Segika',
           gonderen: ortak.gonderenSatiri,
           yanit_adresi: ortak.yanitAdresi,
           html: epostaHtml(girdi),
@@ -454,7 +561,8 @@ function hazirla(b: Baglam, govde: Record<string, unknown> | null): Sonuc<Hazirl
           duz_metin: epostaMetni(girdi),
           ekler: [],
           belge_html: null,
-          kaynak_izi: JSON.stringify([ortak.alici, alici.deger.adres, ortak.yanitAdresi]),
+          randevu_baglantisi: randevu,
+          kaynak_izi: JSON.stringify([ortak.alici, alici.deger.adres, ortak.yanitAdresi, randevu]),
         },
       },
     };
@@ -489,16 +597,23 @@ function hazirla(b: Baglam, govde: Record<string, unknown> | null): Sonuc<Hazirl
     gonderen,
     metinler,
   };
-  const belge = teklifBelgesiniKur(b, teklif, { ad: alici.deger.ad, firma: alici.deger.firma });
+  const belge = teklifBelgesiniKur(
+    b,
+    teklif,
+    { ad: alici.deger.ad, firma: alici.deger.firma },
+    gonderen,
+  );
   return {
     tamam: true,
     deger: {
       sahip: alici.deger.sahip,
       teklifKodu: teklif.kod,
+      kopyalar: KOPYASIZ,
       onizleme: {
         ...konuSatiri(girdi),
         alici_adi: alici.deger.ad,
         alici_adresi: alici.deger.adres,
+        marka: 'Segika',
         gonderen: ortak.gonderenSatiri,
         yanit_adresi: ortak.yanitAdresi,
         html: epostaHtml(girdi),
@@ -512,6 +627,7 @@ function hazirla(b: Baglam, govde: Record<string, unknown> | null): Sonuc<Hazirl
           },
         ],
         belge_html: belge,
+        randevu_baglantisi: null,
         kaynak_izi: JSON.stringify([
           ortak.alici,
           alici.deger.adres,
@@ -564,24 +680,30 @@ export const crmEpostaIsleyicileri: HttpHandler[] = [
     const b = baglamAl();
     if (b instanceof HttpResponse) return b;
     const govde = await govdeOku(request);
+    // Teklifi göndermek teklifin durumunu değiştirir. Fırsatı yazamayan rol teklifi gönderemez.
+    if (govde?.tur === 'teklif' && !izinler(b).firsat_yazabilir) return FIRSATI_OKUR();
     const sonuc = hazirla(b, govde);
     if (!sonuc.tamam) return sonuc.yanit;
+    if (govde?.tur === 'kisa') {
+      const yazilan = metinleriCoz(govde.metinler);
+      const yazilar = 'metinler' in yazilan ? yazilan.metinler : {};
+      if (!yazilar['kisa:konu']?.trim()) return hata(400, 'alan-gecersiz', 'Konuyu yazın.');
+      if (!yazilar['kisa:govde']?.trim()) {
+        return hata(400, 'alan-gecersiz', 'E-postanın metnini yazın.');
+      }
+    }
     const depo = crmDeposu();
     if (!hazirMi(depo.eposta)) return HAZIR_DEGIL();
     const anahtar = request.headers.get('Idempotency-Key');
     const onceki = anahtar ? depo.eposta.gonderimler.find((g) => g.anahtar === anahtar) : undefined;
-    const cevap = (g: (typeof depo.eposta.gonderimler)[number]) =>
-      yanit(
-        {
-          kod: g.kod,
-          durum: g.durum,
-          cumle: g.cumle,
-          zaman: g.zaman,
-        } satisfies Sema<'CrmEpostaGonderimi'>,
-        202,
-      );
+    const cevap = (g: EpostaGonderimKaydi) => yanit(gonderimYaniti(g, depo.eposta), 202);
     const { onizleme } = sonuc.deger;
-    const icerik = JSON.stringify([onizleme.alici_adresi, onizleme.konu, onizleme.duz_metin]);
+    const icerik = JSON.stringify([
+      onizleme.alici_adresi,
+      onizleme.konu,
+      onizleme.duz_metin,
+      sonuc.deger.kopyalar,
+    ]);
     if (onceki) {
       if (onceki.icerik === icerik) return cevap(onceki);
       return hata(
@@ -597,13 +719,22 @@ export const crmEpostaIsleyicileri: HttpHandler[] = [
         'Önizleme siz bakarken değişti. E-posta gitmedi. Yeni önizlemeye bakın ve yeniden gönderin.',
       );
     }
-    const yeni = {
+    const kayitTuru = govde?.kayit_turu === 'aday' ? 'aday' : 'firsat';
+    const kayitKodu = String(govde?.kayit_kodu);
+    const { teklifKodu } = sonuc.deger;
+    const yeni: EpostaGonderimKaydi = {
       kod: sonrakiKod(
         'EPG',
         depo.eposta.gonderimler.map((g) => g.kod),
       ),
-      durum: 'kuyrukta' as const,
-      cumle: 'E-postayı gönderim kuyruğuna aldık. Örnek sunucu e-postayı gerçekten göndermez.',
+      durum: 'kuyrukta',
+      an: Date.now(),
+      tur: govde?.tur as EpostaGonderimKaydi['tur'],
+      kayit_turu: kayitTuru,
+      kayit_kodu: kayitKodu,
+      alici_adresi: onizleme.alici_adresi,
+      teklif: teklifKodu,
+      teklif_izi: teklifIzi(teklifKodu),
       zaman: `${meta.bugun}T09:00:00+03:00`,
       anahtar,
       icerik,
@@ -611,26 +742,17 @@ export const crmEpostaIsleyicileri: HttpHandler[] = [
     depo.eposta.gonderimler.push(yeni);
     const taslak = taslakAnahtari(b, govde ?? {});
     if (typeof taslak === 'string') taslagiYaz(taslak, null);
-    const kayitTuru = govde?.kayit_turu === 'aday' ? 'aday' : 'firsat';
-    const kayitKodu = String(govde?.kayit_kodu);
+    // Adayın durumu ve teklifin durumu e-posta gidince değişir: `crmEpostaGonderimleri.ts`.
     hareketEkle(b, kayitTuru, kayitKodu, sonuc.deger.sahip, {
       tur: 'eposta',
       ozet: sonuc.deger.onizleme.konu,
+      gonderim: yeni.kod,
     });
-    const aday = depo.adaylar.find((a) => kayitTuru === 'aday' && a.kod === kayitKodu);
-    if (aday && govde?.tur === 'tanitim') {
-      aday.gruplar = { ...adayGruplari(aday), eposta_durumu: 'gonderildi' };
-    }
     const kayitAdi = kayitBul(kayitTuru, kayitKodu)?.ad ?? kayitKodu;
-    denetimYaz(b, 'eposta', `“${kayitAdi}” kaydına e-posta gönderdi.`, {
+    denetimYaz(b, 'eposta', `“${kayitAdi}” kaydına gidecek e-postayı gönderim sırasına aldı.`, {
       kod: kayitKodu,
       ad: kayitAdi,
     });
-    const teklif = depo.teklifler.find((t) => t.kod === sonuc.deger.teklifKodu);
-    if (teklif?.durum === 'taslak') {
-      teklif.durum = 'gonderildi';
-      teklif.surum = sonrakiSurum(teklif.surum);
-    }
     return cevap(yeni);
   }),
 
@@ -640,7 +762,13 @@ export const crmEpostaIsleyicileri: HttpHandler[] = [
     const anahtar = taslakAnahtari(b, Object.fromEntries(new URL(request.url).searchParams));
     if (typeof anahtar !== 'string') return anahtar;
     const taslak = crmDeposu().eposta.taslaklar[anahtar] ?? { alanlar: {}, metinler: {} };
-    return yanit(taslak satisfies Sema<'CrmEpostaTaslagi'>);
+    const ekler = (taslak.ekler ?? []).filter((kod) =>
+      crmDeposu().ekler.some((e) => e.kod === kod),
+    );
+    return yanit({
+      ...taslak,
+      ekler: ekler.length > 0 ? ekler : undefined,
+    } satisfies Sema<'CrmEpostaTaslagi'>);
   }),
 
   http.put(`${API}/crm/eposta/taslak`, async ({ request }) => {
@@ -661,9 +789,22 @@ export const crmEpostaIsleyicileri: HttpHandler[] = [
       if (!sonuc.gecerli) return hata(400, 'alan-gecersiz', sonuc.mesaj);
       alanlar = sonuc.alanlar;
     }
-    const taslak: EpostaTaslagi = { alanlar, metinler: coz.metinler };
+    const randevu = randevuIstegi(govde);
+    if (typeof randevu === 'object') return hata(400, 'alan-gecersiz', randevu.mesaj);
+    const adresler = adresleriCoz(govde);
+    if ('yanit' in adresler) return adresler.yanit;
+    const dosyalar = dosyalariBul(b, govde.kayit_turu, govde.kayit_kodu, govde.ekler);
+    if ('yanit' in dosyalar) return dosyalar.yanit;
+    const taslak: EpostaTaslagi = {
+      alanlar,
+      metinler: coz.metinler,
+      ...(adresler.cc.length > 0 ? { cc: adresler.cc } : {}),
+      ...(adresler.bcc.length > 0 ? { bcc: adresler.bcc } : {}),
+      ...(dosyalar.length > 0 ? { ekler: dosyalar.map((ek) => ek.kod) } : {}),
+      ...(randevu ? { randevu_baglantisi: true } : {}),
+    };
     const dolu = Object.keys(alanlar).length + Object.keys(coz.metinler).length > 0;
-    taslagiYaz(anahtar, dolu ? taslak : null);
+    taslagiYaz(anahtar, dolu || Object.keys(taslak).length > 2 ? taslak : null);
     return yanit(taslak satisfies Sema<'CrmEpostaTaslagi'>);
   }),
 
@@ -710,19 +851,31 @@ export const crmEpostaIsleyicileri: HttpHandler[] = [
       typeof govde?.alanlar === 'object' && govde.alanlar !== null
         ? (govde.alanlar as Record<string, unknown>)
         : {};
-    const sonuc = semaylaDogrula(formSemasi('eposta-ayarlari', BOS_SECENEK), gelen);
+    const bolum = govde?.bolum;
+    if (bolum !== undefined && !ayarBolumuMu(bolum)) {
+      return hata(400, 'bolum-gecersiz', 'Bu ayar bölümü tanınmıyor.');
+    }
+    const sema = formSemasi(bolum ?? 'eposta-ayarlari', BOS_SECENEK);
+    const sonuc = semaylaDogrula(sema, gelen);
     if (!sonuc.gecerli) return hata(400, 'alan-gecersiz', sonuc.mesaj);
     if (govde?.surum !== e.surum) return SURUM_ESKI();
+    if (sema && 'posta_sunuculari' in (sema.properties ?? {})) {
+      const liste = postaListesiniCoz(metin(sonuc.alanlar.posta_sunuculari));
+      if (liste.hata) return hata(400, 'alan-gecersiz', liste.hata);
+    }
     // Gizli anahtarın değeri saklanmaz. Boş gelen anahtar kayıtlı anahtarı değiştirmez.
     if (metin(sonuc.alanlar.api_anahtari)) e.apiAnahtariVar = true;
     if (metin(sonuc.alanlar.webhook_anahtari)) e.webhookAnahtariVar = true;
-    e.alanlar = Object.fromEntries(
-      Object.entries(sonuc.alanlar)
+    // Yalnız formun alanları değişir. Öteki bölümlerin alanları yerinde kalır.
+    const kalan = Object.entries(e.alanlar).filter(([ad]) => !(ad in (sema?.properties ?? {})));
+    e.alanlar = Object.fromEntries([
+      ...kalan,
+      ...Object.entries(sonuc.alanlar)
         .filter(([ad]) => !(GIZLI_ALANLAR as readonly string[]).includes(ad))
         .map(([ad, deger]) => [ad, String(deger)]),
-    );
+    ]);
     e.surum = sonrakiSurum(e.surum);
-    denetimYaz(b, 'ayar', 'e-posta ayarlarını değiştirdi.');
+    denetimYaz(b, 'ayar', BOLUM_CUMLELERI[bolum ?? 'eposta-gonderimi']);
     return yanit(ayarYaniti(e));
   }),
 
@@ -747,28 +900,28 @@ export const crmEpostaIsleyicileri: HttpHandler[] = [
       e.alanlar.eposta_hesabi
         ? {
             kod: 'hesap',
-            ad: 'Frappe e-posta hesabı',
+            ad: 'Kayıtlı e-posta hesabı',
             durum: 'gecti',
             cumle: `"${e.alanlar.eposta_hesabi}" hesabı kayıtlı. Örnek sunucu hesabı gerçekten denemez.`,
           }
         : {
             kod: 'hesap',
-            ad: 'Frappe e-posta hesabı',
+            ad: 'Kayıtlı e-posta hesabı',
             durum: e.alanlar.gonderim_yolu === 'mailgun-api' ? 'atlandi' : 'kaldi',
-            cumle: 'Frappe e-posta hesabının adını yazın.',
+            cumle: 'Kayıtlı e-posta hesabının adını yazın.',
           },
       e.apiAnahtariVar
         ? {
             kod: 'mailgun-api',
-            ad: 'Mailgun API',
+            ad: 'Mailgun bağlantısı',
             durum: 'gecti',
-            cumle: 'API anahtarı kayıtlı. Örnek sunucu Mailgun’a gerçekten bağlanmaz.',
+            cumle: 'Gönderim anahtarı kayıtlı. Örnek sunucu Mailgun’a gerçekten bağlanmaz.',
           }
         : {
             kod: 'mailgun-api',
-            ad: 'Mailgun API',
+            ad: 'Mailgun bağlantısı',
             durum: e.alanlar.gonderim_yolu === 'mailgun-api' ? 'kaldi' : 'atlandi',
-            cumle: 'API anahtarı yazılmadı. Gönderim Frappe e-posta hesabıyla yapılır.',
+            cumle: 'Gönderim anahtarı yazılmadı. Gönderim kayıtlı e-posta hesabıyla yapılır.',
           },
     ];
     const basarili = adimlar.every((adim) => adim.durum !== 'kaldi');

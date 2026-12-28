@@ -1,0 +1,21 @@
+.serit {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 var(--sp-bosluk-b3);
+  margin: 0;
+  margin-block-end: var(--sp-bosluk-b3);
+  padding-inline: var(--sp-bosluk-b3);
+  border-radius: var(--sp-yaricap-orta);
+  background: var(--sp-durum-uyari-zemin);
+  color: var(--sp-durum-uyari-metin);
+  font-size: var(--sp-yazi-govde);
+  line-height: var(--sp-satir-govde);
+}
+
+.baglanti {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: var(--sp-dokunma-alani);
+  color: var(--sp-renk-baglanti);
+}

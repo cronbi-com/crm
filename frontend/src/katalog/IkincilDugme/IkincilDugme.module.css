@@ -1,24 +1,39 @@
-/* Renkler antd temasından gelir. Burada yalnız ölçü verilir. */
+/*
+ * Ölçü ortak düğmeden gelir. İkincil düğme dolguludur, kenarlığı yoktur.
+ * Kenarlık yalnız yazılan ve seçilen alanlarındır. Böylece düğme ile alan karışmaz.
+ * Saydam kenarlık yer tutar ve zorunlu renk kipinde görünür olur.
+ */
 .dugme {
-  position: relative;
-  min-height: var(--sp-kontrol-yuksekligi);
-  height: auto;
-  padding-block: var(--sp-bosluk-b2);
-  padding-inline: var(--sp-bosluk-b5);
-  font-size: var(--sp-yazi-govde);
-  font-weight: var(--sp-agirlik-orta);
-  line-height: var(--sp-satir-baslik);
-  white-space: normal;
-  text-align: center;
-  max-width: 100%;
+  composes: dugme from '../dugme.module.css';
 }
 
-/* Görünen boyut küçük kalsa da dokunma alanı en az token kadardır. */
-.dugme::after {
-  content: '';
-  position: absolute;
-  inset: 50% auto auto 50%;
-  width: max(100%, var(--sp-dokunma-alani));
-  height: max(100%, var(--sp-dokunma-alani));
-  transform: translate(-50%, -50%);
+.dugme:global(.ant-btn):not(:disabled, :global(.ant-btn-disabled)) {
+  border-color: transparent;
+  background: var(--sp-dugme-zemin);
+  color: var(--sp-renk-metin);
+  box-shadow: none;
+}
+
+.dugme:global(.ant-btn):not(:disabled, :global(.ant-btn-disabled)):hover {
+  background: var(--sp-dugme-zemin-uzeri);
+}
+
+.dugme:global(.ant-btn):not(:disabled, :global(.ant-btn-disabled)):active {
+  background: var(--sp-dugme-zemin-basili);
+}
+
+.dugme:global(.ant-btn)[data-ton='tehlike']:not(:disabled) {
+  color: var(--sp-durum-hata-ikon);
+}
+
+/* Yazısız düğme karedir. Zemini yalnız fare üstündeyken görünür. */
+.dugme:global(.ant-btn)[data-yalniz-simge] {
+  flex: none;
+  inline-size: var(--sp-kontrol-yuksekligi);
+  block-size: var(--sp-kontrol-yuksekligi);
+  padding: 0;
+}
+
+.dugme:global(.ant-btn)[data-yalniz-simge]:not(:disabled, :hover, :active) {
+  background: transparent;
 }

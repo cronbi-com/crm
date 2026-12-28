@@ -86,7 +86,7 @@ class TestBaglanti(BaglantiTesti):
         self.assertEqual(ilk["adres"], f"http://localhost{UC}?yol=teklif/{belirtec}")
         # Adresin yolunda kişi, kurum ya da teklif kodu yoktur.
         self.assertNotRegex(ilk["yol"], r"(?i)TKL|Ak[ıi]n|Selin|FRS")
-        self.assertEqual(sorted(ilk), ["adres", "belirtec", "bitis_tarihi", "cumle", "yol"])
+        self.assertEqual(sorted(ilk), ["acilma_cumlesi", "adres", "belirtec", "bitis_tarihi", "cumle", "yol"])
         self.assertEqual(self.olustur("TKL-0001")[1]["belirtec"], belirtec)
         self.assertEqual(self.teklif("TKL-0001")["baglanti"], ilk)
         durum, liste, _ = self.istek("GET", "crm/teklifler")
@@ -117,13 +117,14 @@ class TestBaglanti(BaglantiTesti):
             [200, "2026-12-18", "Bu bağlantı 18 Aralık 2026 Cuma gününe kadar çalışır. O gün de çalışır."],
         )
 
-    def test_acik_uc_oturum_istemez_ve_yalniz_belgeyi_ve_cumleyi_doner(self):
+    def test_acik_uc_oturum_istemez_ve_yalniz_belgeyi_cumleyi_ve_onay_bilgisini_doner(self):
         belirtec = self.olustur("TKL-0001")[1]["belirtec"]
         frappe.set_user("Guest")
         self.assertEqual(sinama.cagir("GET", "crm/teklifler/TKL-0001")[0], 401)
         durum, yanit, basliklar = self.ac(belirtec)
         self.assertEqual(durum, 200, yanit)
-        self.assertEqual(sorted(yanit), ["belge_html", "cumle"])
+        self.assertEqual(sorted(yanit), ["belge_html", "cumle", "onay"])
+        self.assertEqual(sorted(yanit["onay"]), ["belge_surumu", "cumle", "durum", "toplam_cumlesi"])
         self.assertEqual(yanit["cumle"], KASIM_CUMLESI)
         self.assertIn("Akın Mobilya için hazırlandı.", yanit["belge_html"])
         self.assertIn("Teklif numarası: TKL-0001", yanit["belge_html"])
@@ -283,7 +284,7 @@ class TestSayacAnahtari(BaglantiTesti):
 class TestOturumsuzErisim(BaglantiTesti):
     """Oturumsuz çalışan uçlar müşterinin ve takvim uygulamasının uçlarıdır. Yol tablosundaki öteki bütün uçlar 401 döner."""
 
-    ORNEKLER = ("X-0001", "aday", "x1", "2026-10", "bugun")
+    ORNEKLER = ("X-0001", "aday", "kisisel", "x1", "2026-10", "bugun", "0" * 64)
     # Bu ucu kişi değil sohbet sitesi çağırır. Uç oturum yerine ortak imza ister (`sohbet/urun_ucu.py`).
     IMZALI_UCLAR = (("POST", r"sohbet/urunler"),)
 
@@ -315,7 +316,10 @@ class TestOturumsuzErisim(BaglantiTesti):
             acik,
             [
                 ("GET", r"teklif-baglantisi/(?P<belirtec>[^/]+)", 404),
+                ("POST", r"teklif-baglantisi/(?P<belirtec>[^/]+)/onay", 404),
                 ("GET", r"teklif/(?P<belirtec>[^/]+)", 404),
+                ("GET", r"teklif/(?P<belirtec>[^/]+)/onay", 404),
+                ("POST", r"teklif/(?P<belirtec>[^/]+)/onay", 404),
                 ("GET", r"takvim-aboneligi/(?P<belirtec>[^/]+)\.ics", 404),
                 ("GET", r"randevu/(?P<belirtec>[^/.]+)\.ics", 404),
                 ("GET", r"randevu/(?P<belirtec>[^/.]+)", 404),

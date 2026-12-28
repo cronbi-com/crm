@@ -143,6 +143,56 @@ class Depo:
 
         return degerleri_oku(ham)
 
+    @cached_property
+    def _kart_haritasi(self) -> dict[tuple[str, str], dict[str, dict]]:
+        """(tablo, kayıt adı) -> kartın kimliği -> kart. Bir liste için tek sorgu çalışır.
+
+        Sistem işi: `SP CRM Ek` iç tablodur. Kart yalnız depodan gelen kaydın satırına yazılır.
+        O kaydı görme kuralı depoda uygulanmıştır.
+        """
+        sonuc: dict[tuple[str, str], dict[str, dict]] = {}
+        for s in frappe.get_all(
+            "SP CRM Ek",
+            filters=self._suzgec("SP CRM Ek", {"kartvizit": 1}),
+            fields=["name", "belge_turu", "belge_adi", "kart_kimligi", "kart_yuzu", "kart_ana", "kart_kisi"],
+            order_by="creation asc, name asc",
+            limit=0,
+        ):
+            kartlar = sonuc.setdefault((s.belge_turu, s.belge_adi), {})
+            kart = kartlar.setdefault(s.kart_kimligi, {"ana": bool(s.kart_ana), "kisi": s.kart_kisi, "yuzler": {}})
+            kart["yuzler"].setdefault(s.kart_yuzu, s.name)
+        return sonuc
+
+    @cached_property
+    def _karttaki_kisiler(self) -> dict[str, dict]:
+        """Kartı olan kişilerin adı ve kodu. Göremediği kişinin kodu kullanıcıya gitmez."""
+        adlar = {k["kisi"] for kartlar in self._kart_haritasi.values() for k in kartlar.values() if k["kisi"]}
+        if not adlar:
+            return {}
+        alanlar = ["name", "sp_kod", "full_name", "sp_sahip", "owner"]
+        return {
+            s.name: {
+                "kod": s.sp_kod if self.kisi_rehberi.gorebilir(s.sp_sahip or s.owner) else None,
+                "ad": s.full_name or s.name,
+                "ana": False,
+            }
+            for s in frappe.get_all("Contact", filters={"name": ("in", sorted(adlar))}, fields=alanlar, limit=0)
+        }
+
+    def kartvizitler(self, tablo: str, ad: str, ana_adi: str | None = None) -> list[dict]:
+        """Kaydın kartları. İlk eklenen kart önce gelir. Kartın ön yüzü arka yüzünden önce gelir.
+
+        `ana_adi` adayın adıdır. Kişisi bilinmeyen kartın `kisi` alanı boştur.
+        """
+        return [
+            {
+                "kimlik": kimlik,
+                "kisi": {"kod": None, "ad": ana_adi or "", "ana": True} if kart["ana"] else self._karttaki_kisiler.get(kart["kisi"]),
+                "yuzler": [{"kod": kart["yuzler"][yuz], "yuz": yuz} for yuz in ("on", "arka") if yuz in kart["yuzler"]],
+            }
+            for kimlik, kart in self._kart_haritasi.get((tablo, ad), {}).items()
+        ]
+
     # --- Eşlemeler -----------------------------------------------------------
 
     def _eslesme(self, tablo: str, alanlar: list[str]) -> list:
@@ -262,6 +312,7 @@ class Depo:
             fields=[
                 "name", "sp_kod", "lead_name", "organization", "mobile_no", "email", "source", "status",
                 "converted", "lead_owner", "creation", "modified", "sp_son_temas", "sp_ihtiyac", "sp_ozel",
+                "job_title", "sp_sehir",
                 *(f"sp_{ad}" for ad in durum_gruplari.SAKLANANLAR),
             ],
             filters={"sp_kod": ("is", "set"), **suzgec},
@@ -287,6 +338,8 @@ class Depo:
                     "kayit_tarihi": gun(s.creation),
                     "son_temas_tarihi": gun(s.sp_son_temas),
                     "ihtiyac": s.sp_ihtiyac or None,
+                    "unvan": s.job_title or None,
+                    "sehir": s.sp_sehir or None,
                     "ozel": degerleri_oku(s.sp_ozel),
                     "surum": str(s.modified),
                 }
@@ -509,13 +562,16 @@ class Depo:
 
     @cached_property
     def gorevler(self) -> list[dict]:
+        from sales_partner_core.crm.erpnext_randevu import randevu_mu
+
         # Görev ve not bağlı kayıttan süzülür. Aşağıdaki `_bagli` yalnız görülebilen kayıtlarınkini bırakır.
         satirlar = self._kayitlari_oku(
             "CRM Task",
             None,
             fields=[
                 "name", "sp_kod", "title", "due_date", "status", "reference_doctype", "reference_docname",
-                "sp_hatirlatma", "sp_tamamlanma", "creation", "modified",
+                "sp_hatirlatma", "sp_tamamlanma", "sp_durum_gorevi", "sp_durum_grubu", "sp_ms_etkinlik",
+                "creation", "modified",
             ],
             filters={
                 "sp_kod": ("is", "set"),
@@ -534,8 +590,11 @@ class Depo:
                 "kayit_turu": kayit["_tur"],
                 "kayit_kodu": kayit["kod"],
                 "hatirlatma": bool(s.sp_hatirlatma),
+                # Müşteriyle verilen randevunun günü görevden değişmez.
+                "ertelenebilir": not randevu_mu(s),
                 # Görevin tamamlandığı gün. Sözleşmede yoktur. Alt çizgiyle başlayan alan yanıta çıkmaz.
                 "_tamamlanma": gun(s.sp_tamamlanma) if s.status == "Done" else None,
+                "_ms_takvimde": bool(s.sp_ms_etkinlik),
                 "surum": str(s.modified),
             }
             for s, kayit in self._bagli(satirlar, "reference_doctype", "reference_docname")
@@ -583,7 +642,7 @@ class Depo:
         # Yetki, olayın bağlı olduğu kayıttan gelir. O kaydı `_bagli` izin denetiminden geçirir.
         alanlar = (
             "name", "belge_turu", "belge_adi", "tur", "ozet", "ek", "asama", "yapan", "tarih", "creation",
-            "grup", "sonuc", "posta_yonu", "posta_kutusu", "posta_gonderen", "posta_alintisi",
+            "grup", "sonuc", "posta_yonu", "posta_kutusu", "posta_gonderen", "posta_alintisi", "not_metni",
         )  # fmt: skip
         sorgu = frappe.qb.from_(h).select(*(h[alan] for alan in alanlar)).where(olcut)
         for alan in ("tarih", "creation", "name"):
@@ -599,6 +658,8 @@ class Depo:
                 "kayit_kodu": kayit["kod"],
                 "tur": "destek" if eski_destek(s) else s.tur,
                 "ozet": s.ozet or None,
+                "not_metni": s.not_metni or None,
+                "zaman": zaman_metni(s.creation),
                 "ek": (s.ek or "").removeprefix("destek-") if eski_destek(s) else (s.ek or ""),
                 "asama": bool(s.asama),
                 "grup": s.grup or None,

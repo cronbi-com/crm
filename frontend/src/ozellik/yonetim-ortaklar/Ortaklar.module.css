@@ -70,12 +70,6 @@
   font-size: var(--sp-yazi-govde);
 }
 
-.eylemler {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--sp-bosluk-b2);
-}
-
 /* Satır ve tablo içindeki bağlantının dokunma alanı en az token kadardır. */
 .baglanti {
   display: inline-flex;

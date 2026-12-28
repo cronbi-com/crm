@@ -22,6 +22,7 @@ from importlib.util import find_spec
 import frappe
 from frappe.utils import cint, now_datetime
 
+from sales_partner_core.bicim import json_kaydi
 from sales_partner_core import kararlar
 from sales_partner_core.asistan import canli, gercek, kurallar
 from sales_partner_core.baglam import ApiHatasi, Baglam, baglam_al, denetim_yaz
@@ -75,7 +76,7 @@ def olay_ekle(kod: str, tur: str, veri: dict | None = None, son_olay: bool = Fal
             "calisma": kod,
             "sira": sira,
             "tur": tur,
-            "veri": json.dumps(veri or {}, ensure_ascii=False),
+            "veri": json_kaydi(veri or {}),
             "zaman": now_datetime(),
         }
     ).insert(ignore_permissions=True)
@@ -163,7 +164,7 @@ def baslat(govde, idempotency_anahtari: str | None) -> dict:
         if onceki:
             return {"kod": onceki, "akis_adresi": f"/asistan/calismalar/{onceki}/olaylar"}
 
-    ornek = kararlar.ornek_veri_mi()
+    ornek = kurallar.ornekten_mi(b)
     kapsam = kurallar.soru_kapsami(b, govde) if ornek else gercek.soru_kapsami(govde)
     kod = f"calisma-{frappe.generate_hash(length=12)}"
     frappe.get_doc(
@@ -273,8 +274,8 @@ def _adim_yaz(kod: str, b: Baglam, no: int, a: dict, saat: dict, sure_ms: int | 
             "adim": no,
             "arac": a["arac"],
             "aciklama": a["aciklama"],
-            "girdi": json.dumps(a["girdi"], ensure_ascii=False),
-            "sonuc": json.dumps({"ozet": a["sonuc"]}, ensure_ascii=False),
+            "girdi": json_kaydi(a["girdi"]),
+            "sonuc": json_kaydi({"ozet": a["sonuc"]}),
             "durum": a["durum"],
             "sure_ms": sure_ms,
             "kullanici": b.kullanici,
@@ -329,7 +330,7 @@ def _site_anahtariyla(c, b: Baglam, kapsam: dict, saat: dict) -> dict:
 
 def _cevap_hazirla(c, b: Baglam, saat: dict) -> dict:
     """Cevabı hazırlar. Sıra şudur: ayar ekranındaki yapay zekâ, site anahtarı, sabit kurallar."""
-    ornek = kararlar.ornek_veri_mi()
+    ornek = kurallar.ornekten_mi(b)
     kip = c.kip or "sor"
     kapsam = {"ay": c.kapsam_ay, "ortak_kodu": c.kapsam_ortak_kodu or None, "acik_kayit": c.acik_kayit or None}
     if not ornek:
@@ -413,7 +414,7 @@ def yurut(kod: str) -> None:
         return
     except Exception:
         frappe.db.rollback()
-        frappe.log_error(title=f"Asistan çalışması hata verdi: {kod}")
+        frappe.log_error(title=f"Asistan çalışması hata verdi: {kod}", message=frappe.get_traceback(with_context=False))
         try:
             olay_ekle(
                 kod,

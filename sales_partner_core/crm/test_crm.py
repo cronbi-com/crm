@@ -33,6 +33,7 @@ from sales_partner_core.crm import (
     eposta_sablonu,
     gorunum,
     kayitlar,
+    kayit_ekleme,
     mukerrer,
     proje_izni,
     teklif,
@@ -145,9 +146,11 @@ class TestAdaylar(CrmTesti):
         self.assertEqual(geciken["siradaki_is"], "Fiyat listesini gönderin.")
         self.assertEqual(geciken["siradaki_is_tarihi"], "2026-11-16")
         self.assertEqual(geciken["siradaki_is_zamani"], "gecikti")
+        self.assertEqual(geciken["siradaki_is_gecikme_gunu"], 2)
         issiz = next(a for a in adaylar if a["kod"] == "ADY-0007")
         self.assertIsNone(issiz["siradaki_is"])
         self.assertIsNone(issiz["siradaki_is_zamani"])
+        self.assertIsNone(issiz["siradaki_is_gecikme_gunu"])
         self.assertEqual(adaylar[0]["kod"], "ADY-0002")
 
     def test_baska_ortagin_adayi_404_ile_gizlenir(self):
@@ -185,7 +188,7 @@ class TestAdaylar(CrmTesti):
 
     def test_form_semasi_sirketin_kendi_alanlarini_tasir(self):
         sema = kayitlar.sema_getir(self.b, "aday")["sema"]
-        self.assertEqual(sema["required"], ["ad", "kurum_adi", "kaynak"])
+        self.assertEqual(sema["required"], ["ad", "kaynak"])
         for alan in ("ad", "eposta", "ihtiyac", "calisan_sayisi", "ilgilendigi_paket"):
             self.assertIn(alan, sema["properties"])
         # Ekran bu biçimi görünce ülke kodu listesini çizer.
@@ -194,7 +197,7 @@ class TestAdaylar(CrmTesti):
 
     def test_yeni_aday_semayla_dogrulanir_eklenir_ve_ozel_alani_gorunur(self):
         self.assertEqual(self.hata(400, kayitlar.aday_ekle, {"alanlar": {"ad": "Eksik Kayıt"}}).kod, "alan-gecersiz")
-        yeni = {"ad": "Deniz Aktaş", "kurum_adi": "Aktaş Züccaciye", "kaynak": "fuar", "calisan_sayisi": 8}
+        yeni = {"ad": "Deniz Aktaş", "kurum_adi": "Aktaş Züccaciye", "kaynak": "fuar", "eposta": "deniz@aktas.test", "calisan_sayisi": 8}
         veri = kayitlar.aday_ekle(self.b, {"alanlar": yeni})
         self.assertEqual(veri["aday"]["durum"], "yeni")
         self.assertEqual(veri["aday"]["ad"], "Deniz Aktaş")
@@ -208,7 +211,7 @@ class TestAdaylar(CrmTesti):
 
     def test_benzer_kayit_yakalanir_ve_onaysiz_ekleme_409_alir(self):
         benzer = {"ad": "Deniz Aktaş", "kurum_adi": "Aktaş Züccaciye", "kaynak": "fuar", "eposta": "aday02@ornek.test"}
-        denetim = mukerrer.mukerrer_denetimi(self.b, {"alanlar": benzer})
+        denetim = kayit_ekleme.mukerrer_denetimi(self.b, {"alanlar": benzer})
         self.assertEqual([e["kayit_kodu"] for e in denetim["eslesmeler"]], ["ADY-0002"])
         self.assertEqual(self.hata(409, kayitlar.aday_ekle, {"alanlar": benzer}).kod, "mukerrer")
         veri = kayitlar.aday_ekle(self.b, {"alanlar": benzer, "mukerrer_onayi": True})
@@ -271,7 +274,7 @@ class TestAdayKurumuBag(CrmTesti):
         self.addCleanup(geri_al)
 
     def ekle(self, ad: str, kurum: str) -> str:
-        alanlar = {"ad": ad, "kurum_adi": kurum, "kaynak": "web-formu"}
+        alanlar = {"ad": ad, "kurum_adi": kurum, "kaynak": "web-formu", "eposta": "bag@ornek.test"}
         return kayitlar.aday_ekle(self.b, {"alanlar": alanlar, "mukerrer_onayi": True})["aday"]["kod"]
 
     def test_kurum_bir_kez_acilir_ve_firsat_ayni_kurumu_kullanir(self):
@@ -357,6 +360,18 @@ class TestFirsatlar(CrmTesti):
         self.assertEqual(veri["sonraki_asama"], {"kod": "kazanildi", "ad": "Kazanıldı"})
         self.assertIn("fiyat", [n["kod"] for n in veri["kayip_nedenleri"]])
         self.assertEqual(veri["oneriler"][0]["kimlik"], "sozlesme")
+
+    def test_ilgili_kisinin_telefonu_gelir_ve_aramayin_diyen_musteri_isaretlenir(self):
+        veri = kayitlar.firsat_getir(self.b, "FRS-0001")
+        kisi = kayitlar.kisi_getir(self.b, veri["firsat"]["kisi_kodu"])["kisi"]
+        self.assertEqual(
+            veri["ilgili_kisi"], {"kod": kisi["kod"], "ad": kisi["ad"], "telefon": kisi["telefon"], "aranmasin": False}
+        )
+        self.assertTrue(kisi["telefon"])
+        aday = frappe.db.get_value("CRM Lead", {"sp_kod": "ADY-0001"})
+        frappe.db.set_value("CRM Deal", {"sp_kod": "FRS-0001"}, "lead", aday)
+        frappe.db.set_value("CRM Lead", aday, "sp_arama", "aramayin")
+        self.assertTrue(kayitlar.firsat_getir(self.b, "FRS-0001")["ilgili_kisi"]["aranmasin"])
 
     def test_eksik_temel_bilgiyi_sunucu_soyler(self):
         self.assertEqual(kayitlar.firsat_getir(self.b, "FRS-0002")["firsat"]["eksikler"], ["ihtiyac", "son-gorusme"])
@@ -881,9 +896,9 @@ class TestArama(CrmTesti):
         sonuc = arama.ara(self.b, "akın")
         self.assertEqual(
             [[s["tur"], s["kod"]] for s in sonuc["sonuclar"]],
-            [["firsat", "FRS-0005"], ["firsat", "FRS-0001"], ["kisi", "KSI-0001"], ["kurum", "KRM-0001"]],
+            [["firsat", "FRS-0005"], ["firsat", "FRS-0001"], ["kisi", "KSI-0001"], ["kisi", "KSI-0005"], ["kurum", "KRM-0001"]],
         )
-        self.assertEqual(sonuc["toplam"], 4)
+        self.assertEqual(sonuc["toplam"], 5)
         teklif_sonucu = arama.ara(self.b, "TKL-0001")["sonuclar"][0]
         self.assertEqual([teklif_sonucu["tur"], teklif_sonucu["kod"]], ["teklif", "TKL-0001"])
         aday = arama.ara(self.b, "aday01@")["sonuclar"][0]
@@ -1006,7 +1021,7 @@ class TestAktarim(CrmTesti):
 
         self.assertEqual(
             kod({"csv": "İsim;Şirket\r\nA;B", "kaynak": "fuar"}),
-            'Dosyanın ilk satırında "Ad" ve "Kurum" başlıkları olmalı.',
+            'Dosyanın ilk satırında "Ad" başlığı olmalı.',
         )
         self.hata(400, aktarim.ice_aktarma_onizle, {"csv": "", "kaynak": "fuar"})
         self.assertEqual(kod({"csv": "Ad;Kurum\r\n", "kaynak": "fuar"}), "Dosyada aday satırı yok.")
@@ -1033,7 +1048,7 @@ class TestSatisTemsilcisi(CrmTesti):
     "içe aktarma: satış temsilcisi" testleri.
     """
 
-    ALANLAR = {"ad": "Kartvizit Müşterisi", "kurum_adi": "Kartvizit Ltd", "kaynak": "fuar"}
+    ALANLAR = {"ad": "Kartvizit Müşterisi", "kurum_adi": "Kartvizit Ltd", "kaynak": "fuar", "eposta": "kartvizit@ornek.test"}
     CSV = "Ad;Kurum;Telefon;E-posta\nKartvizit Bir;Bir Ltd;;bir@ornek.test\n"
 
     def sema(self, form: str) -> dict:
@@ -1053,7 +1068,7 @@ class TestSatisTemsilcisi(CrmTesti):
             self.assertIn("istoc-cozum-05", alan["enum"])
             self.assertEqual(alan["x-etiketler"]["istoc-cozum-05"], "Seda Özdemir")
             self.assertEqual(set(alan["enum"]), set(alan["x-etiketler"]))
-            self.assertEqual(sema["required"], ["ad", "kurum_adi", "kaynak", "sahip_kodu"])
+            self.assertEqual(sema["required"], ["ad", "kaynak", "sahip_kodu"])
             self.assertEqual(sema["properties"]["ihtiyac"]["x-sira"], 7)
             # Alan formda kaynaktan sonra, ihtiyaçtan önce gelir.
             adlar = list(sema["properties"])
@@ -1352,7 +1367,7 @@ class TestEpostaOnizleme(EpostaTesti):
         def ozet(metin: str) -> str:
             return hashlib.sha256(metin.encode("utf-8")).hexdigest()
 
-        self.assertEqual(eslik["epostalar"], ["tanitim", "sade", "teklif", "teklif2", "duzenlenen", "duzenleme"])
+        self.assertEqual(eslik["epostalar"], ["tanitim", "sade", "teklif", "teklif2", "duzenlenen", "duzenleme", "kisa", "randevulu", "kisa_randevulu"])
         for ad in eslik["epostalar"]:
             self.assertEqual(eposta_sablonu.eposta_html(girdi[ad]), beklenen[f"{ad}.html"], ad)
             self.assertEqual(eposta_sablonu.eposta_metni(girdi[ad]), beklenen[f"{ad}.metin"], ad)
@@ -1361,7 +1376,7 @@ class TestEpostaOnizleme(EpostaTesti):
         self.assertEqual(ozet(teklif_belgesi.logo_verisi()), ozetler["logo_verisi"])
         self.assertEqual(
             eslik["belgeler"],
-            ["belge", "belge_gunsuz", "belge_ozellikli", "belge_kacis", "belge_sablonlu", "belge_iskontosuz"],
+            ["belge", "belge_gunsuz", "belge_ozellikli", "belge_kacis", "belge_sablonlu", "belge_iskontosuz", "belge_thoptan"],
         )
         isaretler = eslik["isaretler"]
         for ad in eslik["belgeler"]:
@@ -1373,6 +1388,9 @@ class TestEpostaOnizleme(EpostaTesti):
             self.assertEqual(kisa, beklenen[ad], ad)
             # Tam çıktının özeti de aynıdır. Böylece belge örnek API'nin belgesiyle bayt bayt aynıdır.
             self.assertEqual(ozet(belge), ozetler[ad], ad)
+        # Eşlik girdisi Thoptan'ın güncel metnidir. Metin değişince eşlik dosyası yeniden üretilir.
+        thoptan = {ad: teklif_belgesi.sablon("thoptan")[ad] for ad in girdi["belge_thoptan"]["sablon"]}
+        self.assertEqual(girdi["belge_thoptan"]["sablon"], thoptan)
         gunsuz = teklif_belgesi.teklif_belgesi(girdi["belge_gunsuz"])
         self.assertEqual(gunsuz.count('<div class="d">Belirtilmedi</div>'), 3)
         ozellikli = teklif_belgesi.teklif_belgesi(girdi["belge_ozellikli"])
@@ -1430,13 +1448,13 @@ class TestEpostaGonderimi(EpostaTesti):
     def test_tanitim_kuyruga_alinir_gecmise_yazilir_ve_ayni_anahtarla_iki_kez_gitmez(self):
         ilk = eposta.gonder(self.b, tanitim("ADY-0001"), "deneme-1")
         self.assertTrue(ilk["kod"].startswith("EPG-"))
-        self.assertEqual([ilk["durum"], ilk["cumle"]], ["kuyrukta", "E-postayı gönderim kuyruğuna aldık."])
+        self.assertEqual([ilk["durum"], ilk["cumle"]], ["kuyrukta", "E-posta gönderim sırasında bekliyor."])
         self.assertRegex(ilk["zaman"], r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}[+-]\d{2}:\d{2}$")
         ikinci = eposta.gonder(self.b, tanitim("ADY-0001"), "deneme-1")
         self.assertEqual(ikinci["kod"], ilk["kod"])
         aday = kayitlar.aday_getir(self.b, "ADY-0001")
         epostalar = [h for h in aday["hareketler"] if h["tur"] == "eposta"]
-        self.assertEqual([h["cumle"] for h in epostalar], ["E-posta gönderdiniz."])
+        self.assertEqual([h["cumle"] for h in epostalar], ["E-postanız gönderim sırasında bekliyor."])
         self.assertEqual(epostalar[0]["ozet"], "Müşterilerinizin SGK teşvikleri tek panelde")
         # E-posta Frappe'nin kuyruğundadır. Gerçek e-posta gönderilmez.
         frappe.set_user("Administrator")
@@ -1464,15 +1482,19 @@ class TestEpostaGonderimi(EpostaTesti):
         self.assertEqual(kayit.iletisim_kaydi, iletisim.name)
         self.assertIn("Sayın Ayşe Korkmaz,", iletisim.content)
 
-    def test_taslak_teklif_gonderilince_gonderildi_olur_ve_pdf_eklenir(self):
+    def test_teklif_epostasina_pdf_eklenir_ve_teklif_gidince_gonderildi_olur(self):
         alanlar = {"para_birimi": "TRY", "kalemler": [{"urun_kodu": "URN-0001", "miktar": 1}]}
         yeni = teklif.teklif_ekle(self.b, {"firsat_kodu": "FRS-0001", "alanlar": alanlar})
         self.assertEqual(yeni["durum"], "taslak")
         sonuc = eposta.gonder(self.b, teklif_postasi(yeni["kod"]))
         self.assertEqual(sonuc["durum"], "kuyrukta")
-        self.assertEqual(teklif.teklif_getir(self.b, yeni["kod"])["durum"], "gonderildi")
+        self.assertEqual(teklif.teklif_getir(self.b, yeni["kod"])["durum"], "taslak")
         frappe.set_user("Administrator")
         kayit = frappe.get_doc("SP Eposta Gonderimi", sonuc["kod"])
+        frappe.db.set_value("Email Queue", kayit.kuyruk_kaydi, "status", "Sent")
+        self.ol(ORTAK)
+        self.assertEqual(teklif.teklif_getir(self.b, yeni["kod"])["durum"], "gonderildi")
+        frappe.set_user("Administrator")
         # Frappe eki e-postanın MIME gövdesine koyar. PDF base64 olarak yazılır ve "JVBERi0" ile başlar.
         mesaj = frappe.db.get_value("Email Queue", kayit.kuyruk_kaydi, "message")
         self.assertIn(f'filename="Teklif-{yeni["kod"]}.pdf"', mesaj)
@@ -1552,7 +1574,7 @@ class TestEpostaGonderimi(EpostaTesti):
         self.assertEqual(ek["sayfa"], 4)
         self.assertIn("/Roboto-Regular", ek["gomulu"])
         kayit = frappe.get_doc("SP Eposta Gonderimi", sonuc["kod"])
-        self.assertEqual([kayit.durum, kayit.saglayici_kimligi], ["kuyrukta", "20261118.1@mg.ornek.test"])
+        self.assertEqual([kayit.durum, kayit.saglayici_kimligi], ["gonderildi", "20261118.1@mg.ornek.test"])
         self.assertEqual(frappe.db.count("Email Queue", {"reference_name": kayit.belge_adi}), 0)
 
     def test_mailgun_istegi_reddedilirse_gonderim_hata_olur(self):
@@ -1953,7 +1975,7 @@ class TestMailgunBildirimi(EpostaTesti):
         kalici = imzali_bildirim(hata_olayi, frappe.generate_hash(length=20))
         self.assertEqual(eposta.mailgun_olayini_isle(kalici), (200, {"durum": "tamam"}))
         frappe.set_user("Administrator")
-        self.assertEqual(frappe.db.get_value("SP Eposta Gonderimi", ilk["kod"], "durum"), "gonderildi")
+        self.assertEqual(frappe.db.get_value("SP Eposta Gonderimi", ilk["kod"], "durum"), "teslim")
         self.assertEqual(
             frappe.db.get_value("SP Eposta Gonderimi", ikinci["kod"], ["durum", "hata"]), ("hata", "bounce")
         )
@@ -2284,7 +2306,7 @@ class TestRolMatrisi(CrmTesti):
         self.assertEqual(kayitlar.kisi_getir(self.b, "KSI-0001")["kisi"]["ad"], "Selin Akın")
         self.assertGreaterEqual(len(kayitlar.gorev_listesi(self.b, None)["gorevler"]), 14)
         self.assertEqual([g["kayit_turu"] for g in mukerrer.mukerrer_listesi(self.b)["gruplar"]], ["kisi", "kurum"])
-        self.assertEqual(len(mukerrer.mukerrer_denetimi(self.b, {"alanlar": {"eposta": "aday02@ornek.test"}})["eslesmeler"]), 1)
+        self.assertEqual(len(kayit_ekleme.mukerrer_denetimi(self.b, {"alanlar": {"eposta": "aday02@ornek.test"}})["eslesmeler"]), 1)
         self.assertIn("ADY-0009", [s["kod"] for s in arama.ara(self.b, "İPEK")["sonuclar"]])
         dosya, icerik = aktarim.disa_aktar(self.b, "aday")
         self.assertEqual([dosya, len(icerik.strip().split("\r\n"))], ["adaylar.csv", 13])

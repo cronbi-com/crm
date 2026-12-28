@@ -1,0 +1,61 @@
+/*
+ * Dokunulan seçenek satırı. Solda 24 piksellik işaret, etrafında ince nötr çerçeve vardır.
+ * Seçili satırın zemini açık yeşildir. Çerçeve rengi seçimle değişmez.
+ */
+
+.liste {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(15rem, 100%), 1fr));
+  gap: var(--sp-bosluk-b2);
+  min-inline-size: 0;
+}
+
+.yazi {
+  display: flex;
+  gap: var(--sp-bosluk-b2);
+  align-items: center;
+}
+
+.simge {
+  flex: none;
+  color: var(--sp-renk-metin-ikincil);
+}
+
+.satir:has(input:checked) .simge {
+  color: inherit;
+}
+
+.satir.satir {
+  display: flex;
+  align-items: center;
+  inline-size: 100%;
+  min-block-size: var(--sp-dokunma-alani);
+  margin: 0;
+  padding: var(--sp-bosluk-b2) var(--sp-bosluk-b3);
+  border: 1px solid var(--sp-renk-kenar);
+  border-radius: var(--sp-yaricap-orta);
+  background: var(--sp-renk-yuzey);
+  color: var(--sp-renk-metin);
+  font-size: var(--sp-yazi-govde);
+  line-height: var(--sp-satir-baslik);
+  touch-action: manipulation;
+  transition: background-color var(--sp-sure-kisa-kapanis) var(--sp-egri);
+}
+
+.satir.satir:has(input:checked) {
+  background: var(--sp-durum-basari-zemin);
+  color: var(--sp-durum-basari-metin);
+  font-weight: var(--sp-agirlik-orta);
+  transition-duration: var(--sp-sure-kisa-acilis);
+}
+
+.satir.satir:active {
+  background: var(--sp-renk-yuzey-ikincil);
+  color: var(--sp-renk-metin);
+}
+
+.satir > span:last-child {
+  flex: 1;
+  min-inline-size: 0;
+  overflow-wrap: break-word;
+}

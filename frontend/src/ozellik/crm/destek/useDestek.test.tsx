@@ -134,13 +134,15 @@ describe('useTalep', () => {
 
   it('hazır yanıtı kutuya yazar, yanıtı gönderir ve durumu değiştirir', async () => {
     const kayit = talep('TLP-0001');
-    const ilk = await bekle(kayit, (x) => x.durum === 'hazir' && x.hazirYanitlar.length > 0);
-    await act(() => ilk.hazirYanitSec('HZY-0001'));
-    const doldu = await bekle(kayit, (x) => x.yanitBaslangici.metin !== undefined);
-    expect(doldu.yanitBaslangici.metin).toContain('Merhaba Selin Akın,');
-    await act(() => doldu.yanitGonder({ tur: 'yanit', metin: 'Sorunu çözdük.' }));
+    const ilk = await bekle(kayit, (x) => x.durum === 'hazir' && x.yanit.hazirYanitlar.length > 0);
+    await act(() => ilk.yanit.hazirYanitSec('HZY-0001'));
+    const doldu = await bekle(kayit, (x) => x.yanit.formlar.yanit.anahtar === 1);
+    expect(doldu.yanit.formlar.yanit.baslangic.metin).toContain('Merhaba Selin Akın,');
+    await act(() => doldu.yanit.gonder('yanit', { metin: 'Sorunu çözdük.' }));
     const gitti = await bekle(kayit, (x) => x.talep?.durumAdi === 'Yanıtlandı');
-    expect(gitti.sonuc).toBe('Yanıtı gönderdiniz. Talep yanıtlandı oldu.');
+    expect(gitti.sonuc).toBe(
+      'Yanıtınızı gönderim sırasına aldık. Sonuç, yanıtın altında yazar. Talep “Yanıtlandı” oldu.',
+    );
     expect(gitti.akis.at(-1)?.metin).toBe(
       'Yanıt e-posta kuyruğuna alındı. Örnek sunucu e-postayı gerçekten göndermez.',
     );
@@ -151,6 +153,49 @@ describe('useTalep', () => {
       'Talebi kapatın',
       'Talebi yeniden açın',
     ]);
+  });
+
+  it('kutuda yazı varsa hazır yanıtı sormadan yazmaz, sona ekler, değiştirir ya da vazgeçer', async () => {
+    const kayit = talep('TLP-0001');
+    const kutu = () => kayit.son?.yanit.formlar.yanit.baslangic.metin;
+    const ilk = await bekle(kayit, (x) => x.yanit.hazirYanitlar.length > 0);
+    act(() => ilk.yanit.yazildi('yanit', { metin: 'Elle yazdım. ' }));
+    await act(() => ilk.yanit.hazirYanitSec('HZY-0001'));
+    const soru = await bekle(kayit, (x) => x.yanit.hazirSoruluyor);
+    // Form yeniden kurulmadı. Yazı yerindedir.
+    expect(soru.yanit.formlar.yanit.anahtar).toBe(0);
+    act(() => soru.yanit.hazirVazgec());
+    const vazgecti = await bekle(kayit, (x) => !x.yanit.hazirSoruluyor);
+    expect(vazgecti.yanit.formlar.yanit.anahtar).toBe(0);
+
+    await act(() => vazgecti.yanit.hazirYanitSec('HZY-0001'));
+    // Soru açıkken yazılan yazı da korunur.
+    act(() => kayit.son?.yanit.yazildi('yanit', { metin: 'Elle yazdım. Devam ettim.' }));
+    act(() => kayit.son?.yanit.hazirSonunaEkle());
+    const eklendi = await bekle(kayit, (x) => x.yanit.formlar.yanit.anahtar === 1);
+    expect(kutu()).toMatch(/^Elle yazdım\. Devam ettim\.\n\nMerhaba Selin Akın,/);
+    expect(eklendi.sonuc).toBe('Hazır yanıt yazınızın sonuna eklendi. Göndermeden önce okuyun.');
+
+    await act(() => eklendi.yanit.hazirYanitSec('HZY-0001'));
+    expect(kayit.son?.yanit.hazirSoruluyor).toBe(true);
+    act(() => kayit.son?.yanit.hazirDegistir());
+    await bekle(kayit, (x) => x.yanit.formlar.yanit.anahtar === 2);
+    expect(kutu()).toMatch(/^Merhaba Selin Akın,/);
+  });
+
+  it('çözüldü ile kapandı farkını talebin durumuna göre açıklar', async () => {
+    const kayit = talep('TLP-0001');
+    const acik = await bekle(kayit, (x) => x.durum === 'hazir');
+    expect(acik.durumAciklamasi).toBe(
+      'Sorun bitince talebi çözüldü yapın. Kapatma sonraki ayrı adımdır.',
+    );
+    act(() => acik.durumDegistir('cozuldu'));
+    const cozuldu = await bekle(kayit, (x) => x.talep?.durumAdi === 'Çözüldü');
+    expect(cozuldu.durumAciklamasi).toMatch(/^Talep çözüldü ama daha kapanmadı\./);
+    expect(cozuldu.durumAciklamasi).toContain('“Talebi kapatın”');
+    act(() => cozuldu.durumDegistir('kapali'));
+    const kapali = await bekle(kayit, (x) => x.gecisler.length === 1);
+    expect(kapali.durumAciklamasi).toMatch(/^Talep kapandı\. Kapalı talebe yanıt yazılmaz\./);
   });
 
   it('çözüm süresinin bittiği anı bilgi satırı olarak verir, çözülen talepte vermez', async () => {
@@ -186,8 +231,8 @@ describe('useDestekRaporu ve useHazirYanitlar', () => {
     expect(m.cumleler).toEqual([
       '5 açık talep var.',
       '2 talep çözüldü ya da kapandı.',
-      'İlk yanıt ortalama 165 dakikada yazıldı.',
-      'Talepler ortalama 42,5 saatte çözüldü.',
+      'İlk yanıtın ortalama süresi 2 saat 45 dakika.',
+      'Çözümün ortalama süresi 42 saat 30 dakika.',
       'Çözülen taleplerin %50 kadarı süresinde çözüldü.',
     ]);
     expect(m.kategoriler).toEqual([
@@ -195,6 +240,15 @@ describe('useDestekRaporu ve useHazirYanitlar', () => {
       'Satış sonrası destek konusunda 4 talep var.',
     ]);
     expect(m.sorumlular[0]).toMatchObject({ ad: 'Seda Özdemir', acik: 3, cozulen: 2 });
+    expect(m.sorumlular[0]?.adres).toBeUndefined();
+    // Sorumlusu olmayan talepler son satırdadır ve kendi listesini açar.
+    expect(m.sorumlular.at(-1)).toMatchObject({ ad: 'Sorumlusu yok', acik: 1, cozulen: 0 });
+    const adres = m.sorumlular.at(-1)?.adres ?? '';
+    const acilan = await bekle(
+      hookCiz(useTalepler, 'ortak', '/crm/destek', adres),
+      (x) => x.toplam !== null,
+    );
+    expect(acilan.kartlar.map((k) => k.sorumluCumlesi)).toEqual(['Bu talebin sorumlusu yok.']);
     const bos = await bekle(
       hookCiz(useDestekRaporu, 'ag-lideri', '/crm/destek/rapor', '/crm/destek/rapor'),
       (x) => x.durum === 'hazir',

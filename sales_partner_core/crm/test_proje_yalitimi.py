@@ -12,6 +12,7 @@ Beklenen sonuç sözleşmenin kuralıdır: görülemeyen kayıt 404 döner.
 """
 
 import json
+from unittest.mock import patch
 
 import frappe
 
@@ -36,6 +37,7 @@ CRM_OKUMA_UCLARI = (
     ("crm/kurumlar", None),
     ("crm/gorevler", None),
     ("crm/sorumlular", None),
+    ("crm/otomatik-kurallar", None),
     ("crm/huni", None),
     ("crm/pivot", None),
     ("crm/pivot", {"satir": "ay"}),
@@ -48,11 +50,17 @@ CRM_OKUMA_UCLARI = (
     ("crm/sayim", {"liste": "aday"}),
     ("crm/sayim", {"liste": "kurum"}),
     ("crm/rapor", None),
+    ("crm/rapor", {"donem": "bu-ay"}),
+    ("crm/rapor/temsilciler", None),
     ("crm/zaman-cizelgesi", None),
     ("crm/mukerrerler", None),
     ("crm/teklifler", None),
     ("crm/ara", {"q": GIZLI}),
     ("crm/ara", {"q": "segika"}),
+    ("crm/ara", {"q": GIZLI, "tur": "kurum", "sayfa": "1"}),
+    ("crm/son-bakilanlar", None),
+    ("crm/toplu-islemler", None),
+    ("crm/kayitli-gorunumler", {"liste": "aday"}),
     ("crm/disa-aktar", {"tur": "aday"}),
     ("crm/disa-aktar", {"tur": "firsat"}),
     ("crm/disa-aktar", {"tur": "kisi"}),
@@ -63,6 +71,9 @@ CRM_OKUMA_UCLARI = (
     ("crm/destek/rapor", None),
     ("crm/bildirimler", None),
     ("crm/bildirimler/sayi", None),
+    ("crm/bildirimler/tercihler", None),
+    ("crm/menu-tercihi", None),
+    ("crm/hizli-kayit", None),
     ("crm/denetim-kaydi", None),
     ("crm/kullanicilar", None),
     ("crm/sema/aday", None),
@@ -368,6 +379,7 @@ class TestBirinciProjeIkinciyiGormez(YalitimTesti):
             f"crm/firsatlar/{k['firsat']}",
             f"crm/kisiler/{k['kisi']}",
             f"crm/kurumlar/{k['kurum']}",
+            f"crm/kurumlar/{k['kurum']}/musteriler",
             f"crm/teklifler/{k['teklif']}",
             f"crm/teklifler/{k['teklif']}/pdf",
             f"crm/ekler/{k['ek']}",
@@ -404,7 +416,10 @@ class TestBirinciProjeIkinciyiGormez(YalitimTesti):
             ("POST", "crm/teklifler", {"firsat_kodu": k["firsat"], "alanlar": teklif}, None),
             ("POST", "crm/teklifler/onizle", {"firsat_kodu": k["firsat"], "alanlar": teklif}, None),
             ("PATCH", f"crm/teklifler/{k['teklif']}", {"durum": "gonderildi", "surum": "1"}, None),
+            ("PUT", f"crm/teklifler/{k['teklif']}", {"alanlar": teklif, "surum": "1"}, None),
+            ("POST", f"crm/teklifler/{k['teklif']}/firsata-isle", {"surum": "1", "firsat_surumu": "1"}, None),
             ("POST", "crm/birlestir", {"kayit_turu": "kisi", "hedef_kodu": "KSI-0001", "kaynak_kodu": k["kisi"]}, None),
+            ("POST", "crm/birlestir", {"kayit_turu": "aday", "hedef_kodu": "ADY-0001", "kaynak_kodu": k["aday"]}, None),
             ("POST", "crm/birlestir", {"kayit_turu": "kurum", "hedef_kodu": k["kurum"], "kaynak_kodu": "KRM-0001"}, None),
             ("POST", "crm/eposta/onizle", {"tur": "tanitim", "kayit_turu": "aday", "kayit_kodu": k["aday"]}, None),
             ("POST", "crm/eposta/gonder", {"tur": "tanitim", "kayit_turu": "aday", "kayit_kodu": k["aday"]}, None),
@@ -466,6 +481,21 @@ class TestBirinciProjeIkinciyiGormez(YalitimTesti):
             "kisi": frappe.db.count("Contact", {"sp_kod": k["kisi"]}),
         }
 
+    def test_dosya_aktarimi_ikinci_projeden_okunmaz_ve_surdurulmez(self):
+        govde = {"liste": "kurum", "satirlar": [["Ad", "Sektör", "Şehir"], [f"{GIZLI} Aktarım", "Ticaret", "Adana"]]}
+        with patch.object(frappe, "enqueue"):
+            durum, yanit = self.istek(self.ikinci["ortak"], "POST", "crm/ice-aktar/isler", govde)
+        self.assertEqual(durum, 202, metin(yanit))
+        kod = yanit["kod"]
+        self.assertEqual(frappe.db.get_value("SP CRM Ice Aktarim", kod, "proje"), "segika")
+        for kullanici in BIRINCI_PROJE:
+            for yontem, yol in (("GET", f"crm/ice-aktar/isler/{kod}"), ("POST", f"crm/ice-aktar/isler/{kod}/devam"), ("POST", f"crm/ice-aktar/isler/{kod}/birak")):
+                durum, yanit = self.istek(kullanici, yontem, yol)
+                self.assertIn(durum, (403, 404), f"{kullanici} {yol}")
+            durum, yanit = self.istek(kullanici, "GET", "crm/ice-aktar/isler", sorgu={"liste": "kurum"})
+            self.assertNotIn(kod, metin(yanit), kullanici)
+        self.assertEqual(frappe.db.get_value("SP CRM Ice Aktarim", kod, "durum"), "bekliyor")
+
     def test_hakedis_uclari_ikinci_projeyi_tasimaz(self):
         for kullanici in BIRINCI_PROJE:
             for yol, sorgu in HAKEDIS_OKUMA_UCLARI:
@@ -486,6 +516,7 @@ class TestBirinciProjeIkinciyiGormez(YalitimTesti):
             "ortaklar/segika-cozum-01",
             "ortaklar/segika-cozum-01/hakedis",
             f"musteriler/{musteri}",
+            f"musteriler/{musteri}/kurum",
             "senaryolar/S-0002",
             f"aciklama/hakedis-satiri/{satir}",
             f"aciklama/odeme-talebi/{talep['no']}",
@@ -544,6 +575,7 @@ class TestIkinciProjeBirinciyiGormez(YalitimTesti):
             ("POST", "crm/gorevler", {"kayit_turu": "aday", "kayit_kodu": "ADY-0001", "alanlar": {"baslik": "Sızma", "bitis_tarihi": "2026-11-20"}}),
             ("PATCH", "crm/gorevler/GRV-0001", {"durum": "tamamlandi", "surum": "1"}),
             ("PATCH", "crm/teklifler/TKL-0001", {"durum": "gonderildi", "surum": "1"}),
+            ("POST", "crm/teklifler/TKL-0001/firsata-isle", {"surum": "1", "firsat_surumu": "1"}),
             ("PATCH", "crm/destek/talepler/TLP-0001", {"durum": "cozuldu", "surum": "1"}),
             ("POST", "crm/destek/talepler/TLP-0001/yanitlar", {"tur": "ic-not", "metin": "Sızma denemesi"}),
             ("PATCH", "crm/bildirimler/BLD-0001", {"okundu": True}),

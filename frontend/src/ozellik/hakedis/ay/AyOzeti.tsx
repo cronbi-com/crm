@@ -3,6 +3,7 @@ import type { Sema } from '@/baglanti/api';
 import { CevapBolumu } from '@/katalog/CevapBolumu';
 import { TutarCumlesi } from '@/katalog/TutarCumlesi';
 import { ay as ayAdi, sayi, tarihGunu, yuzde } from '@/uygulama/bicim';
+import { ayBittiMi } from '@/uygulama/hooks/useKapsam';
 import type { AiBaglami } from '@/katalog/ai';
 import { AyDurumuEtiketi } from '../parcalar/AyDurumuEtiketi';
 import { hakedisAyiAi, VERI_URETIMI } from '../parcalar/ai';
@@ -18,10 +19,12 @@ const TUTAR = '{{tutar}}';
  * Böylece durum etiketi her zaman okunur kontrastta kalır.
  */
 function AyDurumu({
+  ay,
   durum,
   odemeBicimi,
   ai,
 }: {
+  ay: string;
   durum: Sema<'AyDurumu'>;
   odemeBicimi: Sema<'OdemeBicimi'>;
   ai: AiBaglami;
@@ -30,7 +33,7 @@ function AyDurumu({
   return (
     <p className={stiller.durum} data-bolum="ay-durumu">
       <AyDurumuEtiketi durum={durum} odemeBicimi={odemeBicimi} ai={ai} />
-      <span>{ayDurumuCumlesi(t, durum, odemeBicimi)}</span>
+      <span>{ayDurumuCumlesi(t, durum, odemeBicimi, ayBittiMi(ay))}</span>
     </p>
   );
 }
@@ -76,7 +79,7 @@ export function AyOzeti({
               : t('hakedis:ay.ucretsiz.aciklama')}
           </p>
         </CevapBolumu>
-        <AyDurumu durum={ozet.durum} odemeBicimi={ozet.odeme_bicimi} ai={ayAi} />
+        <AyDurumu ay={model.ay} durum={ozet.durum} odemeBicimi={ozet.odeme_bicimi} ai={ayAi} />
       </>
     );
   }
@@ -148,7 +151,7 @@ export function AyOzeti({
           </>
         ) : null}
       </CevapBolumu>
-      <AyDurumu durum={ozet.durum} odemeBicimi={ozet.odeme_bicimi} ai={ayAi} />
+      <AyDurumu ay={model.ay} durum={ozet.durum} odemeBicimi={ozet.odeme_bicimi} ai={ayAi} />
     </>
   );
 }

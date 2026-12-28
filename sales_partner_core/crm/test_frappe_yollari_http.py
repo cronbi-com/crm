@@ -22,6 +22,7 @@ Testi çalıştıran süreç yarıda kesilirse geçici kayıt sitede kalır. Son
 İzin kancalarının yazma, silme, paylaşma ve atama denemeleri `test_frappe_yollari.py` dosyasındadır.
 O testler yazdığını geri alır. Bu dosya izin kancasına hiçbir yazma isteği atmaz.
 Tek projeli site durumu da o dosyada denenir. Çalışan sitede proje silmek kalıcı bir değişiklik olurdu.
+`TestTekProjeliSite` sınıfı yalnız sitede gerçekten tek proje varsa çalışır. Çok projeli sitede atlanır.
 """
 
 import json
@@ -325,7 +326,7 @@ def kisi_kartini_bekle(eposta: str, sure: int = 20) -> None:
         time.sleep(0.5)
 
 
-def gecici_kullanici(rol: str, *frappe_rolleri: str) -> tuple[str, str]:
+def gecici_kullanici(rol: str, *frappe_rolleri: str, proje: str = "segika") -> tuple[str, str]:
     """İkinci projede geçici bir kullanıcı açar. `(adres, parola)` döner. Parola rastgeledir ve hiçbir yere yazılmaz.
 
     Kullanıcı, profili, sayaç işareti ve kullanıcı işareti aynı işlemde kesinleşir. Süreç bu noktadan sonra kesilirse sonraki çalışma süpürür.
@@ -341,7 +342,7 @@ def gecici_kullanici(rol: str, *frappe_rolleri: str) -> tuple[str, str]:
     ).insert(ignore_permissions=True)
     kullanici.add_roles(*frappe_rolleri)
     update_password(eposta, gecici_parola)
-    frappe.get_doc({"doctype": "SP Kullanici Profili", "kullanici": eposta, "rol": rol, "proje": "segika"}).insert(ignore_permissions=True)
+    frappe.get_doc({"doctype": "SP Kullanici Profili", "kullanici": eposta, "rol": rol, "proje": proje}).insert(ignore_permissions=True)
     isareti_yaz([eposta])
     frappe.db.commit()
     frappe.clear_cache(user=eposta)
@@ -392,7 +393,50 @@ class Oturum:
         return [str(s["name"]) for s in yanit.json()["data"]]
 
 
-class HttpTesti(FrappeTestCase):
+class KapaliAdresDenetimi:
+    def kapali(self, yanit: requests.Response, ad: str):
+        """Yanıt kapalı adres yanıtı mı? Durum 403 olmalı ve ileti hep aynı cümle olmalıdır."""
+        self.assertEqual(yanit.status_code, 403, f"{ad}: {yanit.status_code} {yanit.text[:160]}")
+        if yanit.headers.get("Content-Type", "").startswith("application/json"):
+            self.assertIn(KAPALI_UC, iletiler(yanit), ad)
+
+    def kisitli_rol_denemesi(self, rol: str, proje: str):
+        """Geçici bir muhasebe ya da destek kullanıcısıyla dosya yüklemeyi ve test modülündeki işlevleri dener."""
+        eposta, gecici_parola = gecici_kullanici(rol, "Sales Manager", proje=proje)
+        try:
+            o = Oturum(eposta, gecici_parola)
+            for yol in ("/api/method/upload_file", "/api/v2/method/upload_file"):
+                for tablo in ("CRM Deal", "crm deal", "Contact"):
+                    baglanti = {"doctype": tablo, "docname": "olmayan-kayit"}
+                    for ad, girdi in {"sorgu": {"form": {}, "sorgu": baglanti}, "form": {"form": baglanti}, "JSON": {"govde": baglanti}}.items():
+                        yanit = o.yaz("POST", yol, **girdi)
+                        if rol == "muhasebe":
+                            self.kapali(yanit, f"{rol} {yol} {tablo} {ad}")
+                        else:
+                            self.assertNotIn(KAPALI_UC, iletiler(yanit), f"{rol} {yol} {tablo} {ad}")
+            # Olumlu satır: kayda bağlı olmayan yükleme geçer. Dosyayı temizlik adından bulur ve siler.
+            yanit = o.s.post(
+                f"{ADRES}/api/method/upload_file",
+                data={"is_private": "1"},
+                files={"file": (f"{GECICI}{frappe.generate_hash(length=6)}.txt", b"deneme", "text/plain")},
+                headers={"X-Frappe-CSRF-Token": o.csrf},
+                timeout=SURE,
+            )
+            self.assertEqual(yanit.status_code, 200, yanit.text[:160])
+            # Test modülünün içe aktardığı Frappe işlevleri bu uygulamanın adıyla çağrılamaz.
+            for islev, sorgu in (("search_link", {"doctype": "Contact", "txt": ""}), ("getdoc", {"doctype": "CRM Deal", "name": "yok"})):
+                uc = f"sales_partner_core.crm.test_frappe_yollari.{islev}"
+                self.kapali(o.al(f"/api/method/{uc}", **sorgu), f"{rol} {uc}")
+                self.kapali(o.yaz("POST", f"/api/method/{uc}", govde=sorgu), f"{rol} POST {uc}")
+                self.kapali(o.al("/", cmd=uc, **sorgu), f"{rol} cmd {uc}")
+            self.kapali(o.yaz("PUT", "/api/resource/CRM Deal/olmayan-kayit", govde={"probability": 1}), f"{rol} PUT")
+            self.assertEqual(o.al(KENDI_UCU, yol="oturum").status_code, 200)
+        finally:
+            gecici_kayitlari_supur()
+        self.assertFalse(frappe.db.exists("User", eposta))
+
+
+class HttpTesti(KapaliAdresDenetimi, FrappeTestCase):
     @classmethod
     def setUpClass(cls):
         super().setUpClass()
@@ -436,14 +480,34 @@ class HttpTesti(FrappeTestCase):
         if kalan or sorunlar:
             raise AssertionError(f"Test geride {len(kalan)} geçici kayıt bıraktı. {' '.join(sorunlar)}")
 
-    def kapali(self, yanit: requests.Response, ad: str):
-        """Yanıt kapalı adres yanıtı mı? Durum 403 olmalı ve ileti hep aynı cümle olmalıdır."""
-        self.assertEqual(yanit.status_code, 403, f"{ad}: {yanit.status_code} {yanit.text[:160]}")
-        if yanit.headers.get("Content-Type", "").startswith("application/json"):
-            self.assertIn(KAPALI_UC, iletiler(yanit), ad)
+
+class TestTekProjeliSite(KapaliAdresDenetimi, FrappeTestCase):
+    """Yalnız sitede tek proje varsa çalışır. Örnek kullanıcı ve ortak parola gerekmez: kullanıcısını kendisi açar ve siler."""
+
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        projeler = frappe.get_all("SP Proje", pluck="name")
+        if len(projeler) != 1:
+            atla(f"Sitede {len(projeler)} proje var. Bu testler yalnız tek projeli sitede çalışır.")
+        try:
+            requests.get(f"{ADRES}/api/method/ping", headers={"Host": frappe.local.site}, timeout=5)
+        except requests.RequestException:
+            atla(f"Sunucu {ADRES} adresinde yanıt vermiyor. Gerçek HTTP testleri çalışmadı.")
+        gecici_kayitlari_supur()
+        cls.proje = projeler[0]
+
+    def test_muhasebe_dosya_baglayamaz_ve_test_islevini_cagiramaz(self):
+        self.kisitli_rol_denemesi("muhasebe", self.proje)
+
+    def test_destek_dosya_baglar_ama_test_islevini_cagiramaz(self):
+        self.kisitli_rol_denemesi("destek", self.proje)
 
 
 class TestIstekKurali(HttpTesti):
+    def test_muhasebe_cok_projeli_sitede_de_dosya_baglayamaz(self):
+        self.kisitli_rol_denemesi("muhasebe", "segika")
+
     def test_olculen_istekler_kapalidir(self):
         """23 Aralık 2026 Çarşamba günü ölçülen açıklar. Her biri o gün 200 dönüyordu."""
         kisi = frappe.db.get_value("Contact", self.adlar["Contact"][0], ["name", "first_name"], as_dict=True)

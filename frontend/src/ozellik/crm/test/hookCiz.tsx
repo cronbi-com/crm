@@ -7,6 +7,7 @@ import {
   createRouter,
 } from '@tanstack/react-router';
 import { render, waitFor } from '@testing-library/react';
+import type { ComponentType } from 'react';
 import { expect } from 'vitest';
 import { ornekRolSec } from '@/baglanti/api/mock/oturumSecimi';
 import { OturumPortuSaglayici, type Oturum, type OturumPortu, type Rol } from '@/baglanti/oturum';
@@ -52,12 +53,14 @@ export function hookCiz<T>(
   yol: string,
   /** Sayfadan çıkıp dönmeyi deneyen test aynı istemciyi yeniden verir. */
   istemci = new QueryClient({ defaultOptions: { queries: { retry: false } } }),
+  /** Kancayla birlikte çizilecek sayfa. */
+  Sayfa?: ComponentType,
 ): HookKaydi<T> {
   ornekRolSec(rol);
   const kayit: HookKaydi<T> = { son: null, yol: () => '' };
   function Yakala() {
     kayit.son = kanca();
-    return null;
+    return Sayfa ? <Sayfa /> : null;
   }
   const gecmis = createMemoryHistory({ initialEntries: [yol] });
   const kok = createRootRoute();
@@ -75,12 +78,16 @@ export function hookCiz<T>(
 }
 
 /** Koşul sağlanana kadar bekler ve son modeli döner. */
-export async function bekle<T>(kayit: HookKaydi<T>, kosul: (model: T) => boolean): Promise<T> {
+export async function bekle<T>(
+  kayit: HookKaydi<T>,
+  kosul: (model: T) => boolean,
+  sure = 5000,
+): Promise<T> {
   await waitFor(
     () => {
       expect(kayit.son !== null && kosul(kayit.son)).toBe(true);
     },
-    { timeout: 5000 },
+    { timeout: sure },
   );
   if (kayit.son === null) throw new Error('Görünüm modeli yok');
   return kayit.son;

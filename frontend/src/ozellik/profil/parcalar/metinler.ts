@@ -10,6 +10,8 @@ export function rolAdi(rol: Sema<'Rol'>, t: TFunction): string {
       return t('ortak:roller.muhasebe');
     case 'operasyon':
       return t('ortak:roller.operasyon');
+    case 'destek':
+      return t('ortak:roller.destek');
     case 'ag-lideri':
       return t('ortak:roller.agLideri');
     case 'ortak':

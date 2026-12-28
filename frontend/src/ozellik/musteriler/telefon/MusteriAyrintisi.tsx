@@ -13,6 +13,7 @@ import { useTranslation } from 'react-i18next';
 import { BosDurum } from '@/katalog/BosDurum';
 import { DurumEtiketi } from '@/katalog/DurumEtiketi';
 import { HataDurumu } from '@/katalog/HataDurumu';
+import { EylemSatiri } from '@/katalog/EylemSatiri';
 import { IkincilDugme } from '@/katalog/IkincilDugme';
 import { TutarCumlesi } from '@/katalog/TutarCumlesi';
 import { YukleniyorDurumu } from '@/katalog/YukleniyorDurumu';
@@ -26,6 +27,7 @@ import { SayfaBasligi, SayfaKapsami } from '@/katalog/SayfaBasligi';
 import { aiOznitelikleri, type AiBaglami, UCLU_EYLEMLER } from '@/katalog/ai';
 import { AiBaslikSatiri, AiDugmesi } from '@/katalog/AiDugmesi';
 import { bolumAi, musteriAi, ortakAi, yalnizBaglam } from '../ai';
+import { MusterininKurumu } from '../parcalar/MusterininKurumu';
 import stiller from './telefon.module.css';
 
 const LISTE_ADRESI = '/musteriler';
@@ -354,13 +356,13 @@ function Odemeler({
           ))}
         </ul>
         {model.dahaFazlaOdemeVar ? (
-          <div className={stiller.eylemler}>
+          <EylemSatiri>
             <IkincilDugme onClick={degistir}>
               {model.butunOdemeler
                 ? t('musteriler:telefon.sonOdemeleriGorun')
                 : t('musteriler:telefon.butunOdemeleriGorun')}
             </IkincilDugme>
-          </div>
+          </EylemSatiri>
         ) : null}
       </>
     );
@@ -402,6 +404,7 @@ export default function MusteriAyrintisi({ adresKimligi }: { adresKimligi: strin
         <SayfaKapsami />
         <Sayilar ayrinti={ayrinti} personel={model.personel} />
         <Getirenler ayrinti={ayrinti} personel={model.personel} />
+        <MusterininKurumu kod={ayrinti.musteri.kod} />
         <Odemeler
           model={model}
           degistir={odemeleriDegistir}

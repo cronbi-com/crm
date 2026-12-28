@@ -103,6 +103,15 @@ def proje_adi(proje: str | None) -> str | None:
     return (ad.strip() or None) if isinstance(ad, str) else None
 
 
+def ortak_adi(b: Baglam) -> str | None:
+    """Oturumdaki ortağın ekranda yazan adı. Kullanıcı ortak değilse ya da ortak kaydı yoksa `None` döner."""
+    if not b.ortak_kodu:
+        return None
+    # Sistem işi: kod oturumdan gelir. Yanıta yalnız kullanıcının kendi ortak kaydının adı çıkar.
+    ad = frappe.db.get_value("SP HK Ortak", {"name": b.ortak_kodu, "proje": b.proje}, "ad")
+    return (ad.strip() or None) if isinstance(ad, str) else None
+
+
 def oturum_govdesi(b: Baglam, csrf: str) -> dict:
     """Sözleşmedeki `Oturum` gövdesi. `proje` her zaman doludur. `ortak_kodu` yönetim ekibinde boştur.
 
@@ -115,6 +124,7 @@ def oturum_govdesi(b: Baglam, csrf: str) -> dict:
         "roller": [b.rol],
         "aktif_rol": b.rol,
         "ortak_kodu": b.ortak_kodu,
+        "ortak_adi": ortak_adi(b),
         "proje": b.proje,
         "proje_adi": proje_adi(b.proje),
         # Yapay zekâ ayar ekranını açabilir mi? Kural ayar uçlarındaki kuralla aynıdır. Asıl denetim yine o uçlardadır.
@@ -136,7 +146,7 @@ def oturum_getir() -> Response:
 
 def oneriler_getir() -> Response:
     b = baglam_al()
-    return json_yaniti({"oneriler": kurallar.oneriler(b) if kararlar.ornek_veri_mi() else gercek.oneriler(b)})
+    return json_yaniti({"oneriler": kurallar.oneriler(b) if kurallar.ornekten_mi(b) else gercek.oneriler(b)})
 
 
 def sor() -> Response:
@@ -148,7 +158,7 @@ def sor() -> Response:
     if not soru:
         raise ApiHatasi(400, "soru-bos", "Lütfen bir soru yazın.")
     kip = kurallar.kip_al(govde)
-    ornek = kararlar.ornek_veri_mi()
+    ornek = kurallar.ornekten_mi(b)
     kapsam = kurallar.soru_kapsami(b, govde) if ornek else gercek.soru_kapsami(govde)
     c = (kurallar if ornek else gercek).cevapla(b, soru, kip, kapsam)
     # Hazır anahtar varsa soruyu model cevaplar. Yoksa cevap kurallıdır ve gövde bugünküyle aynıdır.

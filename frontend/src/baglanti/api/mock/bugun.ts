@@ -14,6 +14,7 @@ import { ayMetni, haftaGunluTarih, tutarMetni } from './bicim';
 import { GUNDEM } from './bugunGundemVeri';
 import {
   acikMi,
+  aramaTelefonu,
   crmDeposu,
   gorunenFirsatlar,
   gorunenGorevler,
@@ -23,6 +24,8 @@ import {
 } from './crm';
 import { cozumBitisi, gorunenTalepler as gorunenDestekTalepleri } from './crmDestek';
 import { SIMDI, type TalepKaydi } from './crmDestekVeri';
+import { randevuGoreviMi } from './crmGorevDegisimi';
+import type { GorevKaydi } from './crmVeri';
 import { gorunenTalepler as gorunenOdemeTalepleri } from './odemeler';
 import { ortakOzeti, yonetimOzeti } from './ozet';
 import type { Rol, Sema } from './tipler';
@@ -54,13 +57,18 @@ export const SATIR_SINIRI = 7;
 
 /** Satış ve destek işlerini gören roller. Muhasebe bu işleri görmez. */
 const SATIS_ROLLERI: readonly Rol[] = ['sahip', 'operasyon', 'ag-lideri', 'ortak'];
-const satisRoluMu = (b: Baglam) => SATIS_ROLLERI.includes(b.rol);
+/** Müşteri desteği aynı CRM kayıtlarını okur ama günü yalnız kendi işlerinden kurulur. */
+const destekMi = (b: Baglam) => b.rol === 'destek';
+/** CRM kayıtlarından iş satırı çıkar mı? Muhasebenin günü yalnız para işidir. */
+const satisRoluMu = (b: Baglam) => SATIS_ROLLERI.includes(b.rol) || destekMi(b);
 const ortakMi = (b: Baglam) => !b.personel;
 
 const BOLUMLER: Record<Rol, readonly BolumKimligi[]> = {
   sahip: ['once', 'isler', 'bekleyenler', 'yeniler', 'para'],
   muhasebe: ['once', 'bekleyenler', 'para'],
   operasyon: ['once', 'isler', 'bekleyenler', 'yeniler'],
+  // Müşteri desteğinin günü taleple başlar. Yanıt bekleyen talep, günün görevlerinden önce gelir.
+  destek: ['once', 'bekleyenler', 'isler'],
   'ag-lideri': ['once', 'isler', 'bekleyenler', 'yeniler', 'para'],
   ortak: ['once', 'isler', 'bekleyenler', 'yeniler', 'para'],
 };
@@ -163,6 +171,9 @@ function satir(
     sorumlu_cumlesi: null,
     saat: null,
     tutar: null,
+    gorev: null,
+    // Görünen satırların telefonunu `sozlesmeSatiri` doldurur.
+    telefon: null,
     kayit: null,
     oncelik: 0,
     ...alanlar,
@@ -185,9 +196,15 @@ function talepSorumlusu(b: Baglam, t: TalepKaydi): string | null {
 // Satır kaynakları
 // ---------------------------------------------------------------------------
 
+/** Rolün gününe giren görevler. Müşteri desteğine yalnız kendi görevleri gelir. */
+function gununGorevleri(b: Baglam): GorevKaydi[] {
+  const ben = kullaniciKimligi(b);
+  return gorunenGorevler(b).filter((g) => !destekMi(b) || g.ekleyen === ben);
+}
+
 function gorevSatirlari(b: Baglam, zaman: 'gecikti' | 'bugun'): SiraliSatir[] {
   if (!satisRoluMu(b)) return [];
-  return gorunenGorevler(b)
+  return gununGorevleri(b)
     .filter((g) => g.durum === 'acik')
     .filter((g) => (zaman === 'gecikti' ? g.bitis_tarihi < BUGUN : g.bitis_tarihi === BUGUN))
     .sort((x, y) => x.bitis_tarihi.localeCompare(y.bitis_tarihi) || x.kod.localeCompare(y.kod))
@@ -203,6 +220,13 @@ function gorevSatirlari(b: Baglam, zaman: 'gecikti' | 'bugun'): SiraliSatir[] {
         sorumlu_cumlesi: kayit ? sorumlu(b, kayit.sahip) : null,
         durum_cumlesi: zaman === 'gecikti' ? `${gecikme} gün gecikti.` : 'Günü bugün.',
         vurgu: zaman,
+        gorev: {
+          kod: g.kod,
+          surum: g.surum,
+          kayit_turu: g.kayit_turu,
+          kayit_kodu: g.kayit_kodu,
+          ertelenebilir: !randevuGoreviMi(g),
+        },
         baglanti: kayitBaglantisi(g.kayit_turu, g.kayit_kodu),
         oncelik: gecikme * GUN,
       });
@@ -227,7 +251,14 @@ function talepSatiri(
   });
 }
 
-const destekTalepleri = (b: Baglam) => (satisRoluMu(b) ? gorunenDestekTalepleri(b) : []);
+/** Rolün gününe giren talepler. Müşteri desteğine kendi talepleri ve sorumlusu olmayanlar gelir. */
+function destekTalepleri(b: Baglam): TalepKaydi[] {
+  if (!satisRoluMu(b)) return [];
+  const ben = kullaniciKimligi(b);
+  return gorunenDestekTalepleri(b).filter(
+    (t) => !destekMi(b) || t.sorumlu_kodu === null || t.sorumlu_kodu === ben,
+  );
+}
 
 /** Çözüm süresi geçen talepler. */
 function suresiGecenTalepler(b: Baglam): SiraliSatir[] {
@@ -289,7 +320,8 @@ function yeniTalepler(b: Baglam, sinir: string): SiraliSatir[] {
 
 /** Beklenen kapanış günü geçen açık fırsatlar. */
 function gecikenFirsatlar(b: Baglam): SiraliSatir[] {
-  if (!satisRoluMu(b)) return [];
+  // Müşteri desteği fırsatın kapanış gününü değiştiremez. Bu iş ona yazılmaz.
+  if (!satisRoluMu(b) || destekMi(b)) return [];
   return gorunenFirsatlar(b)
     .filter((f) => acikMi(f) && f.beklenen_kapanis !== null && f.beklenen_kapanis < BUGUN)
     .map((f) => {
@@ -647,6 +679,9 @@ function gunuKur(b: Baglam): Gun {
       return true;
     });
 
+  // Müşteri desteğinde talepler her zaman görevlerden önce gelir.
+  const talepOnce = (x: SiraliSatir, y: SiraliSatir) =>
+    destekMi(b) ? Number(y.tur === 'talep') - Number(x.tur === 'talep') : 0;
   const once = tekrarsiz(
     [
       ...suresiGecenTalepler(b),
@@ -654,10 +689,10 @@ function gunuKur(b: Baglam): Gun {
       ...gecikenFirsatlar(b),
       ...kararSatirlari(b, 'geciken'),
       ...odemeTalebiSatirlari(b, 'geciken'),
-    ].sort((x, y) => y.oncelik - x.oncelik),
+    ].sort((x, y) => talepOnce(x, y) || y.oncelik - x.oncelik),
   );
-  const saatli = tekrarsiz([...gundemSatirlari(b), ...bugunDolanTalepler(b)]).sort((x, y) =>
-    (x.saat ?? '').localeCompare(y.saat ?? ''),
+  const saatli = tekrarsiz([...gundemSatirlari(b), ...bugunDolanTalepler(b)]).sort(
+    (x, y) => talepOnce(x, y) || (x.saat ?? '').localeCompare(y.saat ?? ''),
   );
   const isler = [...saatli, ...gorevSatirlari(b, 'bugun')];
   const bekleyenler = tekrarsiz([
@@ -678,6 +713,7 @@ const BEKLENEN: Record<Rol, string> = {
   sahip: 'yanıtınızı ya da onayınızı',
   muhasebe: 'onayınızı ya da ödemenizi',
   operasyon: 'yanıtınızı',
+  destek: 'yanıtınızı',
   'ag-lideri': 'yanıtınızı',
   ortak: 'yanıtınızı',
 };
@@ -691,7 +727,8 @@ function bolumCumlesi(b: Baglam, kimlik: BolumKimligi, adet: number): string {
     case 'once':
       return adet > 0 ? `Geciken ${adet} iş var.` : 'Geciken iş yok.';
     case 'isler':
-      if (b.personel) return adet > 0 ? `Bugün ${adet} iş var.` : 'Bugün için planlı iş yok.';
+      if (b.personel && !destekMi(b))
+        return adet > 0 ? `Bugün ${adet} iş var.` : 'Bugün için planlı iş yok.';
       return adet > 0 ? `Bugün ${adet} işiniz var.` : 'Bugün için planlı işiniz yok.';
     case 'bekleyenler': {
       const ne = BEKLENEN[b.rol];
@@ -723,6 +760,9 @@ function muhasebeListesi(b: Baglam, metin: string, arama: Record<string, string>
 
 function tumBaglantisi(b: Baglam, kimlik: BolumKimligi): Baglanti | null {
   const muhasebe = b.rol === 'muhasebe';
+  if (destekMi(b) && kimlik !== 'isler') {
+    return bag('Açık destek taleplerini açın', 'crm-destek', {}, { durum: 'acik' });
+  }
   switch (kimlik) {
     case 'once':
       return muhasebe
@@ -752,6 +792,22 @@ export function sozlesmeSatiri(s: SiraliSatir): Satir {
   return geri;
 }
 
+/**
+ * Satırdaki kaydın telefonu. Fırsatta ve talepte bağlı kişinin numarasıdır. Kurumun numarası yoktur.
+ * Müşteri "Aramayın" dediyse numara boştur. Bu kural `aramaTelefonu` işlevindedir.
+ */
+function satirTelefonu(b: Baglam, s: Satir): string | null {
+  if (!satisRoluMu(b)) return null;
+  const { adayKodu, firsatKodu, kisiKodu, talepKodu } = s.baglanti.parametreler;
+  const d = crmDeposu();
+  const talep = talepKodu ? d.talepler.find((t) => t.kod === talepKodu) : undefined;
+  const firsat = firsatKodu ? d.firsatlar.find((f) => f.kod === firsatKodu) : undefined;
+  const kisi = d.kisiler.find((k) => k.kod === (kisiKodu ?? firsat?.kisi_kodu ?? talep?.kisi_kodu));
+  const aday = d.adaylar.find((a) => a.kod === (adayKodu ?? talep?.aday_kodu));
+  if (kisi?.telefon && gorebilir(b, kisi.sahip_kodu)) return aramaTelefonu(b, 'kisi', kisi.kod);
+  return aday?.telefon && gorebilir(b, aday.sahip_kodu) ? aramaTelefonu(b, 'aday', aday.kod) : null;
+}
+
 /** Dönen satırdan fazla kayıt varsa bunu söyleyen cümle. Örnek: "8 işin ilk 7 tanesi görünüyor." */
 export function fazlasiCumlesi(toplam: number, sinir: number, ne: 'iş' | 'karar'): string | null {
   if (toplam <= sinir) return null;
@@ -765,7 +821,9 @@ function bolumYaniti(b: Baglam, kimlik: BolumKimligi): Sema<'BugunBolumu'> {
     baslik: BASLIKLAR[kimlik],
     cumle: bolumCumlesi(b, kimlik, satirlar.length),
     toplam: satirlar.length,
-    satirlar: satirlar.slice(0, SATIR_SINIRI).map(sozlesmeSatiri),
+    satirlar: satirlar
+      .slice(0, SATIR_SINIRI)
+      .map((s) => ({ ...sozlesmeSatiri(s), telefon: satirTelefonu(b, s) })),
     fazlasi_cumlesi: fazlasiCumlesi(satirlar.length, SATIR_SINIRI, 'iş'),
     tumu: tumBaglantisi(b, kimlik),
   };
@@ -775,14 +833,14 @@ function bolumYaniti(b: Baglam, kimlik: BolumKimligi): Sema<'BugunBolumu'> {
 function siradakiIs(b: Baglam): { cumle: string; baglanti: Baglanti } | null {
   if (!satisRoluMu(b)) return null;
   const adaylar: { gun: string; ne: string; baglanti: Baglanti }[] = [
-    ...gorunenGorevler(b)
+    ...gununGorevleri(b)
       .filter((g) => g.durum === 'acik' && g.bitis_tarihi > BUGUN)
       .map((g) => ({
         gun: g.bitis_tarihi,
         ne: `“${g.baslik}” görevinin günü.`,
         baglanti: kayitBaglantisi(g.kayit_turu, g.kayit_kodu),
       })),
-    ...gorunenFirsatlar(b)
+    ...(destekMi(b) ? [] : gorunenFirsatlar(b))
       .filter((f) => acikMi(f) && f.beklenen_kapanis !== null && f.beklenen_kapanis > BUGUN)
       .map((f) => ({
         gun: f.beklenen_kapanis ?? '',
@@ -814,18 +872,23 @@ function ozetCumlesi(b: Baglam, gun: Gun): string {
   if (!BOLUMLER[b.rol].includes('isler')) return ikinci;
   const bugunku = [
     gorusme > 0 ? `${gorusme} görüşmeniz` : '',
-    diger > 0 ? (b.personel ? `ekibinizin ${diger} işi` : `${diger} işiniz`) : '',
+    diger > 0 ? (b.personel && !destekMi(b) ? `ekibinizin ${diger} işi` : `${diger} işiniz`) : '',
   ].filter(Boolean);
   const ilk =
     bugunku.length > 0 ? `Bugün ${bugunku.join(' ve ')} var.` : 'Bugün için planlı işiniz yok.';
   return ikinci ? `${ilk} ${ikinci}` : ilk;
 }
 
-function anaEylem(gun: Gun): Baglanti | null {
+/** Ana eylem ekrandaki ilk dolu bölümün işidir. */
+function anaEylem(b: Baglam, gun: Gun): Baglanti | null {
+  const isler: [SiraliSatir | undefined, string] = [gun.isler[0], 'Sıradaki işi açın'];
+  const bekleyenler: [SiraliSatir | undefined, string] = [
+    gun.bekleyenler[0],
+    'Bekleyen ilk işi açın',
+  ];
   const secim: [SiraliSatir | undefined, string][] = [
     [gun.once[0], 'En çok geciken işi açın'],
-    [gun.isler[0], 'Sıradaki işi açın'],
-    [gun.bekleyenler[0], 'Bekleyen ilk işi açın'],
+    ...(destekMi(b) ? [bekleyenler, isler] : [isler, bekleyenler]),
   ];
   for (const [ilk, metin] of secim) {
     if (ilk) return { ...ilk.baglanti, metin };
@@ -859,7 +922,7 @@ function cerceveYaniti(b: Baglam): Sema<'Bugun'> {
   return {
     tarih: BUGUN,
     ozet_cumlesi: ozetCumlesi(b, gun),
-    ana_eylem: anaEylem(gun),
+    ana_eylem: anaEylem(b, gun),
     bolumler: bolumler.map((kimlik) => ({ kimlik, baslik: BASLIKLAR[kimlik] })),
     bos_gun: null,
   };

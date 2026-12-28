@@ -15,25 +15,94 @@
   border: 0;
 }
 
+/*
+ * Asistan sayfası kabuğun içerik alanını doldurur. Böylece kısa konuşmada da soru kutusu alttadır.
+ * İçerik alanının büyümesi yalnız bu sayfadayken açılır. Alttaki sayfa kenarı kutunun altında boş kalmaz.
+ */
+:global(#ana-icerik):has(> .sayfa) {
+  flex: 1 0 auto;
+}
+
 .sayfa {
   display: flex;
+  flex: 1 0 auto;
   flex-direction: column;
-  gap: var(--sp-bolum-arasi);
+  gap: var(--sp-oge-arasi);
   min-inline-size: 0;
+  margin-block-end: calc(-1 * var(--sp-sayfa-kenari));
 }
 
+/*
+ * Panel sorgunun kapsayıcısıdır. Düzeni ekranın değil panelin genişliği seçer.
+ * `--alt-pay` alttaki sabit kabuk çubuğunun payıdır. Çekmecede kabuk çubuğu yoktur.
+ * Ölçüleri `useSohbetOlculeri` yazar: klavye payı, soru kutusunun boyu ve üst çubuğun boyu.
+ */
 .panel {
+  --alt-pay: calc(var(--kabuk-alt-sekme, 0px) + env(safe-area-inset-bottom, 0px));
+  --kutu-zemini: var(--sp-renk-zemin);
+
+  container: asistan / inline-size;
   display: flex;
+  flex: 1 0 auto;
   flex-direction: column;
-  gap: var(--sp-bolum-arasi);
+  min-inline-size: 0;
+  scroll-margin-block-end: var(--alt-pay);
+}
+
+.panel[data-yer='cekmece'] {
+  --kutu-zemini: var(--sp-renk-yuzey);
+
+  /* Çekmece gövdesinin alt dolgusu kutunun altında boş kalmaz. */
+  min-block-size: calc(100% + var(--sp-bosluk-b4));
+  margin-block-end: calc(-1 * var(--sp-bosluk-b4));
+}
+
+.duzen {
+  display: flex;
+  flex: 1 0 auto;
+  flex-direction: column;
+  gap: var(--sp-bosluk-b2);
   min-inline-size: 0;
 }
 
-.bolum {
+/* Mesaj sütunu ortadadır. Satır okunacak genişlikte kalır. */
+.sohbet {
+  display: flex;
+  flex: 1 0 auto;
+  flex-direction: column;
+  inline-size: 100%;
+  max-inline-size: 48rem;
+  min-inline-size: 0;
+  margin-inline: auto;
+}
+
+.akis {
   display: flex;
   flex-direction: column;
   gap: var(--sp-oge-arasi);
   min-inline-size: 0;
+  padding-block-end: var(--sp-oge-arasi);
+}
+
+/* Çekmecede klavyeyle odaklanan öğe sabit kutunun arkasında kalmaz. Sayfada bunu kabuk yapar. */
+.panel[data-yer='cekmece'] .akis :is(a, button, input) {
+  scroll-margin-block-end: calc(var(--soru-boyu, 0px) + var(--sp-bosluk-b3));
+}
+
+/* Öneriler en çok iki sütundur. Dört öneri üç artı bir diye bölünmez. */
+.bolum {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-bosluk-b2);
+  inline-size: 100%;
+  max-inline-size: 45rem;
+  min-inline-size: 0;
+  margin-inline: auto;
+}
+
+/* Cevabın altındaki öneriler cevapla aynı hizada başlar. */
+.mesajlar ~ .bolum {
+  margin-inline: 0;
 }
 
 .bolumBasligi {
@@ -47,7 +116,7 @@
 .altBaslik {
   margin: 0;
   color: var(--sp-renk-baslik);
-  font-size: var(--sp-yazi-buyuk);
+  font-size: var(--sp-yazi-govde);
   line-height: var(--sp-satir-baslik);
   font-weight: var(--sp-agirlik-kalin);
 }
@@ -59,73 +128,165 @@
   line-height: var(--sp-satir-govde);
 }
 
-/* Örnek asistan etiketi */
-.etiketKutusu {
-  display: flex;
-  flex-direction: column;
-  gap: var(--sp-bosluk-b2);
-  padding: var(--sp-bosluk-b3) var(--sp-bosluk-b4);
-  border-radius: var(--sp-yaricap-orta);
-  background: var(--sp-durum-bilgi-zemin);
-  color: var(--sp-durum-bilgi-metin);
-}
-
-.etiket {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--sp-bosluk-b2);
+.kucukMetin {
   margin: 0;
-  font-size: var(--sp-yazi-govde);
-  font-weight: var(--sp-agirlik-kalin);
-}
-
-.etiketAciklama {
-  margin: 0;
-  font-size: var(--sp-yazi-govde);
+  color: var(--sp-renk-metin-ikincil);
+  font-size: var(--sp-yazi-taban);
   line-height: var(--sp-satir-govde);
 }
 
-/* Niyet yüzeyi */
-.niyet {
+/* Örnek asistan satırı. Küçüktür ama hep görünür. */
+.etiket {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: var(--sp-bosluk-b1) var(--sp-bosluk-b2);
+  margin: 0;
+  color: var(--sp-renk-metin-ikincil);
+  font-size: var(--sp-yazi-taban);
+  line-height: var(--sp-satir-govde);
+}
+
+.etiketAdi {
+  color: var(--sp-renk-metin);
+  font-weight: var(--sp-agirlik-kalin);
+}
+
+/* Bir parçayı açan küçük yazı düğmesi: konuşmalar, kapsam, kaynaklar ve bakılan veriler. */
+.acDugmesi {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--sp-bosluk-b1);
+  min-block-size: var(--sp-dokunma-alani);
+  min-inline-size: var(--sp-dokunma-alani);
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--sp-renk-metin-ikincil);
+  font: inherit;
+  font-size: var(--sp-yazi-taban);
+  font-weight: var(--sp-agirlik-orta);
+  line-height: var(--sp-satir-baslik);
+  text-align: start;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.acDugmesi:hover {
+  color: var(--sp-renk-baslik);
+}
+
+.acOku {
+  flex: none;
+  transition: transform var(--sp-sure-kisa-kapanis) var(--sp-egri);
+}
+
+.acDugmesi[aria-expanded='true'] .acOku {
+  transform: rotate(180deg);
+  transition-duration: var(--sp-sure-kisa-acilis);
+}
+
+/*
+ * Soru kutusu panelin altına yapışır. Telefonda alt sekmelerin, klavye açıkken klavyenin üstündedir.
+ * Kısa konuşmada da alttadır. Üstündeki yumuşak geçiş, arkadan kayan yazıyı keskin kesmez.
+ */
+.soru {
+  position: sticky;
+  inset-block-end: max(var(--alt-pay), var(--klavye-payi, 0px));
+  z-index: 2;
   display: flex;
   flex-direction: column;
-  gap: var(--sp-oge-arasi);
+  min-inline-size: 0;
+  margin-block-start: auto;
+  padding-block-end: var(--sp-bosluk-b2);
+  background: var(--kutu-zemini);
+}
+
+/* Yapışma çizgisi çekmece gövdesinin alt dolgusunu saymaz. Yazı kutunun altından görünmez. */
+.panel[data-yer='cekmece'] .soru {
+  inset-block-end: calc(var(--klavye-payi, 0px) - var(--sp-bosluk-b4));
+}
+
+.soru::before {
+  content: '';
+  position: absolute;
+  inset-inline: 0;
+  inset-block-end: 100%;
+  block-size: var(--sp-bosluk-b4);
+  background: linear-gradient(to top, var(--kutu-zemini), transparent);
+  pointer-events: none;
+}
+
+/* Hapların iç dolgusu kenara taşar. Dar ekranda sıradaki seçeneğin ucu görünür ve satırın kaydığı anlaşılır. */
+.kipSatiri {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--sp-bosluk-b1);
+  margin-inline-start: calc(-1 * var(--sp-bosluk-b2));
   min-inline-size: 0;
 }
 
+/* Seçim. Yan yana küçük haplardır. Dokunma alanı görünen haptan büyüktür. */
 .kipler {
   display: flex;
-  flex-wrap: wrap;
-  gap: var(--sp-bosluk-b2);
   margin: 0;
   padding: 0;
   border: 0;
   min-inline-size: 0;
 }
 
+.kipler[data-bicim='sarili'] {
+  flex-wrap: wrap;
+}
+
+/* Tek satır. Sığmayan seçenek satırın içinde yatay kayar. Alt dolgu odak çizgisinin yeridir.
+   Satırın sonu yumuşakça silinir. Böylece kayan yazı "Kapsam" düğmesine değmez. */
+.kipler[data-bicim='satir'] {
+  flex: 1 1 0;
+  padding-block-end: var(--sp-odak-kalinlik);
+  padding-inline-end: var(--sp-bosluk-b4);
+  mask-image: linear-gradient(to left, transparent, currentcolor var(--sp-bosluk-b4));
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+}
+
 .kip {
   position: relative;
   display: inline-flex;
+  flex: none;
   align-items: center;
   min-block-size: var(--sp-dokunma-alani);
-  padding-inline: var(--sp-bosluk-b4);
-  border-radius: var(--sp-yaricap-orta);
-  background: var(--sp-renk-yuzey-ikincil);
-  color: var(--sp-renk-metin);
-  font-size: var(--sp-yazi-govde);
+  min-inline-size: var(--sp-dokunma-alani);
+  color: var(--sp-renk-metin-ikincil);
+  font-size: var(--sp-yazi-taban);
+  font-weight: var(--sp-agirlik-orta);
+  white-space: nowrap;
   cursor: pointer;
+}
+
+.kipAdi {
+  inline-size: 100%;
+  padding: var(--sp-bosluk-b1) var(--sp-bosluk-b2);
+  border-radius: var(--sp-yaricap-tam);
+  text-align: center;
   transition: background-color var(--sp-sure-kisa-kapanis) var(--sp-egri);
 }
 
-.kip:hover {
+.kip:hover .kipAdi {
+  background: var(--sp-dugme-zemin);
   transition-duration: var(--sp-sure-kisa-acilis);
 }
 
-/* Seçili kip: ana renk zemini ve kalın yazı. Odak çizgisinden ayrıdır. */
+/* Seçili seçenek: koyu ton ve başlık rengi. Odak çizgisinden ayrıdır. */
 .kip:has(input:checked) {
-  background: var(--sp-renk-birincil);
-  color: var(--sp-renk-birincil-ustu-metin);
-  font-weight: var(--sp-agirlik-kalin);
+  color: var(--sp-renk-baslik);
+}
+
+.kip:has(input:checked) .kipAdi {
+  background: var(--sp-dugme-zemin-basili);
 }
 
 /* Klavye modu yalnız Tab ile açılır. Bu yüzden mod içinde :focus yeterlidir. WebKit de böyle çizer. */
@@ -149,13 +310,7 @@ html[data-klavye='acik'] .kip:has(input:focus) {
   display: flex;
   flex-direction: column;
   gap: var(--sp-bosluk-b2);
-}
-
-.kapsamBasligi {
-  margin: 0;
-  color: var(--sp-renk-metin-ikincil);
-  font-size: var(--sp-yazi-taban);
-  font-weight: var(--sp-agirlik-orta);
+  padding-block-end: var(--sp-bosluk-b3);
 }
 
 .cipListesi {
@@ -170,16 +325,16 @@ html[data-klavye='acik'] .kip:has(input:focus) {
 .cip {
   display: inline-flex;
   align-items: center;
-  gap: var(--sp-bosluk-b2);
+  gap: var(--sp-bosluk-b1);
   min-block-size: var(--sp-dokunma-alani);
   max-inline-size: 100%;
-  padding-inline: var(--sp-bosluk-b3);
+  padding-inline: var(--sp-bosluk-b2);
   border: 1px solid var(--sp-renk-kenar);
   border-radius: var(--sp-yaricap-tam);
   background: var(--sp-renk-yuzey);
   color: var(--sp-renk-metin);
   font: inherit;
-  font-size: var(--sp-yazi-govde);
+  font-size: var(--sp-yazi-taban);
   text-align: start;
   cursor: pointer;
 }
@@ -194,11 +349,17 @@ html[data-klavye='acik'] .kip:has(input:focus) {
   text-decoration: line-through;
 }
 
+/* Köşe, içindeki yuvarlak gönderme düğmesiyle eş merkezlidir. */
 .sender.sender {
   border-color: var(--sp-renk-kenar);
-  border-radius: var(--sp-yaricap-buyuk);
+  border-radius: calc(var(--sp-dokunma-alani) / 2 + var(--sp-bosluk-b1));
   background: var(--sp-renk-yuzey);
   box-shadow: var(--sp-golge-yuzey);
+}
+
+.senderIci.senderIci {
+  padding: var(--sp-bosluk-b1);
+  padding-inline-start: var(--sp-bosluk-b4);
 }
 
 .senderGirdi {
@@ -211,11 +372,27 @@ html[data-klavye='acik'] .kip:has(input:focus) {
   border-radius: var(--sp-yaricap-tam);
 }
 
+/* Asistanın sınırı kutunun altında tek küçük satırdır. Dar panelde ikinci cümle "Kapsam" parçasındadır. */
+.sinir {
+  margin: 0;
+  padding-block-start: var(--sp-bosluk-b1);
+  color: var(--sp-renk-metin-ikincil);
+  font-size: var(--sp-yazi-taban);
+  line-height: var(--sp-satir-govde);
+  text-align: center;
+}
+
 /* Arama sonuçları */
 .arama {
   display: flex;
   flex-direction: column;
   gap: var(--sp-bosluk-b3);
+}
+
+.yazilanKayitlar {
+  scroll-margin-block-end: calc(
+    var(--soru-boyu, 0px) + max(var(--alt-pay), var(--klavye-payi, 0px)) + var(--sp-bosluk-b3)
+  );
 }
 
 .aramaListesi {
@@ -249,45 +426,49 @@ html[data-klavye='acik'] .kip:has(input:focus) {
   font-size: var(--sp-yazi-taban);
 }
 
-/* Karşılama: Ant Design X Welcome */
-.karsilama.karsilama {
-  align-items: center;
-  gap: var(--sp-bosluk-b4);
-  padding: var(--sp-bosluk-b4);
-  border-radius: var(--sp-yaricap-buyuk);
-  background: var(--sp-renk-yuzey);
-  box-shadow: var(--sp-golge-yuzey);
-}
-
-/* Sarı daireyi katalogdaki AiKarakteri çizer. Yuva yalnız yerleşimi verir. */
-.karsilamaIkonu.karsilamaIkonu {
-  display: inline-flex;
-  flex: none;
-  align-items: center;
-  justify-content: center;
-}
-
-.karsilamaMetni.karsilamaMetni {
+/* Boş konuşma: karşılama ortadadır ve kutusuzdur. Üst boşluk sabittir, sonradan gelen içerik onu kaydırmaz. */
+.karsilama {
   display: flex;
   flex-direction: column;
-  gap: var(--sp-bosluk-b1);
-  color: var(--sp-renk-metin-ikincil);
-  font-size: var(--sp-yazi-govde);
-  line-height: var(--sp-satir-govde);
+  align-items: center;
+  gap: var(--sp-bosluk-b2);
+  text-align: center;
 }
 
-.selam {
+.karsilamaBasligi {
+  margin: 0;
   color: var(--sp-renk-baslik);
-  font-size: var(--sp-yazi-buyuk);
+  font-size: var(--sp-yazi-baslik3);
   line-height: var(--sp-satir-baslik);
   font-weight: var(--sp-agirlik-kalin);
 }
 
-.selamAciklama {
-  color: var(--sp-renk-metin-ikincil);
+/* Konuşmalar. Dar panelde tek satırdır, liste kapalı başlar. */
+.konusmaBolumu {
+  min-inline-size: 0;
 }
 
-.konusmalar {
+/* Tek ve boş konuşma varken satırın işi yoktur. Yer kaplamaz. */
+.konusmaBolumu[data-tek] {
+  display: none;
+}
+
+.konusmaSatiri {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-bosluk-b2);
+}
+
+.yeniKonusma {
+  display: none;
+}
+
+.konusmaListesi {
+  min-inline-size: 0;
+}
+
+.konusmalar.konusmalar {
   padding: 0;
   min-inline-size: 0;
 }
@@ -308,17 +489,14 @@ html[data-klavye='acik'] .kip:has(input:focus) {
   color: inherit;
   font: inherit;
   font-size: var(--sp-yazi-govde);
+  line-height: var(--sp-satir-baslik);
   text-align: start;
+  white-space: normal;
   cursor: pointer;
 }
 
 .konusmaDugmesi[aria-current='true'] {
-  font-weight: var(--sp-agirlik-kalin);
-}
-
-.yeniKonusma {
-  min-block-size: var(--sp-dokunma-alani);
-  font-size: var(--sp-yazi-govde);
+  font-weight: var(--sp-agirlik-orta);
 }
 
 .mesajlar {
@@ -331,6 +509,10 @@ html[data-klavye='acik'] .kip:has(input:focus) {
  */
 .mesajListesi {
   block-size: auto;
+}
+
+.mesajListesi :global(.ant-bubble-list-scroll-content) {
+  padding-inline: 0;
 }
 
 /* Konuşmanın işlem düğmesi. Her zaman görünür. Dokunma alanı token boyutundadır. */
@@ -364,21 +546,14 @@ html[data-klavye='acik'] .kip:has(input:focus) {
 .aiIcerik {
   inline-size: 100%;
   max-inline-size: 100%;
-  padding: var(--sp-bosluk-b3);
+  padding: 0;
 }
 
-.konusan {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--sp-bosluk-b2);
-  color: var(--sp-renk-metin-ikincil);
-  font-size: var(--sp-yazi-taban);
-  font-weight: var(--sp-agirlik-orta);
-}
-
-/* Kullanıcının sorusu: köşeli balon, ikinci yüzey tonu. */
+/* Kullanıcının sorusu: sağda yuvarlak köşeli tonlu balon. */
 .kullaniciIcerik.kullaniciIcerik {
-  padding: var(--sp-bosluk-b3) var(--sp-bosluk-b4);
+  min-block-size: 0;
+  padding: var(--sp-bosluk-b2) var(--sp-bosluk-b4);
+  border-radius: var(--sp-yaricap-buyuk);
   background: var(--sp-renk-yuzey-ikincil);
   color: var(--sp-renk-metin);
   font-size: var(--sp-yazi-govde);
@@ -386,39 +561,39 @@ html[data-klavye='acik'] .kip:has(input:focus) {
   overflow-wrap: break-word;
 }
 
-/* Asistan mesajı */
+/* Asistan mesajı. Yeni cevabın başı üst çubuğun altında kalmaz. */
 .mesaj {
   display: flex;
   flex-direction: column;
-  gap: var(--sp-oge-arasi);
+  gap: var(--sp-bosluk-b3);
   min-inline-size: 0;
   font-size: var(--sp-yazi-govde);
+  scroll-margin-block-start: calc(var(--ust-cubuk, 0px) + var(--sp-bosluk-b3));
 }
 
-.bekliyor {
+.konusan {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-bosluk-b2);
   margin: 0;
-  font-size: var(--sp-yazi-govde);
+  color: var(--sp-renk-metin);
+  font-size: var(--sp-yazi-taban);
+  font-weight: var(--sp-agirlik-kalin);
 }
 
-.cevapGovdesi {
+/* Cevap kutusuz düz yazıdır. */
+.cevap {
   display: flex;
   flex-direction: column;
   gap: var(--sp-bosluk-b2);
-  padding: var(--sp-bosluk-b4);
-  border-radius: var(--sp-yaricap-orta);
-}
-
-.acikCevap {
-  background: var(--sp-renk-yuzey);
-  border-radius: var(--sp-yaricap-orta);
+  min-inline-size: 0;
 }
 
 .cevapMetni {
   display: flex;
   flex-direction: column;
   gap: var(--sp-bosluk-b3);
-  white-space: pre-line;
-  font-size: var(--sp-yazi-buyuk);
+  font-size: var(--sp-yazi-govde);
   line-height: var(--sp-satir-govde);
   overflow-wrap: break-word;
   white-space: pre-line;
@@ -436,8 +611,13 @@ html[data-klavye='acik'] .kip:has(input:focus) {
   padding-inline-start: var(--sp-bosluk-b4);
 }
 
-.uretim {
+/* Künye: cevabı kim üretti ve veri hangi günün. */
+.kunye {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--sp-bosluk-b3);
   margin: 0;
+  color: var(--sp-renk-metin-ikincil);
   font-size: var(--sp-yazi-taban);
   line-height: var(--sp-satir-govde);
 }
@@ -446,12 +626,77 @@ html[data-klavye='acik'] .kip:has(input:focus) {
   font-weight: var(--sp-agirlik-kalin);
 }
 
-/* Araç adımları */
-.araclar {
+/* Cevabın altındaki küçük satır: kaynaklar, bakılan veriler ve geri bildirim. */
+.altlik {
   display: flex;
   flex-direction: column;
-  gap: var(--sp-bosluk-b2);
   min-inline-size: 0;
+}
+
+.altlikSatiri {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--sp-bosluk-b4);
+}
+
+.altlikParcasi {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-bosluk-b1);
+  padding-block-end: var(--sp-bosluk-b2);
+}
+
+/* Geri bildirim düğmeleri aynı satır ailesindedir. Yazı boyu ve renk komşu düğmelerle aynıdır. */
+.altlik :global([data-katalog='geri-bildirim'] [role='group'] button) {
+  color: var(--sp-renk-metin-ikincil);
+  font-size: var(--sp-yazi-taban);
+}
+
+/* Kaynak etiketleri. Görünen hap küçüktür, dokunma alanı satır aralığıyla tamamlanır. */
+.kaynaklar {
+  --etiket-boyu: var(--sp-bosluk-b6);
+
+  display: flex;
+  flex-wrap: wrap;
+  gap: calc(var(--sp-dokunma-alani) - var(--etiket-boyu)) var(--sp-bosluk-b2);
+  margin: 0;
+  padding: calc((var(--sp-dokunma-alani) - var(--etiket-boyu)) / 2) 0;
+  list-style: none;
+}
+
+.kaynakEtiketi {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  min-block-size: var(--etiket-boyu);
+  padding-inline: var(--sp-bosluk-b3);
+  border-radius: var(--sp-yaricap-tam);
+  background: var(--sp-dugme-zemin);
+  color: var(--sp-renk-baglanti);
+  font-size: var(--sp-yazi-taban);
+  font-weight: var(--sp-agirlik-orta);
+  line-height: var(--sp-satir-baslik);
+  text-decoration: none;
+  overflow-wrap: break-word;
+}
+
+.kaynakEtiketi:hover {
+  background: var(--sp-dugme-zemin-uzeri);
+}
+
+.kaynakEtiketi::after {
+  content: '';
+  position: absolute;
+  inset: 50% auto auto 50%;
+  inline-size: max(100%, var(--sp-dokunma-alani));
+  block-size: max(100%, var(--sp-dokunma-alani));
+  transform: translate(-50%, -50%);
+}
+
+/* Araç adımları */
+.araclar {
+  min-inline-size: 0;
+  padding-block: var(--sp-bosluk-b2);
 }
 
 .zincir {
@@ -463,15 +708,6 @@ html[data-klavye='acik'] .kip:has(input:focus) {
   font-size: var(--sp-yazi-taban);
   color: var(--sp-renk-metin-ikincil);
   overflow-wrap: break-word;
-}
-
-.aracOzeti {
-  display: list-item;
-  min-block-size: var(--sp-dokunma-alani);
-  align-content: center;
-  font-size: var(--sp-yazi-govde);
-  color: var(--sp-renk-metin-ikincil);
-  cursor: pointer;
 }
 
 /* Süren işler şeridi */
@@ -736,8 +972,7 @@ html[data-klavye='acik'] .kip:has(input:focus) {
 
 /*
  * Kısa asistan girişi: telefon kabuğunun üst satırında durur.
- * Düğme içeriği kadardır: küçük karakter ve "Asistan" yazısı. Yüksekliği dokunma alanıdır.
- * Hap biçimi korunur: yarıçap tamdır, dolgu dört yanda aynıdır ve karakter eş merkezlidir.
+ * Düğme küçük karakterdir. Boyu iki yönde de dokunma alanıdır.
  * Kısayol ipuçları, gönder dairesi ve "Örnek" etiketi çizilmez. Çekmece örnek asistanı kendisi söyler.
  */
 .cubuk[data-bicim='kisa'] {
@@ -747,29 +982,111 @@ html[data-klavye='acik'] .kip:has(input:focus) {
 .cubuk[data-bicim='kisa'] .cubukDugmesi {
   flex: none;
   gap: var(--sp-bosluk-b2);
+  justify-content: center;
   min-block-size: var(--sp-dokunma-alani);
-  padding-inline-end: var(--sp-bosluk-b3);
+  min-inline-size: var(--sp-dokunma-alani);
+  /* Arama ve bildirim gibi düz durur. Karakterin sarı dairesi düğmeyi zaten gösterir. */
+  border-color: transparent;
+  box-shadow: none;
   color: var(--sp-renk-baslik);
   font-weight: var(--sp-agirlik-orta);
   cursor: pointer;
-}
-
-.cubuk[data-bicim='kisa'] .cubukMetni {
-  flex: none;
-  overflow: visible;
 }
 
 .cubuk[data-bicim='kisa'] .cubukEtiketi {
   display: none;
 }
 
-/*
- * Kısa ekranda (yatay telefon) üst satır dokunma alanı kadar incedir.
- * Düğme satırın içinde düz durur: kenarı ve gölgesi yoktur. Böylece satıra yapışık görünmez.
- */
+/* Telefonda yalnız karakter görünür, yazıyı ekran okuyucu okur. Ekran adına yer kalır. */
+.cubuk[data-bicim='kisa'] .cubukMetni {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* Dar panelde ikinci sınır cümlesi satıra sığmaz. Cümle "Kapsam" parçasında yazar. */
+@container asistan (inline-size < 30rem) {
+  .sinirDevami {
+    display: none;
+  }
+}
+
+@container asistan (inline-size >= 30rem) {
+  .kapsamSiniri {
+    display: none;
+  }
+
+  .karsilama {
+    padding-block: var(--sp-bosluk-b5) var(--sp-bosluk-b2);
+  }
+
+  /* Geri bildirim kaynak düğmeleriyle aynı satırdadır. Açılan parça satırın altındadır. */
+  .altlik {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    column-gap: var(--sp-bosluk-b4);
+  }
+
+  .altlikParcalari {
+    grid-row: 2;
+    grid-column: 1 / -1;
+  }
+}
+
+/* Geniş panel: solda konuşmalar, sağda mesajlar. Konuşmalar sayfa kayarken yerinde kalır. */
+@container asistan (inline-size >= 56rem) {
+  .duzen {
+    display: grid;
+    grid-template-columns: 16rem minmax(0, 1fr);
+    gap: var(--sp-bosluk-b6);
+  }
+
+  .konusmaBolumu,
+  .konusmaBolumu[data-tek] {
+    --liste-ustu: calc(var(--ust-cubuk, 0px) + var(--sp-bosluk-b4));
+
+    position: sticky;
+    inset-block-start: var(--liste-ustu);
+    display: flex;
+    flex-direction: column;
+    align-self: start;
+    gap: var(--sp-bosluk-b3);
+    max-block-size: calc(100dvh - var(--liste-ustu) - var(--sp-bosluk-b4));
+  }
+
+  .konusmaSatiri {
+    display: none;
+  }
+
+  .yeniKonusma {
+    display: block;
+    flex: none;
+  }
+
+  .konusmaBolumu .konusmaListesi {
+    display: block;
+    overflow-y: auto;
+    opacity: 1;
+  }
+}
+
+/* Yatay telefon ve klavyenin üstünde az yer: kutu yapışmaz, konuşmanın sonunda durur. */
 @media (max-height: 420px) {
-  .cubuk[data-bicim='kisa'] .cubukDugmesi {
-    border-color: transparent;
-    box-shadow: none;
+  .soru {
+    position: static;
+  }
+}
+
+.panel[data-gorunen-alan='kisa'] .soru {
+  position: static;
+}
+
+@media print {
+  .soru,
+  .konusmaBolumu {
+    display: none;
   }
 }

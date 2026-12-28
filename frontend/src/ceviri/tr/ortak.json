@@ -19,11 +19,24 @@
     "ortamYayin": "Yayın ortamı",
     "satisGrubu": "Satış takibi",
     "destekGrubu": "Müşteri desteği",
-    "satisAyarGrubu": "Satış ayarları",
-    "okunmamisBildirim": "{{etiket}}, {{sayi}} okunmamış"
+    "okunmamisBildirim": "{{etiket}}, {{sayi}} okunmamış",
+    "kayitAra": "Kayıt arayın",
+    "okunmamisSekme": "{{etiket}}, {{sayi}} okunmamış bildirim"
+  },
+  "altMenu": {
+    "baslik": "Alt menünüz",
+    "acin": "Alt menüyü değiştirin",
+    "aciklama": "Alt menüde dört yer vardır. 2. ve 3. yeri siz seçersiniz. “Bugün” ve “Daha fazla” yerinde kalır.",
+    "ikinciYer": "2. yer",
+    "ucuncuYer": "3. yer",
+    "yerDegisir": "Öteki yerdeki ekranı seçerseniz iki ekran yer değiştirir.",
+    "kaydedin": "Alt menüyü kaydedin",
+    "kaydedildi": "Alt menünüz değişti.",
+    "geri": "Sayfa listesine dönün",
+    "hata": "Alt menü kaydedilemedi. Biraz sonra yeniden deneyin."
   },
   "gezinme": {
-    "dashboard": "Dashboard",
+    "dashboard": "Genel özet",
     "bugun": "Bugün",
     "hakedis": "Hakediş",
     "ag": "Ağ",
@@ -52,22 +65,16 @@
     "crmBildirimler": "Bildirimler",
     "crmDestek": "Destek talepleri",
     "crmDestekRapor": "Destek raporu",
-    "crmHazirYanitlar": "Hazır yanıtlar",
     "crmRaporlar": "Raporlar",
-    "crmEpostaAyarlari": "E-posta ayarları",
-    "crmOzelAlanlar": "Özel alanlar",
-    "crmKullanicilar": "Kullanıcılar",
-    "crmDenetimKaydi": "Denetim kaydı",
-    "crmAbonelik": "Abonelik",
     "crmAra": "Arama",
-    "crmUrunler": "Ürünler",
-    "crmBaglantilar": "Hesap bağlantıları",
-    "crmYapayZeka": "Yapay zekâ"
+    "crmAyarlar": "Ayarlar",
+    "crmBaglantilar": "Hesap bağlantıları"
   },
   "roller": {
     "sahip": "Sahip",
     "muhasebe": "Muhasebe",
     "operasyon": "Operasyon",
+    "destek": "Müşteri desteği",
     "agLideri": "Ağ lideri",
     "ortak": "Ortak",
     "yonetici": "Yönetici",
@@ -89,5 +96,11 @@
       "yapay-zeka": "Yapay zekâ yazdı",
       "ornek": "Örnek veri"
     }
+  },
+  "yenileme": {
+    "cek": "Yenilemek için biraz daha çekin",
+    "birak": "Parmağınızı kaldırın, sayfa yenilensin",
+    "suruyor": "Sayfa yenileniyor",
+    "olmadi": "Sayfa yenilenemedi. İnternet bağlantınıza bakın ve yeniden çekin."
   }
 }

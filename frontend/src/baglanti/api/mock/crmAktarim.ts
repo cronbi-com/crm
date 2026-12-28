@@ -18,23 +18,22 @@ import {
   crmDeposu,
   denetimYaz,
   etkinOzelAlanlar,
-  hareketEkle,
   kayitAlanlariniDogrula,
   kurumBul,
   adayGruplari,
   listeSatirlari,
-  ozelDegerleriOku,
   ozelDegerMetni,
   ozelHucre,
-  sonrakiKod,
   suz,
-  yazanBaglami,
+  iceAktaranBaglami,
 } from './crm';
+import { kisiOlustur, kurumOlustur } from './crmKayitEkleme';
 import { aramaOku } from './crmSayfalama';
 import { excelYaz } from './crmExcelYaz';
 import { ADAY_DURUM_ADLARI, ASAMALAR } from './crmVeri';
 import { adimlar, durumEtiketi } from './durumGruplari';
 import type { OzelAlanKaydi } from './crmYonetimVeri';
+import { numaraAnahtari, telefonGecerli, turkiyeNumarasi } from './telefon';
 import { ortakHaritasi } from './veri';
 import type { Sema } from './tipler';
 import { API, baglamAl, gorebilir, hata, yanit, type Baglam, type OrnekYanit } from './yardimci';
@@ -58,7 +57,7 @@ function hucre(deger: Hucre): string {
     : guvenli;
 }
 
-function csv({ basliklar, satirlar }: Tablo): string {
+export function csv({ basliklar, satirlar }: Tablo): string {
   return `\ufeff${[basliklar, ...satirlar].map((satir) => satir.map(hucre).join(';')).join('\r\n')}\r\n`;
 }
 
@@ -66,7 +65,7 @@ function csv({ basliklar, satirlar }: Tablo): string {
  * Tabloyu Excel dosyasına çevirir. Sayı sayı hücresi olur. Öteki değerler CSV hücresindeki metinle
  * metin hücresi olur. Boş değer boş hücredir.
  */
-function excel(sayfa: string, { basliklar, satirlar }: Tablo): Promise<ArrayBuffer> {
+export function excel(sayfa: string, { basliklar, satirlar }: Tablo): Promise<ArrayBuffer> {
   return excelYaz(sayfa, [
     basliklar,
     ...satirlar.map((satir) =>
@@ -85,7 +84,7 @@ const asamaAdi = new Map(ASAMALAR.map((a) => [a.kod, a.ad]));
  * Dışa aktarılan listeler. `dosya` dosya adının uzantısız hâlidir. `sayfa` Excel sayfasının adıdır.
  * `ad` denetim kaydındaki cümlede yazar.
  */
-const LISTELER: Record<
+export const LISTELER: Record<
   string,
   { dosya: string; sayfa: string; ad: string; uret: (b: Baglam) => Tablo }
 > = {
@@ -239,16 +238,20 @@ function ekrandakiKodlar(
 }
 
 const EN_COK_SATIR = 500;
-const EN_COK_SUTUN = 50;
+export const EN_COK_SUTUN = 50;
 const HUCRE_EN_UZUN = 500;
 const KAYNAKLAR = ['web-formu', 'tavsiye', 'fuar', 'telefon', 'diger'];
 
-type Liste = Sema<'CrmIceAktarmaListesi'>;
-type Satir = Sema<'CrmIceAktarmaSatiri'> & { alanlar: Record<string, unknown> | null };
+export type Liste = Sema<'CrmIceAktarmaListesi'>;
+export type Satir = Sema<'CrmIceAktarmaSatiri'> & {
+  alanlar: Record<string, unknown> | null;
+  /** Telefonu "+90" ile tamamlandıysa doğrudur. */
+  tamamlandi: boolean;
+};
 /** Özel alan sütunlarından okunan değerler. Anahtar alanın sabit adıdır. */
 type OzelGirdi = Record<string, unknown>;
 type Okuma = { tamam: true; liste: Liste; satirlar: Satir[] } | Ret;
-type Ret = { tamam: false; kod?: string; mesaj: string };
+export type Ret = { tamam: false; kod?: string; mesaj: string };
 type Ham = Record<string, string>;
 /** Bir satırın sonucu. `alanlar` doluysa satır eklenir. `iz` aynı kaydı dosyada ikinci kez yakalar. */
 type SatirSonucu =
@@ -256,16 +259,20 @@ type SatirSonucu =
   | { durum: 'mukerrer'; iz: readonly string[] }
   | { durum: 'yeni'; iz: readonly string[]; alanlar: Record<string, unknown> };
 
-interface ListeKurali {
+export interface ListeKurali {
   /** Kayıt türünün cümlelerdeki adı: yalın hâli ve belirtme hâli. */
   ad: string;
   adi: string;
   /** Başlık ile alan eşlemesi. Başlık küçük harfe çevrilip karşılaştırılır. */
   basliklar: Record<string, string>;
+  /** Dosyadan doldurulabilen temel alanlar: kodu ve ekranda yazan adı. */
+  alanlar: readonly (readonly [string, string])[];
   zorunluBasliklar: readonly string[];
   baslikCumlesi: string;
   /** Satırın kime ait olduğunu söyleyen kısa metin için alanlar. */
   ozet: readonly string[];
+  /** Örnek dosyadaki satır. Bu satır içe aktarılmaz. */
+  ornek: Record<string, string>;
   /** `ozel` özel alan sütunlarının değerleridir. Form bu değerleri temel alanlarla birlikte doğrular. */
   denetle: (b: Baglam, ham: Ham, baglam: IstekBaglami, ozel: OzelGirdi) => SatirSonucu;
   ekle: (b: Baglam, alanlar: Record<string, unknown>, baglam: IstekBaglami) => void;
@@ -293,14 +300,26 @@ const KISI_BASLIKLARI = {
   eposta: 'eposta',
 };
 
-const LISTE_KURALLARI: Record<Liste, ListeKurali> = {
+export const LISTE_KURALLARI: Record<Liste, ListeKurali> = {
   aday: {
     ad: 'aday',
     adi: 'adayı',
     basliklar: KISI_BASLIKLARI,
-    zorunluBasliklar: ['ad', 'kurum_adi'],
-    baslikCumlesi: 'Dosyanın ilk satırında "Ad" ve "Kurum" başlıkları olmalı.',
+    alanlar: [
+      ['ad', 'Ad'],
+      ['kurum_adi', 'Kurum'],
+      ['telefon', 'Telefon'],
+      ['eposta', 'E-posta'],
+    ],
+    zorunluBasliklar: ['ad'],
+    baslikCumlesi: 'Dosyanın ilk satırında "Ad" başlığı olmalı.',
     ozet: ['ad', 'kurum_adi'],
+    ornek: {
+      ad: 'Örnek Kişi',
+      kurum_adi: 'Örnek Kurum',
+      telefon: '+90 555 000 00 00',
+      eposta: 'ornek@ornek.test',
+    },
     denetle: (b, ham, { kaynak, temsilci }, ozel) => {
       const dogrulama = adayAlanlariniDogrula(b, {
         ...ham,
@@ -309,7 +328,15 @@ const LISTE_KURALLARI: Record<Liste, ListeKurali> = {
         ...(temsilci ? { sahip_kodu: temsilci } : {}),
       });
       if (!dogrulama.gecerli) return { durum: 'hatali', cumle: dogrulama.mesaj };
-      const iz = [sadeAd(ham.eposta || `${ham.ad}|${ham.kurum_adi}`)];
+      const eposta = (ham.eposta ?? '').trim().toLowerCase();
+      const telefon = numaraAnahtari(ham.telefon);
+      // Kurumu yazılmamış iki adaşın aynı kişi olduğu bilinmez. Ad yalnız kurumla karşılaştırılır.
+      const kurum = sadeAd(ham.kurum_adi);
+      const iz = [
+        ...(eposta ? [`e:${eposta}`] : []),
+        ...(telefon ? [`t:${telefon}`] : []),
+        ...(kurum ? [`a:${sadeAd(ham.ad)}|${kurum}`] : []),
+      ];
       if (benzerKayitlar(b, dogrulama.alanlar).length > 0) return { durum: 'mukerrer', iz };
       return { durum: 'yeni', iz, alanlar: dogrulama.alanlar };
     },
@@ -321,9 +348,23 @@ const LISTE_KURALLARI: Record<Liste, ListeKurali> = {
     ad: 'kişi',
     adi: 'kişiyi',
     basliklar: { ...KISI_BASLIKLARI, unvan: 'unvan', görevi: 'unvan', görev: 'unvan' },
+    alanlar: [
+      ['ad', 'Ad'],
+      ['kurum_adi', 'Kurum'],
+      ['unvan', 'Görevi'],
+      ['telefon', 'Telefon'],
+      ['eposta', 'E-posta'],
+    ],
     zorunluBasliklar: ['ad'],
     baslikCumlesi: 'Dosyanın ilk satırında "Ad" başlığı olmalı.',
     ozet: ['ad', 'kurum_adi'],
+    ornek: {
+      ad: 'Örnek Kişi',
+      kurum_adi: 'Örnek Kurum',
+      unvan: 'Satın alma uzmanı',
+      telefon: '+90 555 000 00 00',
+      eposta: 'ornek@ornek.test',
+    },
     denetle: (b, ham, { sahip }, ozel) => {
       const { kurum_adi: kurumAdi = '', ...alanlar } = ham;
       const dogrulama = kayitAlanlariniDogrula(b, 'kisi-duzenle', { ...alanlar, ...ozel });
@@ -359,23 +400,7 @@ const LISTE_KURALLARI: Record<Liste, ListeKurali> = {
       };
     },
     ekle: (b, alanlar, { sahip }) => {
-      const depo = crmDeposu();
-      const metin = (deger: unknown) => (typeof deger === 'string' && deger ? deger : null);
-      const yeni = {
-        kod: sonrakiKod(
-          'KSI',
-          depo.kisiler.map((k) => k.kod),
-        ),
-        ad: String(alanlar.ad),
-        unvan: metin(alanlar.unvan),
-        kurum_kodu: metin(alanlar.kurum_kodu),
-        telefon: metin(alanlar.telefon),
-        eposta: metin(alanlar.eposta),
-        sahip_kodu: sahip,
-        ozel: ozelDegerleriOku('kisi', alanlar),
-      };
-      depo.kisiler.push(yeni);
-      hareketEkle(b, 'kisi', yeni.kod, sahip, { tur: 'kayit' });
+      kisiOlustur(b, alanlar, sahip);
     },
   },
   kurum: {
@@ -390,9 +415,15 @@ const LISTE_KURALLARI: Record<Liste, ListeKurali> = {
       şehir: 'sehir',
       sehir: 'sehir',
     },
+    alanlar: [
+      ['ad', 'Ad'],
+      ['sektor', 'Sektör'],
+      ['sehir', 'Şehir'],
+    ],
     zorunluBasliklar: ['ad', 'sektor', 'sehir'],
     baslikCumlesi: 'Dosyanın ilk satırında "Ad", "Sektör" ve "Şehir" başlıkları olmalı.',
     ozet: ['ad', 'sektor', 'sehir'],
+    ornek: { ad: 'Örnek Kurum', sektor: 'Züccaciye', sehir: 'İstanbul' },
     denetle: (b, ham, _baglam, ozel) => {
       const dogrulama = kayitAlanlariniDogrula(b, 'kurum-duzenle', { ...ham, ...ozel });
       if (!dogrulama.gecerli) return { durum: 'hatali', cumle: dogrulama.mesaj };
@@ -404,20 +435,7 @@ const LISTE_KURALLARI: Record<Liste, ListeKurali> = {
       return { durum: 'yeni', iz: [ad], alanlar: dogrulama.alanlar };
     },
     ekle: (b, alanlar, { sahip }) => {
-      const depo = crmDeposu();
-      const yeni = {
-        kod: sonrakiKod(
-          'KRM',
-          depo.kurumlar.map((k) => k.kod),
-        ),
-        ad: String(alanlar.ad),
-        sektor: String(alanlar.sektor),
-        sehir: String(alanlar.sehir),
-        sahip_kodu: sahip,
-        ozel: ozelDegerleriOku('kurum', alanlar),
-      };
-      depo.kurumlar.push(yeni);
-      hareketEkle(b, 'kurum', yeni.kod, sahip, { tur: 'kayit' });
+      kurumOlustur(b, alanlar, sahip);
     },
   },
 };
@@ -428,7 +446,7 @@ const LISTE_KURALLARI: Record<Liste, ListeKurali> = {
  * Yalnız `'` işaretinden sonra `=`, `+`, `-`, `@`, sekme ya da satır başı gelen hücre değişir.
  */
 const KORUMA = /^'(?=[=+\-@\t\r])/;
-const hucreOku = (deger: string | undefined) => (deger ?? '').trim().replace(KORUMA, '');
+export const hucreOku = (deger: string | undefined) => (deger ?? '').trim().replace(KORUMA, '');
 
 const SAYI = /^-?\d+(?:[.,]\d+)?$/;
 const EVET = new Set(['evet', 'true']);
@@ -499,7 +517,7 @@ function csvOku(metin: string, ayirici: string): string[][] {
  * İstekteki dosyayı tabloya çevirir. Excel dosyası satır listesi olarak, CSV dosyası metin olarak
  * gelir. İkisi de gelirse satır listesi kullanılır. Bütünüyle boş satır atılır.
  */
-function tabloyuOku(govde: Record<string, unknown> | null): string[][] | Ret {
+export function tabloyuOku(govde: Record<string, unknown> | null): string[][] | Ret {
   let tablo: string[][];
   if (govde?.satirlar !== undefined) {
     const gelen = govde.satirlar;
@@ -527,8 +545,54 @@ function tabloyuOku(govde: Record<string, unknown> | null): string[][] | Ret {
   return tablo.filter((s) => s.some((h) => h.trim() !== ''));
 }
 
+/** Dosyadan doldurulabilen alanlar: listenin temel alanları ve şirketin açık özel alanları. */
+export function dosyaAlanlari(liste: Liste): Sema<'CrmIceAktarmaAlani'>[] {
+  const kural = LISTE_KURALLARI[liste];
+  return [
+    ...kural.alanlar.map(([kod, ad]) => ({
+      kod,
+      ad,
+      zorunlu: kural.zorunluBasliklar.includes(kod),
+    })),
+    ...etkinOzelAlanlar(liste).map((tanim) => ({
+      kod: tanim.anahtar,
+      ad: tanim.etiket,
+      zorunlu: tanim.zorunlu,
+    })),
+  ];
+}
+
+/** Kullanıcının seçtiği eşlemeyi doğrular. Her öğe bir sütunun alanıdır. Atlanan sütun boştur. */
+function eslemeyiDogrula(liste: Liste, esleme: unknown): (string | null)[] | Ret {
+  const ret = (mesaj: string): Ret => ({ tamam: false, kod: 'esleme-gecersiz', mesaj });
+  const adlar = new Map(dosyaAlanlari(liste).map((alan) => [alan.kod, alan.ad]));
+  if (
+    !Array.isArray(esleme) ||
+    esleme.length > EN_COK_SUTUN ||
+    !esleme.every((alan) => alan === null || typeof alan === 'string')
+  ) {
+    return ret('Sütunların alanlarını yeniden seçin.');
+  }
+  const alanlar = esleme as (string | null)[];
+  const secilen = alanlar.filter((alan): alan is string => Boolean(alan));
+  if (secilen.some((alan) => !adlar.has(alan))) {
+    return ret('Sütun için seçtiğiniz alan bu listede yok. Başka bir alan seçin.');
+  }
+  const tekrar = secilen.find((alan, sira) => secilen.indexOf(alan) !== sira);
+  if (tekrar) {
+    return ret(`“${adlar.get(tekrar)}” alanını iki sütun için seçtiniz. Birini değiştirin.`);
+  }
+  const eksik = LISTE_KURALLARI[liste].zorunluBasliklar.find((alan) => !secilen.includes(alan));
+  return eksik ? ret(`“${adlar.get(eksik)}” alanı için bir sütun seçin.`) : alanlar;
+}
+
 /** Dosyayı okur ve her satırın sonucunu belirler. Önizleme ve içe aktarma aynı sonucu kullanır. */
-function dosyayiDenetle(b: Baglam, govde: Record<string, unknown> | null, onizleme = false): Okuma {
+export function dosyayiDenetle(
+  b: Baglam,
+  govde: Record<string, unknown> | null,
+  onizleme = false,
+  enCokSatir = EN_COK_SATIR,
+): Okuma {
   const liste = (govde?.liste ?? 'aday') as Liste;
   const kural = typeof liste === 'string' ? LISTE_KURALLARI[liste] : undefined;
   if (!kural) {
@@ -551,20 +615,35 @@ function dosyayiDenetle(b: Baglam, govde: Record<string, unknown> | null, onizle
   }
   const tablo = tabloyuOku(govde);
   if (!Array.isArray(tablo)) return tablo;
-  const basliklar = (tablo[0] ?? []).map((h) => kural.basliklar[kucuk(h)]);
+  // Kullanıcı sütunları eşlediyse başlığın yazımına bakılmaz.
+  const esleme =
+    govde?.esleme === undefined || govde.esleme === null
+      ? null
+      : eslemeyiDogrula(liste, govde.esleme);
+  if (esleme && !Array.isArray(esleme)) return esleme;
+  const temelAlanlar = new Set(kural.alanlar.map(([kod]) => kod));
+  const basliklar = (tablo[0] ?? []).map((h, i) => {
+    if (!esleme) return kural.basliklar[kucuk(h)];
+    const alan = esleme[i];
+    return alan && temelAlanlar.has(alan) ? alan : undefined;
+  });
   // Temel başlık değilse sütun, bu kayıt türünün açık özel alanlarında adıyla aranır.
   // Kapalı alan, başka kayıt türünün alanı ve başka projenin alanı burada yoktur. Sütun atlanır.
   const ozelTanimlar = etkinOzelAlanlar(liste);
   const ozelSutunlar = (tablo[0] ?? []).map((h, sira) =>
-    basliklar[sira] ? undefined : ozelTanimlar.find((tanim) => kucuk(tanim.etiket) === kucuk(h)),
+    basliklar[sira]
+      ? undefined
+      : ozelTanimlar.find((tanim) =>
+          esleme ? tanim.anahtar === esleme[sira] : kucuk(tanim.etiket) === kucuk(h),
+        ),
   );
   if (kural.zorunluBasliklar.some((alan) => !basliklar.includes(alan))) {
     return { tamam: false, mesaj: kural.baslikCumlesi };
   }
   const veri = tablo.slice(1);
   if (veri.length === 0) return { tamam: false, mesaj: `Dosyada ${kural.ad} satırı yok.` };
-  if (veri.length > EN_COK_SATIR) {
-    return { tamam: false, mesaj: `Dosya en çok ${EN_COK_SATIR} satır olabilir.` };
+  if (veri.length > enCokSatir) {
+    return { tamam: false, mesaj: `Dosya en çok ${enCokSatir} satır olabilir.` };
   }
   const baglam: IstekBaglami = {
     ...(typeof kaynak === 'string' ? { kaynak } : {}),
@@ -586,6 +665,9 @@ function dosyayiDenetle(b: Baglam, govde: Record<string, unknown> | null, onizle
       else ozelDegerler.set(tanim.anahtar, ozelDegerOku(tanim, metin));
     });
     const ozel: OzelGirdi = Object.fromEntries(ozelDegerler);
+    // Ülke kodu yazılmamış Türkiye numarası tamamlanır. Belirsiz numara yazıldığı gibi denetlenir.
+    const tamamlanan = turkiyeNumarasi(ham.telefon);
+    if (tamamlanan) ham.telefon = tamamlanan;
     const ortak = {
       sira: sira + 1,
       ozet: kural.ozet
@@ -597,8 +679,18 @@ function dosyayiDenetle(b: Baglam, govde: Record<string, unknown> | null, onizle
       eposta: ham.eposta || null,
       telefon: ham.telefon || null,
       ozel_alanlar: [] as Sema<'CrmOzelAlan'>[],
+      tamamlandi: tamamlanan !== null,
     };
-    const sonuc = kural.denetle(b, ham, baglam, ozel);
+    if (ham.ad && Object.entries(kural.ornek).every(([alan, d]) => (ham[alan] ?? d) === d)) {
+      // Kullanıcı şablondaki örnek satırı silmeyi unutmuştur.
+      const cumle = 'Bu satır şablondaki örnek satırdır. Eklenmeyecek.';
+      return { ...ortak, durum: 'hatali', cumle, alanlar: null };
+    }
+    const denetim = kural.denetle(b, ham, baglam, ozel);
+    const sonuc: SatirSonucu =
+      denetim.durum === 'hatali' || telefonGecerli(ham.telefon)
+        ? denetim
+        : { durum: 'hatali', cumle: 'Telefon alanını düzeltin.' };
     if (sonuc.durum === 'hatali') {
       return { ...ortak, durum: 'hatali', cumle: sonuc.cumle, alanlar: null };
     }
@@ -629,7 +721,7 @@ function dosyayiDenetle(b: Baglam, govde: Record<string, unknown> | null, onizle
 }
 
 /** İstekteki satış temsilcisini ve kaynağı yeniden okur. Ekleme adımı aynı bağlamı kullanır. */
-function istekBaglami(b: Baglam, govde: Record<string, unknown> | null): IstekBaglami {
+export function istekBaglami(b: Baglam, govde: Record<string, unknown> | null): IstekBaglami {
   const temsilci = b.personel && typeof govde?.sahip_kodu === 'string' ? govde.sahip_kodu : '';
   return {
     ...(typeof govde?.kaynak === 'string' ? { kaynak: govde.kaynak } : {}),
@@ -638,12 +730,12 @@ function istekBaglami(b: Baglam, govde: Record<string, unknown> | null): IstekBa
   };
 }
 
-async function govdeOku(request: Request): Promise<Record<string, unknown> | null> {
+export async function govdeOku(request: Request): Promise<Record<string, unknown> | null> {
   const govde: unknown = await request.json().catch(() => null);
   return typeof govde === 'object' && govde !== null ? (govde as Record<string, unknown>) : null;
 }
 
-const ret = (okuma: Ret) => hata(400, okuma.kod ?? 'dosya-gecersiz', okuma.mesaj);
+export const ret = (okuma: Ret) => hata(400, okuma.kod ?? 'dosya-gecersiz', okuma.mesaj);
 
 export const crmAktarimIsleyicileri: HttpHandler[] = [
   http.post(`${API}/crm/ice-aktar/onizle`, async ({ request }) => {
@@ -668,12 +760,15 @@ export const crmAktarimIsleyicileri: HttpHandler[] = [
       yeni_sayisi: yeni,
       mukerrer_sayisi: say('mukerrer'),
       hatali_sayisi: say('hatali'),
+      tamamlanan_telefon_sayisi: okuma.satirlar.filter(
+        (satir) => satir.tamamlandi && satir.durum !== 'hatali',
+      ).length,
       cumle: `${yeni} ${LISTE_KURALLARI[okuma.liste].ad} eklenecek. ${okuma.satirlar.length - yeni} satır eklenmeyecek.`,
     } satisfies Sema<'CrmIceAktarmaOnizleme'>);
   }),
 
   http.post(`${API}/crm/ice-aktar`, async ({ request }) => {
-    const b = yazanBaglami();
+    const b = iceAktaranBaglami();
     if (b instanceof HttpResponse) return b;
     const govde = await govdeOku(request);
     const okuma = dosyayiDenetle(b, govde);

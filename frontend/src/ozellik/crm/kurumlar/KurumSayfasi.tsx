@@ -2,17 +2,21 @@ import { Link, useParams } from '@tanstack/react-router';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { CRM_KIPI } from '@/baglanti/kip';
+import { useSonBakilan } from '../arama/useSonBakilan';
 import { FirsatKartiGorunumu } from '../firsatlar/FirsatPanosu';
 import { KisiKartiGorunumu } from '../kisiler/KisiListesi';
 import stiller from '../ortak/crm.module.css';
 import { IkiSutun } from '../ortak/duzen';
 import { DestekTalepleri } from '../ortak/DestekTalepleri';
 import { Dosyalar } from '../ortak/Dosyalar';
+import { KayitKisileri } from '../ortak/kisiler/KayitKisileri';
+import { KayitBasi } from '../ortak/KayitBasi';
 import { KayitIslemleri } from '../ortak/KayitIslemleri';
 import { Gecmis, KayitSayfasi } from '../ortak/KayitSayfasi';
 import { NotGunlugu } from '../ortak/NotGunlugu';
 import { FormCekmecesi } from '../ortak/FormCekmecesi';
 import { Bilgiler, Bolum, KayitKarti } from '../ortak/parcalar';
+import { KurumunMusterileri } from './KurumunMusterileri';
 import { KurumOzeti } from './KurumListesi';
 import { useKurum, type KurumModeli } from './useKurumlar';
 import type { KurumKarti } from './useKurumlar';
@@ -37,6 +41,8 @@ export function KurumIcerigi({ model, kart }: { model: KurumModeli; kart: KurumK
               />
             </Bolum>
 
+            <KurumunMusterileri kod={kart.kod} />
+
             <DestekTalepleri
               talepler={model.destekTalepleri}
               kayitTuru="kurum"
@@ -47,8 +53,7 @@ export function KurumIcerigi({ model, kart }: { model: KurumModeli; kart: KurumK
           </>
         }
       >
-        <section className={stiller.yuzey} aria-label={kart.ad}>
-          <h2 className={stiller.kayitAdi}>{kart.ad}</h2>
+        <KayitBasi ad={kart.ad}>
           <KurumOzeti kart={kart} />
           {CRM_KIPI ? null : <p className={stiller.cumle}>{model.ustKurumCumlesi}</p>}
           {model.ustKurum ? (
@@ -56,7 +61,7 @@ export function KurumIcerigi({ model, kart }: { model: KurumModeli; kart: KurumK
               {t('crm:kurum.ustKurumuAcin', { ad: model.ustKurum.ad })}
             </Link>
           ) : null}
-        </section>
+        </KayitBasi>
 
         {/* Not, görüşme sürerken yazılır. Bu yüzden kaydın hemen altındadır. */}
         <Bolum baslik={t('crm:notlar.baslik')}>
@@ -131,17 +136,36 @@ export function KurumIcerigi({ model, kart }: { model: KurumModeli; kart: KurumK
           )}
         </Bolum>
 
-        <Bolum baslik={t('crm:kurum.kisilerBasligi')}>
-          {model.kisiler.length === 0 ? (
-            <p className={stiller.ikincilCumle}>{t('crm:kurum.kisiYok')}</p>
-          ) : (
-            <ul className={stiller.liste} aria-label={t('crm:kurum.kisilerBasligi')}>
-              {model.kisiler.map((kisi) => (
-                <KisiKartiGorunumu key={kisi.kod} kart={kisi} />
-              ))}
-            </ul>
-          )}
-        </Bolum>
+        {CRM_KIPI ? (
+          <Bolum baslik={t('crm:kurum.kisilerBasligi')}>
+            {model.kisiler.length === 0 ? (
+              <p className={stiller.ikincilCumle}>{t('crm:kurum.kisiYok')}</p>
+            ) : (
+              <ul className={stiller.liste} aria-label={t('crm:kurum.kisilerBasligi')}>
+                {model.kisiler.map((kisi) => (
+                  <KisiKartiGorunumu key={kisi.kod} kart={kisi} />
+                ))}
+              </ul>
+            )}
+          </Bolum>
+        ) : (
+          <KayitKisileri
+            tur="kurum"
+            kod={kart.kod}
+            ad={kart.ad}
+            kisiler={model.kisiler.map(({ kayit, firsatCumlesi }) => ({
+              kod: kayit.kod,
+              ad: kayit.ad,
+              unvan: kayit.unvan,
+              telefon: kayit.telefon,
+              eposta: kayit.eposta,
+              arama_telefonu: kayit.arama_telefonu,
+              ana: false,
+              ek: <span className={stiller.ikincilCumle}>{firsatCumlesi}</span>,
+            }))}
+            kartlar={model.kurum?.kartvizitler}
+          />
+        )}
       </IkiSutun>
       <Gecmis hareketler={model.hareketler} kayitGoster />
     </>
@@ -170,5 +194,6 @@ function KurumGovdesi({ kod, adresKimligi }: { kod: string; adresKimligi: string
 export default function KurumSayfasi({ adresKimligi }: { adresKimligi: string }) {
   const parametreler: Record<string, string | undefined> = useParams({ strict: false });
   const kod = parametreler.kurumKodu ?? '';
+  useSonBakilan('kurum', kod);
   return <KurumGovdesi key={kod} kod={kod} adresKimligi={adresKimligi} />;
 }

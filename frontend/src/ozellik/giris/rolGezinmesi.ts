@@ -1,6 +1,6 @@
 import { adresEtkinMi } from '@/baglanti/kip';
-import type { Rol } from '@/baglanti/oturum';
-import { ADRESLER, type AdresTanimi } from '@/uygulama/adresler';
+import { hakedisGorurMu, type Rol } from '@/baglanti/oturum';
+import { ADRESLER, adresBul, type AdresTanimi } from '@/uygulama/adresler';
 
 /**
  * Rolüne göre gezinme verisi: hangi rol hangi ekranı menüde görür?
@@ -21,20 +21,25 @@ const GENEL = ['yardim', 'asistan', 'sohbet'] as const;
 const CRM = [
   'crm-adaylar',
   'crm-aday-yeni',
+  'crm-hizli-kayit',
   'crm-aday-ice-aktar',
   'crm-aday',
   'crm-firsatlar',
   'crm-firsat-yeni',
   'crm-firsat',
   'crm-kisiler',
+  'crm-kisi-yeni',
   'crm-kisi-ice-aktar',
   'crm-kisi',
   'crm-kurumlar',
+  'crm-kurum-yeni',
   'crm-kurum-ice-aktar',
   'crm-kurum',
   'crm-mukerrerler',
   'crm-teklif-yeni',
   'crm-teklif',
+  'crm-teklif-duzenle',
+  'crm-teklif-kopyala',
   'crm-raporlar',
   'crm-ara',
   'crm-eposta-aday',
@@ -84,11 +89,31 @@ const ESKI_OZET = 'yonetim-ozet';
 
 const YONETIM_ORTAKLAR = ['yonetim-ortaklar', 'yonetim-ortak'] as const;
 
+/**
+ * Müşteri desteğinin açmadığı CRM ekranları. Bu rol fırsat ve teklif yazamaz, dosyadan kayıt
+ * ekleyemez ve satış raporunu göremez.
+ */
+const DESTEGE_KAPALI: ReadonlySet<string> = new Set([
+  'crm-aday-ice-aktar',
+  'crm-kisi-ice-aktar',
+  'crm-kurum-ice-aktar',
+  'crm-firsat-yeni',
+  'crm-teklif-yeni',
+  'crm-teklif-duzenle',
+  'crm-teklif-kopyala',
+  'crm-eposta-teklif',
+  'crm-raporlar',
+]);
+
 export const ROL_ADRESLERI: Readonly<Record<Rol, readonly string[]>> = {
   sahip: [
     ...PERSONEL_EKRANLARI,
     // CRM ayar ekranlarını yalnız işletme sahibi görür.
+    'crm-ayarlar',
     'crm-eposta-ayarlari',
+    'crm-teklif-kosullari',
+    'crm-otomatik-kurallar',
+    'crm-yardim-kisileri',
     'crm-ozel-alanlar',
     'crm-urunler',
     'crm-kullanicilar',
@@ -100,6 +125,7 @@ export const ROL_ADRESLERI: Readonly<Record<Rol, readonly string[]>> = {
   /** Muhasebe: ödeme, vergi, ay kapanışı ve karlılık. Kural tasarımı Sahip'tedir. */
   muhasebe: [
     ...PERSONEL_EKRANLARI,
+    'crm-ayarlar',
     // Muhasebe ödeme bildirimini onaylar ya da reddeder.
     'crm-abonelik',
     'yonetim-kararlar',
@@ -112,8 +138,10 @@ export const ROL_ADRESLERI: Readonly<Record<Rol, readonly string[]>> = {
   /** Operasyon: ortaklar, ortak türleri ve kural denemeleri. Para işleri muhasebededir. */
   operasyon: [
     ...PERSONEL_EKRANLARI,
-    // Hazır yanıtları ve ürün kataloğunu işletme sahibi ve operasyon yönetir.
+    // Hazır yanıtları, ürün kataloğunu ve otomatik kuralları işletme sahibi ve operasyon yönetir.
     'crm-destek-hazir-yanitlar',
+    'crm-ayarlar',
+    'crm-otomatik-kurallar',
     'crm-urunler',
     'yonetim-kararlar',
     ...YONETIM_ORTAKLAR,
@@ -122,6 +150,16 @@ export const ROL_ADRESLERI: Readonly<Record<Rol, readonly string[]>> = {
     'yonetim-kural-surumu',
     'yonetim-senaryolar',
     'yonetim-senaryo',
+  ],
+  /** Müşteri desteği: talepler, müşteriler ve görevler. Hakediş ekranlarının hiçbiri yoktur. */
+  destek: [
+    'dashboard',
+    'bugun',
+    ...CRM.filter((kimlik) => !DESTEGE_KAPALI.has(kimlik)),
+    // Bu rol "Ayarlar" sayfasında yalnız "Hazır yanıtlar" satırını görür.
+    'crm-ayarlar',
+    'crm-destek-hazir-yanitlar',
+    ...GENEL,
   ],
   /** Ağ lideri ortaktır. Ayrıca altındaki ortakları görür. */
   'ag-lideri': [...ORTAK_EKRANLARI, ...AG],
@@ -158,6 +196,16 @@ export function yalnizSatisMi(rol: Rol, ortakKodu: string | null): boolean {
 
 export function ortakKaydiGerekirMi(kimlik: string): boolean {
   return ORTAK_KAYDI_ISTEYENLER.has(kimlik);
+}
+
+/**
+ * Bu rol açık ekranı göremiyor mu? Hakediş ve ödeme ekranları müşteri desteğine kapalıdır.
+ * Adresi elle yazan kullanıcı bağlantı hatası değil, izin cümlesi okur.
+ */
+export function hakedisEkraniKapaliMi(rol: Rol, kimlik: string): boolean {
+  // Eski "Özet" adresi Dashboard sayfasına yönlenir.
+  if (hakedisGorurMu(rol) || kimlik === ESKI_OZET) return false;
+  return ortakKaydiGerekirMi(kimlik) || adresBul(kimlik)?.bolum === 'yonetim';
 }
 
 export function adresGorunurMu(rol: Rol, kimlik: string, yalnizSatis = false): boolean {

@@ -5,7 +5,7 @@
 import { act } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
-import { crmSifirla } from '@/baglanti/api/mock/crm';
+import { crmDeposu, crmSifirla } from '@/baglanti/api/mock/crm';
 import { oturumDurumunuSifirla } from '@/baglanti/api/mock/oturumDurumu';
 import { ornekRolSec } from '@/baglanti/api/mock/oturumSecimi';
 import { sunucu } from '@/baglanti/api/mock/sunucu';
@@ -93,7 +93,7 @@ describe('useEpostaGonderimi', () => {
     expect(kayit.son?.hata).toBe(
       'Son değişikliğiniz kaydedilmedi. Bu yüzden e-postayı göndermedik.',
     );
-    expect(kayit.son?.gonderildi).toBe(false);
+    expect(kayit.son?.kilitli).toBe(false);
     sunucu.resetHandlers();
     act(() => hatali.metinYaz('selam', 'Merhaba,'));
     const sonra = await bekle(kayit, (m) => m.kayit.durum === 'kaydedildi');
@@ -105,11 +105,13 @@ describe('useEpostaGonderimi', () => {
     const kayit = gonderim(ADAY);
     const ilk = await bekle(kayit, (m) => m.onizleme !== null);
     await act(() => ilk.gonder());
-    const sonra = await bekle(kayit, (m) => m.sonuc !== null);
-    expect(sonra.sonuc).toBe(
-      'E-postayı gönderim kuyruğuna aldık. Örnek sunucu e-postayı gerçekten göndermez.',
-    );
-    expect(sonra.gonderildi).toBe(true);
+    const sonra = await bekle(kayit, (m) => m.gonderim !== null);
+    // Sıradaki e-posta gönderildi diye yazılmaz.
+    expect(sonra.gonderim).toMatchObject({
+      durum: 'kuyrukta',
+      cumle: 'E-posta gönderim sırasında bekliyor.',
+    });
+    expect(sonra.kilitli).toBe(true);
   });
 
   it('teklif e-postasında eki ve belge önizlemesini verir', async () => {
@@ -136,6 +138,24 @@ describe('useEpostaGonderimi', () => {
 });
 
 describe('useEpostaGonderimi: imza', () => {
+  it('imza değişikliği istenirse yalnız bu e-postada kalır, vazgeçince kayıtlı imza döner', async () => {
+    const kayit = gonderim(ADAY);
+    const ilk = await bekle(kayit, (m) => m.onizleme !== null);
+    expect(ilk.imzaBuEpostada).toBe(false);
+    act(() => ilk.imzaKapsamiSec(true));
+    act(() => kayit.son?.metinYaz('imza:unvan', 'Proje sorumlusu'));
+    const ozel = await bekle(kayit, (m) => m.onizleme?.html.includes('Proje sorumlusu') ?? false);
+    expect(ozel.imzaBuEpostada).toBe(true);
+    // Kayıtlı imza değişmedi. Başka e-postada eski imza durur.
+    expect(crmDeposu().eposta.imzalar).toEqual({});
+    act(() => ozel.imzaKapsamiSec(false));
+    const sonra = await bekle(
+      kayit,
+      (m) => m.onizlemeGuncel && !(m.onizleme?.html.includes('Proje sorumlusu') ?? true),
+    );
+    expect(sonra.imzaBuEpostada).toBe(false);
+  });
+
   it('kullanıcı imzasını kaydeder ve teklif belgesi yeni imzayı taşır', async () => {
     const kayit = gonderim({
       tur: 'teklif',
@@ -196,7 +216,7 @@ describe('useEpostaGonderimi: otomatik kayıt', () => {
     act(() => ilk.metinYaz('selam', 'Son yazılan,', false));
     await act(async () => kayit.son?.gonder());
     sunucu.events.removeAllListeners();
-    expect(kayit.son?.gonderildi).toBe(true);
+    expect(kayit.son?.kilitli).toBe(true);
     expect(giden.metinler).toEqual({ selam: 'Son yazılan,' });
   });
 
@@ -287,7 +307,7 @@ describe('useEpostaGonderimi: ekrandaki ile giden aynı kalır', () => {
     await act(() => ilk.gonder());
     expect(izler).toEqual([ilk.onizleme?.kaynak_izi]);
     expect(kayit.son?.hata).toBe(cumle);
-    expect(kayit.son?.gonderildi).toBe(false);
+    expect(kayit.son?.kilitli).toBe(false);
   });
 
   it('önceki hâli giden e-postanın yeni hâli yeni anahtarla gider', async () => {
@@ -307,7 +327,7 @@ describe('useEpostaGonderimi: ekrandaki ile giden aynı kalır', () => {
     const ilk = await bekle(kayit, (m) => m.onizleme !== null);
     await act(() => ilk.gonder());
     await act(async () => kayit.son?.gonder());
-    expect(kayit.son?.gonderildi).toBe(true);
+    expect(kayit.son?.kilitli).toBe(true);
     expect(new Set(anahtarlar).size).toBe(2);
   });
 
@@ -316,7 +336,7 @@ describe('useEpostaGonderimi: ekrandaki ile giden aynı kalır', () => {
     const ilk = await bekle(kayit, (m) => m.onizleme !== null);
     act(() => ilk.metinYaz('imza:eposta', 'seda@', false));
     await act(async () => kayit.son?.gonder());
-    expect(kayit.son?.gonderildi).toBe(false);
+    expect(kayit.son?.kilitli).toBe(false);
     expect(kayit.son?.kayit.durum).toBe('hata');
   });
 });
@@ -327,8 +347,8 @@ describe('useEpostaAyarlari', () => {
     expect(m.durum).toBe('hazir');
     expect(m.durumCumlesi).toBe('E-posta gönderimi hazır.');
     expect(m.anahtarCumleleri).toEqual([
-      'Mailgun API anahtarı kayıtlı değil.',
-      'Mailgun bildirim imza anahtarı kayıtlı değil.',
+      'Mailgun gönderim anahtarı kayıtlı değil.',
+      'Mailgun bildirim anahtarı kayıtlı değil.',
     ]);
     expect(m.ucNoktalari).toHaveLength(5);
     expect(m.baslangic).not.toHaveProperty('api_anahtari');
@@ -356,7 +376,7 @@ describe('useEpostaAyarlari', () => {
     await act(() => ilk.kaydet({ ...ilk.baslangic, api_anahtari: 'key-gizli' }));
     const sonra = await bekle(kayit, (x) => x.sonuc !== null);
     expect(sonra.sonuc).toBe('Ayarları kaydettiniz.');
-    expect(sonra.anahtarCumleleri[0]).toBe('Mailgun API anahtarı kayıtlı.');
+    expect(sonra.anahtarCumleleri[0]).toBe('Mailgun gönderim anahtarı kayıtlı.');
     act(() => sonra.sina());
     const sinanmis = await bekle(kayit, (x) => x.sinama !== null);
     expect(sinanmis.sinama?.cumle).toBe('Bağlantı sınaması geçti.');

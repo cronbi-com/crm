@@ -1,26 +1,125 @@
-import { describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import i18n from '@/uygulama/i18n';
 import { ADRESLER } from '@/uygulama/adresler';
+import type * as RolGezinmesi from '@/ozellik/giris/rolGezinmesi';
+import type { MenuTercihi } from '@/baglanti/api/menuTercihi';
 import type { Rol } from '@/baglanti/oturum';
+import { gorunenAyarGruplari } from '@/uygulama/hooks/ayarGruplari';
 import { adresGorunurMu, yalnizSatisMi } from '@/ozellik/giris/rolGezinmesi';
 import { DAHA_FAZLA_KIMLIGI, gezinmeModeli, personelMi } from './gezinme';
 
-const ROLLER: readonly Rol[] = ['sahip', 'muhasebe', 'operasyon', 'ag-lideri', 'ortak'];
+vi.mock('@/ozellik/giris/rolGezinmesi', async (asil) => {
+  const modul = await asil<typeof RolGezinmesi>();
+  return { ...modul, adresGorunurMu: vi.fn(modul.adresGorunurMu) };
+});
+const { adresGorunurMu: gercekAdresGorunurMu } = await vi.importActual<typeof RolGezinmesi>(
+  '@/ozellik/giris/rolGezinmesi',
+);
+
+beforeEach(() => {
+  vi.mocked(adresGorunurMu).mockImplementation(gercekAdresGorunurMu);
+});
+
+const ROLLER: readonly Rol[] = ['sahip', 'muhasebe', 'operasyon', 'destek', 'ag-lideri', 'ortak'];
 
 const t = i18n.getFixedT('tr');
 
 describe('gezinme modeli', () => {
-  it('telefonda sırayla dört sekme vardır', () => {
+  it('satış ekranlarını gören rolde telefonun sekmeleri satış işiyle başlar', () => {
     const model = gezinmeModeli('ag-lideri', t, '2026-11');
     expect(model.telefonSekmeleri.map((s) => s.etiket)).toEqual([
-      'Dashboard',
       'Bugün',
-      'Hakediş',
+      'Adaylar',
+      'Fırsatlar',
       'Daha fazla',
     ]);
-    expect(model.telefonSekmeleri.map((s) => s.yol)).toEqual(['/dashboard', '/', '/hakedis', null]);
-    // Ağ artık "Daha fazla" listesinin başındadır.
-    expect(model.dahaFazla[0]).toMatchObject({ kimlik: 'ag', etiket: 'Ağım' });
+    expect(model.telefonSekmeleri.map((s) => s.yol)).toEqual([
+      '/',
+      '/crm/adaylar',
+      '/crm/firsatlar',
+      null,
+    ]);
+    // Dashboard, Hakediş ve Ağım "Daha fazla" listesinin başındadır.
+    expect(model.dahaFazla.slice(0, 3).map((o) => o.etiket)).toEqual([
+      'Genel özet',
+      'Hakediş',
+      'Ağım',
+    ]);
+  });
+
+  it('satış ekranı olmayan rolde telefonun sekmeleri değişmez', () => {
+    vi.mocked(adresGorunurMu).mockImplementation(
+      (rol, kimlik, yalnizSatis) =>
+        !kimlik.startsWith('crm-') && gercekAdresGorunurMu(rol, kimlik, yalnizSatis),
+    );
+    const model = gezinmeModeli('ag-lideri', t, '2026-11');
+    expect(model.telefonSekmeleri.map((s) => s.kimlik)).toEqual([
+      'dashboard',
+      'bugun',
+      'hakedis-aylar',
+      DAHA_FAZLA_KIMLIGI,
+    ]);
+    expect(model.dahaFazla[0]?.kimlik).toBe('ag');
+  });
+
+  const TERCIH: MenuTercihi = {
+    secenekler: ['crm-adaylar', 'crm-firsatlar', 'crm-gorevler', 'crm-destek', 'dashboard'],
+    sekmeler: ['crm-gorevler', 'dashboard'],
+    surum: '1',
+  };
+
+  it('kullanıcı telefonun 2. ve 3. sekmesini seçer, "Bugün" ve "Daha fazla" yerinde kalır', () => {
+    const model = gezinmeModeli('ortak', t, '2026-11', {}, TERCIH);
+    expect(model.telefonSekmeleri.map((s) => s.etiket)).toEqual([
+      'Bugün',
+      'Görevler',
+      'Genel özet',
+      'Daha fazla',
+    ]);
+    const listede = model.dahaFazla.map((o) => o.kimlik);
+    expect(listede).toEqual(expect.arrayContaining(['crm-adaylar', 'crm-firsatlar']));
+    expect(listede).not.toContain('crm-gorevler');
+    expect(listede).not.toContain('dashboard');
+  });
+
+  it('görünmeyen ekran listelenmez ve yerine hazır ekran gelir', () => {
+    vi.mocked(adresGorunurMu).mockImplementation(
+      (rol, kimlik, yalnizSatis) =>
+        kimlik !== 'crm-destek' && gercekAdresGorunurMu(rol, kimlik, yalnizSatis),
+    );
+    const model = gezinmeModeli(
+      'ortak',
+      t,
+      '2026-11',
+      {},
+      {
+        ...TERCIH,
+        sekmeler: ['crm-adaylar', 'crm-destek'],
+      },
+    );
+    expect(model.altMenu?.secenekler.map((o) => o.kimlik)).not.toContain('crm-destek');
+    expect(model.altMenu?.secili).toEqual(['crm-adaylar', 'crm-firsatlar']);
+  });
+
+  it('seçim okunamadıysa hazır sıra kalır ve ayar görünmez', () => {
+    const model = gezinmeModeli('ortak', t, '2026-11');
+    expect(model.altMenu).toBeNull();
+    expect(model.telefonSekmeleri[1]?.kimlik).toBe('crm-adaylar');
+  });
+
+  it('yalnız satış takibi açıksa boş kalan sekmeyi Görevler doldurur', () => {
+    vi.mocked(adresGorunurMu).mockImplementation(
+      (rol, kimlik, yalnizSatis) =>
+        kimlik.startsWith('crm-') && gercekAdresGorunurMu(rol, kimlik, yalnizSatis),
+    );
+    const model = gezinmeModeli('sahip', t, '2026-11');
+    expect(model.telefonSekmeleri.map((s) => s.kimlik)).toEqual([
+      'crm-adaylar',
+      'crm-firsatlar',
+      'crm-gorevler',
+      DAHA_FAZLA_KIMLIGI,
+    ]);
+    expect(model.dahaFazla.map((o) => o.kimlik)).not.toContain('dashboard');
   });
 
   it('her rolde menünün ilk öğesi Dashboard, ikinci öğesi Bugün olur', () => {
@@ -30,10 +129,8 @@ describe('gezinme modeli', () => {
         rol,
         ['dashboard', 'bugun'],
       ]);
-      expect([rol, model.telefonSekmeleri.slice(0, 2).map((s) => s.kimlik)]).toEqual([
-        rol,
-        ['dashboard', 'bugun'],
-      ]);
+      // Telefonda Dashboard "Daha fazla" listesinin ilk öğesidir.
+      expect([rol, model.dahaFazla[0]?.kimlik]).toEqual([rol, 'dashboard']);
     }
   });
 
@@ -52,6 +149,43 @@ describe('gezinme modeli', () => {
     const model = gezinmeModeli('sahip', t, '2026-10');
     const kapanis = model.yonetim.find((o) => o.kimlik === 'yonetim-ay-kapanisi');
     expect(kapanis?.yol).toBe('/yonetim/ay-kapanisi/2026-10');
+  });
+
+  it('müşteri desteğinde destek ekranları satış ekranlarından önce gelir', () => {
+    const model = gezinmeModeli('destek', t, '2026-11');
+    expect(model.telefonSekmeleri.map((s) => s.etiket)).toEqual([
+      'Bugün',
+      'Destek talepleri',
+      'Görevler',
+      'Daha fazla',
+    ]);
+    expect(model.satisGruplari.map((g) => g.kimlik)).toEqual(['destek', 'satis']);
+    // Tek ayarı hazır yanıtlardır. Ona "Ayarlar" sayfasından girer.
+    expect(model.genel.map((o) => o.kimlik)).toContain('crm-ayarlar');
+    expect(gorunenAyarGruplari('destek', false).flatMap((g) => g.ogeler)).toEqual([
+      'crm-destek-hazir-yanitlar',
+    ]);
+    expect(model.satis[0]?.kimlik).toBe('crm-destek');
+    const hepsi = [...model.masaustuAna, ...model.satis, ...model.yonetim, ...model.genel].map(
+      (o) => o.kimlik,
+    );
+    // Göremediği ekran menüde yer almaz.
+    for (const kimlik of [
+      'hakedis-aylar',
+      'ag',
+      'musteriler',
+      'odemeler',
+      'belgeler',
+      'profil',
+      'crm-raporlar',
+      'crm-kullanicilar',
+      'crm-urunler',
+      'crm-denetim-kaydi',
+      'crm-abonelik',
+    ]) {
+      expect(hepsi, kimlik).not.toContain(kimlik);
+    }
+    expect(model.yonetim).toEqual([]);
   });
 
   it.each(['sahip', 'muhasebe', 'operasyon'] as const)('%s yönetim grubunu görür', (rol) => {
@@ -95,9 +229,9 @@ describe('gezinme modeli', () => {
   it('ortak Ağım öğesini görmez, ödemeleri "Daha fazla" listesinde bulur', () => {
     const model = gezinmeModeli('ortak', t, '2026-11');
     expect(model.telefonSekmeleri.map((s) => s.kimlik)).toEqual([
-      'dashboard',
       'bugun',
-      'hakedis-aylar',
+      'crm-adaylar',
+      'crm-firsatlar',
       'daha-fazla',
     ]);
     expect(model.dahaFazla.map((o) => o.kimlik)).toContain('odemeler');
@@ -120,13 +254,15 @@ describe('gezinme modeli', () => {
     const model = gezinmeModeli('ortak', (a) => a, '2026-11', { yalnizSatis: true });
     expect(model.masaustuAna.map((o) => o.kimlik)).toEqual(['dashboard', 'bugun']);
     expect(model.telefonSekmeleri.map((s) => s.kimlik)).toEqual([
-      'dashboard',
       'bugun',
       'crm-adaylar',
+      'crm-firsatlar',
       DAHA_FAZLA_KIMLIGI,
     ]);
     expect(model.dahaFazla.map((o) => o.kimlik)).not.toContain('crm-adaylar');
-    expect(model.dahaFazla.map((o) => o.kimlik)).toContain('crm-firsatlar');
+    expect(model.dahaFazla[0]?.kimlik).toBe('dashboard');
+    expect(model.dahaFazla.map((o) => o.kimlik)).not.toContain('hakedis-aylar');
+    expect(model.dahaFazla.map((o) => o.kimlik)).toContain('crm-gorevler');
     expect(model.genel.map((o) => o.kimlik)).not.toContain('profil');
     expect(yalnizSatisMi('ortak', null)).toBe(true);
     expect(yalnizSatisMi('ortak', 'segika-01')).toBe(false);

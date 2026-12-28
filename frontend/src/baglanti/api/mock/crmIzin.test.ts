@@ -31,6 +31,10 @@ afterAll(() => sunucu.close());
 
 const HEPSI: Sema<'CrmIzinler'> = {
   kayit_yazabilir: true,
+  firsat_yazabilir: true,
+  satis_raporu_gorebilir: true,
+  hakedis_gorebilir: true,
+  ice_aktarabilir: true,
   kayit_silebilir: true,
   kayit_birlestirebilir: true,
   teklif_durumu_degistirebilir: true,
@@ -39,12 +43,17 @@ const HEPSI: Sema<'CrmIzinler'> = {
   hazir_yanit_yonetebilir: true,
   sorumlu_atayabilir: true,
   urun_yonetebilir: true,
+  kural_yonetebilir: true,
 };
 
 const TABLO: Record<Rol, Sema<'CrmIzinler'>> = {
   sahip: HEPSI,
   muhasebe: {
     kayit_yazabilir: false,
+    firsat_yazabilir: false,
+    satis_raporu_gorebilir: true,
+    hakedis_gorebilir: true,
+    ice_aktarabilir: false,
     kayit_silebilir: false,
     kayit_birlestirebilir: false,
     teklif_durumu_degistirebilir: true,
@@ -53,6 +62,7 @@ const TABLO: Record<Rol, Sema<'CrmIzinler'>> = {
     hazir_yanit_yonetebilir: false,
     sorumlu_atayabilir: false,
     urun_yonetebilir: false,
+    kural_yonetebilir: false,
   },
   operasyon: {
     ...HEPSI,
@@ -61,6 +71,22 @@ const TABLO: Record<Rol, Sema<'CrmIzinler'>> = {
     odeme_onaylayabilir: false,
     ayar_yonetebilir: false,
   },
+  destek: {
+    kayit_yazabilir: true,
+    firsat_yazabilir: false,
+    satis_raporu_gorebilir: false,
+    hakedis_gorebilir: false,
+    ice_aktarabilir: false,
+    kayit_silebilir: false,
+    kayit_birlestirebilir: false,
+    teklif_durumu_degistirebilir: false,
+    odeme_onaylayabilir: false,
+    ayar_yonetebilir: false,
+    hazir_yanit_yonetebilir: true,
+    sorumlu_atayabilir: false,
+    urun_yonetebilir: false,
+    kural_yonetebilir: false,
+  },
   'ag-lideri': {
     ...HEPSI,
     odeme_onaylayabilir: false,
@@ -68,6 +94,7 @@ const TABLO: Record<Rol, Sema<'CrmIzinler'>> = {
     hazir_yanit_yonetebilir: false,
     sorumlu_atayabilir: false,
     urun_yonetebilir: false,
+    kural_yonetebilir: false,
   },
   ortak: {
     ...HEPSI,
@@ -76,6 +103,7 @@ const TABLO: Record<Rol, Sema<'CrmIzinler'>> = {
     hazir_yanit_yonetebilir: false,
     sorumlu_atayabilir: false,
     urun_yonetebilir: false,
+    kural_yonetebilir: false,
   },
 };
 

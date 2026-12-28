@@ -65,4 +65,12 @@ export interface CrmModuluBaglantisi {
   hazir: Promise<void>;
 }
 
+/** Cihazda bekleyen satış kayıtları. `crmCihazKayitlari()` verir. */
+export interface CrmCihazKayitlari {
+  /** Gitmeyen iş, kaydedilmeyen kart ve yarım kalan kayıtların toplamı. */
+  bekleyen: number;
+  /** Bütün kayıtları ve kart fotoğraflarını bu cihazdan siler. Silinen kayıt geri gelmez. */
+  sil: () => Promise<void>;
+}
+
 export type { ApiSecenegi };

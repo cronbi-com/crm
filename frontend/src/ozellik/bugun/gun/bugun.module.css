@@ -39,6 +39,13 @@
   max-inline-size: 100%;
 }
 
+/* Dar ekranda ana düğme satırı doldurur. */
+@container (max-width: 29.99rem) {
+  .gunOzeti .anaEylem {
+    inline-size: 100%;
+  }
+}
+
 .duzen {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -144,4 +151,39 @@
   .bosGun {
     max-inline-size: 52rem;
   }
+}
+
+/* Görev kutusu. Görünen kutu küçüktür, basılan alan en az dokunma alanı kadardır. */
+.gorevKutusu {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-inline-size: var(--sp-dokunma-alani);
+  min-block-size: var(--sp-dokunma-alani);
+}
+
+.islemHatasi {
+  margin: 0;
+  color: var(--sp-durum-hata-metin);
+  font-size: var(--sp-yazi-govde);
+  line-height: var(--sp-satir-govde);
+}
+
+.cekmeceKapat {
+  min-inline-size: var(--sp-dokunma-alani);
+  min-block-size: var(--sp-dokunma-alani);
+}
+
+.cekmeceAlti {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-bosluk-b2);
+  min-inline-size: 0;
+}
+
+.takipAciklamasi {
+  margin: 0 0 var(--sp-bosluk-b4);
+  color: var(--sp-renk-metin);
+  font-size: var(--sp-yazi-govde);
+  line-height: var(--sp-satir-govde);
 }

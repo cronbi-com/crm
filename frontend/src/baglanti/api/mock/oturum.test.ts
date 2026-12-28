@@ -36,12 +36,13 @@ async function oturumOku(): Promise<{ durum: number; govde: Record<string, unkno
 }
 
 describe('örnek kişiler', () => {
-  it('lists the three staff roles, the network leader and one partner per partner type', () => {
+  it('lists the four staff roles, the network leader and one partner per partner type', () => {
     const kisiler = ornekKisiler();
     expect(kisiler.map((k) => k.kimlik)).toEqual([
       'sahip',
       'muhasebe',
       'operasyon',
+      'destek',
       'ag-lideri',
       'ortak-cozum-ortagi',
       'ortak-kadrolu-uzman',

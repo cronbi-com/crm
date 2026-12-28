@@ -82,6 +82,9 @@ class AyarYalitimTesti(CrmTesti):
             ("crm/sema/teklif", None),
             ("crm/eposta/secenekler", None),
             ("crm/ara", {"q": GIZLI}),
+            ("crm/son-bakilanlar", None),
+            ("crm/toplu-islemler", None),
+            ("crm/kayitli-gorunumler", {"liste": "aday"}),
             *[("crm/disa-aktar", {"tur": tur}) for tur in DISA_AKTARMALAR],
             *yollar,
         ]
@@ -417,8 +420,8 @@ class TestEpostaAyarlariYalitimi(EpostaYalitimTesti):
         self.assertEqual(durum, 200)
         self.assertEqual([yabanci["basarili"], yabanci["adimlar"][1]["durum"]], [False, "kaldi"])
         # Yanıt, olmayan hesabın yanıtıyla aynı cümleyi kurar. Hesabın var olduğu anlaşılmaz.
-        self.assertEqual(yabanci["adimlar"][1]["cumle"], '"Mailgun" adlı e-posta hesabı Frappe’de yok.')
-        self.assertEqual(olmayan["adimlar"][1]["cumle"], '"Olmayan Hesap" adlı e-posta hesabı Frappe’de yok.')
+        self.assertEqual(yabanci["adimlar"][1]["cumle"], '"Mailgun" adlı kayıtlı e-posta hesabı yok.')
+        self.assertEqual(olmayan["adimlar"][1]["cumle"], '"Olmayan Hesap" adlı kayıtlı e-posta hesabı yok.')
         # Gönderim de durur. E-posta birinci projenin hesabından çıkmaz.
         self.ayar_yaz(self.sahip2, eposta_hesabi="Mailgun")
         aday = self.aday_ac(self.ortak2, GIZLI)
@@ -543,10 +546,10 @@ class TestMailgunBildirimiYalitimi(EpostaYalitimTesti):
         # Olumlu satır: her projenin kendi bildirimi kendi gönderimini değiştirir.
         kendi = imzali_bildirim(self.IKINCI_ANAHTAR, {**teslim, "user-variables": {"sp_gonderim": self.gonderim2}})
         self.assertEqual(bildirim_gonder(kendi), (200, {"durum": "tamam"}))
-        self.assertEqual([self.durum(self.gonderim2), self.durum(self.gonderim1)], ["gonderildi", "kuyrukta"])
+        self.assertEqual([self.durum(self.gonderim2), self.durum(self.gonderim1)], ["teslim", "kuyrukta"])
         kendi = imzali_bildirim(self.BIRINCI_ANAHTAR, {**teslim, "user-variables": {"sp_gonderim": self.gonderim1}})
         self.assertEqual(bildirim_gonder(kendi), (200, {"durum": "tamam"}))
-        self.assertEqual(self.durum(self.gonderim1), "gonderildi")
+        self.assertEqual(self.durum(self.gonderim1), "teslim")
 
     def test_mesaj_kimligiyle_gelen_bildirim_de_projeye_bakar(self):
         kimlik = frappe.db.get_value("SP Eposta Gonderimi", self.gonderim2, "mesaj_kimligi")
@@ -573,7 +576,7 @@ class TestMailgunBildirimiYalitimi(EpostaYalitimTesti):
         self.assertEqual(self.durum(self.gonderim2), "kuyrukta")
         # Mailgun aynı bildirimi yeniden gönderir. Bildirim bu kez işlenir.
         self.assertEqual(bildirim_gonder(govde), (200, {"durum": "tamam"}))
-        self.assertEqual(self.durum(self.gonderim2), "gonderildi")
+        self.assertEqual(self.durum(self.gonderim2), "teslim")
         # Olumlu satır: işlenmiş bildirim üçüncü kez gelirse yeniden işlenmez.
         self.assertEqual(bildirim_gonder(govde), (200, {"durum": "tekrar"}))
 
@@ -581,7 +584,7 @@ class TestMailgunBildirimiYalitimi(EpostaYalitimTesti):
         self.ayar_yaz(self.sahip2, webhook_anahtari=self.BIRINCI_ANAHTAR)
         olay = {"event": "delivered", "user-variables": {"sp_gonderim": self.gonderim2}}
         self.assertEqual(bildirim_gonder(imzali_bildirim(self.BIRINCI_ANAHTAR, olay)), (200, {"durum": "tamam"}))
-        self.assertEqual(self.durum(self.gonderim2), "gonderildi")
+        self.assertEqual(self.durum(self.gonderim2), "teslim")
 
 
 class TestBaglantiAyariYalitimi(EpostaYalitimTesti):
@@ -886,7 +889,7 @@ class TestAbonelikYalitimi(AyarYalitimTesti):
         once = self.al(SAHIP, "crm/kullanicilar")["sinir_cumlesi"]
         ikinci_once = self.al(self.sahip2, "crm/kullanicilar")
         self.assertEqual(ikinci_once["sinir_cumlesi"], "Planınız 6 kullanıcıya izin verir. 4 kullanıcı daha davet edebilirsiniz.")
-        self.assertEqual(once, "Planınız 10 kullanıcıya izin verir. 4 kullanıcı daha davet edebilirsiniz.")
+        self.assertEqual(once, "Planınız 10 kullanıcıya izin verir. 3 kullanıcı daha davet edebilirsiniz.")
         # İkinci proje sınırına kadar davet eder. Birinci projenin sayısı değişmez.
         for no in range(1, 5):
             self.ekle(self.sahip2, "crm/kullanicilar", {"alanlar": {"ad": f"Davetli {no}", "eposta": f"davetli{no}.segika@ornek.test", "rol": "operasyon"}})

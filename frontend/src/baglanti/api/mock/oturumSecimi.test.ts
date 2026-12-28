@@ -6,8 +6,15 @@ afterEach(() => {
 });
 
 describe('oturumSecimi', () => {
-  it('beş rolü sırayla verir', () => {
-    expect(ORNEK_ROLLER).toEqual(['sahip', 'muhasebe', 'operasyon', 'ag-lideri', 'ortak']);
+  it('altı rolü sırayla verir', () => {
+    expect(ORNEK_ROLLER).toEqual([
+      'sahip',
+      'muhasebe',
+      'operasyon',
+      'destek',
+      'ag-lideri',
+      'ortak',
+    ]);
   });
 
   it('seçim yoksa Sahip rolünü verir', () => {

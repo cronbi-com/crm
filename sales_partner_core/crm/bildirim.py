@@ -6,10 +6,11 @@ Kural ön yüzün örnek API'sindeki kuraldır. Kaynak: `crmBildirim.ts` ve `crm
 - Öteki bildirimleri olayın ucu yazar: aday atama, teklif sonucu, dosya ekleme ve destek talebi.
 - Müşterinin e-posta yanıtını `gelen_eposta.py` bildirir. Bildirimin türü `musteri-yaniti` olur.
 - Olayı yapan kişi alıcının kendisiyse bildirim yazılmaz.
-- E-posta ve anlık bildirim gönderilmez. Bildirim yalnız bu uçlarda görünür.
+- Her bildirim bu uçlarda görünür. Kullanıcı isterse aynı bildirim e-postayla ve anlık bildirimle de gider.
+  İki yol da kapalı başlar. Tercihi `bildirim_tercihi.py` tutar, dağıtımı yalnız `_kanallara_dagit` yapar.
 
-Hatırlatmayı zamanlanmış iş üretmez. Bu uygulamada zamanlanmış iş yoktur.
-Hatırlatma, alıcının bildirimleri okunurken ya da alıcıya yeni bildirim yazılırken üretilir.
+Hatırlatma üç yerde üretilir: alıcının bildirimleri okunurken, alıcıya yeni bildirim yazılırken ve sabah işinde.
+Sabah işi CRM'i hiç açmayan kişiye de haber verir: `sabah_isi.py`. Hatırlatma kuralı tektir: `hatirlatmalari_uret`.
 
 Okuma isteği bir `GET` isteğidir. Frappe `GET` isteğinin yazdıklarını istek bitince geri alır.
 Bu yüzden okuma uçları hatırlatma yazdığında Frappe'ye yazıyı kesinleştirmesini söyler: `frappe.local.flags.commit`.
@@ -23,11 +24,16 @@ Bildirimler `SP CRM Bildirim` tablosunda durur. Tablo iç tablodur, kullanıcıl
 Uçlar kaydı sistem kimliğiyle okur ve yazar. Kapsamı alıcı alanı kurar: alıcı oturumdaki kullanıcıdır.
 """
 
+from contextlib import contextmanager
+
 import frappe
+from frappe.utils import add_days
+from pypika.functions import Coalesce, NullIf
 
 from sales_partner_core.baglam import ApiHatasi, Baglam, kayit_yok
 from sales_partner_core.crm.depo import bugun, gun
 from sales_partner_core.crm.sabitler import OKUMA_SINIRI, TABLOLAR
+from sales_partner_core.crm.yetki import kullanicinin_projesi
 
 TABLO = "SP CRM Bildirim"
 # Kaydın sorumlusunu taşıyan alanlar. Kişide ve kurumda sorumlu yoksa kaydı açan kişi sorumludur.
@@ -50,70 +56,92 @@ def hatirlatmalari_uret(kullanici: str) -> tuple[int, int]:
     """Kullanıcının kayıtlarındaki günü gelen ve geçen açık görevleri hatırlatır.
 
     Her görev bir kez hatırlatılır. Tekrarı `kaynak` alanı önler. Örnek: `gorev:GRV-0001`.
+    Kaybedilen kaydın ve “Aramayın” diyen müşterinin görevi hatırlatılmaz. Proje kuralı kapattıysa hiçbiri yazılmaz.
+    `yalniz_yeniler` açıkken kuraldan eski görev atlanır: ne günü ne açılışı kuralın başladığı günden sonradır.
     `(yazılan hatırlatma sayısı, başka bir isteğin az önce yazdığı hatırlatma sayısı)` döner.
     """
-    # Sistem işi: hatırlatma kaydın sorumlusuna yazılır. Kapsamı aşağıdaki sorumlu denetimi kurar.
-    gorevler = frappe.get_all(
-        "CRM Task",
-        filters={
-            "sp_kod": ("is", "set"),
-            "status": ("not in", ("Done", "Canceled")),
-            "sp_hatirlatma": 1,
-            "reference_doctype": ("in", list(SAHIP_ALANLARI)),
-        },
-        fields=["sp_kod", "title", "due_date", "creation", "reference_doctype", "reference_docname"],
-        order_by="creation asc, name asc",
-        limit=OKUMA_SINIRI,
-    )
-    gorevler = [g for g in gorevler if (gun(g.due_date) or gun(g.creation)) <= bugun()]
+    from sales_partner_core.crm import kural_ayari, kural_kaynaklari
+
+    gorevler = _gunu_gelen_gorevler(kullanici)
     if not gorevler:
-        return 0, 0
-    kayitlar = _sorumlunun_kayitlari(kullanici, gorevler)
-    benim = [g for g in gorevler if (g.reference_doctype, g.reference_docname) in kayitlar]
-    if not benim:
         return 0, 0
     var_olan = set(
         frappe.get_all(
-            TABLO, filters={"kaynak": ("in", [f"gorev:{g.sp_kod}" for g in benim])}, pluck="kaynak", limit=OKUMA_SINIRI
+            TABLO, filters={"kaynak": ("in", [f"gorev:{g.sp_kod}" for g in gorevler])}, pluck="kaynak", limit=OKUMA_SINIRI
         )
     )
+    gorevler = [g for g in gorevler if f"gorev:{g.sp_kod}" not in var_olan]
+    if not gorevler or not kural_ayari.acik(kullanicinin_projesi(kullanici), "gorev-gunu"):
+        return 0, 0
+    atlanan = kural_kaynaklari.atlanan_kayitlar([(g.tablo, g.belge) for g in gorevler])
     turler = {tablo: tur for tur, tablo in TABLOLAR.items()}
     yazilan = yutulan = 0
-    for g in benim:
-        kaynak = f"gorev:{g.sp_kod}"
-        if kaynak in var_olan:
-            continue
-        gunu = gun(g.due_date) or gun(g.creation)
-        durum = "bugün" if gunu == bugun() else "geçti"
-        eklendi = _ekle(
-            kullanici,
-            "hatirlatma",
-            f"“{g.title or ''}” görevinin günü {durum}.",
-            turler[g.reference_doctype],
-            kayitlar[(g.reference_doctype, g.reference_docname)],
-            tarih=gunu,
-            kaynak=kaynak,
-        )
-        yazilan += eklendi
-        yutulan += not eklendi
+    # Birlikte yazılan hatırlatmalar telefona tek özetle gider.
+    with tek_ozet():
+        for g in gorevler:
+            if (g.tablo, g.belge) in atlanan:
+                continue
+            gunu = gun(g.due_date) or gun(g.creation)
+            durum = "bugün" if gunu == bugun() else "geçti"
+            eklendi = _ekle(
+                kullanici,
+                "hatirlatma",
+                f"“{g.title or ''}” görevinin günü {durum}.",
+                turler[g.tablo],
+                g.kod,
+                tarih=gunu,
+                kaynak=f"gorev:{g.sp_kod}",
+            )
+            yazilan += eklendi
+            yutulan += not eklendi
     return yazilan, yutulan
 
 
-def _sorumlunun_kayitlari(kullanici: str, gorevler: list) -> dict[tuple[str, str], str]:
-    """Görevlerin bağlı kayıtlarından sorumlusu bu kullanıcı olanlar. `(tablo, ad) -> kod` döner."""
-    sonuc: dict[tuple[str, str], str] = {}
-    for tablo, sahip_alanlari in SAHIP_ALANLARI.items():
-        adlar = list({g.reference_docname for g in gorevler if g.reference_doctype == tablo})
-        if not adlar:
-            continue
-        # Sistem işi: yalnız sorumlu ve kod okunur. Yanıta yalnız bu kullanıcının kayıtları girer.
-        for s in frappe.get_all(
-            tablo, filters={"name": ("in", adlar)}, fields=["name", "sp_kod", *sahip_alanlari], limit=OKUMA_SINIRI
-        ):
-            sahip = next((s.get(alan) for alan in sahip_alanlari if s.get(alan)), None)
-            if sahip == kullanici and s.sp_kod:
-                sonuc[(tablo, s.name)] = s.sp_kod
-    return sonuc
+BASLANGIC = "sp_hatirlatma_baslangici"
+
+
+@contextmanager
+def yalniz_yeniler(baslangic: str | None):
+    """Sabah işi ve yeni bildirim bu blokta çalışır. Kural başlamadan önce günü geçmiş eski görev için hatırlatma yazılmaz.
+
+    Eski görev ekranda durur. Hatırlatması, kullanıcı bildirimlerini açınca üretilir.
+    Günü geçmiş olarak yeni açılan görev eski sayılmaz, hatırlatılır.
+    """
+    onceki = getattr(frappe.local, BASLANGIC, None)
+    setattr(frappe.local, BASLANGIC, baslangic)
+    try:
+        yield
+    finally:
+        setattr(frappe.local, BASLANGIC, onceki)
+
+
+def _gunu_gelen_gorevler(kullanici: str) -> list:
+    """Kullanıcının sorumlu olduğu kayıtların günü gelen ve geçen açık görevleri. Eski görev önce gelir."""
+    g = frappe.qb.DocType("CRM Task")
+    # Süzgeç sorgudadır. Böylece eski görevler okuma sınırını doldurup yeni görevi dışarıda bırakmaz.
+    baslangic = getattr(frappe.local, BASLANGIC, None)
+    yeni = (g.due_date >= baslangic) | (g.creation >= baslangic) if baslangic else g.name.isnotnull()
+    ertesi = add_days(bugun(), 1)
+    satirlar = []
+    for tablo, alanlar in SAHIP_ALANLARI.items():
+        k = frappe.qb.DocType(tablo)
+        sahipler = [NullIf(k[alan], "") for alan in alanlar]
+        # Sistem işi: hatırlatma kaydın sorumlusuna yazılır. Kapsamı sorumlu koşulu kurar.
+        satirlar += (
+            frappe.qb.from_(g)
+            .join(k)
+            .on(k.name == g.reference_docname)
+            .select(g.name, g.sp_kod, g.title, g.due_date, g.creation, k.name.as_("belge"), k.sp_kod.as_("kod"))
+            .where((g.reference_doctype == tablo) & (g.sp_hatirlatma == 1) & g.status.notin(("Done", "Canceled")))
+            .where((g.sp_kod != "") & (k.sp_kod != ""))
+            .where((sahipler[0] if len(sahipler) == 1 else Coalesce(*sahipler)) == kullanici)
+            .where((g.due_date < ertesi) | (g.due_date.isnull() & (g.creation < ertesi)))
+            .where(yeni)
+            .orderby(g.creation)
+            .limit(OKUMA_SINIRI)
+            .run(as_dict=True, update={"tablo": tablo})
+        )
+    return sorted(satirlar, key=lambda s: (s.creation, s.name))
 
 
 YAZMA_NOKTASI = "sp_bildirim_yaz"
@@ -150,6 +178,7 @@ def _ekle(
     if not kaynak:
         # `SP CRM Bildirim` iç tablodur. Alıcıyı sunucu belirler, istek belirlemez.
         belge.insert(ignore_permissions=True)
+        _kanallara_dagit(belge)
         return True
     frappe.db.savepoint(YAZMA_NOKTASI)
     try:
@@ -160,7 +189,93 @@ def _ekle(
         # Frappe reddi ileti kutusuna da yazar. İstek sürer, kutu boşaltılır.
         frappe.clear_messages()
         return False
+    _kanallara_dagit(belge)
     return True
+
+
+DAGITIM_NOKTASI = "sp_bildirim_dagit"
+
+
+def _kanallara_dagit(belge) -> None:
+    """Yazılan bildirimi alıcının açtığı kanallara verir. Dağıtımın tek yeri burasıdır.
+
+    Kanal hata verirse hata günlüğe yazılır ve iş sürer. Örneğin atama, e-posta gitmese de yapılır.
+    Yarım kalan yazı kayıt noktasına geri alınır.
+    """
+    from sales_partner_core.crm import bildirim_tercihi
+
+    toplanan = getattr(frappe.local, OZET, None)
+    if toplanan is not None:
+        toplanan["satir"] += 1
+    for kanal, sirala in (("eposta", _epostaya_ver), ("anlik", _anliga_ver)):
+        if not bildirim_tercihi.kanal_acik(belge.alici, belge.tur, kanal):
+            continue
+        frappe.db.savepoint(DAGITIM_NOKTASI)
+        try:
+            sirala(belge)
+        except Exception:  # noqa: BLE001 - kanalın hatası bildirimi yazan işi durdurmamalıdır
+            frappe.db.rollback(save_point=DAGITIM_NOKTASI)
+            frappe.log_error(title=f"Bildirim gönderilemedi: {kanal}", message=frappe.get_traceback(with_context=False))
+
+
+def _epostaya_ver(belge) -> None:
+    from sales_partner_core.crm import bildirim_eposta
+
+    bildirim_eposta.sirala(belge.name, belge.alici)
+
+
+def _anliga_ver(belge) -> None:
+    from sales_partner_core.crm import anlik_bildirim
+
+    toplanan = getattr(frappe.local, OZET, None)
+    if toplanan is None:
+        anlik_bildirim.sirala(belge.name)
+    else:
+        toplanan["anlik"].setdefault(belge.alici, []).append(belge)
+
+
+OZET = "sp_bildirim_ozeti"
+
+
+@contextmanager
+def tek_ozet():
+    """İçinde yazılan bildirimler telefona kişi başına tek bildirimle gider. Uygulamada her biri ayrı satırdır.
+
+    Tek bildirim yazıldıysa o bildirim olduğu gibi gider ve kaydı açar. İç içe kullanımda en dıştaki geçerlidir.
+    İçeride hata olursa telefona hiçbir şey gitmez. Değer, yazılan satırları sayar: `{"satir": 0, "anlik": {}}`.
+    """
+    disaridaki = getattr(frappe.local, OZET, None)
+    if disaridaki is not None:
+        yield disaridaki
+        return
+    toplanan: dict = {"satir": 0, "anlik": {}}
+    setattr(frappe.local, OZET, toplanan)
+    try:
+        yield toplanan
+    finally:
+        setattr(frappe.local, OZET, None)
+    from sales_partner_core.crm import anlik_bildirim
+
+    for alici, belgeler in toplanan["anlik"].items():
+        try:
+            if len(belgeler) == 1:
+                anlik_bildirim.sirala(belgeler[0].name)
+            else:
+                anlik_bildirim.ozet_sirala(alici, ozet_cumlesi(belgeler))
+        except Exception:  # noqa: BLE001 - telefonun hatası bildirimi yazan işi durdurmamalıdır
+            frappe.log_error(title="Bildirim gönderilemedi: anlik", message=frappe.get_traceback(with_context=False))
+
+
+def ozet_cumlesi(belgeler: list) -> str:
+    """Telefondaki tek özet. Örnek: “Bugün 3 göreviniz var. 2 göreviniz gecikti.”"""
+    gorevler = [b for b in belgeler if (b.kaynak or "").startswith("gorev:")]
+    bugunku = sum(gun(b.tarih) == bugun() for b in gorevler)
+    sayilar = (
+        (bugunku, "Bugün {} göreviniz var."),
+        (len(gorevler) - bugunku, "{} göreviniz gecikti."),
+        (len(belgeler) - len(gorevler), "{} yeni bildiriminiz var."),
+    )
+    return " ".join(cumle.format(adet) for adet, cumle in sayilar if adet)
 
 
 def bildirim_yaz(
@@ -175,14 +290,20 @@ def bildirim_yaz(
         return
     if kaynak and frappe.db.exists(TABLO, {"kaynak": kaynak}):
         return
-    hatirlatmalari_uret(alici)
+    from sales_partner_core.crm import kural_ayari
+
+    # Yeni bir olay, kuraldan eski görevleri toplu hatırlatmaz. Onları bildirim ekranı üretir.
+    # Ayarı henüz yazılmamış projede kural bugün başlamış sayılır. Sabah işi de eksik ayara bugünü yazar.
+    with yalniz_yeniler(kural_ayari.baslangic(kullanicinin_projesi(alici), "gorev-gunu") or bugun()):
+        hatirlatmalari_uret(alici)
     # Aynı kaynak başka bir istekte az önce yazıldıysa yazı reddedilir. İkinci bildirim yazılmaz.
     _ekle(alici, tur, cumle, kayit_turu, kayit_kodu, kaynak=kaynak)
 
 
 def bildirim_ekle(b: Baglam, alici: str | None, tur: str, cumle: str, kayit_turu: str, kayit_kodu: str) -> None:
     """Bir kullanıcıya bildirim yazar. Olayı yapan kişi alıcının kendisiyse bildirim yazılmaz."""
-    if alici and alici != b.kullanici:
+    # Toplu işlem kayıt başına bildirim yazmaz. İş bitince tek bildirim yazar: `toplu_islem.py`.
+    if alici and alici != b.kullanici and not frappe.flags.sp_toplu_islem:
         bildirim_yaz(alici, tur, cumle, kayit_turu, kayit_kodu)
 
 
@@ -190,6 +311,15 @@ def gorev_hatirlatmasini_kapat(gorev_kodu: str) -> None:
     """Tamamlanan görevin hatırlatması okundu olur."""
     for ad in frappe.get_all(TABLO, filters={"kaynak": f"gorev:{gorev_kodu}", "okundu": 0}, pluck="name"):
         frappe.db.set_value(TABLO, ad, "okundu", 1)
+
+
+def gorev_hatirlatmasini_yenile(gorev_kodu: str) -> None:
+    """Günü değişen görevin eski hatırlatması okundu olur. Görev yeni gününde yeniden hatırlatılır.
+
+    Hatırlatmanın tekrarını `kaynak` alanı önler. Eski satırın kaynağına kendi kodu eklenir ve kaynak boşalır.
+    """
+    for ad in frappe.get_all(TABLO, filters={"kaynak": f"gorev:{gorev_kodu}"}, pluck="name"):
+        frappe.db.set_value(TABLO, ad, {"okundu": 1, "kaynak": f"gorev:{gorev_kodu}:{ad}"})
 
 
 # --- Okuma -------------------------------------------------------------------------

@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { AnaDugme } from '@/katalog/AnaDugme';
+import { EylemSatiri } from '@/katalog/EylemSatiri';
 import { IkincilDugme } from '@/katalog/IkincilDugme';
 import { UyariKutusu } from '@/katalog/UyariKutusu';
 import { AyarSayfasi } from '../ayarlar/AyarSayfasi';
@@ -51,14 +52,14 @@ function Icerik({
                     baslik={t('crm:destek.hazir.onayBaslik')}
                     yuzey="yok"
                     eylem={
-                      <div className={stiller.eylemler}>
+                      <EylemSatiri>
                         <IkincilDugme loading={model.siliniyor} onClick={() => void model.sil()}>
                           {t('crm:destek.hazir.onayla')}
                         </IkincilDugme>
                         <IkincilDugme disabled={model.siliniyor} onClick={model.vazgec}>
                           {t('crm:destek.hazir.vazgec')}
                         </IkincilDugme>
-                      </div>
+                      </EylemSatiri>
                     }
                   >
                     <p className={stiller.cumle}>

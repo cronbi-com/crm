@@ -1,6 +1,7 @@
 /**
- * Kabul cümlesi: Menüdeki "Yapay zekâ" öğesini yalnız sistem yöneticisi görür.
- * Oturum yanıtı bu bilgiyi taşımaz. Menü cevabı sunucudan alır: ayar ucu 403 dönerse öğe çizilmez.
+ * Kabul cümlesi: Yapay zekâ ayarı "Ayarlar" sayfasının içindedir. Menüde ayrı öğesi yoktur.
+ * Ayarı yalnız sistem yöneticisi görür. Bilgi oturum yanıtındadır. Menü bunun için ayrı istek göndermez.
+ * Eski backend bu bilgiyi göndermez. O zaman menü cevabı ayar ucundan alır.
  * İşletme sahibi sistem yöneticisi değildir. Rol adından izin çıkarılmaz.
  */
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
@@ -18,7 +19,7 @@ import { matchMediaKur } from '@/test/matchMediaTaklidi';
 import { ornekOturum } from '@/test/sahteOturum';
 import { yuvalariSifirla } from '@/uygulama/yuvalar';
 import '@/uygulama/i18n';
-import { gezinmeModeli, YAPAY_ZEKA_KIMLIGI } from './gezinme';
+import { AYARLAR_KIMLIGI, gezinmeModeli } from './gezinme';
 import { Kabuk } from './Kabuk';
 
 const istekler: string[] = [];
@@ -41,7 +42,7 @@ afterEach(() => {
 });
 afterAll(() => sunucu.close());
 
-function ciz(genislik: number, rol: Rol, yonetici: boolean) {
+function ciz(genislik: number, rol: Rol, yonetici: boolean, oturumda = false) {
   matchMediaKur(genislik);
   ornekRolSec(rol);
   ornekSistemYoneticisiSec(yonetici);
@@ -49,62 +50,72 @@ function ciz(genislik: number, rol: Rol, yonetici: boolean) {
     <Kabuk>
       <p>Sayfa içeriği</p>
     </Kabuk>,
-    { oturum: ornekOturum(rol) },
+    { oturum: { ...ornekOturum(rol), ...(oturumda ? { sistemYoneticisi: yonetici } : {}) } },
   );
 }
 
 const ayarIstegiGitti = () => istekler.includes('/api/v1/yapay-zeka/ayarlar');
 
-describe('menüdeki "Yapay zekâ" öğesi', () => {
-  it('sistem yöneticisi masaüstü menüsünde öğeyi görür', async () => {
+describe('menüdeki "Ayarlar" öğesi', () => {
+  it('sistem yöneticisi masaüstü menüsünde tek "Ayarlar" öğesi görür', async () => {
     ciz(1440, 'sahip', true);
     const menu = await screen.findByRole('navigation', { name: 'Ana menü' });
-    const baglanti = await within(menu).findByRole('link', { name: 'Yapay zekâ' });
-    expect(baglanti).toHaveAttribute('href', '/crm/ayarlar/yapay-zeka');
+    expect(await within(menu).findByRole('link', { name: 'Ayarlar' })).toHaveAttribute(
+      'href',
+      '/crm/ayarlar',
+    );
+    await waitFor(() => expect(ayarIstegiGitti()).toBe(true));
+    for (const ad of ['Yapay zekâ', 'Teklif koşulları', 'Kullanıcılar', 'E-posta ayarları']) {
+      expect(within(menu).queryByRole('link', { name: ad }), ad).toBeNull();
+    }
   });
 
-  it('sistem yöneticisi telefonda "Daha fazla" listesinde öğeyi görür', async () => {
+  it('telefonda "Daha fazla" listesinde "Ayarlar" vardır, "Yapay zekâ" yoktur', async () => {
     ciz(320, 'sahip', true);
     const sekmeler = await screen.findByRole('navigation', { name: 'Ana sekmeler' });
     await waitFor(() => expect(ayarIstegiGitti()).toBe(true));
     fireEvent.click(within(sekmeler).getByRole('button', { name: 'Daha fazla' }));
     const cekmece = await screen.findByRole('navigation', { name: 'Diğer sayfalar' });
-    expect(await within(cekmece).findByRole('link', { name: 'Yapay zekâ' })).toBeInTheDocument();
+    expect(await within(cekmece).findByRole('link', { name: 'Ayarlar' })).toBeInTheDocument();
+    expect(within(cekmece).queryByRole('link', { name: 'Yapay zekâ' })).toBeNull();
   });
 
-  it.each(['sahip', 'muhasebe', 'operasyon', 'ag-lideri', 'ortak'] as const)(
-    '%s rolü sistem yöneticisi değilse öğeyi görmez',
-    async (rol) => {
-      ciz(1440, rol, false);
-      const menu = await screen.findByRole('navigation', { name: 'Ana menü' });
-      // Sunucunun 403 cevabı gelsin diye istek ve başka bir menü öğesi beklenir.
-      await waitFor(() => expect(ayarIstegiGitti()).toBe(true));
-      await within(menu).findByRole('link', { name: 'Adaylar' });
-      await new Promise((coz) => setTimeout(coz, 50));
-      expect(within(menu).queryByRole('link', { name: 'Yapay zekâ' })).toBeNull();
-    },
-  );
+  it('açabileceği ayar olmayan rol öğeyi görmez', async () => {
+    ciz(1440, 'ortak', false);
+    const menu = await screen.findByRole('navigation', { name: 'Ana menü' });
+    await waitFor(() => expect(ayarIstegiGitti()).toBe(true));
+    await within(menu).findByRole('link', { name: 'Hesap bağlantıları' });
+    expect(within(menu).queryByRole('link', { name: 'Ayarlar' })).toBeNull();
+  });
 });
 
-describe('gezinme modeli ve yapay zekâ izni', () => {
-  const t = i18n.t.bind(i18n);
+describe('oturum yanıtındaki yetki', () => {
+  it('menü yetkiyi oturumdan okur, ayar ucuna istek göndermez', async () => {
+    ciz(1440, 'ortak', true, true);
+    const menu = await screen.findByRole('navigation', { name: 'Ana menü' });
+    expect(await within(menu).findByRole('link', { name: 'Ayarlar' })).toBeInTheDocument();
+    await waitFor(() => expect(istekler).not.toHaveLength(0));
+    expect(ayarIstegiGitti()).toBe(false);
+  });
+});
 
-  it('izin verilmezse hiçbir rolde öğe yoktur', () => {
-    for (const rol of ['sahip', 'muhasebe', 'operasyon', 'ag-lideri', 'ortak'] as const) {
-      const model = gezinmeModeli(rol, t, '2026-11');
-      const hepsi = [...model.satis, ...model.dahaFazla, ...model.masaustuAna, ...model.yonetim];
-      expect(hepsi.some((o) => o.kimlik === YAPAY_ZEKA_KIMLIGI)).toBe(false);
-    }
+describe('gezinme modeli ve ayar izni', () => {
+  const t = i18n.t.bind(i18n);
+  const ayarVarMi = (rol: Rol, yapayZekaAyari = false) =>
+    gezinmeModeli(rol, t, '2026-11', { yapayZekaAyari }).genel.some(
+      (o) => o.kimlik === AYARLAR_KIMLIGI,
+    );
+
+  it('yönetim rolleri öğeyi görür, satışçılar görmez', () => {
+    expect((['sahip', 'muhasebe', 'operasyon'] as const).map((rol) => ayarVarMi(rol))).toEqual([
+      true,
+      true,
+      true,
+    ]);
+    expect((['ag-lideri', 'ortak'] as const).map((rol) => ayarVarMi(rol))).toEqual([false, false]);
   });
 
-  it('izin verilirse öğe satış ayarları grubunun sonundadır', () => {
-    const model = gezinmeModeli('sahip', t, '2026-11', { yapayZekaAyari: true });
-    const ayarlar = model.satisGruplari.find((g) => g.kimlik === 'satis-ayarlari');
-    expect(ayarlar?.ogeler.at(-1)).toEqual({
-      kimlik: YAPAY_ZEKA_KIMLIGI,
-      yol: '/crm/ayarlar/yapay-zeka',
-      etiket: 'Yapay zekâ',
-    });
-    expect(model.dahaFazla.some((o) => o.kimlik === YAPAY_ZEKA_KIMLIGI)).toBe(true);
+  it('satışçı sistem yöneticisiyse öğeyi görür', () => {
+    expect(ayarVarMi('ortak', true)).toBe(true);
   });
 });

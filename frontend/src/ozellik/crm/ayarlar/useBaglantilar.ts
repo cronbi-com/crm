@@ -3,7 +3,8 @@
  *
  * Bağlantıyı sunucu kurar ve yürütür. Bu kanca durumu gösterir, bağlantıyı başlatır ve bitirir.
  * Durum cümlesini, bağlı adresi ve eşitleme cümlesini sunucu yazar.
- * Ön yüz parola ya da belirteç istemez ve saklamaz. İzin sağlayıcının kendi sayfasında verilir.
+ * Google ve Microsoft hesabı parola istemez. İzin sağlayıcının kendi sayfasında verilir.
+ * Parola isteyen şirket posta kutusu ayrı kancadadır: `useSirketEpostasi`.
  */
 import { useQueryClient } from '@tanstack/react-query';
 import { useNavigate, useSearch } from '@tanstack/react-router';
@@ -12,18 +13,20 @@ import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
 import { ORNEK_VERI_ETKIN, sorguAnahtari } from '@/baglanti/api';
 import { hataMesaji, sayfaDurumu } from '../ortak/model';
+import { tarayiciPanosu } from '../ortak/panoyaYaz';
 import {
   useBaglantiBaslat,
   useBaglantiEsitle,
   useBaglantiKaldir,
+  useBaglantiKur,
   useBaglantilarSorgusu,
   type Baglanti,
-  type BaglantiDurumu,
   type BaglantiTuru,
 } from '../sorgular';
 import {
   BEKLEME_SINIRI,
   donusuOku,
+  durumAdi,
   DURUM_ETIKETI,
   DURUM_EYLEMI,
   SAGLAYICILAR,
@@ -31,19 +34,6 @@ import {
   yetkiAdresiniCoz,
   type DonusSonucu,
 } from './baglantiModeli';
-
-function durumAdi(t: TFunction, durum: BaglantiDurumu): string {
-  switch (durum) {
-    case 'kurulmadi':
-      return t('crm:baglanti.durum.kurulmadi');
-    case 'bagli-degil':
-      return t('crm:baglanti.durum.bagliDegil');
-    case 'bagli':
-      return t('crm:baglanti.durum.bagli');
-    case 'hata':
-      return t('crm:baglanti.durum.hata');
-  }
-}
 
 /** Bağlanmayan hesabın satırı ne işe yaradığını söyler. */
 function isCumlesi(t: TFunction, is: Baglanti['is']): string {
@@ -90,7 +80,7 @@ interface Eslesme {
 /** Süren iş: hangi bağlantıda ne yapılıyor? */
 interface Bekleyen {
   tur: BaglantiTuru;
-  is: 'bagla' | 'kaldir' | 'esitle';
+  is: 'bagla' | 'kaldir' | 'esitle' | 'kur';
 }
 
 export function useBaglantilar() {
@@ -107,6 +97,7 @@ export function useBaglantilar() {
   const baslatma = useBaglantiBaslat();
   const kaldirma = useBaglantiKaldir();
   const esitleme = useBaglantiEsitle();
+  const kurma = useBaglantiKur();
   const [bekleyen, setBekleyen] = useState<Bekleyen | null>(null);
   const [kaldirilacak, setKaldirilacak] = useState<BaglantiTuru | null>(null);
   const [sonuc, setSonuc] = useState<string | null>(null);
@@ -207,6 +198,27 @@ export function useBaglantilar() {
     });
   }
 
+  /** Yönetici kişi bağlantısını takvimin ayarıyla kurar. */
+  function kur(tur: BaglantiTuru) {
+    const baglanti = basla(tur, 'kur');
+    if (!baglanti) return;
+    kurma.mutate(tur, {
+      onSuccess: () => setSonuc(t('crm:baglanti.kurulum.kurulduSonucu', { ad: baglanti.ad })),
+      onError: hataYaz,
+      onSettled: () => setBekleyen(null),
+    });
+  }
+
+  async function donusAdresiniKopyala(adres: string) {
+    setHata(null);
+    try {
+      await tarayiciPanosu(Promise.resolve(adres));
+      setSonuc(t('crm:baglanti.kurulum.kopyalandi'));
+    } catch {
+      setHata(t('crm:baglanti.kurulum.kopyalanamadi'));
+    }
+  }
+
   /** Kaldırma iki adımdır. Kullanıcı önce ne olacağını okur, sonra onaylar. */
   function kaldirmayiSor(tur: BaglantiTuru) {
     if (bekleyen !== null) return;
@@ -259,9 +271,15 @@ export function useBaglantilar() {
     cumle: sorgu.data?.cumle ?? '',
     /** Örnek veri açıksa ekran bunu tek cümleyle söyler. */
     ornekVeri: ORNEK_VERI_ETKIN,
-    /** Google ve Microsoft hesapları. Yönetici hiçbirini kurmadıysa grup tek cümle yazar. */
+    /**
+     * Google ve Microsoft hesapları. Yönetici hiçbirini kurmadıysa grup tek cümle yazar.
+     * Kurulmamış e-posta satırı çizilmez. Çalışan e-postasını "Şirket e-postanız" bölümünden bağlar.
+     * Yönetici kurulum durumunu "Yönetici kurulumu" bölümünde görür.
+     */
     gruplar: SAGLAYICILAR.map(({ kimlik, ad, turler }) => {
-      const satirlar = kartlar.filter((k) => turler.includes(k.tur));
+      const satirlar = kartlar.filter(
+        (k) => turler.includes(k.tur) && !(k.is === 'posta' && k.durum === 'kurulmadi'),
+      );
       return { kimlik, ad, satirlar, kuruldu: satirlar.some((k) => k.durum !== 'kurulmadi') };
     }),
     kartlar,
@@ -277,7 +295,11 @@ export function useBaglantilar() {
       kuruldu: k.kuruldu,
       durumAdi: k.kuruldu ? t('crm:baglanti.kurulum.kuruldu') : t('crm:baglanti.kurulum.kurulmadi'),
       cumle: k.cumle,
+      takvimleKurulur: k.takvimle_kurulur,
+      donusAdresi: k.donus_adresi,
     })),
+    kur,
+    donusAdresiniKopyala,
     bagla,
     esitle,
     kaldirmayiSor,

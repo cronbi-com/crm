@@ -1,0 +1,52 @@
+/* Üst çubuktaki kayıt araması girişi. Dokunma alanı iki yönde de en az 44 pikseldir. */
+.giris {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  gap: var(--sp-bosluk-b2);
+  min-block-size: var(--sp-dokunma-alani);
+  min-inline-size: var(--sp-dokunma-alani);
+  padding-inline: var(--sp-bosluk-b3);
+  border-radius: var(--sp-yaricap-orta);
+  color: var(--sp-renk-metin);
+  background: var(--sp-renk-yuzey-ikincil);
+  font-size: var(--sp-yazi-taban);
+  text-decoration: none;
+  white-space: nowrap;
+  transition: background-color var(--sp-sure-kisa-kapanis) var(--sp-egri);
+}
+
+@media (hover: hover) {
+  .giris:hover {
+    background: var(--sp-renk-ayirici);
+    transition-duration: var(--sp-sure-kisa-acilis);
+  }
+}
+
+.kisayol {
+  font: inherit;
+  color: var(--sp-renk-metin-ikincil);
+}
+
+/*
+ * Telefonun üst satırı: arama, bildirim ve asistan yalnız simgedir. Üçünün de zemini yoktur.
+ */
+.giris[data-kisa] {
+  padding-inline: 0;
+  background: transparent;
+  font-size: var(--sp-yazi-buyuk);
+}
+
+/* Dar masaüstü başlığında yalnız simge kalır. Ad ekran okuyucuda ve ipucunda durur. */
+@container (inline-size < 60rem) {
+  .giris > :not(:first-child) {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .giris {
+    transition: none;
+  }
+}

@@ -16,6 +16,12 @@ olaya e-postanın yönü, kutusu, göndereni ve kısa alıntısı da yazılır. 
 Kutunun sahibinin gönderdiği e-posta da geçmişe yazılır. Bunun için kutunun gönderilenler klasörü okunmalıdır.
 Alıntı düz metindir ve en çok 200 harftir. İletinin tam metni bu uygulamanın tablosuna yazılmaz.
 
+Şirket posta kutusu (`posta_kutusu.py`) da bağlı kutudur. Kişisel kutunun kapsamı sahibinin gördüğü kayıtlardır.
+Ortak kutunun kapsamı projenin kayıtlarıdır.
+
+Gizlilik: bağlı kutudan okunan e-postanın bir kaydı yoksa e-posta hiç saklanmaz. Denetim `before_insert` kancasındadır.
+Kaydı olan e-posta o kayda bağlanır. Böylece Frappe'nin okuma izni de kaydın iznini izler.
+
 Yazılanlar:
 - `SP CRM Hareket`: kaydın geçmişinde "eposta" olayı. `ek` alanı `yanit:<Communication adı>` olur.
 - `SP CRM Bildirim`: kaydın satış temsilcisine `musteri-yaniti` bildirimi. Cümle: "… adlı müşteri e-postanızı yanıtladı."
@@ -26,14 +32,17 @@ Her e-posta bir kez işlenir. Tekrarı olayın `ek` alanı ve bildirimin `kaynak
 Kanca e-posta alımını hiçbir zaman durdurmaz. Hata olursa yazdığını geri alır ve hata kaydı açar.
 """
 
+import contextlib
 import json
 
 import frappe
+from frappe.email.receive import SentEmailInInboxError
+from rq.timeouts import JobTimeoutException
 
-from sales_partner_core.baglam import PERSONEL
-from sales_partner_core.crm import aday_durumu, baglanti, bildirim
+from sales_partner_core.baglam import PERSONEL, ApiHatasi
+from sales_partner_core.crm import aday_durumu, baglanti, bildirim, eposta
 from sales_partner_core.crm.depo import bugun
-from sales_partner_core.crm.sabitler import KAYIT_TURLERI, OKUMA_SINIRI
+from sales_partner_core.crm.sabitler import KAYIT_TURLERI, OKUMA_SINIRI, SIRKET_KUTULARI
 from sales_partner_core.crm.yetki import varsayilan_proje
 
 BILDIRIM_TURU = "musteri-yaniti"
@@ -45,6 +54,8 @@ ALINTI_EN_UZUN = 200
 TALEP = "HD Ticket"
 GERI_ALMA_NOKTASI = "sp_gelen_eposta"
 OZET_EN_UZUN = 140
+# Bu hatalar e-postanın kusuru değildir. Şirket kutusunda e-posta atlanmaz, sonraki çekmede yeniden okunur.
+GECICI_HATALAR = (frappe.QueryDeadlockError, frappe.QueryTimeoutError)
 # Talep açıldıktan sonraki bu kadar saniye içinde gelen e-posta, talebi açan ilk e-posta sayılır.
 ILK_EPOSTA_SURESI = 60
 # Kaydın satış temsilcisini ve müşterinin adını taşıyan alanlar.
@@ -52,17 +63,75 @@ SAHIP_ALANLARI = {"CRM Lead": ("lead_owner",), "CRM Deal": ("deal_owner",), "Con
 AD_ALANLARI = {"CRM Lead": ("lead_name",), "CRM Deal": (), "Contact": ("full_name",)}
 
 
+def iletisim_eklenecek(doc, method=None) -> None:
+    """`Communication` kancası (`before_insert`). Bağlı kutudan okunan ilgisiz e-postayı saklatmaz.
+
+    Frappe yalnız kutudan okurken `in_receive` bayrağını kaldırır. Elle eklenen kayıtta kanca iş yapmaz.
+    `SentEmailInInboxError` Frappe'nin "bu e-postayı atla" hatasıdır. Frappe o e-postayı geri alır, sıradakine geçer
+    ve içeriği hiçbir kayda yazmaz. Frappe 15 ve 16 aynı davranır.
+    """
+    if not doc.flags.in_receive or not _gelen_eposta(doc):
+        return
+    try:
+        kutu = bagli_kutu(doc)
+    except JobTimeoutException:
+        raise
+    except Exception as hata:
+        # Kutunun bağlı olup olmadığı bilinmiyor. Bu hesap başka bir hesap olabilir, bu yüzden e-postası engellenmez.
+        _hatayi_kaydet("Gelen e-postanın kutusu bulunamadı", doc, hata)
+        return
+    if not kutu:
+        return
+    try:
+        cozum = cozumle(doc, kutu)
+    except Exception as hata:
+        if kutu["tur"] in SIRKET_KUTULARI:
+            # Bu kutuyu `posta_kutusu.py` okur. Hatayı o karşılar ve e-postayı gerekirse yeniden dener.
+            raise
+        # Hata Frappe'ye çıkarsa Frappe e-postanın tamamını hata tablosuna yazar. Bu yüzden e-posta atlanır.
+        _hatayi_kaydet("Gelen e-postanın kaydı bulunamadı", doc, hata)
+        raise SentEmailInInboxError from None
+    if not saklanmali(doc, cozum):
+        raise SentEmailInInboxError
+    if not doc.get("reference_doctype") and cozum["hedefler"]:
+        # Kayda bağlanan e-postayı yalnız o kaydı görebilen kişi okur. Bağsız e-postayı daha geniş roller okuyabilir.
+        ilk = cozum["hedefler"][0]
+        doc.reference_doctype, doc.reference_name = ilk["tablo"], ilk["ad"]
+    # Aynı adres birden çok kayıtta olabilir. Bağ tek kayıt taşır, bu yüzden bütün hedefler `after_insert` kancasına aktarılır.
+    doc.flags.sp_cozum = cozum
+
+
+def _hatayi_kaydet(baslik: str, doc, hata: Exception) -> None:
+    """Hata kaydına e-postanın içeriği ve adresi yazılmaz. Kayıt yazılamazsa da kanca hata vermez."""
+    with contextlib.suppress(Exception):
+        frappe.log_error(title=baslik, message=f"Hesap: {doc.email_account}\nHata türü: {type(hata).__name__}")
+
+
+def gecici_mi(hata: BaseException | None) -> bool:
+    """Hata ya da hatanın çıktığı ilk hata geçici mi? Araya giren kod kilitlenmeyi başka hataya çevirebilir."""
+    while hata is not None:
+        if isinstance(hata, GECICI_HATALAR):
+            return True
+        hata = hata.__context__
+    return False
+
+
 def iletisim_eklendi(doc, method=None) -> None:
     """`Communication` kancası (`after_insert`). Müşterinin gelen e-postasını işler.
 
     Kanca hata vermez. E-posta alımı bu modülün hatası yüzünden durmamalıdır.
+    Şirket kutusunda iki hata yükselir: geçici veritabanı hatası ve işin süre sınırı. O kutuyu `posta_kutusu.py` okur,
+    e-postayı geri alır ve sonra yeniden okur. Hata burada yutulursa yanıt geçmişe hiç yazılmaz.
     """
     if not _musteri_epostasi(doc):
         return
     frappe.db.savepoint(GERI_ALMA_NOKTASI)
     try:
         yaniti_isle(doc)
-    except Exception:
+    except Exception as hata:
+        kutu = (doc.flags.get("sp_cozum") or {}).get("kutu")
+        if kutu and kutu["tur"] in SIRKET_KUTULARI and (isinstance(hata, JobTimeoutException) or gecici_mi(hata)):
+            raise
         # Bilerek geniş yakalama: kanca Frappe'nin e-posta alımının içinde çalışır.
         # Buradaki hata e-postanın kaydını da geri alırdı. Yarım yazı geri alınır, ayrıntı hata kaydına yazılır.
         # Hata kaydına e-postanın içeriği ve adresi yazılmaz. Yalnız kaydın adı yazılır.
@@ -76,13 +145,16 @@ def iletisim_eklendi(doc, method=None) -> None:
             frappe.logger("sales_partner_core").exception("Gelen e-posta işlenemedi. Communication: %s", doc.name)
 
 
-def _musteri_epostasi(doc) -> bool:
+def _gelen_eposta(doc) -> bool:
     return (
         doc.get("communication_type") == "Communication"
         and doc.get("communication_medium") == "Email"
         and doc.get("sent_or_received") == "Received"
-        and bool(doc.get("sender"))
     )
+
+
+def _musteri_epostasi(doc) -> bool:
+    return _gelen_eposta(doc) and bool(doc.get("sender"))
 
 
 def _adres(deger) -> str | None:
@@ -93,57 +165,138 @@ def _adres(deger) -> str | None:
 
 def yaniti_isle(doc) -> int:
     """E-postanın kaydını bulur, geçmişe yazar ve bildirim üretir. Yazılan kayıt sayısını döner."""
+    cozum = doc.flags.get("sp_cozum") or cozumle(doc, bagli_kutu(doc))
+    kutu = cozum["kutu"]
+    if cozum["yon"] == "giden":
+        return gideni_isle(doc, kutu, cozum["hedefler"])
+    for hedef in cozum["hedefler"]:
+        _yaz(doc, hedef, kutu, cozum["adres"])
+    return len(cozum["hedefler"])
+
+
+def cozumle(doc, kutu: dict | None) -> dict:
+    """E-postanın yönü, göndereni ve yazılacağı kayıtlar. Hiçbir şey yazmaz."""
     adres = _adres(doc.sender)
+    sonuc = {"kutu": kutu, "yon": "gelen", "adres": adres, "hedefler": []}
     if not adres:
-        return 0
-    kutu = bagli_kutu(doc)
+        return sonuc
     if kutu and adres == kutu["adres"]:
         # E-postayı kutunun sahibi göndermiş. Bu, bağlı kutunun "gönderilenler" klasöründen düşen giden e-postadır.
-        return gideni_isle(doc, kutu)
+        return {**sonuc, "yon": "giden", "hedefler": _giden_hedefleri(doc, kutu)}
     # Kendi kullanıcımızın e-postası müşteri yanıtı sayılmaz. Örneğin temsilcinin ilettiği e-posta.
     if frappe.db.exists("SP Kullanici Profili", {"kullanici": adres}):
-        return 0
+        return sonuc
+    ortak_proje = kutu["proje"] if kutu and kutu["tur"] == "ortak" else None
     hedefler = _baglidan(doc)
     if hedefler is None:
-        hedefler = _gonderenden(doc, adres)
+        hedefler = _gonderenden(doc, adres, ortak_proje)
     if kutu:
-        # Bağlı kutu kişiseldir. E-posta yalnız kutunun sahibinin kapsamındaki kayda yazılır.
+        # E-posta yalnız kutunun kapsamındaki kayda yazılır: kişisel kutuda sahibinin, ortak kutuda projenin kayıtları.
         # Gönderen ve bilgi satırı dışarıdan gelir. Bu satırlar başka temsilcinin kaydını hedef yapamaz.
         profil = _kutu_profili(kutu)
-        hedefler = [h for h in hedefler if _kutunun_kapsaminda(h, kutu["kullanici"], profil)]
-    for hedef in hedefler:
-        _yaz(doc, hedef, kutu, adres)
-    return len(hedefler)
+        hedefler = [h for h in hedefler if _kutunun_kapsaminda(h, kutu, profil)]
+    return {**sonuc, "hedefler": hedefler}
+
+
+def saklanmali(doc, cozum: dict) -> bool:
+    """Bağlı kutudan okunan e-posta saklanmalı mı? Yalnız kutunun kapsamındaki bir kaydın e-postası saklanır."""
+    if cozum["hedefler"]:
+        return True
+    # Yeni açılan destek talebinin ilk yanıtı bildirim üretmez, ama talebin yazışmasında görünmelidir.
+    if doc.get("reference_doctype") != TALEP or cozum["yon"] != "gelen":
+        return False
+    kutu = cozum["kutu"]
+    return _kutunun_kapsaminda({"tablo": TALEP, "ad": doc.reference_name}, kutu, _kutu_profili(kutu))
 
 
 def _kutu_profili(kutu: dict):
+    if not kutu["kullanici"]:
+        return None
     # Sistem işi: profil tablosu iç eşlemedir. Yalnız rol ve proje okunur.
     return frappe.db.get_value("SP Kullanici Profili", {"kullanici": kutu["kullanici"]}, ["rol", "proje"], as_dict=True)
 
 
-def _kutunun_kapsaminda(hedef: dict, kullanici: str, profil) -> bool:
-    """Hedef, kutunun sahibinin kapsamında mı? Destek talebinde talebin projesine bakılır."""
+def _kayit_projesi(hedef: dict) -> str | None:
+    """Kaydın projesi. Destek talebinde talebin projesi, öteki kayıtlarda temsilcinin projesidir."""
+    if hedef["tablo"] == TALEP:
+        proje = frappe.db.get_value(TALEP, hedef["ad"], "sp_proje")
+    else:
+        proje = frappe.db.get_value("SP Kullanici Profili", {"kullanici": hedef.get("sahip")}, "proje")
+    return proje or varsayilan_proje()
+
+
+def _kutunun_kapsaminda(hedef: dict, kutu: dict, profil) -> bool:
+    """Hedef, kutunun kapsamında mı? Ortak kutunun kapsamı projedir. Destek talebinde talebin projesine bakılır."""
+    if kutu["tur"] == "ortak":
+        return bool(kutu["proje"]) and _kayit_projesi(hedef) == kutu["proje"]
     if hedef["tablo"] != TALEP:
-        return _kapsamda(hedef, kullanici, profil)
-    proje = frappe.db.get_value(TALEP, hedef["ad"], "sp_proje")
-    return bool(profil) and (proje or varsayilan_proje()) == profil.proje
+        return _kapsamda(hedef, kutu["kullanici"], profil)
+    # Talebi, kutunun sahibi "Destek talepleri" ekranında görüyorsa e-posta talebe yazılır.
+    return _talebi_gorur(str(hedef["ad"]), kutu["kullanici"])
+
+
+@contextlib.contextmanager
+def _kullanici_olarak(kullanici: str):
+    """İçindeki okumayı bu kullanıcının izniyle yapar. `frappe.set_user` oturum verisini sildiği için kullanılmaz."""
+    onceki = frappe.session.user, frappe.local.user_perms
+    frappe.local.session.user, frappe.local.user_perms = kullanici, None
+    try:
+        yield
+    finally:
+        frappe.local.session.user, frappe.local.user_perms = onceki
+
+
+def _talebi_gorur(talep_adi: str, kullanici: str | None) -> bool:
+    """Kullanıcı destek talebini görebiliyor mu? Kural `destek.py` içindeki görme kuralının kendisidir."""
+    from sales_partner_core.crm import destek
+    from sales_partner_core.crm.depo import Depo
+    from sales_partner_core.crm.yetki import crm_baglami
+
+    if not kullanici:
+        return False
+    with _kullanici_olarak(kullanici):
+        try:
+            b = crm_baglami()
+        except ApiHatasi:
+            return False
+        return bool(destek.Talepler(Depo(b), [talep_adi]).satirlar)
+
+
+def _helpdesk_hesabi(hesap: str, append_to: str | None) -> bool:
+    """Hesap, gelen e-postadan destek talebi açıyor mu? Bağ hesapta ya da hesabın bir IMAP klasöründe durur."""
+    klasor = {"parent": hesap, "parenttype": "Email Account", "append_to": TALEP}
+    return append_to == TALEP or bool(frappe.db.exists("IMAP Folder", klasor))
 
 
 def bagli_kutu(doc) -> dict | None:
-    """E-postanın düştüğü posta kutusu kullanıcının bağladığı kutuysa türünü, sahibini ve adresini döner.
+    """E-postanın düştüğü posta kutusu bağlı bir kutuysa türünü, sahibini, projesini ve adresini döner.
 
-    Bağlı kutu, `baglanti.py` dosyasının kurduğu `Email Account` kaydıdır: Gmail ya da Outlook.
+    Bağlı kutu ya `baglanti.py` dosyasının kurduğu Gmail ve Outlook kutusudur ya da `posta_kutusu.py` dosyasının
+    kurduğu şirket kutusudur. Ortak kutunun sahibi yoktur, o kutu projeye aittir.
+
+    Helpdesk'in destek hesabı da aynı `Connected App` kaydını kullanabilir. O hesap bağlı kutu sayılmaz.
+    Sayılsaydı yeni müşterinin e-postası elenir ve e-postadan açılan talep de geri alınırdı.
     """
     hesap = doc.get("email_account")
-    if not hesap:
+    # `migrate` bitmeden ya da CRM kurulu değilken sütun yoktur. O sitede bağlı kutu da yoktur.
+    if not hesap or not frappe.db.has_column("Email Account", "sp_kutu"):
         return None
-    s = frappe.db.get_value("Email Account", hesap, ["connected_app", "connected_user", "email_id"], as_dict=True)
-    if not s or not s.connected_app or not s.connected_user:
+    alanlar = ["connected_app", "connected_user", "email_id", "sp_kutu", "sp_proje", "append_to"]
+    s = frappe.db.get_value("Email Account", hesap, alanlar, as_dict=True)
+    if not s:
+        return None
+    kutu = {"kullanici": s.connected_user, "proje": s.sp_proje, "adres": (s.email_id or "").strip().lower()}
+    if s.sp_kutu in SIRKET_KUTULARI:
+        return {"tur": s.sp_kutu, **kutu}
+    if not s.connected_app or not s.connected_user or _helpdesk_hesabi(hesap, s.append_to):
+        return None
+    if not s.sp_proje and doc.get("reference_doctype") == TALEP:
+        # CRM kurduğu kutuya projesini yazar. Bu hesabı CRM kurmadı, talep e-postası elenmez.
         return None
     tur = baglanti._uygulamanin_turu(s.connected_app, s.connected_user)
     if not tur or baglanti.TURLER[tur]["is"] != "posta":
         return None
-    return {"tur": tur, "kullanici": s.connected_user, "adres": (s.email_id or "").strip().lower()}
+    return {"tur": tur, **kutu}
 
 
 def alinti(doc) -> str:
@@ -154,13 +307,15 @@ def alinti(doc) -> str:
     return " ".join(html_duz_metin(doc.get("text_content") or doc.get("content") or "").split())[:ALINTI_EN_UZUN]
 
 
-def gideni_isle(doc, kutu: dict) -> int:
-    """Bağlı kutudan gönderilen e-postayı alıcının kaydının geçmişine yazar. Bildirim yazılmaz.
+def _giden_hedefleri(doc, kutu: dict) -> list[dict]:
+    """Bağlı kutudan gönderilen e-postanın kayıtları: önce Frappe'nin bağı, sonra alıcıların adresleri.
 
-    Kayıt önce Frappe'nin bağından, sonra alıcının adresinden bulunur. Yalnız kutunun sahibinin kapsamındaki
-    kayıt seçilir: sahip ortaksa kendi kayıtları, yönetim ekibindense kendi projesinin kayıtları.
+    Yalnız kutunun sahibinin kapsamındaki kayıt seçilir: sahip ortaksa kendi kayıtları, yönetim ekibindense
+    kendi projesinin kayıtları. Ortak kutunun sahibi yoktur, o kutuda giden e-posta geçmişe yazılmaz.
     """
     sahip = kutu["kullanici"]
+    if not sahip:
+        return []
     hedefler = _baglidan(doc)
     if hedefler is None:
         hedefler = []
@@ -169,14 +324,16 @@ def gideni_isle(doc, kutu: dict) -> int:
             if alici:
                 hedefler.extend(_adresin_kayitlari(alici, frappe._dict()))
     profil = _kutu_profili(kutu)
-    yazilan = 0
+    return [h for h in hedefler if h["tablo"] != TALEP and _kapsamda(h, sahip, profil)]
+
+
+def gideni_isle(doc, kutu: dict, hedefler: list[dict]) -> int:
+    """Bağlı kutudan gönderilen e-postayı alıcının kaydının geçmişine yazar. Bildirim yazılmaz."""
+    sahip = kutu["kullanici"]
     for hedef in hedefler:
-        if hedef["tablo"] == TALEP or not _kapsamda(hedef, sahip, profil):
-            continue
         ad = frappe.db.get_value("User", sahip, "full_name") or sahip
         _gecmise_yaz(doc, {**hedef, "sahip": sahip}, kutu, "giden", f"{ad} ({kutu['adres']})")
-        yazilan += 1
-    return yazilan
+    return len(hedefler)
 
 
 def _kapsamda(hedef: dict, kullanici: str, profil) -> bool:
@@ -185,8 +342,7 @@ def _kapsamda(hedef: dict, kullanici: str, profil) -> bool:
         return True
     if not profil or profil.rol not in PERSONEL:
         return False
-    kayit_projesi = frappe.db.get_value("SP Kullanici Profili", {"kullanici": hedef.get("sahip")}, "proje")
-    return (kayit_projesi or varsayilan_proje()) == profil.proje
+    return _kayit_projesi(hedef) == profil.proje
 
 
 # --- 1. adım: Frappe'nin kendi bağı ---------------------------------------------------
@@ -318,17 +474,22 @@ def _adresin_kayitlari(adres: str, doc) -> list[dict]:
     return hedefler
 
 
-def _gonderenden(doc, adres: str) -> list[dict]:
-    """Gönderenin adresinden hedefleri bulur. Yalnız e-postanın projesindeki kayıtlar seçilir."""
+def _gonderenden(doc, adres: str, ortak_proje: str | None = None) -> list[dict]:
+    """Gönderenin adresinden hedefleri bulur. Yalnız e-postanın projesindeki kayıtlar seçilir.
+
+    `ortak_proje` ortak kutunun projesidir. Verilirse proje alıcılardan değil, kutudan gelir.
+    """
     adaylar = _adresin_kayitlari(adres, doc)
+    if ortak_proje:
+        adaylar = [h for h in adaylar if _kayit_projesi(h) == ortak_proje]
     if not adaylar:
         return []
     alicilar = _alici_kullanicilari(doc)
     # E-posta bir temsilciye geldiyse yalnız onun kayıtları seçilir.
     # Aynı adres başka temsilcide de kayıtlı olabilir. O temsilci bu e-postadan haber almaz.
     dogrudan = [h for h in adaylar if h["sahip"] in alicilar]
-    if dogrudan:
-        return dogrudan
+    if dogrudan or ortak_proje:
+        return dogrudan or adaylar
     sahipler = {h["sahip"] for h in adaylar} | alicilar
     # Sistem işi: profil tablosu iç eşlemedir. Yalnız proje okunur.
     profiller = dict(
@@ -357,6 +518,8 @@ def _yaz(doc, hedef: dict, kutu: dict | None = None, adres: str | None = None) -
         gonderen = f"{hedef['musteri']} ({adres})" if adres else hedef["musteri"]
         _gecmise_yaz(doc, hedef, kutu, "gelen", gonderen)
     if hedef["tur"] == "aday":
+        # Müşteri yanıt verdiyse e-posta gitmiştir. Bekleyen gönderimin sonucu yanıttan önce işlenir.
+        eposta.bekleyenleri_isle("aday", hedef["ad"])
         # Yanıt tanıtım e-postasınadır. Tanıtım e-postası gitmemiş adayın durumu değişmez.
         aday_durumu.eposta_durumunu_yaz(hedef["ad"], "yanit-geldi", yalniz=("gonderildi", "ulasmadi"))
     if hedef.get("talebi_ac"):

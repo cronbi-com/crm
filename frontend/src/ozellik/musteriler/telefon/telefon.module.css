@@ -349,12 +349,6 @@
   border: 0;
 }
 
-.eylemler {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--sp-bosluk-b2);
-}
-
 /* Koyu özet bölümü ile süzgeç arasında boşluk vardır. */
 .sayfaSatiri {
   display: flex;

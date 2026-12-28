@@ -6,6 +6,7 @@ import { useOturum, yonetimRoluMu } from '@/baglanti/oturum';
 import { ay as ayBicimi, tarihGunu, tutar } from '@/uygulama/bicim';
 import { useAdresBasligi } from '@/uygulama/hooks/useAdresBasligi';
 import { useHakedisAylariSorgusu } from '../model';
+import { ayBittiMi } from '@/uygulama/hooks/useKapsam';
 import { ayDurumuCumlesi, type AyDurumu, type OdemeBicimi } from '../parcalar/sozler';
 
 /**
@@ -214,9 +215,9 @@ export function useAylar(): AylarGorunumu {
             durum: a.durum,
             odemeBicimi: a.odeme_bicimi,
             durumCumlesi:
-              personel && a.durum === 'acik'
+              personel && a.durum === 'acik' && !ayBittiMi(a.ay)
                 ? t('hakedis:aylar.durumPersonelAcik')
-                : ayDurumuCumlesi(t, a.durum, a.odeme_bicimi),
+                : ayDurumuCumlesi(t, a.durum, a.odeme_bicimi, ayBittiMi(a.ay)),
             kazanc: kazancCumlesi(t, a, personel),
             odemeCumlesi: odemeCumlesi(t, a, personel),
           }));

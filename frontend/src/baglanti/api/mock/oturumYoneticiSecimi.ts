@@ -2,7 +2,7 @@
  * Geliştirme için örnek sistem yöneticisi seçimi.
  *
  * Gerçek backend'de sistem yöneticisi Frappe'nin `System Manager` rolüdür. Bu bilgi rolden ayrıdır:
- * işletme sahibi sistem yöneticisi değildir. Oturum yanıtı bu bilgiyi taşımaz.
+ * işletme sahibi sistem yöneticisi değildir. Oturum yanıtı bu bilgiyi `sistem_yoneticisi` alanında taşır.
  * Örnek API kullanıcının sistem yöneticisi olup olmadığını buradan okur.
  * Seçim `sp-ornek-sistem-yoneticisi` anahtarında saklanır. Seçim yoksa kullanıcı sistem yöneticisi değildir.
  * Tarayıcı deposu yoksa seçim bellekte tutulur.

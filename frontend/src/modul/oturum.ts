@@ -1,11 +1,26 @@
 import { api } from '@/baglanti/api';
 import { ApiHatasi } from '@/baglanti/api/istemci';
 import { OturumHatasi, type Oturum, type OturumPortu } from '@/baglanti/oturum';
-import type { OturumKaynagi } from './secenekler';
+import { sahaSil, silinecekler } from '@/baglanti/saha';
+import type { CrmCihazKayitlari, OturumKaynagi } from './secenekler';
 
 export interface ModulOturumPortu extends OturumPortu {
   /** Portu kapatır. Sonraki okumalar belirteci saklamaz. */
   kapat(): void;
+}
+
+/**
+ * Bu cihazda duran ve sunucuya gitmeyen satış kayıtları. Ev sahibi çıkıştan önce çağırır.
+ * Modül açık olmasa da çalışır.
+ *
+ * Örnek:
+ * `const kayitlar = crmCihazKayitlari();`
+ * `kayitlar.bekleyen` sıfırdan büyükse ev sahibi önce kullanıcıya sorar.
+ * Kullanıcı onaylarsa ya da bekleyen kayıt yoksa `await kayitlar.sil()` çağırır, sonra oturumu kapatır.
+ */
+export function crmCihazKayitlari(): CrmCihazKayitlari {
+  const { isler, kartlar, yarim } = silinecekler();
+  return { bekleyen: isler + kartlar + yarim, sil: sahaSil };
 }
 
 /**

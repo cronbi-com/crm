@@ -9,7 +9,6 @@ Frappe hata kaydında adı `key` içeren alanı ve değişkeni gizler. Gövdeyi 
 
 from __future__ import annotations
 
-import json
 import re
 
 import frappe
@@ -17,12 +16,13 @@ from frappe.query_builder import Case
 from frappe.query_builder.functions import Count, Sum
 from frappe.utils import add_days, cint, today
 
+from sales_partner_core.bicim import json_kaydi
 from sales_partner_core.baglam import ApiHatasi, denetim_yaz
 from sales_partner_core.sales_partner_core.doctype.sp_yz_anahtar.sp_yz_anahtar import DURUM_SIFIR
 from sales_partner_core.yapay_zeka import depo as depo_modulu
 from sales_partner_core.yapay_zeka import yetki
 from sales_partner_core.yapay_zeka.cekirdek import durum as durum_kurallari
-from sales_partner_core.yapay_zeka.cekirdek import flow_esleme, havuz, saglayicilar, sozler
+from sales_partner_core.yapay_zeka.cekirdek import havuz, saglayicilar, sozler
 from sales_partner_core.yapay_zeka.cekirdek.turler import API_TURLERI, KADEMELER, CagriBaglami, SaglayiciAyari
 from sales_partner_core.yapay_zeka.depo import ANAHTAR, AYAR, GECIS, KULLANIM, SAGLAYICI, FrappeDeposu
 
@@ -36,7 +36,7 @@ TAVAN_EN_COK = 2_000_000_000
 SAKLAMA_EN_COK = 3650
 OZET_GUN_EN_COK = 90
 GECIS_SAYFA_BOYUTU = 50
-FLOW_YONETIMI = "Bu anahtar Frappe ekranında yönetilir. Değişikliği Frappe'nin sağlayıcı ekranında yapın."
+FLOW_YONETIMI = "Bu anahtar sistem yönetimi ekranında durur. Değişikliği o ekranda yapın."
 
 
 def _hata(durum: int, kod: str, mesaj: str) -> ApiHatasi:
@@ -239,7 +239,7 @@ def _saglayici_ac(ayar: SaglayiciAyari, sira: int | None = None, ad: str | None 
             "etkin": 1 if ayar.etkin else 0,
             "sira": sira if sira is not None else _sonraki_sira(SAGLAYICI),
             **{f"model_{k}": ayar.modeller.get(k) for k in KADEMELER},
-            "secenekler": json.dumps(ayar.secenekler) if ayar.secenekler else None,
+            "secenekler": json_kaydi(ayar.secenekler) if ayar.secenekler else None,
         }
     )
     kayit.insert()
@@ -433,7 +433,7 @@ def anahtar_degistir(kimlik: str, secret_govde) -> dict:
             raise _hata(409, "frappe-anahtari", FLOW_YONETIMI)
         _anahtar_yaniti(kimlik)
         FrappeDeposu().durum_guncelle(kimlik, durum_kurallari.yeniden_ac())
-        _denetim("yz.anahtar-yeniden-ac", ANAHTAR, kimlik, "Frappe ekranındaki anahtar yeniden açıldı.")
+        _denetim("yz.anahtar-yeniden-ac", ANAHTAR, kimlik, "Sistem yönetimi ekranındaki anahtar yeniden açıldı.")
         return _anahtar_yaniti(kimlik)
     kayit = _kendi_anahtari(kimlik)
     degisen: dict = {}

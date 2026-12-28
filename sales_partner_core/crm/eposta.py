@@ -11,7 +11,9 @@ Sağlayıcı Mailgun'dur. Gönderimin iki yolu vardır. Yolu `SP Eposta Ayarlari
 Her gönderim için üç kayıt açılır:
 - `SP Eposta Gonderimi`: gönderimin durumu ve tekrar önleme anahtarı,
 - `Communication`: Frappe CRM'in zaman akışında görünen e-posta kaydı,
-- `SP CRM Hareket`: bu uygulamanın geçmişindeki "eposta" olayı.
+- `SP CRM Hareket`: bu uygulamanın geçmişindeki e-posta olayı.
+
+Gönderimin sonucu, nedenleri ve yeniden gönderme `eposta_sonucu.py` dosyasındadır.
 
 İmza oturumdaki kullanıcınındır. Ad, unvan, telefon ve e-posta `SP Kullanici Imzasi` kaydından gelir.
 Kullanıcı adını ya da e-postasını yazmadıysa hesabındaki değer kullanılır.
@@ -19,6 +21,9 @@ Unvanını ya da telefonunu yazmadıysa ayarlardaki ortak değer kullanılır.
 
 Kullanıcı e-postanın metnini şablonun üstünde değiştirir. Değişen metinler `SP Eposta Taslagi` kaydında durur.
 Taslak kullanıcıya ve kayda özeldir. Bir müşteriye yazılan metin başka müşteriye gitmez. E-posta gidince taslak silinir.
+
+Kısa e-postada (`kisa`) şablon yoktur. Kullanıcı konuyu ve düz metni yazar, imza eklenir.
+CC, BCC ve dosya ekinin kuralları `eposta_ekleri.py` dosyasındadır. Üç e-posta türü de bu kuralları kullanır.
 
 Teklif belgesi `teklif_belgesi.py` dosyasındadır. PDF'i `pdf_uret` işlevi wkhtmltopdf ile üretir.
 
@@ -40,18 +45,18 @@ import time
 
 import frappe
 import requests
-from frappe.utils import now_datetime
+from frappe.utils import get_datetime, now_datetime
 from frappe.utils.password import get_decrypted_password
 
 from sales_partner_core.baglam import ApiHatasi, Baglam, ayni_anda_yazmaya_izin_ver, kayit_yok, yetki_yok
-from sales_partner_core.bicim import _tr_bicim, _yuvarla, gun_metni, kurussuz_tutar_metni
+from sales_partner_core.bicim import _tr_bicim, _yuvarla, gun_metni, kurussuz_tutar_metni, json_kaydi
 from sales_partner_core.crm import eposta_sablonu as sablon
 from sales_partner_core.crm import teklif_belgesi as belge_sablonu
-from sales_partner_core.crm import aday_durumu, denetim, durum_gruplari
-from sales_partner_core.crm.depo import Depo, zaman_metni
+from sales_partner_core.crm import aday_durumu, denetim, durum_gruplari, eposta_ekleri, eposta_sonucu, posta_sunucusu, randevu
+from sales_partner_core.crm.depo import Depo, zaman_metni  # noqa: F401 - `destek.py` zamanı buradan okur
 from sales_partner_core.crm.kayitlar import hareket_yaz, musteriye_kurum_adi, nesne, surum_eski
 from sales_partner_core.crm.sabitler import HAZIR_METIN_PROJELERI, TABLOLAR
-from sales_partner_core.crm.sema import form_semasi, semayla_dogrula
+from sales_partner_core.crm.sema import AYAR_BOLUMLERI, form_semasi, semayla_dogrula
 from sales_partner_core.crm.teklif import teklif_bul
 from sales_partner_core.crm.yetki import kullanicinin_projesi, projesinde, yazma_izni
 
@@ -60,6 +65,7 @@ GONDERIM_TABLOSU = "SP Eposta Gonderimi"
 IMZA_TABLOSU = "SP Kullanici Imzasi"
 TASLAK_TABLOSU = "SP Eposta Taslagi"
 IMZA_ALANLARI = ("ad", "unvan", "telefon", "eposta")
+TURLER = ("tanitim", "teklif", "kisa")
 # Bir e-postada değiştirilebilen metnin sınırı. Hazır metinlerin toplamı bu sayının çok altındadır.
 EN_COK_METIN = 200
 EN_UZUN_TASLAK = 100_000
@@ -72,14 +78,16 @@ BILDIRIM_ADRESI = "/api/method/sales_partner_core.eposta.mailgun_olayi"
 # Mailgun bildirimi bu süreden eskiyse reddedilir.
 BILDIRIM_OMRU = 15 * 60
 # Mailgun olayı -> gönderimin durumu. Listede olmayan olay durumu değiştirmez.
-OLAY_DURUMLARI = {"delivered": "gonderildi", "failed": "hata", "rejected": "hata"}
+OLAY_DURUMLARI = {"delivered": "teslim", "failed": "hata", "rejected": "hata"}
 TEKLIF_GIRISI = (
     "Görüşmemizde konuştuğumuz fiyat teklifini hazırladık.\nTeklifin ayrıntısı ekteki PDF dosyasındadır."
 )
 TEKLIF_KAPANISI = "Sorunuz olursa bu e-postayı yanıtlayabilirsiniz."
 DOVIZ_SIMGELERI = {"USD": "$", "EUR": "€"}
 METIN_YOK_CUMLESI = "Bu projenin teklif belgesi ve e-posta metni henüz hazır değil. Yöneticinize haber verin."
-KUYRUK_CUMLESI = "E-postayı gönderim kuyruğuna aldık."
+KUYRUK_CUMLESI = eposta_sonucu.CUMLELER["kuyrukta"]
+# Mailgun işi bu süre içinde sonuç yazmadıysa iş yarıda kalmıştır. Sonuç beklenmez.
+ISIN_OMRU = 60 * 60
 # wkhtmltopdf seçenekleri. Belge sayfayı kendi doldurur: kenar boşluğu sıfırdır ve küçültme kapalıdır.
 # Belge betik çalıştırmaz ve sunucudaki dosyaları okuyamaz.
 PDF_SECENEKLERI = {
@@ -268,22 +276,22 @@ def uc_noktalari(belge) -> list[dict]:
     alan = belge.alan_adi or ""
     return [
         {
-            "ad": "Frappe e-posta hesabı",
+            "ad": "Kayıtlı e-posta hesabı",
             "yontem": "SMTP",
             "adres": belge.eposta_hesabi or "",
-            "aciklama": "Frappe e-postayı bu hesabın SMTP bilgisiyle Mailgun üzerinden gönderir.",
+            "aciklama": "Sistem e-postayı bu hesapla gönderir.",
         },
         {
             "ad": "Mailgun: e-posta gönderimi",
             "yontem": "POST",
             "adres": f"{taban}/v3/{alan}/messages",
-            "aciklama": "Gönderim yolu Mailgun API ise sunucu e-postayı bu adrese yollar.",
+            "aciklama": "Gönderim yolu “Doğrudan Mailgun ile” ise sistem e-postayı bu adrese yollar.",
         },
         {
             "ad": "Mailgun: teslim olayları",
             "yontem": "GET",
             "adres": f"{taban}/v3/{alan}/events",
-            "aciklama": "Sunucu e-postanın teslim edilip edilmediğini bu adresten okur.",
+            "aciklama": "Sistem e-postanın teslim edilip edilmediğini bu adresten okur.",
         },
         {
             "ad": "Mailgun: alan adı durumu",
@@ -330,18 +338,37 @@ def ayarlari_getir(b: Baglam) -> dict:
     return ayar_yaniti(ayar_belgesi(b.proje))
 
 
+# Bölümün denetim kaydındaki cümlesi. Bölüm yazılmadıysa bütün form gelir.
+BOLUM_CUMLELERI = {
+    None: "e-posta ayarlarını değiştirdi.",
+    "eposta-gonderimi": "e-posta ayarlarını değiştirdi.",
+    "teklif-kosullari": "teklif koşullarını değiştirdi.",
+    "yardim-kisileri": "yardım ekranındaki kişileri değiştirdi.",
+}
+
+
 def ayarlari_yaz(b: Baglam, govde) -> dict:
+    """Ayarları kaydeder. `bolum` gelirse yalnız o bölümün alanları doğrulanır ve yazılır. Öteki alanlar değişmez."""
     sahip_olmali(b)
     govde = nesne(govde)
-    gelen, mesaj = semayla_dogrula(form_semasi("eposta-ayarlari", {}), nesne(govde.get("alanlar")))
+    bolum = govde.get("bolum")
+    if bolum is not None and (not isinstance(bolum, str) or bolum not in AYAR_BOLUMLERI):
+        raise ApiHatasi(400, "bolum-gecersiz", "Bu ayar bölümü tanınmıyor.")
+    sema = form_semasi(bolum or "eposta-ayarlari", {})
+    gelen, mesaj = semayla_dogrula(sema, nesne(govde.get("alanlar")))
     if mesaj:
         raise alan_hatasi(mesaj)
     # Kayıt çağıranın projesinin kaydıdır. Proje oturumdan gelir, istekten gelmez.
     belge = ayar_belgesi(b.proje, kilitle=True)
     if govde.get("surum") != surum(belge):
         raise surum_eski()
-    for ad in acik_alan_adlari():
-        belge.set(ad, gelen.get(ad))
+    if "posta_sunuculari" in sema["properties"]:
+        gelen["posta_sunuculari"], mesaj = posta_sunucusu.ayari_denetle(gelen.get("posta_sunuculari"), belge.get("posta_sunuculari"))
+        if mesaj:
+            raise alan_hatasi(mesaj)
+    for ad in sema["properties"]:
+        if ad not in GIZLI_ALANLAR:
+            belge.set(ad, gelen.get(ad))
     # Boş gelen anahtar kayıtlı anahtarı değiştirmez.
     for ad in GIZLI_ALANLAR:
         if metin(gelen.get(ad)):
@@ -349,7 +376,7 @@ def ayarlari_yaz(b: Baglam, govde) -> dict:
     # Yetkiyi yukarıdaki rol denetimi verir. İşletme sahibinin bu kayıtta Frappe izni olmayabilir.
     # Projenin ilk yazmasında kayıt açılır. Sonraki yazmalar aynı kaydı değiştirir.
     belge.save(ignore_permissions=True)
-    denetim.denetim_yaz(b, "ayar", "e-posta ayarlarını değiştirdi.")
+    denetim.denetim_yaz(b, "ayar", BOLUM_CUMLELERI[bolum])
     return ayar_yaniti(ayar_belgesi(b.proje))
 
 
@@ -371,11 +398,19 @@ def eposta_hesabi(ad: str | None, proje: str | None):
     return frappe.get_doc("Email Account", ad)
 
 
+def gonderim_hesabi_hazir(belge, proje: str | None) -> bool:
+    """E-posta gerçekten gönderilebilir mi? Ayarın dolu olması yetmez, kayıtlı hesabın gönderime açık olması da gerekir."""
+    return hazir_mi(belge) and (belge.gonderim_yolu == "mailgun-api" or bool(eposta_hesabi(belge.eposta_hesabi, proje)))
+
+
 def mailgun_adresi(belge, yol: str) -> str:
     """Mailgun adresini ayarlardan kurar. Taban adresi izinli listede değilse hata verir."""
     if belge.api_tabani not in MAILGUN_TABANLARI or not belge.alan_adi:
         raise hazir_degil()
     return f"{belge.api_tabani}{yol.format(alan=belge.alan_adi)}"
+
+
+MAILGUN_ADIMI = "Mailgun bağlantısı"
 
 
 def sina(b: Baglam) -> dict:
@@ -393,12 +428,12 @@ def sina(b: Baglam) -> dict:
     else:
         adim("gonderen", "Gönderen adresi", "kaldi", "Gönderen adresini yazın.")
 
-    hesap_adi = "Frappe e-posta hesabı"
+    hesap_adi = "Kayıtlı e-posta hesabı"
     if not belge.eposta_hesabi:
-        adim("hesap", hesap_adi, "atlandi" if api_yolu else "kaldi", "Frappe e-posta hesabının adını yazın.")
+        adim("hesap", hesap_adi, "atlandi" if api_yolu else "kaldi", "Kayıtlı e-posta hesabının adını yazın.")
     elif not hesap_bu_projenin(belge.eposta_hesabi, b.proje):
         # Başka projenin hesabı da "yok" yanıtını alır. Böylece yanıt öteki projenin hesabını ele vermez.
-        adim("hesap", hesap_adi, "kaldi", f'"{belge.eposta_hesabi}" adlı e-posta hesabı Frappe’de yok.')
+        adim("hesap", hesap_adi, "kaldi", f'"{belge.eposta_hesabi}" adlı kayıtlı e-posta hesabı yok.')
     elif not eposta_hesabi(belge.eposta_hesabi, b.proje):
         adim("hesap", hesap_adi, "kaldi", f'"{belge.eposta_hesabi}" hesabı gönderime açık değil.')
     else:
@@ -409,15 +444,15 @@ def sina(b: Baglam) -> dict:
     if not api_key:
         adim(
             "mailgun-api",
-            "Mailgun API",
+            MAILGUN_ADIMI,
             "kaldi" if api_yolu else "atlandi",
-            "API anahtarı yazılmadı. Gönderim Frappe e-posta hesabıyla yapılır.",
+            "Gönderim anahtarı yazılmadı. Gönderim kayıtlı e-posta hesabıyla yapılır.",
         )
     elif not api_yolu:
-        adim("mailgun-api", "Mailgun API", "gecti", "API anahtarı kayıtlı. Gönderim Frappe e-posta hesabıyla yapılır.")
+        adim("mailgun-api", MAILGUN_ADIMI, "gecti", "Gönderim anahtarı kayıtlı. Gönderim kayıtlı e-posta hesabıyla yapılır.")
     else:
         durum, cumle = _mailgun_alanini_dene(belge, api_key)
-        adim("mailgun-api", "Mailgun API", durum, cumle)
+        adim("mailgun-api", MAILGUN_ADIMI, durum, cumle)
 
     basarili = all(a["durum"] != "kaldi" for a in adimlar)
     return {
@@ -447,7 +482,7 @@ def _mailgun_alanini_dene(belge, api_key: str) -> tuple[str, str]:
     try:
         yanit = _mailgun_cagir("get", mailgun_adresi(belge, "/v4/domains/{alan}"), api_key, timeout=MAILGUN_SURESI)
     except ApiHatasi:
-        return "kaldi", "Mailgun API adresini ve alan adını yazın."
+        return "kaldi", "Mailgun bölgesini ve alan adını yazın."
     except requests.RequestException:
         return "kaldi", "Mailgun’a bağlanılamadı. Biraz sonra yeniden deneyin."
     if yanit.status_code == 200:
@@ -616,14 +651,43 @@ def metinleri_coz(gelen) -> dict[str, str]:
         sinir = sablon.metin_siniri(anahtar)
         if len(deger) > sinir:
             raise alan_hatasi(f"Bu metin en çok {sinir} karakter olabilir. Metni kısaltın: “{deger[:40]}…”")
+    _, mesaj = semayla_dogrula(form_semasi("eposta-imza", {}), epostaya_ozel_imza(gelen))
+    if mesaj:
+        raise alan_hatasi(mesaj)
     return gelen
+
+
+def randevu_secimi(b: Baglam, govde: dict, kayit: dict) -> str | None:
+    """Adayın randevu bağlantısı. Bağlantıyı kullanıcı `randevu_baglantisi` alanıyla ister. Adresi sunucu bulur.
+
+    Bağlantı iptal edildiyse ya da süresi dolduysa adres boştur. Ekran bağlantının e-postada olmadığını gösterir.
+    """
+    if not randevu_istendi_mi(govde):
+        return None
+    baglanti = randevu.calisan_baglanti(b, kayit)
+    return baglanti["adres"] if baglanti else None
+
+
+def randevu_istendi_mi(govde: dict) -> bool:
+    istek = govde.get("randevu_baglantisi")
+    if istek not in (None, False, True):
+        raise alan_hatasi("Randevu bağlantısı seçimi okunamadı. Sayfayı yeniden açın.")
+    if istek and govde.get("kayit_turu") != "aday":
+        raise alan_hatasi("Randevu bağlantısı yalnız adayın e-postasına eklenir.")
+    return istek is True
+
+
+def epostaya_ozel_imza(metinler: dict[str, str]) -> dict[str, str]:
+    """Yalnız bu e-postada kullanılan imza satırları. Kullanıcının kayıtlı imzası değişmez."""
+    satirlar = {ad: metin(metinler.get(f"imza:{ad}")) for ad in IMZA_ALANLARI}
+    return {ad: yazi for ad, yazi in satirlar.items() if yazi}
 
 
 def hazirla(b: Baglam, govde) -> dict:
     """Önizlemeyi ve gönderimi aynı yoldan hazırlar. Böylece gönderilen e-posta önizlemeyle aynı olur."""
     govde = nesne(govde)
     tur = govde.get("tur")
-    if tur not in ("tanitim", "teklif"):
+    if tur not in TURLER:
         raise alan_hatasi("E-postanın türünü seçin.")
     if tur == "teklif" and govde.get("kayit_turu") != "firsat":
         raise alan_hatasi("Teklif fırsata gönderilir.")
@@ -631,16 +695,22 @@ def hazirla(b: Baglam, govde) -> dict:
         raise metin_yok()
     d = Depo(b)
     kayit, alici = alici_bul(d, govde.get("kayit_turu"), govde.get("kayit_kodu"))
-    if tur == "tanitim" and aday_durumu.tanitim_kapali_mi(govde["kayit_turu"], kayit):
-        raise ApiHatasi(409, "aramayin", "Bu müşteri aranmak istemiyor. Tanıtım e-postası gönderilmez.")
+    if tur != "teklif" and aday_durumu.tanitim_kapali_mi(govde["kayit_turu"], kayit):
+        gitmeyen = "Tanıtım e-postası" if tur == "tanitim" else "E-posta"
+        raise ApiHatasi(409, "aramayin", f"Bu müşteri aranmak istemiyor. {gitmeyen} gönderilmez.")
+    cc, bcc = eposta_ekleri.adresler(govde, alici["adres"])
+    eposta_ekleri.istemeyeni_reddet(b, cc + bcc, TABLOLAR[govde["kayit_turu"]], kayit["_ad"])
+    dosyalar = eposta_ekleri.dosyalari_bul(d, govde["kayit_turu"], govde["kayit_kodu"], govde.get("ekler"))
     ayar = ayar_belgesi(b.proje)
     gelen = nesne(govde.get("alanlar"))
     metinler = metinleri_coz(govde.get("metinler"))
     # Eski ekran bu üç metni formla gönderir. Yeni ekran metni `metinler` alanında gönderir.
     metinleri_coz({ad: gelen[ad] for ad in ("konu", "giris", "kapanis") if isinstance(gelen.get(ad), str)})
-    gonderen = imza_bul(b, ayar)
+    # Teklif belgesi hesabın imzasını taşır. Teklifte özel imza yok sayılır.
+    gonderen = {**imza_bul(b, ayar), **(epostaya_ozel_imza(metinler) if tur != "teklif" else {})}
     gonderen_satiri, yanit_adresi = gonderen_bilgisi(b, ayar)
     sonuc = {"d": d, "tur": tur, "kayit_turu": govde["kayit_turu"], "kayit": kayit, "teklif": None, "belge": None}
+    sonuc |= {"cc": cc, "bcc": bcc, "dosyalar": dosyalar}
     girdi_alici = {"ad": alici["ad"], "unvan": alici["unvan"], "firma": alici["firma"]}
 
     if tur == "tanitim":
@@ -670,6 +740,10 @@ def hazirla(b: Baglam, govde) -> dict:
             "randevu": randevu_girdisi(veri, gelen),
             "gonderen": gonderen,
         }
+        ekler = []
+        belge_html = None
+    elif tur == "kisa":
+        girdi = {"proje": metin_projesi(b.proje), "alici": girdi_alici, "kisa": True, "gonderen": gonderen}
         ekler = []
         belge_html = None
     else:
@@ -714,23 +788,27 @@ def hazirla(b: Baglam, govde) -> dict:
         belge_html = belge_sablonu.teklif_belgesi(sonuc["belge"])
 
     girdi["metinler"] = metinler
+    girdi["randevu_secimi"] = randevu_secimi(b, govde, kayit)
     sonuc["girdi"] = girdi
     konu_anahtari, konu = sablon.konu(girdi)
     # Kullanıcının yazmadığı bilgiler. Biri değişirse kullanıcı yeni önizlemeyi görmeden e-posta gitmez.
     kaynak = [girdi_alici, alici["adres"], yanit_adresi, girdi.get("teklif"), (sonuc["teklif"] or {}).get("surum")]
+    kaynak.append(girdi["randevu_secimi"])
     sonuc["onizleme"] = {
         "konu": konu,
         "konu_anahtari": konu_anahtari,
         "alici_adi": alici["ad"],
         "alici_adresi": alici["adres"],
+        "marka": sablon.baslik_bilgisi(girdi)["marka"],
         "gonderen": gonderen_satiri,
         "yanit_adresi": yanit_adresi,
         "html": sablon.eposta_html(girdi),
         # Aynı e-posta. Yalnız imzanın boş satırları da çizilir. Böylece kullanıcı eksik bilgiyi yazabilir.
         "duzenleme_html": sablon.eposta_html({**girdi, "duzenleme": True}),
         "duz_metin": sablon.eposta_metni(girdi),
-        "ekler": ekler,
+        "ekler": ekler + eposta_ekleri.onizleme_satirlari(dosyalar),
         "belge_html": belge_html,
+        "randevu_baglantisi": girdi["randevu_secimi"],
         "kaynak_izi": hashlib.sha256(json.dumps(kaynak, ensure_ascii=False).encode()).hexdigest(),
     }
     return sonuc
@@ -743,13 +821,12 @@ def onizle(b: Baglam, govde) -> dict:
 # --- Taslak ------------------------------------------------------------------------
 
 
-def _taslak_hedefi(b: Baglam, tur, kayit_turu, kayit_kodu, teklif_kodu) -> dict:
+def _taslak_hedefi(d: Depo, tur, kayit_turu, kayit_kodu, teklif_kodu) -> dict:
     """Taslağın bağlı olduğu kayıt. Kullanıcının göremediği kayıt 404 verir."""
-    if tur not in ("tanitim", "teklif") or kayit_turu not in ("aday", "firsat"):
+    if tur not in TURLER or kayit_turu not in ("aday", "firsat"):
         raise alan_hatasi("E-postanın türünü seçin.")
     if tur == "teklif" and kayit_turu != "firsat":
         raise alan_hatasi("Teklif fırsata gönderilir.")
-    d = Depo(b)
     kayit = d.bul(kayit_turu, kayit_kodu) if isinstance(kayit_kodu, str) else None
     if not kayit:
         raise kayit_yok()
@@ -759,7 +836,7 @@ def _taslak_hedefi(b: Baglam, tur, kayit_turu, kayit_kodu, teklif_kodu) -> dict:
         if not teklif or teklif["firsat_kodu"] != kayit_kodu:
             raise kayit_yok()
         teklif_adi = teklif["kod"]
-    return _taslak_kimligi(b, tur, TABLOLAR[kayit_turu], kayit["_ad"], teklif_adi)
+    return _taslak_kimligi(d.b, tur, TABLOLAR[kayit_turu], kayit["_ad"], teklif_adi)
 
 
 def _taslak_kimligi(b: Baglam, tur: str, belge_turu: str, belge_adi: str, teklif: str) -> dict:
@@ -782,15 +859,21 @@ def _secenekleri_dogrula(b: Baglam, gelen) -> tuple[dict | None, str | None]:
 
 def _taslak_yaniti(icerik: dict | None) -> dict:
     icerik = icerik or {}
-    return {"alanlar": nesne(icerik.get("alanlar")), "metinler": nesne(icerik.get("metinler"))}
+    return {
+        "alanlar": nesne(icerik.get("alanlar")),
+        "metinler": nesne(icerik.get("metinler")),
+        **{ad: icerik[ad] for ad in ("cc", "bcc", "ekler", "randevu_baglantisi") if icerik.get(ad)},
+    }
 
 
 def taslak_getir(b: Baglam, tur, kayit_turu, kayit_kodu, teklif_kodu=None) -> dict:
     """Kullanıcının bu kayda yazdığı taslak. Taslak yoksa iki alan da boştur."""
-    hedef = _taslak_hedefi(b, tur, kayit_turu, kayit_kodu, teklif_kodu)
+    d = Depo(b)
+    hedef = _taslak_hedefi(d, tur, kayit_turu, kayit_kodu, teklif_kodu)
     # İç tablo. Anahtar oturumdaki kullanıcıyı taşır. Başkasının taslağı okunamaz.
     ham = frappe.db.get_value(TASLAK_TABLOSU, hedef["anahtar"], "icerik")
-    icerik = _taslak_yaniti(json.loads(ham) if ham else None)
+    icerik = json.loads(ham) if ham else {}
+    icerik = _taslak_yaniti({**icerik, "ekler": eposta_ekleri.duran_dosyalar(d, kayit_turu, kayit_kodu, icerik.get("ekler"))})
     if hedef["tur"] == "tanitim":
         # Taslak yazıldıktan sonra listeden kalkan seçim sayfayı kilitlemez. Seçimler hazır değere döner.
         icerik["alanlar"] = _secenekleri_dogrula(b, icerik["alanlar"])[0] or {}
@@ -801,17 +884,27 @@ def taslak_yaz(b: Baglam, govde) -> dict:
     """Taslağı kaydeder. Ekran her değişiklikten sonra çağırır. İçi boş taslak silinir."""
     yazma_izni(b, "eposta")
     govde = nesne(govde)
-    hedef = _taslak_hedefi(b, *(govde.get(ad) for ad in ("tur", "kayit_turu", "kayit_kodu", "teklif_kodu")))
+    d = Depo(b)
+    hedef = _taslak_hedefi(d, *(govde.get(ad) for ad in ("tur", "kayit_turu", "kayit_kodu", "teklif_kodu")))
     alanlar = {}
     if hedef["tur"] == "tanitim":
         alanlar, mesaj = _secenekleri_dogrula(b, govde.get("alanlar"))
         if mesaj:
             raise alan_hatasi(mesaj)
-    icerik = {"alanlar": alanlar, "metinler": metinleri_coz(govde.get("metinler"))}
+    cc, bcc = eposta_ekleri.adresler(govde)
+    dosyalar = eposta_ekleri.dosyalari_bul(d, govde["kayit_turu"], govde["kayit_kodu"], govde.get("ekler"))
+    icerik = {
+        "alanlar": alanlar,
+        "metinler": metinleri_coz(govde.get("metinler")),
+        "cc": cc,
+        "bcc": bcc,
+        "ekler": [s.name for s in dosyalar],
+        "randevu_baglantisi": randevu_istendi_mi(govde),
+    }
     if not any(icerik.values()):
         _taslagi_sil(hedef)
         return _taslak_yaniti(None)
-    ham = json.dumps(icerik, ensure_ascii=False)
+    ham = json_kaydi(icerik)
     if len(ham) > EN_UZUN_TASLAK:
         raise alan_hatasi("E-postanın metni çok uzun. Metni kısaltın.")
     if not _taslagi_guncelle(hedef, ham):
@@ -884,7 +977,7 @@ def teklif_belgesi_html(b: Baglam, d: Depo, teklif: dict) -> str:
 
 
 def gonderim_yaniti(kayit) -> dict:
-    return {"kod": kayit.name, "durum": kayit.durum, "cumle": kayit.cumle, "zaman": zaman_metni(kayit.zaman)}
+    return eposta_sonucu.yanit(kayit)
 
 
 def _onceki_gonderim(b: Baglam, anahtar: str | None):
@@ -903,39 +996,62 @@ def _onceki_gonderim(b: Baglam, anahtar: str | None):
 
 
 def kuyruk_durumunu_isle(kayit) -> None:
-    """Frappe kuyruğundaki sonucu gönderim kaydına işler. Mailgun bildirimi gelmediyse bu yol çalışır."""
-    if kayit.durum != "kuyrukta" or not kayit.kuyruk_kaydi:
+    """Bekleyen gönderimin sonucunu Frappe kuyruğundan alır. Frappe yeniden deniyorsa durum değişmez."""
+    if kayit.durum != "kuyrukta":
         return
-    durum = frappe.db.get_value("Email Queue", kayit.kuyruk_kaydi, "status")
-    if durum == "Sent":
-        durumu_yaz(kayit, "gonderildi", "E-postayı gönderdik.")
-    elif durum == "Error":
-        durumu_yaz(kayit, "hata", "E-posta gönderilemedi. Yöneticinize haber verin.")
+    if not kayit.kuyruk_kaydi:
+        # Mailgun işi yarıda kaldıysa e-posta gitmiş olabilir. Ekran sonsuza kadar "sırada" demez.
+        if kayit.gonderim_yolu == "mailgun-api" and (now_datetime() - get_datetime(kayit.modified)).total_seconds() > ISIN_OMRU:
+            hatayi_yaz(kayit, "belirsiz", "İş sonuç yazmadı.")
+        return
+    kuyruk = frappe.db.get_value("Email Queue", kayit.kuyruk_kaydi, ["status", "error"], as_dict=True)
+    if not kuyruk:
+        hatayi_yaz(kayit, "belirsiz", "Kuyruk satırı silinmiş.")
+        return
+    # CC ya da BCC adresi hata verse bile müşterinin kendi satırı "Sent" ise e-posta müşteriye gitmiştir.
+    musteri = frappe.db.get_value("Email Queue Recipient", {"parent": kayit.kuyruk_kaydi, "recipient": kayit.alici_adresi}, "status")
+    if "Sent" in (kuyruk.status, musteri):
+        durumu_yaz(kayit, "gonderildi", eposta_sonucu.CUMLELER["gonderildi"])
+    elif kuyruk.status == "Error":
+        satirlar = (kuyruk.error or "").strip().splitlines()
+        hatayi_yaz(kayit, "kuyruk", satirlar[-1] if satirlar else None)
 
 
-def durumu_yaz(kayit, durum: str, cumle: str, hata: str | None = None) -> None:
+def hatayi_yaz(kayit, neden: str, ayrinti: str | None = None) -> None:
+    """Gönderimi "gitmedi" yapar. `ayrinti` teknik bilgidir ve ekrana çıkmaz."""
+    durumu_yaz(kayit, "hata", eposta_sonucu.hata_cumlesi(neden), ayrinti, neden)
+
+
+def durumu_yaz(kayit, durum: str, cumle: str, hata: str | None = None, neden: str | None = None) -> None:
+    onceki = kayit.durum
     kayit.durum = durum
     kayit.cumle = cumle
+    kayit.neden = neden
     if hata:
         kayit.hata = hata[:500]
     # İç tablo. Durumu sistem yazar: kuyruk sonucu, arka plan işi ya da imzası doğrulanmış bildirim.
     kayit.save(ignore_permissions=True)
-    if durum == "hata" and kayit.tur == "tanitim" and kayit.belge_turu == "CRM Lead":
-        son = frappe.get_all(
-            GONDERIM_TABLOSU,
-            filters={"tur": "tanitim", "belge_turu": kayit.belge_turu, "belge_adi": kayit.belge_adi},
-            order_by="creation desc, name desc",
-            pluck="name",
-            limit=1,
-        )
-        # Eski gönderimin geç gelen hatası yeni gönderimin durumunu bozmaz.
-        if son == [kayit.name]:
-            aday_durumu.eposta_durumunu_yaz(kayit.belge_adi, "ulasmadi", yalniz=("gonderildi",))
+    eposta_sonucu.yan_etkiler(kayit, onceki)
+
+
+def _sonuclari_isle(adlar: list[str]) -> int:
+    """Bekleyen gönderimlerin sonucunu işler. Sonucu değişen gönderim sayısını döner."""
+    degisen = 0
+    for ad in adlar:
+        frappe.db.savepoint("kuyruk_sonucu")
+        try:
+            kayit = frappe.get_doc(GONDERIM_TABLOSU, ad, for_update=True)
+            kuyruk_durumunu_isle(kayit)
+            degisen += kayit.durum != "kuyrukta"
+        except frappe.ValidationError:
+            # Aynı kaydı başka bir istek işlemiş olabilir. Okuma isteği bu yüzden hata vermez.
+            frappe.db.rollback(save_point="kuyruk_sonucu")
+            frappe.clear_last_message()
+    return degisen
 
 
 def kuyrugu_isle(kullanici: str) -> int:
     """Kullanıcının kuyrukta bekleyen gönderimlerinin sonucunu işler. Sonucu değişen gönderim sayısını döner."""
-    degisen = 0
     gonderim, kuyruk = frappe.qb.DocType(GONDERIM_TABLOSU), frappe.qb.DocType("Email Queue")
     # İç tablo. Süzgeç oturumdaki kullanıcının kendi gönderimlerini arar. Sonucu belli olmayan gönderim okunmaz.
     adlar = (
@@ -947,22 +1063,54 @@ def kuyrugu_isle(kullanici: str) -> int:
         .orderby(gonderim.creation)
         .limit(20)
     ).run(pluck=True)
-    for ad in adlar:
-        frappe.db.savepoint("kuyruk_sonucu")
-        try:
-            kayit = frappe.get_doc(GONDERIM_TABLOSU, ad)
-            kuyruk_durumunu_isle(kayit)
-            degisen += kayit.durum != "kuyrukta"
-        except frappe.ValidationError:
-            # Aynı kaydı başka bir istek işlemiş olabilir. Bildirim listesi bu yüzden hata vermez.
-            frappe.db.rollback(save_point="kuyruk_sonucu")
-            frappe.clear_last_message()
-    return degisen
+    return _sonuclari_isle(adlar)
+
+
+def bekleyenleri_isle(tur: str, belge_adi: str) -> int:
+    """Kaydın sırada bekleyen gönderimlerinin sonucunu işler. Kaydın ya da destek talebinin sayfası açılınca çalışır."""
+    # İç tablo. Çağıran, kaydı görme kuralından geçirmiştir.
+    adlar = frappe.get_all(
+        GONDERIM_TABLOSU,
+        filters={"belge_adi": belge_adi, "belge_turu": "HD Ticket" if tur == "talep" else TABLOLAR[tur], "durum": "kuyrukta"},
+        order_by="creation asc",
+        pluck="name",
+        limit=20,
+    )
+    return _sonuclari_isle(adlar)
+
+
+def gonderim_surerken_durdur(firsat_adi: str, teklif_kodu: str) -> None:
+    """Teklifin e-postası sırada bekliyorsa 409 verir. Teklif, e-postanın sonucu gelmeden değişmez."""
+    suren = {"belge_adi": firsat_adi, "teklif": teklif_kodu, "durum": "kuyrukta"}
+    if frappe.db.exists(GONDERIM_TABLOSU, suren):
+        bekleyenleri_isle("firsat", firsat_adi)
+    if frappe.db.exists(GONDERIM_TABLOSU, suren):
+        raise ApiHatasi(409, "gonderim-suruyor", "Bu teklifin e-postası gönderim sırasında bekliyor. Sonucu bekleyin.")
+
+
+def mailgun_isini_ac(gonderim: str) -> None:
+    """Dış istek kayıt kesinleşince arka planda yapılır. İş kaydı yeniden okur."""
+    frappe.enqueue(
+        "sales_partner_core.crm.eposta.mailgun_ile_gonder",
+        queue="short",
+        timeout=120,
+        enqueue_after_commit=True,
+        gonderim=gonderim,
+    )
 
 
 def gonder(b: Baglam, govde, anahtar: str | None = None) -> dict:
     yazma_izni(b, "eposta")
+    if nesne(govde).get("tur") == "teklif":
+        # Teklifi göndermek teklifin durumunu değiştirir. Teklifi yazamayan rol gönderemez.
+        yazma_izni(b, "teklif-ekle")
     hazir = hazirla(b, govde)
+    if hazir["tur"] == "kisa":
+        yazilar = sablon.yazilar(hazir["girdi"])
+        if not yazilar["kisa:konu"]:
+            raise alan_hatasi("Konuyu yazın.")
+        if not yazilar["kisa:govde"].strip():
+            raise alan_hatasi("E-postanın metnini yazın.")
     ayar = ayar_belgesi(b.proje)
     if not hazir_mi(ayar):
         raise hazir_degil()
@@ -972,8 +1120,14 @@ def gonder(b: Baglam, govde, anahtar: str | None = None) -> dict:
         raise hazir_degil()
     onceki = _onceki_gonderim(b, metin(anahtar) or None)
     onizleme = hazir["onizleme"]
+    alicilar = {
+        "cc": ", ".join(hazir["cc"]),
+        "bcc": ", ".join(hazir["bcc"]),
+        "ekler": json.dumps([s.name for s in hazir["dosyalar"]]) if hazir["dosyalar"] else "",
+    }
     if onceki:
-        if any(onceki.get(ad) != onizleme[ad] for ad in ("alici_adresi", "konu", "duz_metin")):
+        yeni = {**{ad: onizleme[ad] for ad in ("alici_adresi", "konu", "duz_metin")}, **alicilar}
+        if any((onceki.get(ad) or "") != deger for ad, deger in yeni.items()):
             raise ApiHatasi(
                 409,
                 "onceki-gonderildi",
@@ -1004,8 +1158,10 @@ def gonder(b: Baglam, govde, anahtar: str | None = None) -> dict:
             "belge_turu": tablo,
             "belge_adi": hazir["kayit"]["_ad"],
             "teklif": teklif["kod"] if teklif else None,
+            "teklif_izi": eposta_sonucu.teklif_izi(teklif),
             "gonderim_yolu": ayar.gonderim_yolu,
             "alici_adresi": onizleme["alici_adresi"],
+            **alicilar,
             "gonderen": onizleme["gonderen"],
             "yanit_adresi": onizleme["yanit_adresi"],
             "konu": onizleme["konu"],
@@ -1031,10 +1187,12 @@ def gonder(b: Baglam, govde, anahtar: str | None = None) -> dict:
             "sender": gonderen_adresi,
             "sender_full_name": gonderen_adi,
             "recipients": onizleme["alici_adresi"],
+            "cc": alicilar["cc"],
+            "bcc": alicilar["bcc"],
             "reference_doctype": tablo,
             "reference_name": hazir["kayit"]["_ad"],
             "status": "Linked",
-            "has_attachment": 1 if teklif else 0,
+            "has_attachment": 1 if onizleme["ekler"] else 0,
         }
     )
     # Frappe CRM e-postayı kaydın zaman akışında bu kayıtla gösterir.
@@ -1044,29 +1202,15 @@ def gonder(b: Baglam, govde, anahtar: str | None = None) -> dict:
 
     if api_yolu:
         kayit.save(ignore_permissions=True)
-        # Dış istek kayıt kesinleşince arka planda yapılır. İş kaydı yeniden okur.
-        frappe.enqueue(
-            "sales_partner_core.crm.eposta.mailgun_ile_gonder",
-            queue="short",
-            timeout=120,
-            enqueue_after_commit=True,
-            gonderim=kayit.name,
-        )
+        mailgun_isini_ac(kayit.name)
     else:
         _frappe_kuyruguna_al(kayit, hazir, hesap, iletisim.name)
 
-    if hazir["tur"] == "tanitim" and kayit.belge_turu == "CRM Lead" and kayit.durum != "hata":
-        # Yeni e-posta gitti. Hata sonradan gelirse `durumu_yaz` durumu "Ulaşmadı" yapar.
-        aday_durumu.eposta_durumunu_yaz(kayit.belge_adi, "gonderildi")
-    # E-posta gitti. Aynı müşteriye yazılacak yeni e-posta hazır metinle başlar.
+    # E-posta sıraya girdi. Aynı müşteriye yazılacak yeni e-posta hazır metinle başlar.
     _taslagi_sil(_taslak_kimligi(b, hazir["tur"], tablo, hazir["kayit"]["_ad"], teklif["kod"] if teklif else ""))
-    hareket_yaz(d, hazir["kayit_turu"], hazir["kayit"], {"tur": "eposta", "ozet": onizleme["konu"]})
-    denetim.denetim_yaz(b, "eposta", f"“{hazir['kayit']['ad']}” kaydına e-posta gönderdi.", hazir["kayit"])
-    if teklif and teklif["durum"] == "taslak":
-        teklif_kaydi = frappe.get_doc("SP CRM Teklif", teklif["kod"], for_update=True)
-        teklif_kaydi.durum = "gonderildi"
-        # İç tablo. Teklifin fırsatı `hazirla` içinde yetki denetiminden geçti.
-        teklif_kaydi.save(ignore_permissions=True)
+    # Adayın durumu, teklifin durumu ve geçmiş e-posta gerçekten gidince değişir: `eposta_sonucu.yan_etkiler`.
+    hareket_yaz(d, hazir["kayit_turu"], hazir["kayit"], eposta_sonucu.olay(kayit))
+    denetim.denetim_yaz(b, "eposta", f"“{hazir['kayit']['ad']}” kaydına gidecek e-postayı gönderim sırasına aldı.", hazir["kayit"])
     return gonderim_yaniti(kayit)
 
 
@@ -1082,10 +1226,13 @@ def _tam_belge(html: str) -> str:
     )
 
 
-def _frappe_kuyruguna_al(kayit, hazir: dict, hesap, iletisim_adi: str, mesaj: str | None = None) -> None:
+def _frappe_kuyruguna_al(
+    kayit, hazir: dict, hesap, iletisim_adi: str, mesaj: str | None = None, dosyalar: list[str] | None = None
+) -> None:
     """E-postayı Frappe'nin e-posta kuyruğuna koyar. Kuyruk yeniden denemeyi ve durumu yürütür.
 
     `mesaj` verilirse gövde odur. Destek yanıtı bu yolu kullanır. Verilmezse gövde önizlemenin HTML belgesidir.
+    `dosyalar`, e-postaya eklenen `File` kayıtlarının adlarıdır. Frappe dosyayı gönderirken okur.
     """
     from frappe.email.doctype.email_queue.email_queue import QueueBuilder
 
@@ -1100,11 +1247,16 @@ def _frappe_kuyruguna_al(kayit, hazir: dict, hesap, iletisim_adi: str, mesaj: st
             return _tam_belge(self._message)
 
     onizleme = hazir["onizleme"]
-    ekler = []
+    ekler = [{"fid": ad} for ad in dosyalar or []]
     if hazir["teklif"]:
         ekler.append({"fname": onizleme["ekler"][0]["ad"], "fcontent": pdf_uret(onizleme["belge_html"])})
+    ekler += [{"fname": ad, "fcontent": icerik} for ad, icerik, _ in eposta_ekleri.icerikler(kayit)]
     kurucu = Kurucu(
         recipients=[onizleme["alici_adresi"]],
+        cc=hazir.get("cc"),
+        bcc=hazir.get("bcc"),
+        # CC varsa her iletinin "To" satırında asıl alıcı yazar. BCC adresi hiçbir iletide yazmaz.
+        expose_recipients="header" if hazir.get("cc") or hazir.get("bcc") else None,
         sender=onizleme["gonderen"],
         subject=onizleme["konu"],
         message=mesaj or onizleme["html"],
@@ -1121,14 +1273,17 @@ def _frappe_kuyruguna_al(kayit, hazir: dict, hesap, iletisim_adi: str, mesaj: st
     # `frappe.sendmail` hesabı gönderen adresinden seçer. Burada hesap ayardaki adla seçilir.
     # QueueBuilder bunun için açık bir girdi sunmaz. Sürüm yükselirse bu satırı yeniden denetleyin.
     kurucu._email_account = hesap
-    kuyruk = kurucu.process(send_now=False)
+    istemeyen = eposta_ekleri.abonelikten_cikanlar([onizleme["alici_adresi"]], kayit.belge_turu, kayit.belge_adi)
+    # Asıl alıcı abonelikten çıktıysa e-posta CC ve BCC adreslerine de gitmez.
+    kuyruk = None if istemeyen else kurucu.process(send_now=False)
     if kuyruk:
         kayit.kuyruk_kaydi = kuyruk.name
         kayit.mesaj_kimligi = kuyruk.message_id
     else:
         # Frappe aboneliğini kapatan alıcıya e-posta göndermez.
         kayit.durum = "hata"
-        kayit.cumle = "Alıcı e-posta almak istemiyor. E-posta gönderilmedi."
+        kayit.neden = "istemiyor"
+        kayit.cumle = eposta_ekleri.ISTEMIYOR
     kayit.save(ignore_permissions=True)
 
 
@@ -1147,11 +1302,28 @@ def mailgun_ile_gonder(gonderim: str) -> None:
             raise hazir_degil()
         adres = mailgun_adresi(ayar, "/v3/{alan}/messages")
     except ApiHatasi:
-        durumu_yaz(kayit, "hata", "E-posta gönderilemedi. E-posta ayarları eksik.", "Mailgun ayarı eksik.")
+        hatayi_yaz(kayit, "ayar", "Mailgun ayarı eksik.")
+        return
+    # Frappe kuyruğu bu denetimi kendi yapar. Bu yolda denetimi biz yaparız.
+    cc, bcc = ([a for a in (kayit.get(ad) or "").split(", ") if a] for ad in ("cc", "bcc"))
+    istemeyen = eposta_ekleri.abonelikten_cikanlar([kayit.alici_adresi, *cc, *bcc], kayit.belge_turu, kayit.belge_adi)
+    if (kayit.alici_adresi or "").lower() in istemeyen:
+        hatayi_yaz(kayit, "istemiyor")
         return
     dosyalar = []
+    try:
+        ekler = eposta_ekleri.icerikler(kayit)
+    except ApiHatasi:
+        hatayi_yaz(kayit, "ek")
+        return
     if kayit.belge_html:
         dosyalar.append(("attachment", (f"Teklif-{kayit.teklif}.pdf", pdf_uret(kayit.belge_html), "application/pdf")))
+    if kayit.tur == "destek":
+        from sales_partner_core.crm.destek_ekleri import mailgun_dosyalari
+
+        dosyalar.extend(mailgun_dosyalari(kayit.iletisim_kaydi))
+    dosyalar += [("attachment", ek) for ek in ekler]
+    kopyalar = {ad: ", ".join(a for a in liste if a.lower() not in istemeyen) for ad, liste in (("cc", cc), ("bcc", bcc))}
     try:
         yanit = _mailgun_cagir(
             "post",
@@ -1160,6 +1332,7 @@ def mailgun_ile_gonder(gonderim: str) -> None:
             data={
                 "from": kayit.gonderen,
                 "to": kayit.alici_adresi,
+                **{ad: deger for ad, deger in kopyalar.items() if deger},
                 "subject": kayit.konu,
                 "html": kayit.html,
                 "text": kayit.duz_metin,
@@ -1170,10 +1343,11 @@ def mailgun_ile_gonder(gonderim: str) -> None:
             timeout=MAILGUN_SURESI,
         )
     except requests.RequestException as hata:
-        durumu_yaz(kayit, "hata", "E-posta gönderilemedi. Mailgun’a bağlanılamadı.", type(hata).__name__)
+        hatayi_yaz(kayit, "baglanti" if _baglanti_kurulmadi(hata) else "belirsiz", type(hata).__name__)
         return
     if yanit.status_code != 200:
-        durumu_yaz(kayit, "hata", "E-posta gönderilemedi. Mailgun isteği reddetti.", f"HTTP {yanit.status_code}")
+        # 5xx yanıtta Mailgun isteği almış olabilir. O e-posta yeniden gönderilmez.
+        hatayi_yaz(kayit, "belirsiz" if yanit.status_code >= 500 else "ret", f"HTTP {yanit.status_code}")
         return
     try:
         kimlik = str(yanit.json().get("id") or "").strip("<>")
@@ -1181,7 +1355,17 @@ def mailgun_ile_gonder(gonderim: str) -> None:
         kimlik = ""
     kayit.saglayici_kimligi = kimlik or "kabul edildi"
     kayit.mesaj_kimligi = kimlik or None
-    kayit.save(ignore_permissions=True)
+    # Mailgun e-postayı aldı. Müşteriye ulaştığını yalnız teslim bildirimi söyler.
+    durumu_yaz(kayit, "gonderildi", eposta_sonucu.CUMLELER["gonderildi"])
+
+
+def _baglanti_kurulmadi(hata: Exception) -> bool:
+    """İstek Mailgun'a hiç ulaşmadı mı? Emin olunmayan durumda `False` döner. E-posta gitmiş olabilir."""
+    if isinstance(hata, requests.ConnectTimeout):
+        return True
+    if isinstance(hata, requests.ReadTimeout) or not isinstance(hata, requests.ConnectionError):
+        return False
+    return any(iz in str(hata) for iz in ("NewConnectionError", "NameResolutionError", "Failed to establish a new connection"))
 
 
 # --- Mailgun teslim bildirimi --------------------------------------------------------
@@ -1269,9 +1453,14 @@ def _bildirimi_uygula(olay: dict, projeler: set) -> dict:
     if gonderimin_projesi(sahibi) not in projeler:
         return {"durum": "kayit-yok"}
     kayit = frappe.get_doc(GONDERIM_TABLOSU, ad, for_update=True)
-    if durum == "gonderildi":
-        durumu_yaz(kayit, "gonderildi", "E-posta alıcıya teslim edildi.")
+    # Mailgun her alıcı için ayrı olay yollar. CC ya da BCC adresinin sonucu müşterinin sonucu değildir.
+    if (kayit.cc or kayit.bcc) and metin(olay.get("recipient")).lower() not in ("", (kayit.alici_adresi or "").lower()):
+        return {"durum": "atlandi"}
+    # Yeniden gönderilen e-postada önceki denemenin geç gelen bildirimi yeni denemenin sonucu değildir.
+    if (kayit.deneme or 1) > 1 and mesaj_kimligi != (kayit.mesaj_kimligi or ""):
+        return {"durum": "atlandi"}
+    if durum == "teslim":
+        durumu_yaz(kayit, "teslim", eposta_sonucu.CUMLELER["teslim"])
     else:
-        neden = str(olay.get("reason") or olay.get("severity") or "")
-        durumu_yaz(kayit, "hata", "E-posta alıcıya teslim edilemedi.", neden)
+        hatayi_yaz(kayit, "adres", str(olay.get("reason") or olay.get("severity") or ""))
     return {"durum": "tamam"}

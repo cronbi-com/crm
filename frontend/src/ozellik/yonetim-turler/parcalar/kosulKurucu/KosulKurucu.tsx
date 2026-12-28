@@ -3,6 +3,7 @@ import type { TFunction } from 'i18next';
 import { useId, useRef, useState, type JSX } from 'react';
 import { useTranslation } from 'react-i18next';
 import { BilgiKutusu } from '@/katalog/BilgiKutusu';
+import { EylemSatiri } from '@/katalog/EylemSatiri';
 import { IkincilDugme } from '@/katalog/IkincilDugme';
 import { MarkaliSecim } from '@/katalog/MarkaliSecim';
 import { UyariKutusu } from '@/katalog/UyariKutusu';
@@ -231,9 +232,9 @@ export function KosulKurucu({
         ))}
       </div>
 
-      <div className={stiller.eylemler}>
+      <EylemSatiri>
         <IkincilDugme onClick={satirEkle}>{t('yonetim-turler:kosul.eylem.ekle')}</IkincilDugme>
-      </div>
+      </EylemSatiri>
 
       {onizleme}
 
@@ -367,9 +368,9 @@ function KosulSatirGrubu({
           />
         )}
       </div>
-      <div className={stiller.eylemler}>
+      <EylemSatiri>
         <IkincilDugme onClick={onCikar}>{t('yonetim-turler:kosul.eylem.cikar')}</IkincilDugme>
-      </div>
+      </EylemSatiri>
     </fieldset>
   );
 }
@@ -399,7 +400,7 @@ function KosulDenemesi({
 
   return (
     <div className={stiller.deneme}>
-      <div className={stiller.eylemler}>
+      <EylemSatiri>
         <IkincilDugme
           aria-expanded={acik}
           aria-controls={acik ? bolumKimligi : undefined}
@@ -407,7 +408,7 @@ function KosulDenemesi({
         >
           {t('yonetim-turler:kosul.deneme.baslik')}
         </IkincilDugme>
-      </div>
+      </EylemSatiri>
       {acik ? (
         <section
           id={bolumKimligi}

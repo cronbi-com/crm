@@ -1,5 +1,6 @@
 import { RightOutlined } from '@ant-design/icons';
-import { Flex } from 'antd';
+import { Checkbox, Flex } from 'antd';
+import { HucreBaglantisi } from '@/katalog/VeriGorunumu/HucreBaglantisi';
 import { birincilSutun } from '@/katalog/VeriGorunumu/model';
 import { SATIR_AI_EYLEMLERI } from '@/katalog/VeriGorunumu/model';
 import type { SatirAi, VeriModeli } from '@/katalog/VeriGorunumu/model';
@@ -57,12 +58,18 @@ export function SatirListesi<T>({
     >
       {model.satirlar.map((satir) => {
         const adres = model.satirBaglantisi?.(satir);
+        // Satırın kendisi bağlantıdır. Bağlantının içinde ikinci bağlantı olmaz, bu yüzden ayrı durur.
+        const disBaglantilar = digerleri.flatMap((sutun) => {
+          const hedef = sutun.baglanti?.(satir);
+          return hedef ? [{ sutun, hedef }] : [];
+        });
+        const ciftler = digerleri.filter((s) => !disBaglantilar.some((b) => b.sutun === s));
         const icerik = (
           <Flex align="flex-start" className={stiller.duzen}>
             <Flex vertical className={stiller.metin}>
               {birincil ? <span className={stiller.birincil}>{birincil.deger(satir)}</span> : null}
               <dl className={stiller.ciftler}>
-                {digerleri.map((sutun) => {
+                {ciftler.map((sutun) => {
                   const tur = sutun.tur ?? 'metin';
                   return (
                     <div key={sutun.anahtar} className={stiller.cift} data-tur={tur}>
@@ -91,9 +98,19 @@ export function SatirListesi<T>({
             // Tablo satırındaki `data-row-key` gibi: satır kendi anahtarıyla bulunur.
             data-satir={model.satirAnahtari(satir)}
             data-ai-dugmeli={dugme ? '' : undefined}
+            data-secimli={model.secim ? '' : undefined}
             // Düğme varsa klavye düğmeye gelir. Satırın kendisi ayrıca odak almaz.
             {...aiOznitelikleri('satir-listesi-satiri', baglam, SATIR_AI_EYLEMLERI, !dugme)}
           >
+            {model.secim ? (
+              <Checkbox
+                className={stiller.kutu}
+                data-coklu-secim=""
+                aria-label={model.secim.etiket(satir)}
+                checked={model.secim.seciliMi(satir)}
+                onChange={(olay) => model.secim?.degistir(satir, olay.target.checked)}
+              />
+            ) : null}
             {adres ? (
               <a href={adres} className={stiller.baglanti}>
                 {icerik}
@@ -101,6 +118,20 @@ export function SatirListesi<T>({
             ) : (
               <div className={stiller.govde}>{icerik}</div>
             )}
+            {disBaglantilar.length > 0 ? (
+              <div className={stiller.disBaglantilar}>
+                {disBaglantilar.map(({ sutun, hedef }) => (
+                  <HucreBaglantisi
+                    key={sutun.anahtar}
+                    adres={hedef}
+                    className={stiller.disBaglanti}
+                  >
+                    <span className={stiller.etiket}>{sutun.baslik}</span>
+                    <span className={stiller.disDeger}>{sutun.deger(satir)}</span>
+                  </HucreBaglantisi>
+                ))}
+              </div>
+            ) : null}
             {dugme ? (
               <div className={stiller.satirSonu}>
                 <AiDugmesi ai={dugme} yer="satir" />

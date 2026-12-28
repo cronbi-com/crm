@@ -438,6 +438,8 @@ class TestFrappeEkrani(YzTesti):
     SATIR = {"name": "anthropic", "provider": "anthropic", "enabled": 1, "api": "", "base_url": None}
 
     def test_bu_sitede_frappe_kaydi_yoktur_ve_kendi_kayitlarimiz_yeter(self):
+        if depo_modulu.flow_var_mi():
+            self.skipTest("Bu sitede Frappe'nin kendi yapay zekâ kaydı var. Frappe 16 ile gelir.")
         self.assertFalse(depo_modulu.flow_var_mi())
         self.assertEqual(depo_modulu.flow_satirlari(), [])
         self.assertEqual(depo_modulu.flow_modelleri(), (None, None))
@@ -451,14 +453,14 @@ class TestFrappeEkrani(YzTesti):
             (saglayici,) = gorunum["saglayicilar"]
             self.assertEqual((saglayici["kod"], saglayici["kaynaklar"], saglayici["birincil"]), ("anthropic", ["frappe-flow"], True))
             (anahtar,) = saglayici["anahtarlar"]
-            self.assertEqual((anahtar["kimlik"], anahtar["etiket"], anahtar["kaynak"], anahtar["son_dort"], anahtar["durum"]), ("flow:anthropic", "Frappe ekranındaki anahtar", "frappe-flow", "4444", "hazir"))
+            self.assertEqual((anahtar["kimlik"], anahtar["etiket"], anahtar["kaynak"], anahtar["son_dort"], anahtar["durum"]), ("flow:anthropic", "Sistem yönetimi ekranındaki anahtar", "frappe-flow", "4444", "hazir"))
             self.assertEqual(gorunum["frappe_ekrani"]["var"], True)
             self.gizli_yok(gorunum)
             frappe.set_user(SAHIP)
             b = self.b.__class__(kullanici=SAHIP, ad="Murat Bey", rol="sahip", proje="istoc", ortak_kodu=None)
             with kesinlestirmesiz(), sahte_saglayici(yanit(200, ANTHROPIC_TAMAM)) as tasiyici:
                 sonuc = cagri.calistir(b, "deneme-ozelligi", "dengeli", istem.istek_kur(gorev="Selam yazın."))
-            self.assertEqual((sonuc.yanit.saglayici, sonuc.yanit.anahtar_etiketi), ("anthropic", "Frappe ekranındaki anahtar"))
+            self.assertEqual((sonuc.yanit.saglayici, sonuc.yanit.anahtar_etiketi), ("anthropic", "Sistem yönetimi ekranındaki anahtar"))
             self.assertEqual(tasiyici.cagrilar[0]["basliklar"]["x-api-key"], KEY_FLOW)
 
     def test_frappe_anahtari_tukenince_kendi_ek_anahtarimiza_gecilir(self):
@@ -469,7 +471,7 @@ class TestFrappeEkrani(YzTesti):
             # Sağlayıcı Frappe ekranından gelir. Ek anahtar için ikinci bir sağlayıcı kaydı açılmaz.
             self.assertEqual(saglayici["kaynaklar"], ["frappe-flow"])
             self.assertFalse(frappe.db.exists(SAGLAYICI, "anthropic"))
-            self.assertEqual([a["etiket"] for a in saglayici["anahtarlar"]], ["Frappe ekranındaki anahtar", "Ek anahtar"])
+            self.assertEqual([a["etiket"] for a in saglayici["anahtarlar"]], ["Sistem yönetimi ekranındaki anahtar", "Ek anahtar"])
             frappe.set_user(SAHIP)
             b = self.b.__class__(kullanici=SAHIP, ad="Murat Bey", rol="sahip", proje="istoc", ortak_kodu=None)
             kota = yanit(402, {"type": "error", "error": {"type": "billing_error", "message": "x"}})
@@ -483,7 +485,7 @@ class TestFrappeEkrani(YzTesti):
             self.assertEqual((satir.kaynak, satir.durum), ("frappe-flow", "tukendi"))
             self.assertIsNone(get_decrypted_password(ANAHTAR, "flow:anthropic", "api_key", raise_exception=False))
             _, sonra = self.cagir("GET", "ayarlar")
-            self.assertEqual([(a["etiket"], a["durum"]) for a in sonra["saglayicilar"][0]["anahtarlar"]], [("Frappe ekranındaki anahtar", "tukendi"), ("Ek anahtar", "hazir")])
+            self.assertEqual([(a["etiket"], a["durum"]) for a in sonra["saglayicilar"][0]["anahtarlar"]], [("Sistem yönetimi ekranındaki anahtar", "tukendi"), ("Ek anahtar", "hazir")])
             # Frappe ekranındaki anahtar bu ekrandan değiştirilemez ve silinemez. Yalnız yeniden açılır.
             self.assertEqual(self.cagir("PATCH", "anahtarlar/flow:anthropic", {"etkin": False})[1]["kod"], "frappe-anahtari")
             self.assertEqual(self.cagir("DELETE", "anahtarlar/flow:anthropic")[1]["kod"], "frappe-anahtari")
@@ -523,7 +525,7 @@ class TestIncelemeBulgulari(YzTesti):
 
     def test_beklenmeyen_hata_ozelligi_dusurmez_ve_cevap_kurallidir(self):
         self.anahtar_ekle("anthropic", "Ana anahtar", KEY_1)
-        onceki = frappe.db.count("Error Log")
+        onceki = sinama.hata_adlari()
         frappe.set_user(ORTAK)
         with sahte_saglayici(yanit(200, ANTHROPIC_TAMAM)), patch.object(FrappeDeposu, "kullanim_yaz", patlayan_yazma):
             durum, cevap, _ = sinama.cagir("POST", "asistan/sor", {"soru": SORU})
@@ -531,8 +533,7 @@ class TestIncelemeBulgulari(YzTesti):
         self.assertEqual(cevap["yapay_zeka_notu"], "Yapay zekâ şu anda kullanılamıyor. Bu cevabı kurallar hazırladı.")
         frappe.set_user("Administrator")
         # Hata sessizce yutulmaz: hata kaydına yazılır. Kayıtta anahtar ve kullanıcının sorusu yoktur.
-        self.assertEqual(frappe.db.count("Error Log"), onceki + 1)
-        kayit = frappe.get_last_doc("Error Log").error or ""
+        kayit = sinama.yeni_hata_kaydi(onceki).error or ""
         self.assertIn("patlayan_yazma", kayit)
         self.assertNotIn(KEY_1, kayit)
         self.assertNotIn(SORU, kayit)
@@ -625,10 +626,9 @@ class TestHataKaydi(YzTesti):
                     cagri.calistir(b, "deneme-ozelligi", "hizli", istem.istek_kur(gorev="Selam yazın."))
 
             # Katman hatayı kendisi yakalar ve hata kaydına yazar. Özellik kurallı cevabına döner.
-            onceki = frappe.db.count("Error Log")
+            onceki = sinama.hata_adlari()
             cagir()
-            self.assertEqual(frappe.db.count("Error Log"), onceki + 1, ad)
-            metin = frappe.get_last_doc("Error Log").error or ""
+            metin = sinama.yeni_hata_kaydi(onceki).error or ""
             self.assertIn(beklenen_satir, metin, ad)
             self.assertNotIn(KEY_1, metin, ad)
             # Kayda değişken değerleri yazılmaz: isteğin metni ve müşteri verisi kayda girmez.
@@ -880,13 +880,13 @@ class TestTurIki(YzTesti):
             self.assertEqual(
                 [(a["kimlik"], a["etiket"], a["kaynak"], a["son_dort"]) for a in anthropic["anahtarlar"]],
                 [
-                    ("flow:anthropic", "Frappe ekranındaki anahtar", "frappe-flow", "4444"),
-                    ("flowmodel:Claude yedek", "Frappe modeli: Claude yedek", "frappe-flow-model", "2222"),
+                    ("flow:anthropic", "Sistem yönetimi ekranındaki anahtar", "frappe-flow", "4444"),
+                    ("flowmodel:Claude yedek", "Sistem yönetimi modeli: Claude yedek", "frappe-flow-model", "2222"),
                     (anthropic["anahtarlar"][2]["kimlik"], "Kendi anahtarımız", "kendi", "1111"),
                 ],
             )
             # Sağlayıcı kaydı olmayan ama kendi anahtarı olan model de sağlayıcısını listeye getirir.
-            self.assertEqual((openai["kod"], [a["etiket"] for a in openai["anahtarlar"]]), ("openai", ["Frappe modeli: Yalniz model"]))
+            self.assertEqual((openai["kod"], [a["etiket"] for a in openai["anahtarlar"]]), ("openai", ["Sistem yönetimi modeli: Yalniz model"]))
             self.assertEqual([e["kod"] for e in gorunum["frappe_ekrani"]["eslenemeyenler"]], ["model:Baska adres"])
             self.gizli_yok(gorunum)
             frappe.set_user(SAHIP)
@@ -894,7 +894,7 @@ class TestTurIki(YzTesti):
             sinir = anthropic_hatasi(429, "rate_limit_error", {"retry-after": "30"})
             with kesinlestirmesiz(), sahte_saglayici(sinir, yanit(200, ANTHROPIC_TAMAM)) as tasiyici:
                 sonuc = cagri.calistir(b, "deneme-ozelligi", "dengeli", istem.istek_kur(gorev="Selam yazın."))
-            self.assertEqual(sonuc.yanit.anahtar_etiketi, "Frappe modeli: Claude yedek")
+            self.assertEqual(sonuc.yanit.anahtar_etiketi, "Sistem yönetimi modeli: Claude yedek")
             self.assertEqual([c["basliklar"]["x-api-key"] for c in tasiyici.cagrilar], [KEY_FLOW, KEY_2])
             frappe.set_user("Administrator")
             # Değer kopyalanmaz: bizim tablomuzda yalnız durum satırı vardır.

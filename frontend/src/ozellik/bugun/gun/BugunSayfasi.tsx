@@ -1,28 +1,37 @@
+import { useNavigate } from '@tanstack/react-router';
 import { useId } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useHizliKayitIzni } from '@/baglanti/saha';
 import { AnaDugme } from '@/katalog/AnaDugme';
 import { BosDurum } from '@/katalog/BosDurum';
 import { HataDurumu } from '@/katalog/HataDurumu';
 import { IkincilDugme } from '@/katalog/IkincilDugme';
 import { YukleniyorDurumu } from '@/katalog/YukleniyorDurumu';
 import { useAdresBasligi } from '@/uygulama/hooks/useAdresBasligi';
+import { useYerlesim } from '@/uygulama/hooks/useYerlesim';
 import { BolumHatasi, BolumYukleniyor } from '../ortak/BolumDurumu';
 import { IsSatirlari } from '../ortak/IsSatirlari';
 import { SayfaBasi } from '../ortak/SayfaBasi';
 import { SayfaLinki, useSayfayaGit } from '../ortak/SayfaLinki';
 import { useGecikme } from '../ortak/useGecikme';
+import { GorevKutusu, SatirEylemleri } from './SatirEylemleri';
+import { TakipCekmecesi } from './TakipCekmecesi';
 import { useBugun, type BolumTanimi, type BosGun } from './useBugun';
 import { useBugunBolumu } from './useBugunBolumu';
+import { useGunIslemi, type GunIslemi } from './useGunIslemi';
+import ortak from '../ortak/ortak.module.css';
 import stiller from './bugun.module.css';
 
 /**
  * Tek bölüm. Bölüm kendi sorgusunu yapar. Başlık çerçeveden gelir ve hemen görünür.
  * Bölüm hata verirse yalnız bu bölüm hata gösterir. Öteki bölümler çalışır.
  */
-function Bolum({ bolum }: { bolum: BolumTanimi }) {
+function Bolum({ bolum, islem }: { bolum: BolumTanimi; islem: GunIslemi }) {
   const { t } = useTranslation();
   const kimlik = useId();
   const model = useBugunBolumu(bolum.kimlik);
+  // İşlem yapılan satır yerinde durur. Böylece liste kaymaz ve odak kaybolmaz.
+  const satirlar = model.durum === 'hazir' ? islem.satirlar(bolum.kimlik, model.satirlar) : [];
   return (
     <section className={stiller.bolum} aria-labelledby={kimlik} data-bolum={bolum.kimlik}>
       <header className={stiller.bolumBasi}>
@@ -41,9 +50,27 @@ function Bolum({ bolum }: { bolum: BolumTanimi }) {
           tekrarDene={model.tekrarDene}
         />
       ) : null}
-      {model.durum === 'hazir' && model.satirlar.length > 0 ? (
+      {model.durum === 'hazir' && satirlar.length > 0 ? (
         <>
-          <IsSatirlari baslik={bolum.baslik} satirlar={model.satirlar} saatli={model.saatli} />
+          <IsSatirlari
+            baslik={bolum.baslik}
+            satirlar={satirlar}
+            saatli={model.saatli}
+            kutu={(satir, sira) =>
+              satir.gorev ? (
+                <GorevKutusu
+                  satir={satir}
+                  islemi={islem.islemi(satir)}
+                  degis={() => islem.bitir(satir, bolum, sira)}
+                />
+              ) : null
+            }
+            islemler={(satir, sira) =>
+              satir.gorev || satir.ara ? (
+                <SatirEylemleri satir={satir} bolum={bolum} sira={sira} islem={islem} />
+              ) : null
+            }
+          />
           {model.fazlasi || model.tumu ? (
             <footer className={stiller.bolumSonu}>
               {model.fazlasi ? <p className={stiller.fazlasi}>{model.fazlasi}</p> : null}
@@ -88,9 +115,14 @@ function BosGunBolumu({ bosGun }: { bosGun: BosGun }) {
 export default function BugunSayfasi({ adresKimligi }: { adresKimligi: string }) {
   const { t } = useTranslation();
   const { baslik, soru } = useAdresBasligi(adresKimligi);
-  const model = useBugun();
+  const islem = useGunIslemi();
+  const model = useBugun(islem.tutulanBolumler);
   const git = useSayfayaGit();
+  const gezin = useNavigate();
   const gecikti = useGecikme(model.durum === 'yukleniyor');
+  // Telefonda ekleme düğmesi alt menüdedir. Masaüstünde sayfanın başında durur.
+  const masaustu = useYerlesim() === 'masaustu';
+  const hizliKayit = useHizliKayitIzni(masaustu);
   const anaEylem = model.durum === 'hazir' ? model.anaEylem : null;
   return (
     <div className={stiller.kok} data-sayfa="bugun">
@@ -109,6 +141,14 @@ export default function BugunSayfasi({ adresKimligi }: { adresKimligi: string })
             ) : null}
           </div>
         ) : null}
+        {masaustu && hizliKayit ? (
+          <IkincilDugme
+            className={stiller.anaEylem}
+            onClick={() => void gezin({ to: '/crm/hizli-kayit' })}
+          >
+            {t('saha:giris.ekle')}
+          </IkincilDugme>
+        ) : null}
       </SayfaBasi>
       {gecikti ? <YukleniyorDurumu metin={t('bugun:yukleniyor')} /> : null}
       {model.durum === 'hata' ? (
@@ -117,6 +157,14 @@ export default function BugunSayfasi({ adresKimligi }: { adresKimligi: string })
           aciklama={t('bugun:hata.aciklama')}
           tekrarDene={model.tekrarDene}
         />
+      ) : null}
+      <p className={ortak.gorunmez} role="status">
+        {islem.sonuc}
+      </p>
+      {islem.hata ? (
+        <p className={stiller.islemHatasi} role="alert">
+          {islem.hata}
+        </p>
       ) : null}
       {model.durum === 'hazir' ? (
         <>
@@ -128,7 +176,7 @@ export default function BugunSayfasi({ adresKimligi }: { adresKimligi: string })
                 .map((sutun) => (
                   <div key={sutun[0]?.kimlik} className={stiller.sutun}>
                     {sutun.map((bolum) => (
-                      <Bolum key={bolum.kimlik} bolum={bolum} />
+                      <Bolum key={bolum.kimlik} bolum={bolum} islem={islem} />
                     ))}
                   </div>
                 ))}
@@ -136,6 +184,7 @@ export default function BugunSayfasi({ adresKimligi }: { adresKimligi: string })
           ) : null}
         </>
       ) : null}
+      <TakipCekmecesi takip={islem.takip} />
     </div>
   );
 }

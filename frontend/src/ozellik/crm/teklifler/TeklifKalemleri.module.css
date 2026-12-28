@@ -1,0 +1,56 @@
+/* Teklifin kalemleri, telefon görünümü. Ürünler boşlukla ayrılır. Değerler sağa hizalıdır. */
+.liste {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-bosluk-b5);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.kalem {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-bosluk-b2);
+  min-inline-size: 0;
+}
+
+.ad {
+  margin: 0;
+  color: var(--sp-renk-baslik);
+  font-size: var(--sp-yazi-buyuk);
+  font-weight: var(--sp-agirlik-kalin);
+  line-height: var(--sp-satir-baslik);
+}
+
+.degerler {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-bosluk-b1);
+  margin: 0;
+  font-size: var(--sp-yazi-govde);
+  line-height: var(--sp-satir-govde);
+}
+
+.satir {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--sp-bosluk-b3);
+  justify-content: space-between;
+}
+
+.satir dt {
+  color: var(--sp-renk-metin-ikincil);
+}
+
+.satir dd {
+  margin: 0;
+  margin-inline-start: auto;
+  color: var(--sp-renk-metin);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Kalemin toplamı öteki satırlardan kalın yazıyla ayrılır. */
+.satir:last-child dd {
+  font-weight: var(--sp-agirlik-kalin);
+}

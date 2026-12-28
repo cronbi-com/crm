@@ -114,7 +114,7 @@ describe('YapayZekaSayfasi: sistem yöneticisi', () => {
       ],
     );
     expect(durumlar).toEqual([
-      ['Frappe ekranındaki anahtar', 'hazir', 'Hazır'],
+      ['Sistem yönetimi ekranındaki anahtar', 'hazir', 'Hazır'],
       ['Ana anahtar', 'hazir', 'Hazır'],
       ['Yedek anahtar', 'bekliyor', 'Bekliyor'],
       ['Ekip anahtarı', 'tukendi', 'Tükendi'],
@@ -144,10 +144,10 @@ describe('YapayZekaSayfasi: sistem yöneticisi', () => {
     const frappe = within(satir);
     expect(satir).toHaveAttribute('data-salt-okunur', 'true');
     expect(frappe.getByText('Salt okunur')).toBeInTheDocument();
-    expect(frappe.getByText('Bu anahtar Frappe ekranında yönetilir.')).toBeInTheDocument();
+    expect(frappe.getByText('Bu anahtar sistem yönetimi ekranında durur.')).toBeInTheDocument();
     expect(
       frappe.getByText(
-        "Anahtarı bu ekrandan değiştiremez ve silemezsiniz. Değişikliği Frappe'nin sağlayıcı ekranında yapın.",
+        'Anahtarı bu ekrandan değiştiremez ve silemezsiniz. Değişikliği sistem yönetimi ekranında yapın.',
       ),
     ).toBeInTheDocument();
     expect(frappe.queryByRole('button', { name: /silin/ })).toBeNull();

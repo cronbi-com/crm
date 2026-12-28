@@ -1,0 +1,30 @@
+/* Aşağı çekince üstte çıkan kısa cümle. Çentiğin altında durur ve dokunmayı kesmez. */
+.gosterge {
+  --giris-yonu: -1;
+
+  position: fixed;
+  inset-block-start: calc(var(--sp-bosluk-b3) + env(safe-area-inset-top, 0px));
+  inset-inline: var(--sp-bosluk-b4);
+  z-index: 1100;
+  inline-size: fit-content;
+  max-inline-size: calc(100% - 2 * var(--sp-bosluk-b4));
+  margin-inline: auto;
+  padding: var(--sp-bosluk-b2) var(--sp-bosluk-b4);
+  border-radius: var(--sp-yaricap-buyuk);
+  background: var(--sp-renk-yuzey);
+  box-shadow:
+    var(--sp-golge-acilir),
+    0 0 0 1px var(--sp-renk-ayirici);
+  color: var(--sp-renk-metin);
+  font-size: var(--sp-yazi-govde);
+  text-align: center;
+}
+
+/* Cümle görünürken de altındaki düğmeler çalışır. */
+.gosterge.gosterge {
+  pointer-events: none;
+}
+
+.gosterge:empty {
+  visibility: hidden;
+}

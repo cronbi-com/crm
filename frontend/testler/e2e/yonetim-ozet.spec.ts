@@ -17,7 +17,7 @@ test.describe('eski özet adresi', () => {
       await expect(page.locator('h1')).toHaveCount(1, { timeout: BASLIK_BEKLEME });
       await page.goto('/yonetim');
       await expect(page).toHaveURL(/\/dashboard$/);
-      await expect(page.getByRole('heading', { level: 1, name: 'Dashboard' })).toBeVisible({
+      await expect(page.getByRole('heading', { level: 1, name: 'Genel özet' })).toBeVisible({
         timeout: BASLIK_BEKLEME,
       });
       await page.goBack();

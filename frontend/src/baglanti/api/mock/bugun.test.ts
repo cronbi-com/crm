@@ -64,6 +64,7 @@ describe('Bugün örnek API: çerçeve', () => {
       sahip: ['once', 'isler', 'bekleyenler', 'yeniler', 'para'],
       muhasebe: ['once', 'bekleyenler', 'para'],
       operasyon: ['once', 'isler', 'bekleyenler', 'yeniler'],
+      destek: ['once', 'bekleyenler', 'isler'],
       'ag-lideri': ['once', 'isler', 'bekleyenler', 'yeniler', 'para'],
       ortak: ['once', 'isler', 'bekleyenler', 'yeniler', 'para'],
     };
@@ -298,7 +299,7 @@ describe('Bugün örnek API: yönetim ekibi', () => {
     const c = await cerceve();
     expect(c.ozet_cumlesi).toBe('Geciken 1 iş var.');
     const metin = await butunMetin();
-    for (const yasak of ['Mehmet Öztürk', 'Stok sayımı', 'Gül Aydın', '"gorev"', '"talep"']) {
+    for (const yasak of ['Mehmet Öztürk', 'Stok sayımı', 'Gül Aydın', '"tur":"gorev"', '"talep"']) {
       expect(metin).not.toContain(yasak);
     }
     // Ekim kapanışı bitmedi. Bu yüzden iş ödeme değil, ay kapanışıdır.

@@ -9,6 +9,15 @@ import createClient, { type Middleware } from 'openapi-fetch';
 import type { paths } from './tipler';
 
 export const API_KOKU = '/api/v1';
+/** Güvenlik belirteci eski ya da eksik. Sunucu isteği okumadı ve bir şey yapmadı. */
+export const BELIRTEC_ESKI = 'belirtec-eski';
+/** Cihaz internete bağlı değil. İstek hiç gitmedi. Bu hatanın durum sayısı 0 olur. */
+export const INTERNET_YOK = 'internet-yok';
+/**
+ * Hiçbir yazma isteği bundan uzun beklenmez. Yanıt gelmezse pencere hata verir ve kapanabilir.
+ * Kısa süre isteyen istek kendi sınırını verir.
+ */
+export const EN_UZUN_YAZMA_MS = 120_000;
 
 /** API'nin döndürdüğü hata. Gövde her yerde `{ kod, mesaj }` biçimindedir. */
 export class ApiHatasi extends Error {
@@ -78,16 +87,46 @@ const csrfAraKatmani: Middleware = {
 };
 
 const hataAraKatmani: Middleware = {
-  async onResponse({ response }) {
+  async onResponse({ request, response }) {
     if (response.ok) return undefined;
     const govde: unknown = await response
       .clone()
       .json()
       .catch(() => null);
+    // Bu uçların 400 yanıtı hep `{ kod, mesaj }` taşır. Başka biçim Frappe'nin belirteç denetiminden gelir.
+    const belirtec =
+      response.status === 400 && !hataGovdesiMi(govde) && !OKUMA_YONTEMLERI.has(request.method);
+    if (belirtec)
+      throw new ApiHatasi(BELIRTEC_ESKI, 'Sayfanın güvenlik bilgisi eskidi. Yeniden deneyin.', 400);
     const hata = hataGovdesiMi(govde) ? govde : varsayilanHata(response.status);
     throw new ApiHatasi(hata.kod, hata.mesaj, response.status);
   },
 };
+
+/**
+ * İnternet yokken yazma isteği hiç gitmez ve kullanıcı bunu hemen okur.
+ * Giden yazma isteği süreyle sınırlanır. Dosya yüklemesi bağlantıya göre uzar, süresini kendi verir.
+ * Okumaları TanStack Query yönetir.
+ */
+function sureyleGetir(istek: Request): Promise<Response> {
+  const gonder = getirici ?? globalThis.fetch;
+  if (OKUMA_YONTEMLERI.has(istek.method)) return gonder(istek);
+  // Tarayıcı dışında bu bilgi yoktur. Yalnız açıkça "bağlı değil" yanıtı sayılır.
+  if ('onLine' in navigator && !navigator.onLine)
+    return Promise.reject(
+      new ApiHatasi(INTERNET_YOK, 'İnternet yok. Bağlantı gelince yeniden deneyin.', 0),
+    );
+  const yanit = gonder(istek);
+  if (istek.headers.get('Content-Type')?.startsWith('multipart/')) return yanit;
+  let zaman: ReturnType<typeof setTimeout> | undefined;
+  const sure = new Promise<never>((_, reddet) => {
+    zaman = setTimeout(
+      () => reddet(new DOMException('Sunucudan yanıt gelmedi.', 'TimeoutError')),
+      EN_UZUN_YAZMA_MS,
+    );
+  });
+  return Promise.race([yanit, sure]).finally(() => clearTimeout(zaman));
+}
 
 function varsayilanKok(): string {
   const koken = typeof window !== 'undefined' ? window.location.origin : '';
@@ -101,7 +140,7 @@ export function istemciOlustur(kok: string = varsayilanKok()) {
     credentials: 'include',
     // fetch her istekte yeniden okunur. Böylece testlerde MSW'nin değiştirdiği fetch kullanılır.
     // Getirici ayarlandıysa istek ondan geçer. Ayarlanmadıysa davranış değişmez.
-    fetch: (istek: Request) => (getirici ?? globalThis.fetch)(istek),
+    fetch: sureyleGetir,
   });
   istemci.use(csrfAraKatmani, hataAraKatmani);
   return istemci;

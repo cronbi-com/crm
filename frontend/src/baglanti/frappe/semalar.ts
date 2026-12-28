@@ -26,6 +26,8 @@ export function semayiUyarla(
     degistir('sahip_kodu', { 'x-yardim': 'Fırsatla ilgilenecek kişiyi seçin.' });
     zorunlu.push(...('sahip_kodu' in alanlar ? ['sahip_kodu'] : []));
   }
+  // Frappe CRM kişide ve kurumda sorumlu tutmaz. Kaydı açan kişi kaydın sahibidir.
+  if (form === 'kisi' || form === 'kurum') cikar('sahip_kodu');
   if (yalnizSahip) {
     // Frappe CRM satış ekibine yalnız kendi kayıtlarını gösterir. Başkasına yazılan kayıt kaybolur.
     degistir('sahip_kodu', {
@@ -34,9 +36,9 @@ export function semayiUyarla(
       default: yalnizSahip.kod,
     });
   }
-  if (form === 'kurum-duzenle') {
+  if (form === 'kurum' || form === 'kurum-duzenle') {
     // Kurumun adı Frappe'de kaydın kimliğidir. Ad ve satış bölgesi Frappe CRM'den değişir.
-    cikar('ad');
+    if (form === 'kurum-duzenle') cikar('ad');
     cikar('sehir');
     degistir('sektor', {
       enum: sektorler,

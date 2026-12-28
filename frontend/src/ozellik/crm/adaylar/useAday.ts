@@ -9,6 +9,7 @@
  */
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { adresEtkinMi } from '@/baglanti/kip';
 import { useOturum, yonetimRoluMu } from '@/baglanti/oturum';
 import {
   adayDurumMetni,
@@ -21,6 +22,7 @@ import {
 import { useGorevIslemi, useNotIslemi } from '../ortak/useGorevIslemi';
 import { useIzinler } from '../ortak/useIzinler';
 import {
+  type Aday,
   useAdayDonustur,
   useAdayGuncelle,
   useAdaySorgusu,
@@ -28,6 +30,19 @@ import {
   type AdayDurumu,
   type FormVerisi,
 } from '../sorgular';
+
+/**
+ * CRM'in kendi e-posta sayfasının adresi. CRM e-postası kapalıysa ya da kullanıcı yazamıyorsa `undefined` döner.
+ * O zaman e-posta kullanıcının kendi programında açılır. Süreci biten ya da aranmak istemeyen adayda `null` döner.
+ */
+export function izlenenEpostaAdresi(
+  aday: Pick<Aday, 'kod' | 'durum' | 'arama' | 'eposta'>,
+  yazabilir: boolean,
+): string | null | undefined {
+  if (!yazabilir || !adresEtkinMi('crm-eposta-aday')) return undefined;
+  const kapali = aday.durum === 'kayip' || aday.durum === 'donustu' || aday.arama === 'aramayin';
+  return kapali || !epostaBaglantisi(aday.eposta) ? null : `/crm/adaylar/${aday.kod}/eposta`;
+}
 
 export function useAday(kod: string) {
   const { t } = useTranslation();
@@ -76,6 +91,12 @@ export function useAday(kod: string) {
     );
   }
 
+  /** Adayın bilgilerini değiştirir. Hata olursa form açık kalır ve cümle orada görünür. */
+  async function duzenle(alanlar: FormVerisi, onay: boolean): Promise<void> {
+    if (!aday) throw new Error('Aday yok.');
+    await guncelle.mutateAsync({ alanlar, mukerrer_onayi: onay, surum: aday.surum });
+  }
+
   /** Adayı fırsata dönüştürür. Açılan fırsatın kodunu döner. */
   async function donustur(alanlar: FormVerisi): Promise<string> {
     if (!aday) throw new Error('Aday yok.');
@@ -105,13 +126,23 @@ export function useAday(kod: string) {
     telefon: telefonBaglantisi(aday?.telefon ?? null),
     eposta: epostaBaglantisi(aday?.eposta ?? null),
     gorevler: ayrinti?.gorevler ?? [],
+    /** Kayıttaki kişiler. Ana kişi en üsttedir. */
+    kisiler: ayrinti?.kisiler ?? [],
     notlar: ayrinti?.notlar ?? [],
     destekTalepleri: ayrinti?.destek_talepleri,
     hareketler: ayrinti?.hareketler ?? [],
     oneriler: ayrinti?.oneriler ?? [],
+    /** Sistemin önerdiği takip günleri. */
+    takipOnerileri: ayrinti?.takip_onerileri ?? null,
+    /** Adayın dönüştüğü fırsat. Kullanıcı göremiyorsa yalnız nedeni gelir. */
+    donusenFirsat: ayrinti?.donusen_firsat ?? null,
     sorumlular: sorumlular.data ?? [],
+    /** Bilgiler değiştirilebilir mi? Kararı ve cümleyi sunucu verir. */
+    duzenleme: ayrinti?.duzenleme ?? null,
+    duzenlemeDegerleri: ayrinti?.form_degerleri,
     durumDegistir,
     sorumluDegistir,
+    duzenle,
     donustur,
     durumBekliyor: guncelle.isPending,
     durumSonucu,

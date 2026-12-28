@@ -3,6 +3,8 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { OturumHatasi, type Oturum, type OturumPortu } from '@/baglanti/oturum';
 import { GIRIS_HATA_KODLARI } from '@/baglanti/oturum/girisHatalari';
+import { kisiTaslagiYaz, sahaSil, yeniTaslak } from '@/baglanti/saha';
+import { sahaAc, sahaKapat } from '@/baglanti/saha/depo';
 import { CikisDugmesi } from './CikisDugmesi';
 import GirisSayfasi from './index';
 import { giristeCiz } from './test/cizim';
@@ -33,7 +35,10 @@ function port(baslangic: Oturum | null, giris?: OturumPortu['girisYap']): Oturum
   };
 }
 
-afterEach(() => window.sessionStorage.clear());
+afterEach(() => {
+  window.sessionStorage.clear();
+  void sahaSil();
+});
 
 describe('GirisSayfasi', () => {
   it('shows one heading, the form and one primary button', async () => {
@@ -100,6 +105,36 @@ describe('GirisSayfasi', () => {
     for (const ad of ['Sahip', 'Muhasebe', 'Operasyon', 'Ağ lideri', 'Marka elçisi']) {
       expect(screen.getByRole('button', { name: `${ad} olarak girin` })).toBeInTheDocument();
     }
+  });
+});
+
+describe('açık oturumda çıkış', () => {
+  it('cihazda yarım kayıt varsa çıkıştan önce sorar, vazgeçilince silmez', async () => {
+    const k = userEvent.setup();
+    const p = port(ayse);
+    sahaAc({ proje: 'istoc', eposta: ayse.kullanici.eposta });
+    kisiTaslagiYaz('aday:ADY-0001:yeni', {
+      zaman: Date.now(),
+      istek: { kimlik: 'istek-kimligi-1' },
+      taslak: {
+        ...yeniTaslak(),
+        kisiler: [{ kimlik: 'k1', yuzler: {}, alanlar: { ad: 'Deniz Örnek' } }],
+      },
+    });
+    // Giriş sayfasında depo açık olmayabilir. Sayı cihazdan okunur.
+    sahaKapat();
+    giristeCiz(<GirisSayfasi adresKimligi="giris" />, { port: p });
+    await k.click(await screen.findByRole('button', { name: 'Çıkış yapın' }));
+    expect(
+      screen.getByText('Yarım kalan 1 kaydınız var. Çıkış yaparsanız silinir.'),
+    ).toBeInTheDocument();
+    expect(p.cikisYap).not.toHaveBeenCalled();
+    await k.click(screen.getByRole('button', { name: 'Çıkış yapmayın' }));
+    expect(JSON.stringify({ ...window.localStorage })).toContain('Deniz');
+    await k.click(screen.getByRole('button', { name: 'Çıkış yapın' }));
+    await k.click(screen.getByRole('button', { name: 'Silin ve çıkış yapın' }));
+    expect(await screen.findByText('Çıkış yaptınız')).toBeInTheDocument();
+    expect(JSON.stringify({ ...window.localStorage })).not.toContain('Deniz');
   });
 });
 

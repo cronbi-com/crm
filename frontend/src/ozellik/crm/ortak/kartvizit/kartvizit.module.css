@@ -1,0 +1,95 @@
+/* Kartvizit düğmesi ve fotoğrafın tam ekran penceresi. Düğmelerin ölçüsü ortak düğmeden gelir. */
+
+.kayit {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-bosluk-b1);
+  align-items: start;
+}
+
+/* Kişi satırında düğme, yanındaki düğmeyle aynı genişliktedir. */
+.kayit[data-satirda] {
+  align-items: stretch;
+}
+
+.kayit > p:empty,
+.govde > p:empty {
+  display: none;
+}
+
+/* Listedeki düğme, kartın görünmez bağlantısının üstünde durur. */
+.satirda.satirda {
+  position: relative;
+  z-index: 1;
+}
+
+.govde {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-bosluk-b2);
+  padding-block-end: max(var(--sp-bosluk-b4), env(safe-area-inset-bottom));
+  color: var(--sp-renk-metin);
+  font-size: var(--sp-yazi-govde);
+  line-height: var(--sp-satir-govde);
+}
+
+/*
+ * Fotoğraf bu alana sığar. Büyüyünce alanın içinde kayar, sayfa kaymaz.
+ * Tek parmak kaydırır. İki parmağı `useYakinlastirma` yönetir.
+ */
+.sahne {
+  --kart-olcek: 1;
+
+  flex: 1 1 auto;
+  min-block-size: 12rem;
+  border-radius: var(--sp-yaricap-orta);
+  background: var(--sp-renk-zemin);
+  overflow: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-x pan-y;
+}
+
+.resim {
+  display: block;
+  inline-size: calc(100% * var(--kart-olcek));
+  max-inline-size: none;
+  block-size: calc(100% * var(--kart-olcek));
+  object-fit: contain;
+  user-select: none;
+}
+
+.cumle {
+  margin: 0;
+  font-size: var(--sp-yazi-govde);
+}
+
+.onay {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-bosluk-b2);
+}
+
+.pencereAdi {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-bosluk-b1);
+}
+
+.pencereKisi {
+  color: var(--sp-renk-metin-ikincil);
+  font-size: var(--sp-yazi-govde);
+  font-weight: var(--sp-agirlik-normal);
+}
+
+.yuzBasligi {
+  margin: 0;
+}
+
+.alt.alt {
+  padding-block-end: max(var(--sp-bosluk-b3), env(safe-area-inset-bottom));
+}
+
+.bosYuz {
+  align-self: center;
+  inline-size: min(100%, 24rem);
+}

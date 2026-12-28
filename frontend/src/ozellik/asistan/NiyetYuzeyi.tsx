@@ -1,35 +1,48 @@
 import { Sender } from '@ant-design/x';
 import { useRouter } from '@tanstack/react-router';
-import type { SenderRef } from './parcalar/senderRef';
-import { useCallback, useId, type ReactElement, type Ref } from 'react';
+import { useCallback, useId, useState, type ReactElement, type Ref } from 'react';
 import { useTranslation } from 'react-i18next';
+import { Acilir } from '@/katalog/Gecis';
 import { KayitArama, type KayitAramaSonucu, type KayitAramaTusu } from '@/katalog/KayitArama';
 import type { NiyetYuzeyiModeli } from './model/useNiyetYuzeyi';
+import { AcDugmesi } from './parcalar/AcDugmesi';
 import { adresiAyir } from './parcalar/adres';
-import { AramaSonuclari } from './parcalar/AramaSonuclari';
 import { KapsamCipleri } from './parcalar/KapsamCipleri';
-import { KipSecimi } from './parcalar/KipSecimi';
+import { kayitTurAdi } from './parcalar/kayitTurAdi';
+import { RadyoSecimi } from './parcalar/RadyoSecimi';
+import type { SenderRef } from './parcalar/senderRef';
 import { SoruAlani } from './parcalar/SoruAlani';
 import stiller from './parcalar/parcalar.module.css';
 
 /**
- * Niyet yüzeyi: kip, kapsam ve soru kutusu.
- * Kipler Ara, Sor, Taslak hazırla ve İşlem yap'tır. Soru kutusu Ant Design X Sender'dır.
- * "Ara" kipinde kutu katalogdaki KayitArama parçasına sarılır. Yazarken gerçek kayıtlar çıkar.
- * Enter etkin kaydı açar. Liste kapalıyken Enter sayfaları ve kayıtları listeler.
+ * Soru kutusu: kip seçimi, kapsam ve yazı alanı. Panelin altında sabit durur.
+ * Kipler Ara, Sor, Taslak hazırla ve İşlem yap'tır. Yazı alanı Ant Design X Sender'dır.
+ * "Ara" kipinde alan katalogdaki KayitArama parçasına sarılır. Yazarken gerçek kayıtlar çıkar.
+ * Enter etkin kaydı açar. Liste kapalıyken Enter sayfaları ve kayıtları mesaj alanında listeler.
  */
 export function NiyetYuzeyi({
   vm,
+  kutuRef,
   girdiRef,
   aramaSecildi,
+  kabukCubugu,
 }: {
   vm: NiyetYuzeyiModeli;
+  kutuRef: Ref<HTMLElement>;
   girdiRef?: Ref<SenderRef>;
   aramaSecildi?: () => void;
+  /** Kutu sayfanın altında duruyorsa doğrudur. Klavyeyle odaklanan öğe o zaman kutunun üstüne kayar. */
+  kabukCubugu: boolean;
 }) {
   const { t } = useTranslation();
-  const baslik = useId();
-  const aciklama = useId();
+  const kimlik = useId();
+  const [kapsamAcik, kapsamAyarla] = useState(false);
+  // Soru gidince "Kapsam" kapanır. Açık kalırsa telefonda cevabın üstünü örter.
+  const [soruGidiyordu, soruGidiyorduAyarla] = useState(vm.yukleniyor);
+  if (soruGidiyordu !== vm.yukleniyor) {
+    soruGidiyorduAyarla(vm.yukleniyor);
+    if (vm.yukleniyor) kapsamAyarla(false);
+  }
   const router = useRouter();
   const kayitAc = useCallback(
     (sonuc: KayitAramaSonucu) => {
@@ -41,6 +54,7 @@ export function NiyetYuzeyi({
     [aramaSecildi, router, vm],
   );
   const turAdi = useCallback((tur: string) => kayitTurAdi(t, tur), [t]);
+  const acikKapsam = vm.cipler.filter((cip) => cip.acik).length;
 
   const soruKutusu = (tusBasildi?: KayitAramaTusu): ReactElement => (
     <Sender
@@ -55,7 +69,7 @@ export function NiyetYuzeyi({
       autoSize={{ minRows: 1, maxRows: 4 }}
       components={{ input: SoruAlani }}
       rootClassName={stiller.sender}
-      classNames={{ input: stiller.senderGirdi }}
+      classNames={{ input: stiller.senderGirdi, content: stiller.senderIci }}
       suffix={(_, { components: { SendButton, LoadingButton } }) =>
         vm.yukleniyor ? (
           <LoadingButton className={stiller.gonder} aria-label={t('asistan:niyet.durdurun')} />
@@ -67,55 +81,52 @@ export function NiyetYuzeyi({
   );
 
   return (
-    <section aria-labelledby={baslik} className={stiller.niyet}>
-      <h2 id={baslik} className={stiller.bolumBasligi}>
-        {t('asistan:niyet.baslik')}
-      </h2>
-      <KipSecimi kip={vm.kip} kipler={vm.kipler} kipSec={vm.kipSec} />
+    <section
+      ref={kutuRef}
+      aria-label={t('asistan:niyet.kutuEtiketi')}
+      className={stiller.soru}
+      data-kabuk-cubugu={kabukCubugu ? 'alt' : undefined}
+    >
+      <p id={`${kimlik}-kip`} className={stiller.gizli}>
+        {vm.kipAciklamasi}
+      </p>
+      <div className={stiller.kipSatiri}>
+        <RadyoSecimi
+          bicim="satir"
+          etiket={t('asistan:niyet.kipEtiketi')}
+          aciklama={`${kimlik}-kip`}
+          deger={vm.kip}
+          secenekler={vm.kipler}
+          sec={vm.kipSec}
+        />
+        <AcDugmesi acik={kapsamAcik} degistir={kapsamAyarla} parca={`${kimlik}-kapsam`}>
+          {t('asistan:niyet.kapsamBasligi')}
+          {/* Kullanıcı bir kapsamı kapattıysa bunu parça kapalıyken de görür. */}
+          {acikKapsam < vm.cipler.length ? ` ${acikKapsam}/${vm.cipler.length}` : null}
+        </AcDugmesi>
+      </div>
+      <div id={`${kimlik}-kapsam`}>
+        <Acilir acik={kapsamAcik}>
+          {kapsamAcik ? <KapsamCipleri cipler={vm.cipler} cipDegistir={vm.cipDegistir} /> : null}
+        </Acilir>
+      </div>
       {vm.kip === 'ara' && vm.kayitAramasiVar ? (
-        <>
-          <KayitArama
-            sonuclar={vm.kayitOnerileri}
-            acik={vm.kayitListesiAcik}
-            acikDegisti={vm.kayitListesiAyarla}
-            sec={kayitAc}
-            turAdi={turAdi}
-          >
-            {({ tusBasildi }) => soruKutusu(tusBasildi)}
-          </KayitArama>
-          <p className={stiller.aciklama}>{t('asistan:niyet.kayitIpucu')}</p>
-        </>
+        <KayitArama
+          sonuclar={vm.kayitOnerileri}
+          acik={vm.kayitListesiAcik}
+          acikDegisti={vm.kayitListesiAyarla}
+          sec={kayitAc}
+          turAdi={turAdi}
+        >
+          {({ tusBasildi }) => soruKutusu(tusBasildi)}
+        </KayitArama>
       ) : (
         soruKutusu()
       )}
-      <p id={aciklama} className={stiller.aciklama}>
-        {vm.kipAciklamasi}
+      <p className={stiller.sinir}>
+        {t('asistan:etiket.yalnizTaslak')}{' '}
+        <span className={stiller.sinirDevami}>{t('asistan:etiket.yasakIsler')}</span>
       </p>
-      <KapsamCipleri cipler={vm.cipler} cipDegistir={vm.cipDegistir} />
-      {vm.aramaSonuclari ? (
-        <AramaSonuclari
-          sonuclar={vm.aramaSonuclari}
-          kayitlar={vm.aramaKayitlari}
-          turAdi={turAdi}
-          secildi={aramaSecildi}
-        />
-      ) : null}
     </section>
   );
-}
-
-/** Kayıt türünün adı. Çeviri anahtarları düz yazılır. Böylece çeviri denetimi her anahtarı görür. */
-function kayitTurAdi(t: (anahtar: string) => string, tur: string): string {
-  switch (tur) {
-    case 'ortak':
-      return t('asistan:niyet.kayitTur.ortak');
-    case 'musteri':
-      return t('asistan:niyet.kayitTur.musteri');
-    case 'odeme':
-      return t('asistan:niyet.kayitTur.odeme');
-    case 'karar':
-      return t('asistan:niyet.kayitTur.karar');
-    default:
-      return t('asistan:niyet.kayitTur.diger');
-  }
 }

@@ -32,9 +32,9 @@ afterAll(() => sunucu.close());
 describe('useKullanicilar', () => {
   it('kullanıcıları rolü, rol seçenekleri ve hesap durumuyla verir', async () => {
     const m = await bekle(kullanicilar(), (x) => x.durum === 'hazir');
-    expect(m.cumle).toBe('Projede 7 kullanıcı var. 1 kullanıcının hesabı kapalı.');
-    expect(m.kullanicilar).toHaveLength(7);
-    expect(m.kullanicilar[2]).toMatchObject({
+    expect(m.cumle).toBe('Projede 8 kullanıcı var. 1 kullanıcının hesabı kapalı.');
+    expect(m.kullanicilar).toHaveLength(8);
+    expect(m.kullanicilar[3]).toMatchObject({
       ad: 'Murat Bey',
       rol: 'sahip',
       siz: true,
@@ -42,25 +42,26 @@ describe('useKullanicilar', () => {
       durumAdi: 'Etkin',
       rolEtiketi: 'Murat Bey adlı kullanıcının rolü',
     });
-    expect(m.kullanicilar[2]?.rolSecenekleri).toEqual([
+    expect(m.kullanicilar[3]?.rolSecenekleri).toEqual([
       { value: 'sahip', label: 'Sahip' },
       { value: 'muhasebe', label: 'Muhasebe' },
       { value: 'operasyon', label: 'Operasyon' },
+      { value: 'destek', label: 'Müşteri desteği' },
     ]);
-    expect(m.kullanicilar[5]).toMatchObject({ ad: 'Sinan Koç', etkin: false, durumAdi: 'Kapalı' });
+    expect(m.kullanicilar[6]).toMatchObject({ ad: 'Sinan Koç', etkin: false, durumAdi: 'Kapalı' });
   });
 
   it('rolü değiştirir, hesabı kapatır ve sonucu söyler', async () => {
     const kayit = kullanicilar();
     const ilk = await bekle(kayit, (x) => x.durum === 'hazir');
     act(() => ilk.rolDegistir('KLN-0002', 'operasyon'));
-    const rol = await bekle(kayit, (x) => x.kullanicilar[0]?.rol === 'operasyon');
+    const rol = await bekle(kayit, (x) => x.kullanicilar[1]?.rol === 'operasyon');
     expect(rol.sonuc).toBe('Elif Aksoy adlı kullanıcının rolünü değiştirdiniz.');
     act(() => rol.durumDegistir('KLN-0002'));
-    const kapali = await bekle(kayit, (x) => x.kullanicilar[0]?.etkin === false);
+    const kapali = await bekle(kayit, (x) => x.kullanicilar[1]?.etkin === false);
     expect(kapali.sonuc).toBe('Elif Aksoy adlı kullanıcının hesabını kapattınız.');
     act(() => kapali.durumDegistir('KLN-0002'));
-    const acik = await bekle(kayit, (x) => x.kullanicilar[0]?.etkin === true);
+    const acik = await bekle(kayit, (x) => x.kullanicilar[1]?.etkin === true);
     expect(acik.sonuc).toBe('Elif Aksoy adlı kullanıcının hesabını açtınız.');
   });
 
@@ -72,7 +73,7 @@ describe('useKullanicilar', () => {
     expect(sonra.hata).toBe(
       'Projede en az bir etkin sahip kalmalı. Önce başka bir kullanıcıyı sahip yapın.',
     );
-    expect(sonra.kullanicilar[2]?.rol).toBe('sahip');
+    expect(sonra.kullanicilar[3]?.rol).toBe('sahip');
   });
 
   it('muhasebe bu ekranı göremez', async () => {
@@ -85,12 +86,12 @@ describe('useKullanicilar', () => {
     const ilk = await bekle(kayit, (x) => x.durum === 'hazir');
     expect(ilk.davetEdilebilir).toBe(true);
     expect(ilk.sinirCumlesi).toBe(
-      'Planınız 10 kullanıcıya izin verir. 4 kullanıcı daha davet edebilirsiniz.',
+      'Planınız 10 kullanıcıya izin verir. 3 kullanıcı daha davet edebilirsiniz.',
     );
     await act(() =>
       ilk.davetEt({ ad: 'Deniz Yurt', eposta: 'deniz@ornek.test', rol: 'operasyon' }),
     );
-    const sonra = await bekle(kayit, (x) => x.kullanicilar.length === 8);
+    const sonra = await bekle(kayit, (x) => x.kullanicilar.length === 9);
     expect(sonra.sonuc).toBe('Deniz Yurt adlı kullanıcıyı davet ettiniz.');
     expect(sonra.kullanicilar[0]).toMatchObject({
       ad: 'Deniz Yurt',
@@ -100,19 +101,19 @@ describe('useKullanicilar', () => {
       davetBekliyor: true,
     });
     expect(sonra.sinirCumlesi).toBe(
-      'Planınız 10 kullanıcıya izin verir. 3 kullanıcı daha davet edebilirsiniz.',
+      'Planınız 10 kullanıcıya izin verir. 2 kullanıcı daha davet edebilirsiniz.',
     );
   });
 
   it('sınır dolunca davet düğmesini kapatır, sunucunun ret cümlesini fırlatır', async () => {
     const kayit = kullanicilar();
     let m = await bekle(kayit, (x) => x.durum === 'hazir');
-    for (const no of [1, 2, 3, 4]) {
+    for (const no of [1, 2, 3]) {
       const model = m;
       await act(() =>
         model.davetEt({ ad: `Kişi ${no}`, eposta: `kisi${no}@ornek.test`, rol: 'muhasebe' }),
       );
-      m = await bekle(kayit, (x) => x.kullanicilar.length === 7 + no);
+      m = await bekle(kayit, (x) => x.kullanicilar.length === 8 + no);
     }
     expect(m.davetEdilebilir).toBe(false);
     expect(m.sinirCumlesi).toBe(
@@ -139,6 +140,7 @@ describe('useDenetimKaydi', () => {
       eylemAdi: 'Kayıt değişikliği',
       zamanCumlesi: '17 Kasım 2026 Salı, saat 16:40',
       kayitCumlesi: 'İşlem “Gül Aydın” kaydında yapıldı. Kayıt kodu ADY-0005.',
+      kayitBaglantisi: { adres: '/crm/adaylar/ADY-0005', metin: '“Gül Aydın” kaydını açın' },
     });
     expect(m.eylemSecenekleri[0]).toEqual({ value: 'hepsi', label: 'Bütün işlemler' });
     expect(m.eylemSecenekleri).toHaveLength(11);
@@ -162,7 +164,7 @@ describe('useDenetimKaydi', () => {
     act(() => ilk.kullaniciSec('istoc-cozum-03'));
     const suzuldu = await bekle(kayit, (x) => x.satirlar.length === 2);
     expect(kayit.yol()).toBe(`${DENETIM}?kullanici=istoc-cozum-03`);
-    expect(suzuldu.secili).toEqual({ eylem: 'hepsi', kullanici: 'istoc-cozum-03' });
+    expect(suzuldu.secili).toMatchObject({ eylem: 'hepsi', kullanici: 'istoc-cozum-03' });
     expect(suzuldu.sonrakiSayfa).toBeNull();
     act(() => suzuldu.eylemSec('ayar'));
     const bos = await bekle(kayit, (x) => x.satirlar.length === 0);
@@ -171,6 +173,30 @@ describe('useDenetimKaydi', () => {
     act(() => bos.temizle());
     await bekle(kayit, (x) => x.satirlar.length === 10);
     expect(kayit.yol()).toBe(DENETIM);
+  });
+
+  it('gün süzgeci adrese yazılır ve öteki süzgeçlerle birlikte çalışır', async () => {
+    const kayit = denetim(`${DENETIM}?eylem=kayit-degisikligi&sayfa=2`);
+    const ilk = await bekle(kayit, (x) => x.durum === 'hazir');
+    act(() => ilk.ilkGunSec('2026-11-17'));
+    const suzuldu = await bekle(
+      kayit,
+      (x) => x.secili.ilkGun === '2026-11-17' && x.satirlar.length > 0 && x.satirlar.length < 10,
+    );
+    expect(kayit.yol()).toBe(`${DENETIM}?eylem=kayit-degisikligi&ilk=2026-11-17`);
+    expect(suzuldu.satirlar.every((s) => s.zamanCumlesi.startsWith('17 Kasım 2026'))).toBe(true);
+    // Son gün ilk günden önceyse aralık ters kalmaz. İlk gün de o güne taşınır.
+    act(() => suzuldu.sonGunSec('2026-11-10'));
+    const tasindi = await bekle(kayit, (x) => x.secili.sonGun === '2026-11-10');
+    expect(tasindi.secili.ilkGun).toBe('2026-11-10');
+    act(() => tasindi.temizle());
+    await bekle(kayit, (x) => !x.suzgecVar);
+    expect(kayit.yol()).toBe(DENETIM);
+  });
+
+  it('adresteki bozuk günü sunucunun cümlesiyle söyler', async () => {
+    const m = await bekle(denetim(`${DENETIM}?ilk=dun`), (x) => x.durum === 'hata');
+    expect(m.hataMesaji).toBe('Tarihi takvimden yeniden seçin.');
   });
 
   it('ortak denetim kaydını göremez', async () => {

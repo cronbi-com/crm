@@ -8,6 +8,7 @@ import {
   belgeAdi,
   DOCTYPE,
   GORUSME_BASLIKLARI,
+  guvenliKod,
   htmlYap,
   IHTIYAC_BASLIGI,
   kaynakAdiBul,
@@ -110,10 +111,10 @@ const adayEkle: Hazirlayici = () => {
     const kaynak = kaynakAdiBul(a.kaynak, crmListeleri().kaynaklar);
     // "Diğer" kaynağı Frappe'de boş alandır. Öteki kaynak sessizce kaybolmaz.
     if (!kaynak && a.kaynak !== 'diger') throw eksikListe('kaynak');
-    const kurum = await kurumuBulYaDaAc(a.kurum_adi);
+    const kurum = a.kurum_adi ? await kurumuBulYaDaAc(a.kurum_adi) : null;
     const kayit = await ekle('CRM Lead', {
       ...adiBol(a.ad),
-      organization: kurum.ad,
+      ...(kurum ? { organization: kurum.ad } : {}),
       ...(a.telefon ? { mobile_no: a.telefon } : {}),
       ...(a.eposta ? { email: a.eposta } : {}),
       ...(kaynak ? { source: kaynak } : {}),
@@ -121,7 +122,7 @@ const adayEkle: Hazirlayici = () => {
       lead_owner: kullaniciKodu(a.sahip_kodu),
     }).catch(async (hata: unknown) => {
       // Aday açılamadıysa az önce açılan kurum boşta kalmaz. Kayda bağlı kurumu Frappe silmez.
-      if (kurum.yeni) await sil('CRM Organization', kurum.ad).catch(() => undefined);
+      if (kurum?.yeni) await sil('CRM Organization', kurum.ad).catch(() => undefined);
       throw hata;
     });
     const kod = String(kayit.name);
@@ -140,6 +141,17 @@ const adayDegistir: Hazirlayici = (kod, govde) => {
   const a = bul(crmDeposu().adaylar, kod);
   return async () => {
     const alanlar: Satir = {};
+    if (govde.alanlar !== undefined) {
+      const kaynak = kaynakAdiBul(a.kaynak, crmListeleri().kaynaklar);
+      if (!kaynak && a.kaynak !== 'diger') throw eksikListe('kaynak');
+      Object.assign(alanlar, {
+        ...adiBol(a.ad),
+        organization: a.kurum_adi ? (await kurumuBulYaDaAc(a.kurum_adi)).ad : null,
+        mobile_no: a.telefon,
+        email: a.eposta,
+        source: kaynak ?? null,
+      });
+    }
     if (govde.durum !== undefined) {
       const durum = adayDurumAdiBul(a.durum, crmListeleri().adayDurumlari);
       if (!durum) throw eksikListe('durum');
@@ -147,12 +159,19 @@ const adayDegistir: Hazirlayici = (kod, govde) => {
     }
     if (govde.sahip_kodu !== undefined) alanlar.lead_owner = kullaniciKodu(a.sahip_kodu);
     await guncelle('CRM Lead', kod, { ...alanlar, modified: govde.surum });
+    if (govde.alanlar !== undefined) {
+      await ekAdim(
+        'Bilgiler kaydedildi ama ihtiyaç yazılamadı. Adayı açın ve ihtiyacı not olarak ekleyin.',
+        () => ihtiyaciYaz('aday', kod, a.ihtiyac),
+      );
+    }
     return { oku: yol('adaylar', kod) };
   };
 };
 
 const adayDonustur: Hazirlayici = (kod, govde) => {
   const f = son(crmDeposu().firsatlar);
+  const a = bul(crmDeposu().adaylar, kod);
   return async () => {
     // Dönüşüm ucu sürüm denetlemez. Kayıt bu arada değiştiyse işlem durur.
     const guncel = await belge('CRM Lead', kod);
@@ -162,6 +181,13 @@ const adayDonustur: Hazirlayici = (kod, govde) => {
         'Bu kayıt siz bakarken değişti. Yeni hâline bakın ve yeniden deneyin.',
         409,
       );
+    }
+    // Adayın kurumu yoktu. Kullanıcı kurumu dönüştürürken yazdı. Kurum önce adaya yazılır.
+    if (!guncel.organization && a.kurum_adi) {
+      await guncelle('CRM Lead', kod, {
+        organization: (await kurumuBulYaDaAc(a.kurum_adi)).ad,
+        modified: govde.surum,
+      });
     }
     const asama = asamaAdiBul('gorusme', crmListeleri().asamalar);
     const firsatKodu = String(
@@ -245,6 +271,8 @@ const firsatDegistir: Hazirlayici = (kod, govde) => {
         expected_closure_date: f.beklenen_kapanis,
       });
     }
+    // Bu kipte kişinin ve kurumun temsilcisi yoktur. Yalnız fırsat devredilir.
+    if (govde.sahip_kodu !== undefined) alanlar.deal_owner = kullaniciKodu(f.sahip_kodu);
     await guncelle('CRM Deal', kod, { ...alanlar, modified: govde.surum });
     if (govde.alanlar !== undefined) {
       await ekAdim('Fırsat kaydedildi ama ihtiyacı yazılamadı. Yeniden deneyin.', () =>
@@ -269,6 +297,28 @@ function anaSatiriYaz(
   return [...liste, { [alan]: deger, [anaAlan]: 1 }];
 }
 
+const kisiEkle: Hazirlayici = () => {
+  const k = son(crmDeposu().kisiler);
+  return async () => {
+    const kayit = await ekle('Contact', {
+      ...adiBol(k.ad),
+      ...(k.unvan ? { designation: k.unvan } : {}),
+      ...(k.kurum_kodu ? { company_name: belgeAdi('kurum', k.kurum_kodu) } : {}),
+      email_ids: anaSatiriYaz([], 'email_id', 'is_primary', k.eposta),
+      phone_nos: anaSatiriYaz([], 'phone', 'is_primary_mobile_no', k.telefon),
+    });
+    return { oku: yol('kisiler', guvenliKod(String(kayit.name))) };
+  };
+};
+
+const kurumEkle: Hazirlayici = () => {
+  const k = son(crmDeposu().kurumlar);
+  return async () => {
+    const kayit = await ekle('CRM Organization', { organization_name: k.ad, industry: k.sektor });
+    return { oku: yol('kurumlar', guvenliKod(String(kayit.name))) };
+  };
+};
+
 const kisiDegistir: Hazirlayici = (kod, govde) => {
   const k = bul(crmDeposu().kisiler, kod);
   return async () => {
@@ -279,6 +329,7 @@ const kisiDegistir: Hazirlayici = (kod, govde) => {
       ...adiBol(k.ad),
       middle_name: '',
       designation: k.unvan ?? '',
+      company_name: k.kurum_kodu ? belgeAdi('kurum', k.kurum_kodu) : '',
       email_ids: anaSatiriYaz(eski.email_ids, 'email_id', 'is_primary', k.eposta),
       phone_nos: anaSatiriYaz(
         eski.phone_nos,
@@ -381,6 +432,8 @@ const YAZICILAR: ReadonlyArray<[yontem: string, desen: RegExp, hazirla: Hazirlay
   ['POST', /^\/crm\/adaylar\/([^/]+)\/donustur$/, adayDonustur],
   ['POST', /^\/crm\/firsatlar$/, firsatEkle],
   ['PATCH', /^\/crm\/firsatlar\/([^/]+)$/, firsatDegistir],
+  ['POST', /^\/crm\/kisiler$/, kisiEkle],
+  ['POST', /^\/crm\/kurumlar$/, kurumEkle],
   ['PATCH', /^\/crm\/kisiler\/([^/]+)$/, kisiDegistir],
   ['PATCH', /^\/crm\/kurumlar\/([^/]+)$/, kurumDegistir],
   ['POST', /^\/crm\/gorevler$/, gorevEkle],

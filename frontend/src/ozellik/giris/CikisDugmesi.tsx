@@ -1,9 +1,9 @@
 import { useNavigate } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 import { useCikisYap } from '@/baglanti/oturum';
-import { IkincilDugme } from '@/katalog/IkincilDugme';
 import { UyariKutusu } from '@/katalog/UyariKutusu';
 import { adresBul } from '@/uygulama/adresler';
+import { CikisEylemi } from './parcalar/CikisEylemi';
 
 /**
  * Kabuk için "Çıkış yapın" düğmesi.
@@ -27,9 +27,7 @@ export function CikisDugmesi({ block = false }: { block?: boolean }) {
 
   return (
     <>
-      <IkincilDugme block={block} loading={cikis.isPending} onClick={() => void cikisYap()}>
-        {t('giris:acikOturum.cikisYapin')}
-      </IkincilDugme>
+      <CikisEylemi block={block} cikiliyor={cikis.isPending} cikisYap={() => void cikisYap()} />
       {cikis.isError ? <UyariKutusu>{t('giris:acikOturum.cikisHatasi')}</UyariKutusu> : null}
     </>
   );

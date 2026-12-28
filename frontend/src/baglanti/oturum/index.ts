@@ -5,6 +5,7 @@ export {
   PROJE_KODU_DESENI,
   ROLLER,
   YONETIM_ROLLERI,
+  hakedisGorurMu,
   projeAdi,
   projeKoduMu,
   rolMu,
@@ -14,6 +15,7 @@ export { oturumPortu } from './secim';
 export {
   OTURUM_SORGU_ANAHTARI,
   OturumPortuSaglayici,
+  oturumuBastanOku,
   useCikisYap,
   useGirisYap,
   useOturum,

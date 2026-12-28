@@ -101,6 +101,7 @@ test.describe('örnek kişiyle giriş (geliştirme)', () => {
     { dugme: 'Sahip olarak girin', rol: 'Sahip' },
     { dugme: 'Muhasebe olarak girin', rol: 'Muhasebe' },
     { dugme: 'Operasyon olarak girin', rol: 'Operasyon' },
+    { dugme: 'Müşteri desteği olarak girin', rol: 'Müşteri desteği' },
     { dugme: 'Ağ lideri olarak girin', rol: 'Ağ lideri' },
     { dugme: 'Çözüm ortağı olarak girin', rol: 'Ortak' },
     { dugme: 'Kadrolu uzman olarak girin', rol: 'Ortak' },

@@ -59,6 +59,23 @@
   min-inline-size: 0;
 }
 
+/* Sonuç bekleyen boş kap boşluk saymaz. Kap sayfada kalır, sonucu ekran okuyucu okur. */
+.kayit > :empty {
+  position: absolute;
+}
+
+/* Telefon: sayfa ekranın altına uzanır, öğeler arası boşluk daha azdır. */
+@media (max-width: 63.99em) {
+  .sayfa {
+    flex: 1 0 auto;
+    gap: var(--sp-bosluk-b4);
+  }
+
+  .kayit {
+    gap: var(--sp-bosluk-b4);
+  }
+}
+
 /* Geri bağlantısı. Dokunma alanı tam boydadır. */
 .geri {
   display: inline-flex;
@@ -76,14 +93,35 @@
   display: flex;
   flex-direction: column;
   gap: var(--sp-bosluk-b3);
-  padding: var(--sp-bosluk-b5) var(--sp-bosluk-b4);
+  padding: var(--sp-bosluk-b4);
   border-radius: var(--sp-yaricap-buyuk);
   background: var(--sp-renk-yuzey);
   box-shadow: var(--sp-golge-yuzey);
   min-inline-size: 0;
 }
 
+/* Telefonda form kutu içinde durmaz. Beyaz yüzey ekranın iki kenarına uzanır. */
+@media (max-width: 39.99em) {
+  .formYuzeyi {
+    margin-inline: calc(-1 * var(--kenar-bas, 0px)) calc(-1 * var(--kenar-son, 0px));
+    padding: var(--sp-bosluk-b4) var(--kenar-son, var(--sp-bosluk-b4)) var(--sp-bosluk-b5)
+      var(--kenar-bas, var(--sp-bosluk-b4));
+    border-radius: 0;
+    box-shadow: none;
+  }
+}
+
+/* Kaydın adı solda, durumu sağdadır. Sığmazsa durum alta iner. */
+.kayitBasligi {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-bosluk-b1) var(--sp-bosluk-b2);
+  align-items: center;
+  justify-content: space-between;
+}
+
 .kayitAdi {
+  flex: 1 1 9rem;
   margin: 0;
   color: var(--sp-renk-baslik);
   font-size: var(--sp-yazi-baslik2);
@@ -311,6 +349,7 @@
 /* Açık ve tamamlanan görev seçimi. Geniş ekranda cümle seçimin yanında durur. */
 /* Görevler. Her satır bir onay kutusudur. Satırları ince çizgi ayırır. */
 .gorevler {
+  container-type: inline-size;
   display: flex;
   flex-direction: column;
   margin: 0;
@@ -338,6 +377,12 @@
   line-height: var(--sp-satir-govde);
 }
 
+/* Kutu görevin adıyla aynı hizadadır. */
+.gorevKutusu :global(.ant-checkbox) {
+  align-self: flex-start;
+  margin-block-start: 2px;
+}
+
 .gorevMetni {
   display: flex;
   flex-direction: column;
@@ -348,6 +393,15 @@
 .gorevBasligi {
   font-weight: var(--sp-agirlik-orta);
   overflow-wrap: break-word;
+}
+
+.gorevGecikti {
+  color: var(--sp-durum-hata-metin);
+  font-weight: var(--sp-agirlik-orta);
+}
+
+.gorevAlti:empty {
+  display: none;
 }
 
 .gorevAlti {
@@ -365,6 +419,51 @@
   color: var(--sp-renk-baglanti);
   font-size: var(--sp-yazi-govde);
   font-weight: var(--sp-agirlik-orta);
+}
+
+/* Görev satırının düğmeleri. Dar ekranda alt satıra geçer. Yatay dolguları dardır. */
+.gorevEylemleri {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-bosluk-b2);
+  min-inline-size: 0;
+}
+
+/* Yer varsa düğmeler görevin adıyla aynı hizada başlar. Telefonda bütün genişliği kullanır. */
+@container (min-width: 28rem) {
+  .gorevEylemleri {
+    padding-inline-start: var(--sp-bosluk-b6);
+  }
+}
+
+/* Geniş listede düğmeler satırın sağındadır. Satır kısalır ve daha çok görev görünür. */
+@container (min-width: 48rem) {
+  .gorev {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    column-gap: var(--sp-bosluk-b4);
+  }
+
+  .gorev > * {
+    grid-column: 1;
+  }
+
+  .gorev > .gorevEylemleri {
+    grid-column: 2;
+    grid-row: 1 / span 3;
+    align-self: center;
+    padding-inline-start: 0;
+  }
+}
+
+/* Telefonda görevler beyaz yüzeydedir. */
+@media (max-width: 39.99em) {
+  .gorevler {
+    padding-inline: var(--sp-bosluk-b4);
+    border-radius: var(--sp-yaricap-buyuk);
+    background: var(--sp-renk-yuzey);
+    box-shadow: var(--sp-golge-yuzey);
+  }
 }
 
 /* Boş durum satırı yer tutmaz. Ağaçta kalır: ekran okuyucu ilk sonucu böyle duyar. */
@@ -496,17 +595,19 @@
   list-style: none;
 }
 
-@container (min-width: 60rem) {
-  .pano {
-    grid-auto-flow: column;
-    grid-auto-columns: minmax(17rem, 1fr);
-    grid-template-columns: none;
-    gap: var(--sp-bosluk-b5);
-    align-items: start;
-    overflow-x: auto;
-    padding-block-end: var(--sp-bosluk-b3);
-    overscroll-behavior-x: contain;
-  }
+/*
+ * Masaüstü kabuğunda sütunlar her genişlikte yan yana durur: 1024 ve 1280 pikselde de.
+ * Kararı kaydırma düğmeleriyle aynı kural verir: `Pano.tsx` içindeki `kayar`.
+ */
+.pano[data-yon='yan'] {
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(17rem, 1fr);
+  grid-template-columns: none;
+  gap: var(--sp-bosluk-b5);
+  align-items: start;
+  overflow-x: auto;
+  padding-block-end: var(--sp-bosluk-b3);
+  overscroll-behavior-x: contain;
 }
 
 /* Görünümlerin ortak parçaları */
@@ -809,6 +910,14 @@ button.takvimGunu {
   min-block-size: var(--sp-dokunma-alani);
 }
 
+/* İşlem sürerken pencere kapanmaz. Kapatma düğmesi öteki kapalı düğmelerin zeminini alır. */
+.cekmeceKapat:disabled,
+.pencereKapat:disabled {
+  background: var(--sp-renk-yuzey-ikincil);
+  color: var(--sp-renk-devre-disi-metin);
+  cursor: not-allowed;
+}
+
 /* Form çekmecesinin sabit alt alanı: varsa hata cümlesi, altında ana düğme. Telefonda düğme tam genişliktir. */
 .cekmeceAlti {
   display: flex;
@@ -1007,8 +1116,8 @@ button.takvimGunu {
 }
 
 .asamaSecimi {
-  flex: 0 1 15rem;
-  min-inline-size: min(100%, 13rem);
+  inline-size: 100%;
+  max-inline-size: 32rem;
 }
 
 /* Yalnız ekran okuyucunun okuduğu başlık. */

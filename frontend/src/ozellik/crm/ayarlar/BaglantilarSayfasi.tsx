@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { BilgiKutusu } from '@/katalog/BilgiKutusu';
 import { DurumEtiketi } from '@/katalog/DurumEtiketi';
+import { EylemSatiri } from '@/katalog/EylemSatiri';
 import { IkincilDugme } from '@/katalog/IkincilDugme';
 import { UyariKutusu } from '@/katalog/UyariKutusu';
 import { AddressBookIcon, CalendarBlankIcon, EnvelopeIcon } from '@/tasarim/simge';
@@ -13,11 +14,31 @@ import type { BaglantiTuru } from '../sorgular';
 import { AyarSayfasi } from './AyarSayfasi';
 import baglantiStilleri from './Baglantilar.module.css';
 import { RehberPenceresi } from './RehberPenceresi';
+import { SirketEpostasiBolumu } from './SirketEpostasiBolumu';
 import { TelefonBolumu } from './TelefonBolumu';
 import { TelefonTakvimiBolumu } from './TelefonTakvimiBolumu';
 import { useBaglantilar, type BaglantiKarti, type BaglantilarModeli } from './useBaglantilar';
 
 const SIMGELER = { posta: EnvelopeIcon, takvim: CalendarBlankIcon, kisi: AddressBookIcon };
+
+interface DonusAdresiOzellikleri {
+  adres: string;
+  kopyala: (adres: string) => Promise<void>;
+}
+
+/** Sağlayıcıya kaydedilecek dönüş adresi. Uzun adres yalnız ayraçlarından alt satıra geçer. */
+function DonusAdresi({ adres, kopyala }: DonusAdresiOzellikleri) {
+  const { t } = useTranslation();
+  return (
+    <details className={baglantiStilleri.donus}>
+      <summary>{t('crm:baglanti.kurulum.donusAdresi')}</summary>
+      <code className={baglantiStilleri.adres}>{adres}</code>
+      <IkincilDugme onClick={() => void kopyala(adres)}>
+        {t('crm:baglanti.kurulum.kopyala')}
+      </IkincilDugme>
+    </details>
+  );
+}
 
 interface SatirOzellikleri {
   kart: BaglantiKarti;
@@ -48,7 +69,7 @@ function Eylemler({ kart, model, kisiSec }: SatirOzellikleri) {
     );
   }
   return (
-    <div className={stiller.eylemler}>
+    <EylemSatiri>
       {kart.is === 'kisi' && kisiSec ? (
         <IkincilDugme
           aria-label={t('crm:baglanti.rehber.kisiSec', { ad: kart.ad })}
@@ -72,7 +93,7 @@ function Eylemler({ kart, model, kisiSec }: SatirOzellikleri) {
       >
         {t('crm:baglanti.dugme.kaldir')}
       </IkincilDugme>
-    </div>
+    </EylemSatiri>
   );
 }
 
@@ -84,14 +105,14 @@ function KaldirmaSorusu({ kart, model }: { kart: BaglantiKarti; model: Baglantil
         baslik={t('crm:baglanti.kaldirOnayBaslik')}
         yuzey="yok"
         eylem={
-          <div className={stiller.eylemler}>
+          <EylemSatiri>
             <IkincilDugme loading={model.bekleyen?.is === 'kaldir'} onClick={model.kaldir}>
               {t('crm:baglanti.kaldirOnayla')}
             </IkincilDugme>
             <IkincilDugme disabled={model.bekleyen !== null} onClick={model.vazgec}>
               {t('crm:baglanti.vazgec')}
             </IkincilDugme>
-          </div>
+          </EylemSatiri>
         }
       >
         <p className={stiller.cumle}>{kart.kaldirmaCumlesi}</p>
@@ -150,6 +171,8 @@ function Icerik({ model }: { model: BaglantilarModeli }) {
           <p className={stiller.cumle}>{model.donusSorunu}</p>
         </UyariKutusu>
       ) : null}
+      <SirketEpostasiBolumu />
+
       <div className={stiller.cumleler}>
         <p className={stiller.cumle}>{model.cumle}</p>
         <p className={stiller.ikincilCumle}>{t('crm:baglanti.guvenlik')}</p>
@@ -192,12 +215,27 @@ function Icerik({ model }: { model: BaglantilarModeli }) {
           </div>
           <ul className={baglantiStilleri.telefonlar} aria-label={t('crm:baglanti.kurulum.liste')}>
             {model.kurulum.map((satir) => (
-              <li key={satir.tur} className={baglantiStilleri.baslik} data-tur={satir.tur}>
-                <h3 className={stiller.kartAdi}>{satir.ad}</h3>
-                <DurumEtiketi
-                  durum={satir.kuruldu ? 'onayli' : 'kurulmadi'}
-                  metin={satir.durumAdi}
-                />
+              <li key={satir.tur} data-tur={satir.tur}>
+                <div className={baglantiStilleri.baslik}>
+                  <h3 className={stiller.kartAdi}>{satir.ad}</h3>
+                  <DurumEtiketi
+                    durum={satir.kuruldu ? 'onayli' : 'kurulmadi'}
+                    metin={satir.durumAdi}
+                  />
+                  {satir.takvimleKurulur ? (
+                    <IkincilDugme
+                      loading={model.bekleyen?.tur === satir.tur && model.bekleyen.is === 'kur'}
+                      disabled={model.bekleyen !== null}
+                      aria-label={t('crm:baglanti.kurulum.kurEtiketi', { ad: satir.ad })}
+                      onClick={() => model.kur(satir.tur)}
+                    >
+                      {t('crm:baglanti.kurulum.kur')}
+                    </IkincilDugme>
+                  ) : null}
+                </div>
+                {satir.donusAdresi ? (
+                  <DonusAdresi adres={satir.donusAdresi} kopyala={model.donusAdresiniKopyala} />
+                ) : null}
               </li>
             ))}
           </ul>
@@ -216,9 +254,10 @@ function Icerik({ model }: { model: BaglantilarModeli }) {
 }
 
 /**
- * "Hesap bağlantıları" sayfası. Kullanıcı kendi Google ve Microsoft hesabını buradan bağlar.
- * Her hesabın altında e-posta, takvim ve kişi satırı durur. Ardından telefon adımları gelir.
- * Bağlantıyı sunucu yürütür. İzin sağlayıcının kendi sayfasında verilir. Bu ekran şifre istemez.
+ * "Hesap bağlantıları" sayfası. İlk sırada şirket e-postası durur.
+ * Kullanıcı Google ve Microsoft hesabını da buradan bağlar. Ardından telefon adımları gelir.
+ * Bağlantıyı sunucu yürütür. Google ve Microsoft izni sağlayıcının kendi sayfasında verilir.
+ * Parolayı yalnız şirket e-postası bölümü ister. CRM parolası hiç istenmez.
  */
 export default function BaglantilarSayfasi({ adresKimligi }: { adresKimligi: string }) {
   const { t } = useTranslation();

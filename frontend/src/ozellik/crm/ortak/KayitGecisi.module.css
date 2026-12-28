@@ -1,0 +1,62 @@
+/* Önceki ve sıradaki kayıt. 320 pikselde iki bağlantı yan yana sığar. */
+.gecis {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-bosluk-b1) var(--sp-bosluk-b3);
+}
+
+.yer {
+  margin: 0;
+  color: var(--sp-renk-metin-ikincil);
+  font-size: var(--sp-yazi-taban);
+  line-height: var(--sp-satir-govde);
+}
+
+.baglantilar {
+  display: flex;
+  flex: 1 0 auto;
+  justify-content: space-between;
+  gap: var(--sp-bosluk-b3);
+}
+
+.baglanti {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-bosluk-b1);
+  min-block-size: var(--sp-dokunma-alani);
+  color: var(--sp-renk-baglanti);
+  font-size: var(--sp-yazi-govde);
+  text-decoration: none;
+}
+
+/* Önceki kayıt yoksa sıradaki kayıt yine sağda durur. */
+.baglanti[data-yon='sonraki'] {
+  margin-inline-start: auto;
+}
+
+.baglanti:hover {
+  text-decoration: underline;
+}
+
+/*
+ * Dar ekranda sıra cümlesi görünmez, ekran okuyucu yine okur. Böylece kaydın içeriği ilk ekranda başlar.
+ * Kayıt listede değilse cümle bir uyarıdır ve her genişlikte görünür.
+ */
+@container (max-inline-size: 35.99rem) {
+  .yer:not([data-uyari]) {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+
+@container (min-inline-size: 36rem) {
+  .baglantilar {
+    flex: 0 0 auto;
+  }
+}

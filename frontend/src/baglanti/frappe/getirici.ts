@@ -5,13 +5,18 @@ import { crmAktarimIsleyicileri } from '../api/mock/crmAktarim';
 import { crmAramaIsleyicileri } from '../api/mock/crmArama';
 import { crmEpostaIsleyicileri } from '../api/mock/crmEposta';
 import { crmGorunumIsleyicileri } from '../api/mock/crmGorunum';
+import { crmTemsilciRaporuIsleyicileri } from '../api/mock/crmTemsilciRaporu';
 import { crmIsCizelgesiIsleyicileri } from '../api/mock/crmIsCizelgesi';
 import { crmIzinIsleyicileri } from '../api/mock/crmIzin';
+import { crmKayitEklemeIsleyicileri } from '../api/mock/crmKayitEkleme';
 import { crmListeHunisiIsleyicileri } from '../api/mock/crmListeHunisi';
 import type { Sema } from '../api/mock/tipler';
 import { epostaGonder, oncekiGonderim, taslaklariYaz } from './eposta';
 import { depoyuKur, esitle } from './esitleme';
 import { frappeOturumu } from './oturumBilgisi';
+import { crmKayitliGorunumIsleyicileri } from '../api/mock/crmKayitliGorunum';
+import { gorunumleriTarayicidaSakla } from './kayitliGorunumler';
+import { sonBakilanlariTarayicidaSakla } from './sonBakilanlar';
 import { yaziciBul, type Sonuc } from './yazma';
 
 /**
@@ -24,17 +29,23 @@ import { yaziciBul, type Sonuc } from './yazma';
 const ISLEYICILER: HttpHandler[] = [
   ...crmIsleyicileri,
   ...crmGorunumIsleyicileri,
+  ...crmTemsilciRaporuIsleyicileri,
   ...crmIsCizelgesiIsleyicileri,
   ...crmListeHunisiIsleyicileri,
   ...crmAramaIsleyicileri,
+  ...crmKayitEklemeIsleyicileri,
+  ...crmKayitliGorunumIsleyicileri,
   ...crmIzinIsleyicileri,
   ...crmAktarimIsleyicileri,
   ...crmEpostaIsleyicileri,
 ];
 
+sonBakilanlariTarayicidaSakla();
+gorunumleriTarayicidaSakla();
+
 /** Yanıtlanan okuma uçları. Listede olmayan uç 404 döner. */
 const OKUMA =
-  /^\/crm\/(sema\/(aday|eposta|firsat|firsat-duzenle|kisi-duzenle|kurum-duzenle|gorev|gorusme|donusum|kayip)|(adaylar|firsatlar|kisiler|kurumlar)(\/[^/]+)?|gorevler|sorumlular|izinler|mukerrerler|gruplar|durum-gruplari|liste-alanlari|liste-ozeti|aday-hunisi|sayim|rapor|huni|pivot|takvim|is-cizelgesi|liste-hunisi|ara|disa-aktar|eposta\/(secenekler|imza))$/;
+  /^\/crm\/(sema\/(aday|eposta|firsat|firsat-duzenle|kisi|kisi-duzenle|kurum|kurum-duzenle|gorev|gorusme|donusum|kayip)|(adaylar|firsatlar|kisiler|kurumlar)(\/[^/]+)?|gorevler|sorumlular|izinler|mukerrerler|gruplar|durum-gruplari|liste-alanlari|liste-ozeti|aday-hunisi|sayim|rapor(\/(temsilciler|temsilci-kayitlari))?|huni|pivot|takvim|is-cizelgesi|liste-hunisi|ara|disa-aktar|eposta\/(secenekler|imza))$/;
 
 const json = (govde: unknown, durum: number) =>
   new Response(JSON.stringify(govde), {
@@ -191,6 +202,11 @@ export async function frappeGetirici(istek: Request): Promise<Response> {
       istek.method === 'POST' && /^\/crm\/(mukerrer-denetimi|eposta\/onizle)$/.test(adres);
     if (adres === '/crm/eposta/taslak' && ['GET', 'PUT'].includes(istek.method)) {
       return await taslakYanitla(istek);
+    }
+    if (/^\/crm\/(son-bakilanlar|kayitli-gorunumler(\/[^/]+)?)$/.test(adres)) {
+      // Bu iki liste bu tarayıcıda durur. Frappe'ye yazılmaz.
+      await tazele();
+      return await yerelSira(() => yerelYanit(istek));
     }
     if (okuma || denetim) {
       await tazele();

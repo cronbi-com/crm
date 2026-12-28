@@ -5,27 +5,39 @@ import { SorguDurumu } from '../firsatlar/gorunumler/SorguDurumu';
 import stiller from '../ortak/crm.module.css';
 import { paraMetni, TEKLIF_ETIKETI } from '../ortak/model';
 import { Bolum, KayitKarti } from '../ortak/parcalar';
-import { useIzinler } from '../ortak/useIzinler';
+import { useFirsatIzinleri } from '../ortak/useIzinler';
 import { useTekliflerSorgusu } from '../sorgular';
 
 /**
  * Fırsatın teklifleri ve "Teklif hazırlayın" bağlantısı.
  * Kapalı fırsatta yeni teklif hazırlanmaz. Eski teklifler görünür.
  * Yazamayan kullanıcı teklifleri görür ama yeni teklif hazırlayamaz.
+ * En yeni teklif üst karttaysa burada yalnız eski teklifler durur. Eski teklif yoksa bölüm çizilmez.
  */
-export function Teklifler({ firsatKodu, acik }: { firsatKodu: string; acik: boolean }) {
+export function Teklifler({
+  firsatKodu,
+  acik,
+  sonTeklifUstte = false,
+}: {
+  firsatKodu: string;
+  acik: boolean;
+  sonTeklifUstte?: boolean;
+}) {
   const { t } = useTranslation();
   const sorgu = useTekliflerSorgusu(firsatKodu);
-  const izin = useIzinler();
+  const izin = useFirsatIzinleri();
+  // Üst kart yüklenmeyi ve hatayı zaten gösterir.
+  if (sonTeklifUstte && (sorgu.data?.length ?? 0) < 2) return null;
+  const baslik = sonTeklifUstte ? t('crm:teklif.eskiTeklifler') : t('crm:teklif.listeBasligi');
   return (
-    <Bolum baslik={t('crm:teklif.listeBasligi')}>
+    <Bolum baslik={baslik}>
       <SorguDurumu sorgu={sorgu}>
         {(teklifler) =>
           teklifler.length === 0 ? (
             <p className={stiller.ikincilCumle}>{t('crm:teklif.bos')}</p>
           ) : (
-            <ul className={stiller.liste} aria-label={t('crm:teklif.listeBasligi')}>
-              {teklifler.map((teklif) => (
+            <ul className={stiller.liste} aria-label={baslik}>
+              {teklifler.slice(sonTeklifUstte ? 1 : 0).map((teklif) => (
                 <KayitKarti
                   key={teklif.kod}
                   kod={teklif.kod}
@@ -46,7 +58,7 @@ export function Teklifler({ firsatKodu, acik }: { firsatKodu: string; acik: bool
           )
         }
       </SorguDurumu>
-      {acik && izin.yazabilir ? (
+      {acik && izin.yazabilir && !sonTeklifUstte ? (
         <Link to={`/crm/firsatlar/${firsatKodu}/teklif`} className={stiller.kayitBaglantisi}>
           {t('crm:teklif.hazirla')}
         </Link>

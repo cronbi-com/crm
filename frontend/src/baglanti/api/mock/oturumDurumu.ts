@@ -9,6 +9,7 @@ import { frappeOturumu } from '../../frappe/oturumBilgisi';
 import { CRM_KIPI } from '../../kip';
 import { seciliOrnekOrtak } from './oturumOrtakSecimi';
 import { ornekRolSec, seciliOrnekRol } from './oturumSecimi';
+import { ornekSistemYoneticisiMi } from './oturumYoneticiSecimi';
 import { PROJE_ADLARI } from './tipler';
 import type { Proje, Rol, Sema } from './tipler';
 import { ortakHaritasi } from './veri';
@@ -42,6 +43,12 @@ const ORNEK_KULLANICILAR: Record<Rol, OrnekKullanici> = {
     ad: 'Kerem Polat',
     eposta: 'operasyon@ornek.test',
     roller: ['operasyon'],
+    ortakKodu: { istoc: null, segika: null, canli: null },
+  },
+  destek: {
+    ad: 'Derya Acar',
+    eposta: 'destek@ornek.test',
+    roller: ['destek'],
     ortakKodu: { istoc: null, segika: null, canli: null },
   },
   'ag-lideri': {
@@ -137,8 +144,10 @@ export function ornekOturum(): Sema<'Oturum'> {
     roller: kullanici.roller,
     aktif_rol: rol,
     ortak_kodu: ortakKodu,
+    ortak_adi: ortak?.ad ?? null,
     proje,
     // Projenin ekranda yazan adını sunucu verir. Ön yüz adı proje kodundan türetmez.
     proje_adi: PROJE_ADLARI[proje],
+    sistem_yoneticisi: ornekSistemYoneticisiMi(),
   };
 }

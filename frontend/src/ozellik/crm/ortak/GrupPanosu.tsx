@@ -1,20 +1,22 @@
-import { useMemo, type ReactNode } from 'react';
+import { useMemo } from 'react';
 import { SorguDurumu } from '../firsatlar/gorunumler/SorguDurumu';
 import { useGruplarSorgusu, type GrupluListe } from '../sorgular';
 import stiller from './crm.module.css';
-import { Pano, type PanoTasima } from './Pano';
+import { Pano, type PanoOzellikleri, type PanoTasima } from './Pano';
 
 export interface GrupPanosuOzellikleri<K extends { kod: string }> {
   /** Gruplanan liste. Grupları ve sayıları sunucu verir. */
   liste: GrupluListe;
   etiket: string;
   kartlar: readonly K[];
-  kartCiz: (kart: K, suruklenir: boolean) => ReactNode;
+  kartCiz: PanoOzellikleri<K>['kartCiz'];
   /** Sütundaki kayıt sayısını söyleyen cümle. Sayı sunucudan gelir. */
   sayiCumlesi: (sayi: number) => string;
   tasima?: PanoTasima;
   /** Listenin koşullu filtresi. Sütunların sayısı da bu filtreye uyar. */
   kosul?: string;
+  /** Listenin arama metni. Sütunların sayısı aramaya da uyar. */
+  ara?: string;
   /** Kullanıcı sıralama seçtiyse kartlar sütunda listenin sırasıyla durur. */
   sirali?: boolean;
 }
@@ -22,7 +24,7 @@ export interface GrupPanosuOzellikleri<K extends { kod: string }> {
 /**
  * Sunucunun gruplarıyla çizilen pano. Adaylar duruma, kişiler kuruma, kurumlar şehre göre dizilir.
  * Hangi kaydın hangi sütunda durduğunu ve sütunun sayısını sunucu söyler.
- * Listedeki arama kartları süzer. Sütunun sayısı bütün görünen kayıtları sayar.
+ * Arama ve filtre varsa sütunun sayısı yalnız uyan kayıtları sayar.
  */
 export function GrupPanosu<K extends { kod: string }>({
   liste,
@@ -32,9 +34,10 @@ export function GrupPanosu<K extends { kod: string }>({
   sayiCumlesi,
   tasima,
   kosul,
+  ara,
   sirali = false,
 }: GrupPanosuOzellikleri<K>) {
-  const sorgu = useGruplarSorgusu(liste, kosul);
+  const sorgu = useGruplarSorgusu(liste, kosul, ara);
   // Kart koduyla bir kez dizinlenir. Böylece büyük listede her sütun bütün kartları yeniden taramaz.
   const kartHaritasi = useMemo(
     () => new Map(kartlar.map((kart, yer) => [kart.kod, { kart, yer }])),

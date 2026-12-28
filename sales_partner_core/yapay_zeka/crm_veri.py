@@ -20,7 +20,7 @@ from sales_partner_core.yapay_zeka.cekirdek.dogrulama import kisisel_maskele
 
 KAYIT_TURLERI = ("aday", "firsat", "kisi", "kurum", "gorev", "teklif", "destek")
 # Kaydı değiştiren rol işi. Değiştiremeyen kullanıcıya alan önerisi yapılmaz.
-YAZMA_ISI = {"aday": "kayit", "firsat": "kayit", "kisi": "kayit", "kurum": "kayit", "gorev": "kayit", "teklif": "teklif-ekle", "destek": "destek"}
+YAZMA_ISI = {"aday": "kayit", "firsat": "firsat", "kisi": "kayit", "kurum": "kayit", "gorev": "kayit", "teklif": "teklif-ekle", "destek": "destek"}
 # Kaydın düzenleme formu ve varsa yeni kayıt formu. Form şemasını `crm/sema.py` kurar.
 DUZENLEME_FORMU = {"aday": "aday", "firsat": "firsat-duzenle", "kisi": "kisi-duzenle", "kurum": "kurum-duzenle", "gorev": "gorev", "teklif": "teklif", "destek": "destek-talep"}
 YENI_KAYIT_FORMU = {"aday": "aday", "firsat": "firsat", "gorev": "gorev", "teklif": "teklif", "destek": "destek-talep"}

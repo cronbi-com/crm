@@ -5,6 +5,7 @@ import { DownOutlined, UpOutlined } from '@ant-design/icons';
 import { Switch } from 'antd';
 import { useEffect, useRef, type KeyboardEvent, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
+import { EylemSatiri } from '@/katalog/EylemSatiri';
 import type { AiBaglami } from '@/katalog/ai';
 import { IkincilDugme } from '@/katalog/IkincilDugme';
 import { UyariKutusu } from '@/katalog/UyariKutusu';
@@ -88,7 +89,7 @@ export function OnayKutusu({ baslik, aciklama, onaylaEtiketi, model, ai }: OnayK
         ai={ai}
         aiDugmesi={false}
         eylem={
-          <div className={ortak.eylemler}>
+          <EylemSatiri>
             {/* Başka bir işlem sürerken onay verilemez. İstek sessizce düşmez. */}
             <IkincilDugme disabled={model.bekleyen !== null} onClick={model.onayla}>
               {onaylaEtiketi}
@@ -96,7 +97,7 @@ export function OnayKutusu({ baslik, aciklama, onaylaEtiketi, model, ai }: OnayK
             <IkincilDugme data-onay-vazgec="" onClick={model.vazgec}>
               {t('yapay-zeka:onay.vazgec')}
             </IkincilDugme>
-          </div>
+          </EylemSatiri>
         }
       >
         <p className={ortak.cumle}>{aciklama}</p>
@@ -171,7 +172,7 @@ export function Acilir({
 }: AcilirOzellikleri) {
   return (
     <>
-      <div className={ortak.eylemler}>
+      <EylemSatiri>
         <IkincilDugme
           icon={acik ? <UpOutlined aria-hidden="true" /> : <DownOutlined aria-hidden="true" />}
           aria-expanded={acik}
@@ -181,7 +182,7 @@ export function Acilir({
         >
           {acik ? gizleEtiketi : gosterEtiketi}
         </IkincilDugme>
-      </div>
+      </EylemSatiri>
       <div
         id={kimlik}
         className={stiller.acilir}

@@ -23,6 +23,8 @@ export interface EpostaGirdisi {
   konu: string;
   /** Alıcı kitlesinin kodu. Teklif e-postasında yoktur. */
   kitle?: string;
+  /** Doğruysa e-posta şablonsuzdur: kullanıcının metni, imza ve abonelik satırı. */
+  kisa?: boolean;
   talep: boolean;
   giris: string;
   kapanis: string;
@@ -36,6 +38,8 @@ export interface EpostaGirdisi {
     /** Teklifin web bağlantısı. Bağlantı yoksa satır yazılmaz. */
     baglanti?: string | null;
   };
+  /** Müşterinin saat seçtiği sayfanın adresi. Boşsa satır yazılmaz. */
+  randevu_secimi?: string | null;
   gonderen: { ad: string; unvan: string; telefon: string; eposta?: string };
   /** Kullanıcının şablonun üstünde değiştirdiği metinler. Anahtar metnin yerini söyler. */
   metinler?: Readonly<Record<string, string>>;
@@ -64,11 +68,25 @@ const IMZA_IPUCLARI = {
   telefon: 'Telefonunuzu yazın',
   eposta: 'E-posta adresinizi yazın',
 };
-const METIN_SINIRLARI: Readonly<Record<string, number>> = { konu: 120, giris: 1200, kapanis: 1200 };
+const METIN_SINIRLARI: Readonly<Record<string, number>> = {
+  konu: 120,
+  giris: 1200,
+  kapanis: 1200,
+  govde: 4000,
+};
 const PARAGRAFLI_METINLER = ['giris', 'kapanis'];
 
 const t = (s: string | undefined | null) => (s ?? '').replace(/\s+/g, ' ').trim();
 const paragraflar = (s: string) => s.split(/\n+/).map(t).filter(Boolean);
+
+/** Kısa e-postanın metni. Kullanıcının satırları korunur. Art arda gelen boş satırlar teke iner. */
+const satirli = (s: string | undefined) =>
+  (s ?? '')
+    .split(/\r\n|\r|\n/)
+    .map(t)
+    .join('\n')
+    .replace(/\n{3,}/g, '\n\n')
+    .replace(/^\n+|\n+$/g, '');
 
 export const kacis = (s: string) =>
   s
@@ -98,6 +116,7 @@ export const metinSiniri = (anahtar: string) => METIN_SINIRLARI[metinAdi(anahtar
 
 /** Bu e-postada değiştirilebilen metinlerin hazır hâli. */
 export function hazirMetinler(g: EpostaGirdisi): Record<string, string> {
+  if (g.kisa) return { 'kisa:konu': '', 'kisa:govde': '' };
   const onEk = g.teklif ? 'teklif:' : g.kitle ? `kitle:${g.kitle}:` : '';
   const urunler = secilenUrunler(g);
   return {
@@ -130,6 +149,7 @@ function yazilar(g: EpostaGirdisi) {
   const metinler = Object.fromEntries(
     Object.entries(hazirMetinler(g)).map(([anahtar, hazir]) => {
       const degisen = g.metinler && Object.hasOwn(g.metinler, anahtar) ? g.metinler[anahtar] : '';
+      if (metinAdi(anahtar) === 'govde') return [anahtar, satirli(degisen) || hazir];
       const sade = PARAGRAFLI_METINLER.includes(metinAdi(anahtar))
         ? paragraflar(degisen ?? '').join('\n')
         : t(degisen);
@@ -196,6 +216,13 @@ const teklifHtml = (g: EpostaGirdisi) => {
     ]);
   return kutu(satirlar, RENK.nane, 'teklif', 16);
 };
+
+/** Müşterinin kendi saatini seçtiği sayfanın bağlantısı. */
+const RANDEVU_SECIMI = 'Görüşme için size uygun saati seçin';
+const randevuSecimiHtml = (g: EpostaGirdisi) =>
+  g.randevu_secimi
+    ? satir(bag(g.randevu_secimi, RANDEVU_SECIMI), `${govde};padding:0 24px 12px`)
+    : '';
 
 const kartHtml = (g: EpostaGirdisi, y: Yazilar) =>
   secilenKartlar(g)
@@ -319,12 +346,35 @@ const altHtml = (g: EpostaGirdisi) => {
   );
 };
 
-/** E-postanın tam HTML belgesi. */
-export function epostaHtml(g: EpostaGirdisi): string {
+/** Kısa e-postanın içi: kullanıcının metni, imza, künye ve abonelik satırı. */
+const kisaIc = (g: EpostaGirdisi, y: Yazilar) => {
+  const kucuk = `font-size:16px;line-height:25px;color:${RENK.soluk}`;
+  return (
+    satir('&nbsp;', 'font-size:16px;line-height:12px;padding:0') +
+    y
+      .oku('kisa:govde')
+      .split('\n\n')
+      .filter(Boolean)
+      .map((b) => satir(b.split('\n').map(kacis).join('<br>'), `${govde};padding:0 24px 12px`))
+      .join('') +
+    randevuSecimiHtml(g) +
+    satir(imzaHtml(g), `${govde};padding:4px 24px 24px`) +
+    satir(
+      `Segika, ${kacis(adres)}`,
+      `${kucuk};padding:16px 24px 8px;border-top:1px solid ${RENK.cizgi}`,
+    ) +
+    satir(
+      `Bu e-postaları almak istemiyorsanız ${bag(`mailto:${ILETISIM.eposta}`, 'bize yazın')}.`,
+      `${kucuk};padding:0 24px 24px`,
+    )
+  );
+};
+
+/** Tanıtım ve teklif e-postasının içi: logodan abonelik satırına kadar bütün bölümler. */
+function sablonIci(g: EpostaGirdisi, y: Yazilar): string {
   const ust = aliciSatirlari(g.alici);
-  const y = yazilar(g);
   const girisler = ['talep-tesekkuru', y.bul('giris'), 'firma-cumlesi'].filter(y.var);
-  const isaretli =
+  return (
     satir(logoHtml(), `padding:24px 24px 16px;border-bottom:1px solid ${RENK.cizgi}`) +
     (ust.length
       ? satir(
@@ -343,8 +393,16 @@ export function epostaHtml(g: EpostaGirdisi): string {
     urunHtml(g, y) +
     (g.teklif ? '' : dugmeHtml(y)) +
     paragrafSatirlari(y, y.bul('kapanis')) +
+    randevuSecimiHtml(g) +
     satir(imzaHtml(g), `${govde};padding:4px 24px 24px`) +
-    altHtml(g);
+    altHtml(g)
+  );
+}
+
+/** E-postanın tam HTML belgesi. */
+export function epostaHtml(g: EpostaGirdisi): string {
+  const y = yazilar(g);
+  const isaretli = g.kisa ? kisaIc(g, y) : sablonIci(g, y);
   // İşaretleri yalnız düzenleme ekranı kullanır. Müşteriye giden e-postada kalmaz.
   const ic = g.duzenleme ? isaretli : isaretli.replace(/ data-metin="[^"]*"/g, '');
   const tablo = `<table role="presentation" width="600" align="center" cellpadding="0" cellspacing="0" border="0" bgcolor="${RENK.yuzey}" style="width:100%;max-width:600px;margin:0 auto;border-collapse:separate;border-spacing:0;background-color:${RENK.yuzey}">${ic}</table>`;
@@ -354,6 +412,15 @@ export function epostaHtml(g: EpostaGirdisi): string {
 /** E-postanın düz metin sürümü. */
 export function epostaMetni(g: EpostaGirdisi): string {
   const y = yazilar(g);
+  const son = [
+    ...(g.randevu_secimi ? [`${RANDEVU_SECIMI}: ${g.randevu_secimi}`] : []),
+    imzaSatirlari(g)
+      .map((s) => s.yazi)
+      .join('\n'),
+    ['--', `${SITE_ADRESI}/`, `Segika, ${adres}`, ILETISIM.telefon, ILETISIM.eposta].join('\n'),
+    `Bu e-postaları almak istemiyorsanız bize yazın: ${ILETISIM.eposta}`,
+  ];
+  if (g.kisa) return `${[y.oku('kisa:govde'), ...son].filter(Boolean).join('\n\n')}\n`;
   const urunler = secilenUrunler(g).map(
     (u) => `${y.oku(`urun:${u.kod}:ad`)}\n${y.oku(`urun:${u.kod}:ozet`)}\n${u.href}`,
   );
@@ -382,11 +449,7 @@ export function epostaMetni(g: EpostaGirdisi): string {
     ...(urunler.length ? [y.oku('urun-basligi'), ...urunler] : []),
     g.teklif ? '' : `${y.oku(y.bul('dugme'))}\n${KAYIT_ADRESI}`,
     ...paragraflar(y.oku(y.bul('kapanis'))),
-    imzaSatirlari(g)
-      .map((s) => s.yazi)
-      .join('\n'),
-    ['--', `${SITE_ADRESI}/`, `Segika, ${adres}`, ILETISIM.telefon, ILETISIM.eposta].join('\n'),
-    `Bu e-postaları almak istemiyorsanız bize yazın: ${ILETISIM.eposta}`,
+    ...son,
   ];
   return `${bloklar.filter(Boolean).join('\n\n')}\n`;
 }

@@ -73,6 +73,8 @@ export interface AsistanBaglamiOzeti {
   ortakKodu?: string;
   /** Rotada seçili kayıt: ortak ya da müşteri. */
   nesne?: AiNesne;
+  /** Seçili kaydın ekranda yazan adı. Ekran kaydı henüz okumadıysa yoktur. */
+  nesneAdi?: string;
   /** Adresteki tanınan süzgeç değerleri. */
   suzgec: Record<string, string>;
   /** Kapsam çubuğunun parçaları. */
@@ -283,6 +285,7 @@ export function useAsistanBaglami(secenek: { ay?: string } = {}): AsistanBaglami
     ay,
     ...(nesne?.tur === 'ortak' ? { ortakKodu: nesne.kimlik } : {}),
     ...(nesne ? { nesne } : {}),
+    ...(kayitAdi ? { nesneAdi: kayitAdi } : {}),
     suzgec,
     parcalar,
     parcayiKaldir,

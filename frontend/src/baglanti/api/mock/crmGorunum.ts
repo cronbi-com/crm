@@ -18,6 +18,7 @@ import {
   kullaniciKimligi,
   listeOzeti,
   listeSatirlari,
+  satisRaporuBaglami,
   suz,
 } from './crm';
 import type { ListeAdi } from '../crmListeIslemleri';
@@ -33,6 +34,7 @@ import {
   type AdayKaydi,
   type FirsatKaydi,
 } from './crmVeri';
+import { aralikta, raporFirsatlari, raporSuzgeciOku, type RaporSuzgeci } from './crmTemsilciRaporu';
 import { adimlar, grupBul, huniAdimi, katalog, kol, randevuVarMi } from './durumGruplari';
 import type { Sema } from './tipler';
 import { meta, ortakHaritasi } from './veri';
@@ -316,8 +318,14 @@ function performans(firsatlar: readonly FirsatKaydi[]) {
   };
 }
 
-function rapor(b: Baglam): Sema<'CrmRapor'> {
-  const firsatlar = gorunenFirsatlar(b);
+/**
+ * Satış raporu. Tarih aralığı kapanan fırsatları ve aday konularını süzer.
+ * Açık fırsatlar ve tahmin bugünkü durumdur. Aralık bu ikisini değiştirmez.
+ */
+function rapor(b: Baglam, suzgec: RaporSuzgeci): Sema<'CrmRapor'> {
+  const { aralik, sorumlu } = suzgec;
+  // Sorumlunun sayısına basınca açılan liste de aynı işlevden çıkar.
+  const firsatlar = raporFirsatlari(b, suzgec);
   const acik = firsatlar.filter(acikMi);
   const aylar = new Map<string, FirsatKaydi[]>();
   for (const f of acik) {
@@ -328,6 +336,7 @@ function rapor(b: Baglam): Sema<'CrmRapor'> {
   for (const f of firsatlar) sahipler.set(f.sahip_kodu, [...(sahipler.get(f.sahip_kodu) ?? []), f]);
   const kaybedilen = firsatlar.filter((f) => f.asama === 'kaybedildi');
   return {
+    donem: aralik,
     hat: { ...performans(firsatlar), beklenen_tutar: beklenen(acik) },
     tahmin: [...aylar.entries()]
       .sort(([x], [y]) => {
@@ -360,7 +369,12 @@ function rapor(b: Baglam): Sema<'CrmRapor'> {
     })
       .filter((satir) => satir.firsat_sayisi > 0)
       .sort((x, y) => y.firsat_sayisi - x.firsat_sayisi || y.toplam_tutar - x.toplam_tutar),
-    aday_konulari: adayKonulari(b),
+    aday_konulari: adayKonulari(
+      b,
+      gorunenAdaylar(b).filter(
+        (a) => (sorumlu === null || a.sahip_kodu === sorumlu) && aralikta(a.kayit_tarihi, aralik),
+      ),
+    ),
   };
 }
 
@@ -471,8 +485,8 @@ function adayHunisi(b: Baglam): Sema<'CrmAdayHunisi'> {
 }
 
 /** Müşterinin ilgisini çeken konular. En çok randevu getiren konu önce gelir. */
-function adayKonulari(b: Baglam): Sema<'CrmAdayKonusu'>[] {
-  const gruplar = gorunenAdaylar(b).map(adayGruplari);
+function adayKonulari(b: Baglam, adaylar: readonly AdayKaydi[]): Sema<'CrmAdayKonusu'>[] {
+  const gruplar = adaylar.map(adayGruplari);
   return katalog(b.proje)
     .konular.map(({ kod, ad }) => {
       const grup = gruplar.filter((g) => g.konu === kod);
@@ -604,8 +618,8 @@ function sayim(b: Baglam, liste: string): Sema<'CrmSayimTablosu'> | null {
 }
 
 /** Kullanıcının gördüğü bütün satırlar. Talep listesi destek dosyasından gelir. */
-const butunSatirlar = (b: Baglam, liste: ListeAdi): { kod: string }[] =>
-  liste === 'talep' ? talepSatirlari(b) : listeSatirlari(b, liste);
+const butunSatirlar = (b: Baglam, liste: ListeAdi, ara = ''): { kod: string }[] =>
+  liste === 'talep' ? talepSatirlari(b) : listeSatirlari(b, liste, ara);
 
 /** Koşullu filtreden önce ekranda olan satırlar: durum, kapsam, öncelik ve arama uygulanmıştır. */
 function listedekiSatirlar(b: Baglam, liste: ListeAdi, sorgu: URLSearchParams) {
@@ -613,7 +627,7 @@ function listedekiSatirlar(b: Baglam, liste: ListeAdi, sorgu: URLSearchParams) {
   const adim = sorgu.get('adim');
   const ara = aramaOku(sorgu);
   const ben = kullaniciKimligi(b);
-  return butunSatirlar(b, liste).filter((satir) => {
+  return butunSatirlar(b, liste, ara).filter((satir) => {
     const s = satir as Record<string, unknown>;
     const metin = (ad: string) => (typeof s[ad] === 'string' ? s[ad] : null);
     const kapsamda =
@@ -626,19 +640,10 @@ function listedekiSatirlar(b: Baglam, liste: ListeAdi, sorgu: URLSearchParams) {
       (durum === null || !('durum' in s) || s.durum === durum) &&
       (adim === null || !('adim' in s) || s.adim === adim) &&
       (oncelik === null || !('oncelik' in s) || s.oncelik === oncelik) &&
-      aramayaUyar(ara, ...ARANAN_ALANLAR[liste].map(metin))
+      (liste !== 'talep' || aramayaUyar(ara, metin('konu'), metin('musteri_adi'), metin('kod')))
     );
   });
 }
-const ARANAN_ALANLAR: Record<ListeAdi, readonly string[]> = {
-  aday: ['ad', 'kurum_adi'],
-  firsat: ['ad', 'kurum_adi'],
-  kisi: ['ad', 'kurum_adi'],
-  kurum: ['ad', 'sehir'],
-  gorev: ['baslik', 'kayit_adi'],
-  talep: ['konu', 'musteri_adi', 'kod'],
-};
-
 const LISTE_GECERSIZ = () =>
   hata(400, 'liste-gecersiz', 'Liste listedeki değerlerden biri olmalı.');
 
@@ -650,11 +655,12 @@ export const crmGorunumIsleyicileri: HttpHandler[] = [
     const liste = sorgu.get('liste') ?? '';
     const sonuc = gruplar(b, liste);
     if (!sonuc || !listeAdiMi(liste)) return LISTE_GECERSIZ();
-    if (!sorgu.get('kosul')) return yanit(sonuc);
-    const suzulen = suz(liste, sorgu, butunSatirlar(b, liste));
+    const ara = aramaOku(sorgu);
+    if (!sorgu.get('kosul') && !ara) return yanit(sonuc);
+    const suzulen = suz(liste, sorgu, butunSatirlar(b, liste, ara));
     if (suzulen instanceof HttpResponse) return suzulen;
     const uyanlar = new Set(suzulen.map((s) => s.kod));
-    // Filtreyle boşalan kurum ve şehir sütunu panodan çıkar. Durum ve gün sütunları kalır.
+    // Filtreyle ya da aramayla boşalan kurum ve şehir sütunu panodan çıkar. Durum ve gün sütunları kalır.
     const gruplarSuzulu = sonuc.gruplar
       .map((g) => {
         const kodlar = g.kayit_kodlari.filter((kod) => uyanlar.has(kod));
@@ -703,20 +709,22 @@ export const crmGorunumIsleyicileri: HttpHandler[] = [
     return sonuc ? yanit(sonuc) : LISTE_GECERSIZ();
   }),
 
-  http.get(`${API}/crm/rapor`, () => {
-    const b = baglamAl();
+  http.get(`${API}/crm/rapor`, ({ request }) => {
+    const b = satisRaporuBaglami();
     if (b instanceof HttpResponse) return b;
-    return yanit(rapor(b));
+    const suzgec = raporSuzgeciOku(b, new URL(request.url).searchParams);
+    if (suzgec instanceof HttpResponse) return suzgec;
+    return yanit(rapor(b, suzgec));
   }),
 
   http.get(`${API}/crm/huni`, () => {
-    const b = baglamAl();
+    const b = satisRaporuBaglami();
     if (b instanceof HttpResponse) return b;
     return yanit(huni(b));
   }),
 
   http.get(`${API}/crm/pivot`, ({ request }) => {
-    const b = baglamAl();
+    const b = satisRaporuBaglami();
     if (b instanceof HttpResponse) return b;
     const satir = new URL(request.url).searchParams.get('satir') ?? 'kurum';
     if (satir !== 'kurum' && satir !== 'ay') {

@@ -1,6 +1,6 @@
 import { useId } from 'react';
 import { useTranslation } from 'react-i18next';
-import { IcBaglanti } from '../parcalar/IcBaglanti';
+import { KaynakEtiketleri } from '../parcalar/KaynakEtiketleri';
 import type { DogrulanmisKart } from './katalog';
 import { KartAltBilgisi } from './KartAltBilgisi';
 import stiller from './kartlar.module.css';
@@ -17,15 +17,7 @@ export function KaynakKarti({ kart }: { kart: Kart }) {
         {kart.baslik}
       </h3>
       <p className={stiller.metin}>{t('asistan:kart.kaynakListesi')}</p>
-      <ul className={stiller.liste}>
-        {kart.alanlar.kaynaklar.map((k) => (
-          <li key={`${k.tur}-${k.adres}`}>
-            <IcBaglanti adres={k.adres} className={stiller.baglanti}>
-              {k.baslik}
-            </IcBaglanti>
-          </li>
-        ))}
-      </ul>
+      <KaynakEtiketleri kaynaklar={kart.alanlar.kaynaklar} />
       <KartAltBilgisi kart={kart} />
     </article>
   );

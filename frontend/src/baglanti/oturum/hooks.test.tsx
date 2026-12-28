@@ -2,7 +2,13 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { describe, expect, it, vi } from 'vitest';
-import { OturumPortuSaglayici, useCikisYap, useGirisYap, useOturum } from './hooks';
+import {
+  OTURUM_SURESI_MS,
+  OturumPortuSaglayici,
+  useCikisYap,
+  useGirisYap,
+  useOturum,
+} from './hooks';
 import type { Oturum, OturumPortu } from './port';
 
 const ornekOturum: Oturum = {
@@ -64,6 +70,23 @@ describe('oturum hooks', () => {
     });
     await waitFor(() => expect(result.current.hata).not.toBeNull());
     expect(result.current.oturum).toBeNull();
+  });
+
+  it('yanıt gelmeyen oturum okuması süre dolunca hata verir', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    try {
+      const { result } = renderHook(() => useOturum(), {
+        wrapper: sarmalayici(
+          { ...sahtePort(null), mevcutOturum: () => new Promise(() => undefined) },
+          yeniIstemci(),
+        ),
+      });
+      await act(() => vi.advanceTimersByTimeAsync(OTURUM_SURESI_MS + 100));
+      expect(result.current.hata).toMatchObject({ kod: 'oturum-baglanti-yok' });
+      expect(result.current.yukleniyor).toBe(false);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('useGirisYap writes the session into the cache', async () => {

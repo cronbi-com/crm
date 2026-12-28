@@ -7,19 +7,27 @@ import { GrupPanosu } from '../ortak/GrupPanosu';
 import { IsCizelgesi } from '../ortak/IsCizelgesi';
 import { KayitSayfasiGovdesi } from '../ortak/KayitSayfasi';
 import { ListeHunisi } from '../ortak/ListeHunisi';
+import { KartEylemleri } from '../ortak/kart/KartEylemleri';
 import { KayitKarti } from '../ortak/parcalar';
 import { KayitTablosu, type Hucreler } from '../ortak/liste/KayitTablosu';
 import { KartListesi, Sayfali } from '../ortak/Sayfali';
 import type { Kisi } from '../sorgular';
 import { SAYFA_BOYUTU } from '../ortak/useSayfalama';
 import { SayimGorunumu } from '../ortak/SayimGorunumu';
+import type { TopluSecim } from '../ortak/toplu/useTopluSecim';
 import type { KisiGorunumu } from './gorunumler';
 import { KisiIcerigi } from './KisiSayfasi';
 import { useKisi, type KisiKarti, type KisiListesiModeli } from './useKisiler';
 
 function Kart({ kart, seviye }: { kart: KisiKarti; seviye?: 3 | 4 }) {
   return (
-    <KayitKarti kod={kart.kod} adres={kart.adres} baslik={kart.ad} seviye={seviye}>
+    <KayitKarti
+      kod={kart.kod}
+      adres={kart.adres}
+      baslik={kart.ad}
+      seviye={seviye}
+      eylemler={<KartEylemleri ad={kart.ad} telefon={kart.kayit.arama_telefonu} />}
+    >
       <p className={stiller.cumle}>{kart.gorevCumlesi}</p>
       <p className={stiller.ikincilCumle}>{kart.firsatCumlesi}</p>
     </KayitKarti>
@@ -51,9 +59,11 @@ function Ayrinti({ kod }: { kod: string }) {
 export default function KisiGorunumleri({
   gorunum,
   model,
+  secim,
 }: {
   gorunum: Exclude<KisiGorunumu, 'liste'>;
   model: KisiListesiModeli;
+  secim: TopluSecim;
 }) {
   const { t } = useTranslation();
   const { kartlar, denetim } = model;
@@ -65,6 +75,7 @@ export default function KisiGorunumleri({
             denetim={denetim}
             baslik={t('crm:kisiler.tablo.baslik')}
             satirlar={gorunen}
+            secim={secim.tabloSecimi(gorunen.map((kart) => kart.kayit))}
             hucreler={HUCRELER}
             bekliyor={model.yenileniyor}
           />
@@ -122,6 +133,7 @@ export default function KisiGorunumleri({
         etiket={t('crm:kisiler.pano.etiket')}
         kartlar={kartlar}
         kosul={denetim.sorgu.kosul}
+        ara={model.ara}
         sirali={denetim.siralar.length > 0}
         sayiCumlesi={(adet) => t('crm:kisiler.pano.sayi', { sayi: sayi(adet) })}
         kartCiz={(kart) => <Kart key={kart.kod} kart={kart} seviye={4} />}

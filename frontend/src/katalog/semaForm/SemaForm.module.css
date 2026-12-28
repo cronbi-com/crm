@@ -20,6 +20,8 @@
 }
 
 .form :global(.ant-form-item-extra) {
+  min-height: 0;
+  padding-top: var(--sp-bosluk-b1);
   color: var(--sp-renk-metin-ikincil);
 }
 
@@ -27,6 +29,19 @@
   width: 100%;
   min-height: var(--sp-kontrol-yuksekligi);
   font-size: var(--sp-yazi-govde);
+}
+
+/* Genişliği `ALAN_KURALLARI` seçer. Kutunun boyu beklenen yazının boyunu söyler. */
+.dar :global(.ant-form-item-control-input) {
+  max-inline-size: 16rem;
+}
+
+.orta :global(.ant-form-item-control-input) {
+  max-inline-size: 32rem;
+}
+
+.tam :global(.ant-form-item-control-input) {
+  max-inline-size: 100%;
 }
 
 .zorunlu {
@@ -58,6 +73,7 @@
   column-gap: var(--sp-bosluk-b5);
 }
 
+.grupIzgarasi > :is(fieldset, .uyari),
 .grupIzgarasi > :has(textarea) {
   grid-column: 1 / -1;
 }
@@ -101,10 +117,6 @@
   color: var(--sp-renk-baslik);
 }
 
-.dugme {
-  min-height: var(--sp-dokunma-alani);
-}
-
 .evetHayir {
   display: inline-flex;
   align-items: center;
@@ -146,17 +158,6 @@
 
 .gonderAlani {
   margin-bottom: 0;
-}
-
-.gonder {
-  width: 100%;
-  min-height: var(--sp-dokunma-alani);
-}
-
-@media (min-width: 48em) {
-  .gonder {
-    width: auto;
-  }
 }
 
 /* Ekranda görünmez, ekran okuyucu okur. Gönderilmeyen formun özet cümlesi böyledir. */

@@ -15,7 +15,7 @@ import frappe
 
 from sales_partner_core import sinama
 from sales_partner_core.bicim import kucuk
-from sales_partner_core.crm import depo, destek, kayitlar, liste_sayfalari
+from sales_partner_core.crm import depo, destek, kayitlar, liste_sayfalari, sayfalama
 from sales_partner_core.crm.depo import Depo
 from sales_partner_core.crm.test_bugun_dashboard import DIGER_ORTAK, ROLLER, OzetTesti
 from sales_partner_core.crm.test_crm import LIDER, MUHASEBE, OPERASYON, ORTAK, SAHIP
@@ -24,12 +24,12 @@ from sales_partner_core.crm.yetki import crm_baglami, satis_ekibi_var
 
 # Liste -> (yol, yanıttaki alan, yalın ad, ekli ad, aranan alanlar).
 LISTELER = {
-    "aday": ("crm/adaylar", "adaylar", "aday", "adayın", ("ad", "kurum_adi")),
-    "firsat": ("crm/firsatlar", "firsatlar", "fırsat", "fırsatın", ("ad", "kurum_adi")),
-    "kisi": ("crm/kisiler", "kisiler", "kişi", "kişinin", ("ad", "kurum_adi")),
+    "aday": ("crm/adaylar", "adaylar", "aday", "adayın", ("ad", "kurum_adi", "eposta")),
+    "firsat": ("crm/firsatlar", "firsatlar", "fırsat", "fırsatın", ("ad", "kurum_adi", "kisi_adi")),
+    "kisi": ("crm/kisiler", "kisiler", "kişi", "kişinin", ("ad", "kurum_adi", "eposta")),
     "kurum": ("crm/kurumlar", "kurumlar", "kurum", "kurumun", ("ad", "sehir")),
     "gorev": ("crm/gorevler", "gorevler", "görev", "görevin", ("baslik", "kayit_adi")),
-    "talep": ("crm/destek/talepler", "talepler", "talep", "talebin", ("konu", "musteri_adi", "kod")),
+    "talep": ("crm/destek/talepler", "talepler", "talep", "talebin", ("konu", "musteri_adi", "musteri_eposta", "kod")),
 }
 SAYFA_ALANLARI = ["cumle", "gorunen", "sayfa", "sayfa_boyutu", "sayfa_sayisi", "toplam"]
 GECERSIZ_SAYFA = {"kod": "sayfa-gecersiz", "mesaj": "Sayfa 1 ya da daha büyük bir tam sayı olmalı."}
@@ -277,6 +277,11 @@ class TestSayfalar(ListeTesti):
         # Yönetim ekibinin üç rolü aynı sayfayı ve toplamı alır.
         for liste in LISTELER:
             sayfalar = [self.sayfa(k, liste, 2, 4) for k in (SAHIP, MUHASEBE, OPERASYON)]
+            if liste == "talep":
+                # Muhasebe talep atayamaz. Bu yüzden atanabilecek kişilerin listesi ona boş gelir.
+                kisiler = [s.pop("sorumlular") for s in sayfalar]
+                self.assertTrue(kisiler[0])
+                self.assertEqual(kisiler, [kisiler[0], [], kisiler[0]])
             self.assertEqual(sayfalar[0], sayfalar[1], liste)
             self.assertEqual(sayfalar[0], sayfalar[2], liste)
 
@@ -305,7 +310,7 @@ class TestSuzgecVeArama(ListeTesti):
     def test_arama_butun_kayitlarda_yapilir_sonra_sayfalanir(self):
         aramalar = {
             "aday": ("KILIÇ", "aydın", " an "), "firsat": ("AKIN", "paket", "ı"), "kisi": ("ege", "DEMİRTAŞ", "a"),
-            "kurum": ("İSTANBUL", "mobilya", "a"), "gorev": ("ARAYIN", "akın", "e"), "talep": ("STOK", "tlp-000", "e"),
+            "kurum": ("İSTANBUL", "mobilya", "a"), "gorev": ("ARAYIN", "akın", "teklif"), "talep": ("STOK", "tlp-000", "e"),
         }  # fmt: skip
         for kullanici in (SAHIP, ORTAK, LIDER):
             for liste, metinler in aramalar.items():
@@ -326,6 +331,52 @@ class TestSuzgecVeArama(ListeTesti):
         self.assertEqual(self.tam(SAHIP, "aday", ara="KİLİÇ")["adaylar"], [])
         self.assertEqual(self.sayfa(SAHIP, "aday", 1, ara="KİLİÇ")["sayfalama"]["toplam"], 0)
         self.assertEqual([k["kod"] for k in self.sayfa(SAHIP, "talep", 1, ara="tlp-0003")["talepler"]], ["TLP-0003"])
+
+    def test_kutu_telefonu_epostayi_ve_kayit_kodunu_da_bulur(self):
+        """Telefon boşluk, ayraç, baştaki sıfır ve ülke kodu farkından etkilenmez. Sayfalı ve sayfasız yanıt aynıdır."""
+
+        def yazimlar(telefon: str) -> tuple:
+            r = sayfalama.telefon_rakamlari(telefon)
+            return r, f"0{r}", f"+90 {r[:3]} {r[3:6]} {r[6:]}", f"0 ({r[:3]}) {r[3:6]}-{r[6:]}", f"0090{r}", r[-4:]
+
+        for kullanici in (SAHIP, ORTAK):
+            for liste in ("aday", "kisi"):
+                satirlar = self.tam(kullanici, liste)[LISTELER[liste][1]]
+                kayit = next(k for k in satirlar if k["telefon"] and k["eposta"])
+                for metin in (*yazimlar(kayit["telefon"]), kayit["eposta"].upper().replace("I", "i"), kayit["kod"], kayit["kod"].lower(), kayit["kod"][-4:]):
+                    bulunan = [k["kod"] for k in self.tam(kullanici, liste, ara=metin)[LISTELER[liste][1]]]
+                    self.assertIn(kayit["kod"], bulunan, f"{kullanici} {liste} {metin!r}")
+                    sayfali, _ = self.butun_sayfalar(kullanici, liste, 5, ara=metin)
+                    self.assertEqual([k["kod"] for k in sayfali], bulunan, f"{kullanici} {liste} {metin!r}")
+                self.assertEqual([k["kod"] for k in self.tam(kullanici, liste, ara=kayit["kod"])[LISTELER[liste][1]]], [kayit["kod"]])
+        # Fırsat kişisinin telefonuyla, görev bağlı kaydının telefonuyla ve koduyla bulunur.
+        kisiler = {k["kod"]: k for k in self.tam(SAHIP, "kisi")["kisiler"]}
+        firsat = next(f for f in self.tam(SAHIP, "firsat")["firsatlar"] if f["kisi_kodu"] and kisiler[f["kisi_kodu"]]["telefon"])
+        adaylar = {a["kod"]: a for a in self.tam(SAHIP, "aday")["adaylar"]}
+        gorev = next(g for g in self.tam(SAHIP, "gorev")["gorevler"] if g["kayit_turu"] == "aday" and adaylar[g["kayit_kodu"]]["telefon"])
+        kurum = self.tam(SAHIP, "kurum")["kurumlar"][0]
+        for liste, kayit, metinler in (
+            ("firsat", firsat, (firsat["kod"], kisiler[firsat["kisi_kodu"]]["eposta"], *yazimlar(kisiler[firsat["kisi_kodu"]]["telefon"]))),
+            ("gorev", gorev, (gorev["kod"], gorev["kayit_kodu"], *yazimlar(adaylar[gorev["kayit_kodu"]]["telefon"]))),
+            ("kurum", kurum, (kurum["kod"], kurum["kod"].lower())),
+        ):
+            alan = LISTELER[liste][1]
+            for metin in metinler:
+                bulunan = [k["kod"] for k in self.tam(SAHIP, liste, ara=metin)[alan]]
+                self.assertIn(kayit["kod"], bulunan, f"{liste} {metin!r}")
+                sayfali, _ = self.butun_sayfalar(SAHIP, liste, 3, ara=metin)
+                self.assertEqual([k["kod"] for k in sayfali], bulunan, f"{liste} {metin!r}")
+        # Pano da aynı kutuyu kullanır.
+        aday = next(a for a in adaylar.values() if a["telefon"])
+        pano = self.govde(SAHIP, "crm/gruplar", liste="aday", ara=yazimlar(aday["telefon"])[1])
+        self.assertIn(aday["kod"], [kod for g in pano["gruplar"] for kod in g["kayit_kodlari"]])
+
+    def test_ortak_baskasinin_telefonuyla_ve_koduyla_kayit_bulamaz(self):
+        gorunen = {a["kod"] for a in self.tam(ORTAK, "aday")["adaylar"]}
+        baska = next(a for a in self.tam(SAHIP, "aday")["adaylar"] if a["kod"] not in gorunen and a["telefon"])
+        for metin in (baska["telefon"], baska["kod"], baska["eposta"] or baska["ad"]):
+            for liste in ("aday", "gorev"):
+                self.assertEqual(self.sayfa(ORTAK, liste, 1, ara=metin)["sayfalama"]["toplam"], 0, f"{liste} {metin}")
 
     def test_bos_arama_arama_yok_demektir_ve_uzun_metin_kisaltilir(self):
         for liste, (yol, alan, *_rest) in LISTELER.items():
@@ -379,12 +430,15 @@ class TestSuzgecVeArama(ListeTesti):
         sira = [(g["bitis_tarihi"], g["kod"]) for g in tam["gorevler"]]
         self.assertEqual(sira, sorted(sira))
 
-    def test_firsat_asamalari_ve_ozeti_aramaya_ve_sayfaya_bagli_degildir(self):
+    def test_firsat_asamalari_aramaya_uyar_ozet_uymaz_ikisi_de_sayfaya_bagli_degildir(self):
         tam = self.tam(SAHIP, "firsat")
         govde = self.sayfa(SAHIP, "firsat", 2, 3, ara="paket")
-        self.assertEqual([govde["asamalar"], govde["ozet"]], [tam["asamalar"], tam["ozet"]])
+        uyan = self.ara(tam["firsatlar"], "firsat", "paket")
+        self.assertEqual(govde["ozet"], tam["ozet"])
+        self.assertEqual({a["kod"]: a["firsat_sayisi"] for a in govde["asamalar"]}, {a["kod"]: len([f for f in uyan if f["asama"] == a["kod"]]) for a in tam["asamalar"]})
+        self.assertEqual(self.tam(SAHIP, "firsat", ara="paket")["asamalar"], govde["asamalar"])
         self.assertEqual(govde["firsatlar"], self.ara(tam["firsatlar"], "firsat", "paket")[3:6])
-        self.assertEqual(sum(a["firsat_sayisi"] for a in govde["asamalar"]), len(tam["firsatlar"]))
+        self.assertEqual(self.sayfa(SAHIP, "firsat", 2, 3)["asamalar"], tam["asamalar"])
 
     def test_destek_talebinde_suzgecler_sayfayla_birlikte_calisir(self):
         tam = self.tam(SAHIP, "talep")

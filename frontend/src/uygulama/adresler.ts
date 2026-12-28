@@ -51,6 +51,13 @@ export interface AdresTanimi {
   ornekYol: string;
   /** Giriş gerektirmeyen adres mi? */
   acik?: boolean;
+  /**
+   * Masaüstünün üst çubuğundaki ay seçimi bu ekranda neyi değiştirir?
+   * - `sayfa`: Adresin kendi ayı vardır. Seçim o ayın sayfasını açar.
+   * - `kapsam`: Ekran seçili ayı kendisi okur. Asistan soruları o aya göre cevaplar.
+   * Değer yoksa ekran seçili ayı kullanmaz ve üst çubuk ay seçimini çizmez.
+   */
+  aySecimi?: 'sayfa' | 'kapsam';
 }
 
 export const ADRESLER: readonly AdresTanimi[] = [
@@ -78,6 +85,7 @@ export const ADRESLER: readonly AdresTanimi[] = [
     ozellik: 'hakedis',
     bolum: 'ortak',
     ornekYol: '/hakedis/2026-11',
+    aySecimi: 'sayfa',
   },
   {
     kimlik: 'hakedis-satir',
@@ -145,6 +153,13 @@ export const ADRESLER: readonly AdresTanimi[] = [
     ornekYol: '/crm/adaylar/yeni',
   },
   {
+    kimlik: 'crm-hizli-kayit',
+    yol: '/crm/hizli-kayit',
+    ozellik: 'crm',
+    bolum: 'ortak',
+    ornekYol: '/crm/hizli-kayit',
+  },
+  {
     kimlik: 'crm-aday-ice-aktar',
     yol: '/crm/adaylar/ice-aktar',
     ozellik: 'crm',
@@ -187,6 +202,13 @@ export const ADRESLER: readonly AdresTanimi[] = [
     ornekYol: '/crm/kisiler',
   },
   {
+    kimlik: 'crm-kisi-yeni',
+    yol: '/crm/kisiler/yeni',
+    ozellik: 'crm',
+    bolum: 'ortak',
+    ornekYol: '/crm/kisiler/yeni',
+  },
+  {
     kimlik: 'crm-kisi-ice-aktar',
     yol: '/crm/kisiler/ice-aktar',
     ozellik: 'crm',
@@ -206,6 +228,13 @@ export const ADRESLER: readonly AdresTanimi[] = [
     ozellik: 'crm',
     bolum: 'ortak',
     ornekYol: '/crm/kurumlar',
+  },
+  {
+    kimlik: 'crm-kurum-yeni',
+    yol: '/crm/kurumlar/yeni',
+    ozellik: 'crm',
+    bolum: 'ortak',
+    ornekYol: '/crm/kurumlar/yeni',
   },
   {
     kimlik: 'crm-kurum-ice-aktar',
@@ -243,6 +272,20 @@ export const ADRESLER: readonly AdresTanimi[] = [
     ornekYol: '/crm/teklifler/TKL-0001',
   },
   {
+    kimlik: 'crm-teklif-duzenle',
+    yol: '/crm/teklifler/$teklifKodu/duzenle',
+    ozellik: 'crm',
+    bolum: 'ortak',
+    ornekYol: '/crm/teklifler/TKL-0001/duzenle',
+  },
+  {
+    kimlik: 'crm-teklif-kopyala',
+    yol: '/crm/teklifler/$teklifKodu/kopyala',
+    ozellik: 'crm',
+    bolum: 'ortak',
+    ornekYol: '/crm/teklifler/TKL-0001/kopyala',
+  },
+  {
     kimlik: 'crm-raporlar',
     yol: '/crm/raporlar',
     ozellik: 'crm',
@@ -276,6 +319,35 @@ export const ADRESLER: readonly AdresTanimi[] = [
     ozellik: 'crm',
     bolum: 'ortak',
     ornekYol: '/crm/ayarlar/eposta',
+  },
+  {
+    kimlik: 'crm-teklif-kosullari',
+    yol: '/crm/ayarlar/teklif-kosullari',
+    ozellik: 'crm',
+    bolum: 'ortak',
+    ornekYol: '/crm/ayarlar/teklif-kosullari',
+  },
+  {
+    kimlik: 'crm-otomatik-kurallar',
+    yol: '/crm/ayarlar/otomatik-kurallar',
+    ozellik: 'crm',
+    bolum: 'ortak',
+    ornekYol: '/crm/ayarlar/otomatik-kurallar',
+  },
+  {
+    kimlik: 'crm-yardim-kisileri',
+    yol: '/crm/ayarlar/yardim-kisileri',
+    ozellik: 'crm',
+    bolum: 'ortak',
+    ornekYol: '/crm/ayarlar/yardim-kisileri',
+  },
+  // Bütün CRM ayarlarının tek kapısı. Menüde yalnız bu ayar adresi yer alır.
+  {
+    kimlik: 'crm-ayarlar',
+    yol: '/crm/ayarlar',
+    ozellik: 'crm',
+    bolum: 'ortak',
+    ornekYol: '/crm/ayarlar',
   },
   {
     kimlik: 'crm-ozel-alanlar',
@@ -401,6 +473,7 @@ export const ADRESLER: readonly AdresTanimi[] = [
     ozellik: 'asistan',
     bolum: 'genel',
     ornekYol: '/asistan',
+    aySecimi: 'kapsam',
   },
   { kimlik: 'sohbet', yol: '/sohbet', ozellik: 'sohbet', bolum: 'genel', ornekYol: '/sohbet' },
 
@@ -425,6 +498,7 @@ export const ADRESLER: readonly AdresTanimi[] = [
     ozellik: 'yonetim-ay-kapanisi',
     bolum: 'yonetim',
     ornekYol: '/yonetim/ay-kapanisi/2026-11',
+    aySecimi: 'sayfa',
   },
   {
     kimlik: 'yonetim-ortaklar',
@@ -550,4 +624,12 @@ export const AY_BICIMI = /^\d{4}-(0[1-9]|1[0-2])$/;
 
 export function adresBul(kimlik: string): AdresTanimi | undefined {
   return ADRESLER.find((adres) => adres.kimlik === kimlik);
+}
+
+/**
+ * "Süren işler" şeridi bu ekranda görünür mü? Şerit ay kapanışı, senaryo ve aktarım işlerini gösterir.
+ * Bu işler yönetim ve muhasebe sayfalarının işidir. Satış takibi ve ortak sayfalarında şerit yoktur.
+ */
+export function surenIslerGorunurMu(kimlik: string | null): boolean {
+  return kimlik !== null && adresBul(kimlik)?.bolum === 'yonetim';
 }

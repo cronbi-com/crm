@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { http, HttpResponse } from 'msw';
-import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
-import { ApiHatasi, csrfAyarla, istemciOlustur } from './istemci';
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { ApiHatasi, csrfAyarla, EN_UZUN_YAZMA_MS, getiriciAyarla, istemciOlustur } from './istemci';
 import { sunucu } from './mock/sunucu';
 import { oturumDurumunuSifirla } from './mock/oturumDurumu';
 
@@ -59,5 +59,34 @@ describe('istemci', () => {
   it('başarılı yanıtta tipli veriyi döner', async () => {
     const { data } = await istemci.GET('/oturum');
     expect(data?.aktif_rol).toBeDefined();
+  });
+
+  it('internet yokken yazma isteği hiç gitmez ve nedeni hemen söylenir', async () => {
+    let giden = 0;
+    sunucu.use(
+      http.post('*/api/v1/crm/notlar', () => {
+        giden += 1;
+        return HttpResponse.json({ kod: 'NOT-1' });
+      }),
+    );
+    vi.stubGlobal('navigator', { onLine: false });
+    const hata = await istemci
+      .POST('/crm/notlar', { body: { kayit_turu: 'aday', kayit_kodu: 'ADY-0001', metin: 'a' } })
+      .catch((e: unknown) => e);
+    vi.unstubAllGlobals();
+    expect(hata).toMatchObject({ kod: 'internet-yok', durum: 0 });
+    expect(giden).toBe(0);
+  });
+
+  it('yanıt hiç gelmezse yazma isteği sonsuza dek beklemez', async () => {
+    vi.useFakeTimers();
+    getiriciAyarla(() => new Promise<Response>(() => undefined));
+    const sonuc = istemci
+      .DELETE('/crm/notlar/{kod}', { params: { path: { kod: 'N' } } })
+      .catch((e: unknown) => e);
+    await vi.advanceTimersByTimeAsync(EN_UZUN_YAZMA_MS);
+    getiriciAyarla(null);
+    vi.useRealTimers();
+    expect(await sonuc).toMatchObject({ name: 'TimeoutError' });
   });
 });

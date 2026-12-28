@@ -57,6 +57,19 @@ describe('useBaglantilar', () => {
     expect(m.kurulum).toEqual([]);
   });
 
+  it('kurulmamış e-posta satırı çalışanın ekranında yer kaplamaz', async () => {
+    crmDeposu().baglantiKurulumu.outlook = false;
+    crmDeposu().baglantiKurulumu.gmail = false;
+    const m = await bekle(ciz(), (x) => x.durum === 'hazir');
+    expect(m.gruplar.map((g) => g.satirlar.map((k) => k.tur))).toEqual([
+      ['google-takvim', 'google-kisiler'],
+      ['microsoft-takvim', 'microsoft-kisiler'],
+    ]);
+    // Yönetici kurulum durumunu kendi bölümünde yine görür.
+    const sahip = await bekle(ciz('sahip'), (x) => x.durum === 'hazir');
+    expect(sahip.kurulum.filter((k) => !k.kuruldu).map((k) => k.tur)).toContain('gmail');
+  });
+
   it('işletme sahibi kurulum durumunu görür, öteki roller görmez', async () => {
     const sahip = await bekle(ciz('sahip'), (x) => x.durum === 'hazir');
     expect(sahip.kurulum.map((k) => [k.ad, k.durumAdi])).toEqual([
@@ -73,6 +86,23 @@ describe('useBaglantilar', () => {
     const muhasebe = await bekle(ciz('muhasebe'), (x) => x.durum === 'hazir');
     expect(muhasebe.kurulum).toEqual([]);
     expect(muhasebe.kartlar[0]?.eylem).toBe('bagla');
+  });
+
+  it('yönetici kişi bağlantısını takvimin ayarıyla tek düğmeyle kurar', async () => {
+    crmDeposu().baglantiKurulumu['google-kisiler'] = false;
+    const kayit = ciz('sahip');
+    const m = await bekle(kayit, (x) => x.durum === 'hazir');
+    const satir = (x: typeof m) => x.kurulum.find((k) => k.tur === 'google-kisiler');
+    expect(satir(m)).toMatchObject({ kuruldu: false, takvimleKurulur: true, donusAdresi: null });
+    // Takvimi kurulmamış sağlayıcıda düğme yoktur.
+    expect(m.kurulum.filter((k) => k.takvimleKurulur).map((k) => k.tur)).toEqual([
+      'google-kisiler',
+    ]);
+    act(() => m.kur('google-kisiler'));
+    const son = await bekle(kayit, (x) => x.sonuc !== null && x.bekleyen === null);
+    expect(satir(son)).toMatchObject({ kuruldu: true, takvimleKurulur: false });
+    expect(satir(son)?.donusAdresi).toContain('google-kisiler');
+    expect(son.sonuc).toBe('Google Kişiler bağlantısı kuruldu. Şimdi dönüş adresini kaydedin.');
   });
 
   it('bağlama izin sayfasını aynı sekmede açar', async () => {

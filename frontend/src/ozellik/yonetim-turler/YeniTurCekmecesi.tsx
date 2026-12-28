@@ -2,6 +2,7 @@ import { Checkbox, Drawer, Input, InputNumber, Radio, Switch } from 'antd';
 import { useId, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { AnaDugme } from '@/katalog/AnaDugme';
+import { EylemSatiri } from '@/katalog/EylemSatiri';
 import { IkincilDugme } from '@/katalog/IkincilDugme';
 import { MarkaliSecim } from '@/katalog/MarkaliSecim';
 import { UyariKutusu } from '@/katalog/UyariKutusu';
@@ -131,12 +132,12 @@ export function YeniTurCekmecesi({
         close: stiller.kapat,
       }}
       footer={
-        <div className={stiller.dugmeler}>
+        <EylemSatiri>
           <AnaDugme htmlType="submit" form={FORM_KIMLIGI} loading={model.gonderiliyor}>
             {t('yonetim-turler:yeniTur.gonderin')}
           </AnaDugme>
           <IkincilDugme onClick={kapat}>{t('yonetim-turler:yeniTur.vazgecin')}</IkincilDugme>
-        </div>
+        </EylemSatiri>
       }
     >
       <form id={FORM_KIMLIGI} className={stiller.form} noValidate onSubmit={gonder}>

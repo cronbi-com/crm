@@ -3,11 +3,11 @@ import type { InputProps } from 'antd';
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { aiOznitelikleri, type AiBaglami } from '@/katalog/ai';
-import { MarkaliSecim } from '@/katalog/MarkaliSecim';
 import { ayir, bicimle, birlestir, rakamlar, type TelefonParcasi } from './numara';
 import { tanim } from './tanim';
 import stiller from './TelefonGirisi.module.css';
-import { ULKELER, ulkeBul, ulkeUyarMi, VARSAYILAN_ULKE } from './ulkeler';
+import { UlkeSecici } from './UlkeSecici';
+import { ulkeBul, VARSAYILAN_ULKE } from './ulkeler';
 
 export interface TelefonGirisiOzellikleri extends Omit<
   InputProps,
@@ -19,19 +19,6 @@ export interface TelefonGirisiOzellikleri extends Omit<
   onChange?: (deger: string) => void;
   /** Parçanın AI bağlamı: kayıt, konu, üretim ve izin verilen eylemler. */
   ai?: AiBaglami;
-}
-
-/** Açılan listenin genişliği. En dar ekrana (320 piksel) sığar. */
-const LISTE_GENISLIGI = 276;
-
-const SECENEKLER = ULKELER.map((ulke) => ({ value: ulke.iso, label: ulke.ad }));
-
-function Bayrak({ children }: { children: string }) {
-  return (
-    <span className={stiller.bayrak} aria-hidden="true">
-      {children}
-    </span>
-  );
 }
 
 /**
@@ -71,43 +58,7 @@ export function TelefonGirisi({
   // antd kutunun içine tıklanınca odağı numaraya taşır. Ülke seçimi bu tıklamayı yukarı vermez.
   const ulkeSecimi = (
     <div className={stiller.ulke} onClick={(olay) => olay.stopPropagation()}>
-      <MarkaliSecim
-        etiket={t('form:telefon.ulke')}
-        gizliEtiket
-        variant="borderless"
-        className={stiller.secim}
-        disabled={disabled}
-        value={parca.ulke.iso}
-        options={SECENEKLER}
-        onChange={ulkeSec}
-        popupMatchSelectWidth={LISTE_GENISLIGI}
-        notFoundContent={t('form:telefon.ulkeBulunamadi')}
-        showSearch={{
-          filterOption: (yazilan, secenek) => {
-            const ulke = ulkeBul(String(secenek?.value));
-            return ulke !== undefined && ulkeUyarMi(ulke, yazilan);
-          },
-        }}
-        labelRender={({ value: iso }) => {
-          const ulke = ulkeBul(String(iso));
-          return ulke ? (
-            <span className={stiller.secili}>
-              <Bayrak>{ulke.bayrak}</Bayrak>
-              <span>{`+${ulke.kod}`}</span>
-            </span>
-          ) : null;
-        }}
-        optionRender={(secenek) => {
-          const ulke = ulkeBul(String(secenek.value));
-          return ulke ? (
-            <span className={stiller.satir}>
-              <Bayrak>{ulke.bayrak}</Bayrak>
-              <span className={stiller.ad}>{ulke.ad}</span>
-              <span className={stiller.kod}>{`+${ulke.kod}`}</span>
-            </span>
-          ) : null;
-        }}
-      />
+      <UlkeSecici ulke={parca.ulke} sec={ulkeSec} disabled={disabled || digerleri.readOnly} />
     </div>
   );
 
@@ -125,8 +76,10 @@ export function TelefonGirisi({
         disabled={disabled}
         className={stiller.numara}
         placeholder={
-          placeholder ??
-          (parca.ulke.iso === VARSAYILAN_ULKE ? t('form:telefon.numaraOrnegi') : undefined)
+          // Örnek numara Türkiye biçimindedir. Başka ülkede yanıltmasın diye gösterilmez.
+          parca.ulke.iso === VARSAYILAN_ULKE
+            ? (placeholder ?? t('form:telefon.numaraOrnegi'))
+            : t('form:telefon.numaraYazin')
         }
         value={bekleyenSifir && parca.numara === '' ? '0' : parca.numara}
         onChange={(olay) => {

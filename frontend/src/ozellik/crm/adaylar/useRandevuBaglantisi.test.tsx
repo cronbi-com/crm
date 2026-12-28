@@ -2,7 +2,7 @@
  * Kabul cümlesi: Satış temsilcisi adayın randevu bağlantısını tek düğmeyle kopyalar.
  * Pano kapalıysa adres ekranda kalır. İptal edilen bağlantının adresi ekrandan kalkar.
  */
-import { act } from '@testing-library/react';
+import { act, cleanup } from '@testing-library/react';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { crmDeposu, crmSifirla } from '@/baglanti/api/mock/crm';
 import { oturumDurumunuSifirla } from '@/baglanti/api/mock/oturumDurumu';
@@ -50,6 +50,21 @@ describe('useRandevuBaglantisi', () => {
     const bitti = await bekle(s, (x) => x.baglanti === null && x.sonuc !== null);
     expect(bitti.sonuc).toBe('Randevu bağlantısını iptal ettiniz. Eski bağlantı artık açılmaz.');
     expect(crmDeposu().randevuBaglantilari).toHaveLength(0);
+  });
+
+  it('çalışan bağlantıyı sayfa açılınca gösterir', async () => {
+    const once = ciz('ADY-0001', async (metin) => {
+      await metin;
+    });
+    await act(() => bekle(once, (x) => !x.bekliyor).then((m) => m.kopyala()));
+    const ilk = await bekle(once, (x) => x.baglanti !== null);
+    cleanup();
+    const sonraki = await bekle(
+      ciz('ADY-0001', () => Promise.resolve()),
+      (x) => x.baglanti !== null,
+    );
+    expect(sonraki.baglanti).toEqual(ilk.baglanti);
+    expect(sonraki.sonuc).toBeNull();
   });
 
   it('pano kapalıysa adresi gösterir ve elle kopyalamayı söyler', async () => {

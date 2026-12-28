@@ -1,7 +1,7 @@
 import { AuditOutlined } from '@ant-design/icons';
 import { Link } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
-import { useOturum, yonetimRoluMu } from '@/baglanti/oturum';
+import { hakedisGorurMu, useOturum, yonetimRoluMu } from '@/baglanti/oturum';
 import { useAktifAdres } from '@/uygulama/hooks/useAktifAdres';
 import { useKararListesi } from '../model';
 import stiller from './KararKuyrugu.module.css';
@@ -19,7 +19,8 @@ export function KararKuyrugu() {
   const { t } = useTranslation();
   const { oturum } = useOturum();
   const { kimlik } = useAktifAdres();
-  const personel = oturum !== null && yonetimRoluMu(oturum.aktifRol);
+  const personel =
+    oturum !== null && yonetimRoluMu(oturum.aktifRol) && hakedisGorurMu(oturum.aktifRol);
   const gizli = kimlik === null || GIZLI_EKRANLAR.has(kimlik);
   const sorgu = useKararListesi({ etkin: personel && !gizli });
   const sayi = sorgu.data?.bekleyen_sayisi ?? 0;

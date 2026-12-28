@@ -18,6 +18,15 @@ after_migrate = ["sales_partner_core.crm.kurulum.calistir"]
 # Frappe Press uygulamayı `install-app` ile kurar. O komut `after_migrate` kancasını çalıştırmaz.
 # Aynı iş kurulumda da yapılır. Böylece alanlar ve kodlar ilk göç beklenmeden hazır olur.
 after_install = ["sales_partner_core.crm.kurulum.calistir"]
+# Frappe CRM ya da Helpdesk bu uygulamadan sonra kurulabilir. O zaman eksik alanlar aynı kurulumda eklenir.
+after_app_install = ["sales_partner_core.crm.kurulum.uygulama_kurulunca"]
+
+# Kullanıcı çıkınca o tarayıcıya anlık bildirim gitmez.
+on_logout = ["sales_partner_core.crm.anlik_bildirim.oturum_kapandi"]
+
+# Bu uygulamanın tek zamanlanmış işi: otomatik kurallar her sabah 09.00'da çalışır.
+# Frappe saati sitenin saat dilimiyle hesaplar. Site İstanbul saatinde değilse `sabah_isi.saati_ayarla` saati çevirir.
+scheduler_events = {"cron": {"0 9 * * *": ["sales_partner_core.crm.sabah_isi.sabah_isi"]}}
 
 # Test çalıştırıcısı testlerden önce ağ kilidini kurar: hiçbir test gerçek yapay zekâ sağlayıcısına gidemez.
 # Frappe bu kancayı yalnız `bench run-tests` komutunda okur. Web isteği ve arka plan işi bu kancayı çalıştırmaz.
@@ -58,12 +67,14 @@ permission_query_conditions = {
 }
 has_permission = {"*": "sales_partner_core.crm.proje_izni.kayit_izni_kancasi"}
 # Öteki uygulamaların liste koşulu ilk sorgudan önce parantezle sarılır.
-before_request = ["sales_partner_core.crm.proje_izni.kosullari_sar"]
-# Çok projeli sitede proje kullanıcısı yalnız izinli Frappe işlevlerini çağırır. Tek projeli sitede kural çalışmaz.
+# Şirket posta kutusunu Frappe'nin okuma işlevi yerine `crm/posta_kutusu.py` okur. İkinci satır o işlevi bağlar.
+before_request = ["sales_partner_core.crm.proje_izni.kosullari_sar", "sales_partner_core.crm.posta_kutusu.cekmeyi_bagla"]
+# Çok projeli sitede proje kullanıcısı yalnız izinli Frappe işlevlerini çağırır.
+# Tek projeli sitede kural yalnız müşteri desteği ve muhasebe rolünün yazan isteklerini kapatır.
 # Frappe bu kancayı çerez, API anahtarı ve belirteç doğrulamasından sonra çağırır. Liste `crm/proje_izni.py` dosyasındadır.
 auth_hooks = ["sales_partner_core.crm.proje_izni.istek_denetle"]
 # Arka plan işi de liste sorgusu çalıştırır. Koşullar işten önce sarılır.
-before_job = ["sales_partner_core.crm.proje_izni.kosullari_sar"]
+before_job = ["sales_partner_core.crm.proje_izni.kosullari_sar", "sales_partner_core.crm.posta_kutusu.cekmeyi_bagla"]
 # Adaya bağlı ERPNext randevusu ikinci bir aday kaydı ve İngilizce e-posta üretmez. ERPNext yoksa satır etkisizdir.
 override_doctype_class = {"Appointment": "sales_partner_core.crm.erpnext_appointment.CrmRandevusu"}
 # Kullanıcı Google ya da Microsoft sayfasında izin vermezse Frappe ham hata sayfası açar. Bu işlev kullanıcıyı ekrana döndürür.
@@ -82,6 +93,11 @@ _KOD_VE_SAHIP = {
     "before_insert": ["sales_partner_core.crm.kodlar.kod_ver", "sales_partner_core.crm.proje_izni.sahip_yaz"],
 }
 doc_events = {
+    # Hesabı kapanan ya da silinen kullanıcının şirket posta kutusu kapanır ve şifreli parolası silinir.
+    "User": {
+        "on_update": "sales_partner_core.crm.posta_kutusu.kullanici_degisti",
+        "on_trash": "sales_partner_core.crm.posta_kutusu.kullanici_degisti",
+    },
     "CRM Lead": {
         **_KOD_VE_SAHIP,
         "validate": "sales_partner_core.crm.aday_durumu.durum_alanlarini_koru",
@@ -144,14 +160,20 @@ doc_events = {
     # Talebin olayları ekip sohbetine bildirilir. Sohbet ayarı boşsa kancalar iş yapmaz.
     "HD Ticket": {
         **_KOD_VER,
-        "after_insert": "sales_partner_core.sohbet.gonderici.talep_eklendi",
+        "after_insert": [
+            "sales_partner_core.sohbet.gonderici.talep_eklendi",
+            # Sorumlusu olmayan yeni talebi müşteri desteği hemen öğrenir.
+            "sales_partner_core.crm.talep_haberi.talep_haberi_ver",
+        ],
         "on_update": "sales_partner_core.sohbet.gonderici.talep_degisti",
         "on_trash": "sales_partner_core.sohbet.gonderici.talep_silindi",
     },
     "Helpdesk Canned Response": _KOD_VER,
     "HD Saved Reply": _KOD_VER,
     # Müşterinin gelen e-postası kaydın geçmişine yazılır ve satış temsilcisine bildirilir.
+    # Bağlı kutudan okunan ama hiçbir kaydı olmayan e-posta hiç saklanmaz.
     "Communication": {
+        "before_insert": ["sales_partner_core.crm.gelen_eposta.iletisim_eklenecek"],
         "after_insert": [
             "sales_partner_core.crm.gelen_eposta.iletisim_eklendi",
             "sales_partner_core.sohbet.gonderici.mesaj_eklendi",

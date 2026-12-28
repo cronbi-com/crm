@@ -5,6 +5,7 @@ import { BosDurum } from '@/katalog/BosDurum';
 import { DurumEtiketi } from '@/katalog/DurumEtiketi';
 import { Grafik, type GrafikSecenegi } from '@/katalog/Grafik';
 import { sayi, yuzde } from '@/uygulama/bicim';
+import { useYerlesim } from '@/uygulama/hooks/useYerlesim';
 import { SorguDurumu } from '../firsatlar/gorunumler/SorguDurumu';
 import TakvimGorunumu from '../firsatlar/gorunumler/TakvimGorunumu';
 import ZamanGorunumu from '../firsatlar/gorunumler/ZamanGorunumu';
@@ -13,12 +14,23 @@ import stiller from '../ortak/crm.module.css';
 import { KayitSayfasiGovdesi } from '../ortak/KayitSayfasi';
 import { IsHucresi } from '../ortak/liste/IsHucresi';
 import { KayitTablosu, type Hucreler } from '../ortak/liste/KayitTablosu';
-import { ADAY_ETIKETI, adayDurumAdi, adayDurumMetni, ADIM_ETIKETI } from '../ortak/model';
+import {
+  ADAY_ETIKETI,
+  adayDurumAdi,
+  adayDurumMetni,
+  ADIM_ETIKETI,
+  epostaBaglantisi,
+} from '../ortak/model';
+import { KartEylemleri, type KartDegisimi } from '../ortak/kart/KartEylemleri';
+import { useKartCekmecesi } from '../ortak/kart/useKartCekmecesi';
+import { SatirKartDugmesi } from '../ortak/kartvizit/KartDugmesi';
 import { Pano } from '../ortak/Pano';
+import { cokSorumluMu, PanoSuzgeci } from '../ortak/PanoSuzgeci';
 import { IsBilgisi, KayitKarti } from '../ortak/parcalar';
 import { KartListesi, Sayfali } from '../ortak/Sayfali';
-import { SAYFA_BOYUTU } from '../ortak/useSayfalama';
+import { SAYFA_BOYUTU, type UzakListe } from '../ortak/useSayfalama';
 import { SayimGorunumu } from '../ortak/SayimGorunumu';
+import type { TopluSecim } from '../ortak/toplu/useTopluSecim';
 import { useIzinler } from '../ortak/useIzinler';
 import {
   useAdayHunisiSorgusu,
@@ -28,8 +40,10 @@ import {
   type ListeSuzgeciSorgusu,
 } from '../sorgular';
 import { AdayIcerigi } from './AdaySayfasi';
+import { AdayTelefonKarti } from './AdayTelefonKarti';
+import { DurumCekmecesi } from './DurumCekmecesi';
 import type { AdayGorunumu } from './gorunumler';
-import { useAday } from './useAday';
+import { izlenenEpostaAdresi, useAday } from './useAday';
 import {
   useAdayKartlari,
   type AdayKarti,
@@ -44,11 +58,33 @@ export function AdayKartiGorunumu({
   kart,
   seviye,
   suruklenir,
+  degistir,
+  sorumlu = false,
 }: {
   kart: AdayKarti;
   seviye?: 3 | 4;
   suruklenir?: boolean;
+  /** Durumu karttan değiştiren düğme. */
+  degistir?: KartDegisimi;
+  /** Birden çok temsilcinin kaydını gören kişi kartta temsilcinin adını da görür. */
+  sorumlu?: boolean;
 }) {
+  const { t } = useTranslation();
+  const telefonda = useYerlesim() === 'telefon';
+  const temsilci = sorumlu ? (
+    <p className={stiller.ikincilCumle}>{t('crm:kart.sorumlu', { ad: kart.kayit.sahip_adi })}</p>
+  ) : null;
+  if (telefonda) {
+    return (
+      <AdayTelefonKarti
+        kart={kart}
+        seviye={seviye}
+        suruklenir={suruklenir}
+        degistir={degistir}
+        ek={temsilci}
+      />
+    );
+  }
   return (
     <KayitKarti
       kod={kart.kod}
@@ -56,18 +92,37 @@ export function AdayKartiGorunumu({
       baslik={kart.ad}
       seviye={seviye}
       suruklenir={suruklenir}
+      eylemler={
+        <KartEylemleri
+          ad={kart.ad}
+          telefon={kart.aramaTelefonu}
+          degistir={degistir}
+          kartvizitler={{ kod: kart.kod, kartlar: kart.kayit.kartvizitler }}
+        />
+      }
     >
-      <p className={stiller.ikincilCumle}>{kart.kurumAdi}</p>
+      {kart.kurumAdi ? <p className={stiller.ikincilCumle}>{kart.kurumAdi}</p> : null}
       <div className={stiller.etiketler}>
         <DurumEtiketi durum={ADIM_ETIKETI[kart.adim]} metin={kart.durumMetni} />
       </div>
       <IsBilgisi is={kart.is} zaman={kart.isZamani} gun={kart.isGunu} />
+      {temsilci}
     </KayitKarti>
   );
 }
 
-function Tablo({ model, kartlar }: { model: AdayListesiModeli; kartlar: readonly AdayKarti[] }) {
+function Tablo({
+  model,
+  kartlar,
+  secim,
+}: {
+  model: AdayListesiModeli;
+  kartlar: readonly AdayKarti[];
+  secim: TopluSecim;
+}) {
   const { t } = useTranslation();
+  const telefonda = useYerlesim() === 'telefon';
+  const { yazabilir } = useIzinler();
   const hucreler: Hucreler<Aday> = {
     adim: (aday) => (
       <DurumEtiketi durum={ADIM_ETIKETI[aday.adim]} metin={adayDurumMetni(t, aday)} />
@@ -84,6 +139,24 @@ function Tablo({ model, kartlar }: { model: AdayListesiModeli; kartlar: readonly
       satirlar={kartlar}
       hucreler={hucreler}
       bekliyor={model.yenileniyor}
+      secim={secim.tabloSecimi(kartlar)}
+      // Telefonda satırın tamamı bağlantıdır. Kartvizit orada "Liste" görünümünden açılır.
+      ekSutun={
+        !telefonda && kartlar.some((k) => k.kayit.kartvizitler?.length)
+          ? {
+              anahtar: 'kartvizit',
+              baslik: t('kartvizit:sutun'),
+              enAzGenislik: 6,
+              deger: ({ kod, kayit }) => (
+                <SatirKartDugmesi kod={kod} ad={kayit.ad} kartlar={kayit.kartvizitler} />
+              ),
+            }
+          : undefined
+      }
+      epostaAdresi={(aday) => {
+        const adres = izlenenEpostaAdresi(aday, yazabilir);
+        return adres === undefined ? epostaBaglantisi(aday.eposta) : adres;
+      }}
     />
   );
 }
@@ -114,42 +187,59 @@ function PanoGorunumu({ model }: { model: AdayListesiModeli }) {
   const sutunlar = useAdaySutunlari(model.suzgec, model.denetim.sorgu);
   const tasima = useAdayTasima();
   const izin = useIzinler();
+  const cekmece = useKartCekmecesi();
+  const cokSorumlu = cokSorumluMu(model.denetim);
   const bekleyen = sutunlar.find((sutun) => sutun.sorgu.data === undefined);
   if (bekleyen) return <SorguDurumu sorgu={bekleyen.sorgu}>{() => null}</SorguDurumu>;
   return (
-    <Pano
-      tur="aday"
-      etiket={t('crm:adaylar.pano.etiket')}
-      sutunlar={sutunlar.map(({ adim, ad, kartlar, uzak }) => ({
-        kod: adim,
-        ad,
-        cumleler: (
-          <p className={stiller.cumle}>{t('crm:adaylar.pano.sayi', { sayi: sayi(uzak.toplam) })}</p>
-        ),
-        kartlar,
-        uzak,
-      }))}
-      kartCiz={(kart, suruklenir) => (
-        <AdayKartiGorunumu key={kart.kod} kart={kart} seviye={4} suruklenir={suruklenir} />
-      )}
-      // Yazamayan kullanıcı kartı sürükleyemez. Pano yalnız okunur.
-      tasima={
-        izin.yazabilir
-          ? {
-              tasi: (kartKodu, kaynak, hedef) => {
-                const kart = sutunlar
-                  .flatMap((sutun) => sutun.kartlar)
-                  .find((k) => k.kod === kartKodu);
-                if (kart) tasima.tasi(kart, kaynak, hedef);
-              },
-              bekliyor: tasima.bekliyor,
-              sonuc: tasima.sonuc,
-              hata: tasima.hata,
-              ipucu: t('crm:adaylar.pano.surukle'),
-            }
-          : undefined
-      }
-    />
+    <>
+      <PanoSuzgeci denetim={model.denetim} tarihAlani="kayit_tarihi" />
+      <Pano
+        tur="aday"
+        etiket={t('crm:adaylar.pano.etiket')}
+        sutunlar={sutunlar.map(({ adim, ad, kartlar, uzak }) => ({
+          kod: adim,
+          ad,
+          cumleler: (
+            <p className={stiller.cumle}>
+              {t('crm:adaylar.pano.sayi', { sayi: sayi(uzak.toplam) })}
+            </p>
+          ),
+          kartlar,
+          uzak,
+        }))}
+        kartCiz={(kart, suruklenir, degistir) => (
+          <AdayKartiGorunumu
+            key={kart.kod}
+            kart={kart}
+            seviye={4}
+            suruklenir={suruklenir}
+            degistir={degistir}
+            sorumlu={cokSorumlu}
+          />
+        )}
+        // Yazamayan kullanıcı kartı sürükleyemez. Pano yalnız okunur.
+        tasima={
+          izin.yazabilir
+            ? {
+                tasi: (kartKodu, kaynak, hedef) => {
+                  const kart = sutunlar
+                    .flatMap((sutun) => sutun.kartlar)
+                    .find((k) => k.kod === kartKodu);
+                  if (kart) tasima.tasi(kart, kaynak, hedef);
+                },
+                bekliyor: tasima.bekliyor,
+                sonuc: tasima.sonuc,
+                hata: tasima.hata,
+                ipucu: t('crm:adaylar.pano.surukle'),
+                dugme: t('crm:kart.durum'),
+                ac: cekmece.ac,
+              }
+            : undefined
+        }
+      />
+      <DurumCekmecesi cekmece={cekmece} />
+    </>
   );
 }
 
@@ -163,6 +253,52 @@ function Ayrinti({ kod }: { kod: string }) {
     >
       {model.aday ? <AdayIcerigi model={model} aday={model.aday} /> : null}
     </KayitSayfasiGovdesi>
+  );
+}
+
+/** Adayların "Liste ve ayrıntı" görünümü. Telefonda kart listesi çizilir. */
+function BolunmusGorunum({ kartlar, uzak }: { kartlar: readonly AdayKarti[]; uzak: UzakListe }) {
+  const { t } = useTranslation();
+  const izin = useIzinler();
+  const cekmece = useKartCekmecesi();
+  return (
+    <>
+      <Bolunmus
+        adres="/crm/adaylar"
+        tur="aday"
+        uzak={uzak}
+        ogeler={kartlar.map((kart) => ({
+          kod: kart.kod,
+          ad: kart.ad,
+          alt: kart.kurumAdi,
+          etiket: <DurumEtiketi durum={ADIM_ETIKETI[kart.adim]} metin={kart.durumMetni} />,
+        }))}
+        ayrinti={(kod) => <Ayrinti key={kod} kod={kod} />}
+        telefonListesi={
+          <KartListesi
+            kartlar={kartlar}
+            tur="aday"
+            etiket={t('crm:adaylar.bolunmus.liste')}
+            uzak={uzak}
+          >
+            {(kart) => (
+              <AdayKartiGorunumu
+                key={kart.kod}
+                kart={kart}
+                degistir={cekmece.degisim(kart.kod, t('crm:kart.durum'), izin.yazabilir)}
+              />
+            )}
+          </KartListesi>
+        }
+        metinler={{
+          liste: t('crm:adaylar.bolunmus.liste'),
+          ayrinti: t('crm:adaylar.bolunmus.ayrinti'),
+          telefon: t('crm:adaylar.bolunmus.telefon'),
+          secin: t('crm:adaylar.bolunmus.secin'),
+        }}
+      />
+      <DurumCekmecesi cekmece={cekmece} />
+    </>
   );
 }
 
@@ -254,9 +390,11 @@ function HuniGorunumu() {
 export default function AdayGorunumleri({
   gorunum,
   model,
+  secim,
 }: {
   gorunum: Exclude<AdayGorunumu, 'liste'>;
   model: AdayListesiModeli;
+  secim: TopluSecim;
 }) {
   const { t } = useTranslation();
   const { kartlar, uzak } = model;
@@ -264,42 +402,13 @@ export default function AdayGorunumleri({
     case 'tablo':
       return (
         <Sayfali satirlar={kartlar} boyut={SAYFA_BOYUTU.tablo} tur="aday" uzak={uzak}>
-          {(gorunen) => <Tablo model={model} kartlar={gorunen} />}
+          {(gorunen) => <Tablo model={model} kartlar={gorunen} secim={secim} />}
         </Sayfali>
       );
     case 'pano':
       return <PanoGorunumu model={model} />;
     case 'bolunmus':
-      return (
-        <Bolunmus
-          adres="/crm/adaylar"
-          tur="aday"
-          uzak={uzak}
-          ogeler={kartlar.map((kart) => ({
-            kod: kart.kod,
-            ad: kart.ad,
-            alt: kart.kurumAdi,
-            etiket: <DurumEtiketi durum={ADIM_ETIKETI[kart.adim]} metin={kart.durumMetni} />,
-          }))}
-          ayrinti={(kod) => <Ayrinti key={kod} kod={kod} />}
-          telefonListesi={
-            <KartListesi
-              kartlar={kartlar}
-              tur="aday"
-              etiket={t('crm:adaylar.bolunmus.liste')}
-              uzak={uzak}
-            >
-              {(kart) => <AdayKartiGorunumu key={kart.kod} kart={kart} />}
-            </KartListesi>
-          }
-          metinler={{
-            liste: t('crm:adaylar.bolunmus.liste'),
-            ayrinti: t('crm:adaylar.bolunmus.ayrinti'),
-            telefon: t('crm:adaylar.bolunmus.telefon'),
-            secin: t('crm:adaylar.bolunmus.secin'),
-          }}
-        />
-      );
+      return <BolunmusGorunum kartlar={kartlar} uzak={uzak} />;
     case 'huni':
       return <HuniGorunumu />;
     case 'pivot':

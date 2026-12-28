@@ -4,10 +4,18 @@
  */
 import { useTranslation } from 'react-i18next';
 import { sayi, yuzde } from '@/uygulama/bicim';
+import { sureMetni } from '../firsatlar/gorunumler/model';
 import { hataMesaji, sayfaDurumu } from '../ortak/model';
 import { useDestekRaporuSorgusu } from '../sorgular';
 
-const ondalik = new Intl.NumberFormat('tr-TR', { maximumFractionDigits: 1 });
+/** Sorumlusu olmayan açık taleplerin listesi. Listedeki talep sayısı satırın "Açık" sayısıdır. */
+const SORUMLUSU_OLMAYANLAR = `/crm/destek?${new URLSearchParams({
+  kapsam: 'atanmamis',
+  filtre: JSON.stringify({
+    bag: 've',
+    kurallar: [{ alan: 'durum', islem: 'hicbiri', deger: ['cozuldu', 'kapali'] }],
+  }),
+}).toString()}`;
 
 export function useDestekRaporu() {
   const { t } = useTranslation();
@@ -23,10 +31,14 @@ export function useDestekRaporu() {
           t('crm:destek.rapor.cozulen', { sayi: sayi(rapor.cozulen_sayisi) }),
           rapor.ilk_yanit_dakika === null
             ? t('crm:destek.rapor.ilkYanitYok')
-            : t('crm:destek.rapor.ilkYanit', { dakika: ondalik.format(rapor.ilk_yanit_dakika) }),
+            : t('crm:destek.rapor.ilkYanit', {
+                sure: sureMetni(t, Math.round(rapor.ilk_yanit_dakika), 'uzun'),
+              }),
           rapor.cozum_saat === null
             ? t('crm:destek.rapor.cozumYok')
-            : t('crm:destek.rapor.cozum', { saat: ondalik.format(rapor.cozum_saat) }),
+            : t('crm:destek.rapor.cozum', {
+                sure: sureMetni(t, Math.round(rapor.cozum_saat * 60), 'uzun'),
+              }),
           ...(rapor.sla_uyum_orani === null
             ? []
             : [t('crm:destek.rapor.uyum', { oran: yuzde(rapor.sla_uyum_orani) })]),
@@ -35,9 +47,11 @@ export function useDestekRaporu() {
     kategoriler: (rapor?.kategoriler ?? []).map((k) =>
       t('crm:destek.rapor.kategori', { ad: k.ad, sayi: sayi(k.sayi) }),
     ),
+    /** Satırların toplamı özetteki sayılara eşittir. Sorumlusu olmayan talepler son satırdadır. */
     sorumlular: (rapor?.sorumlular ?? []).map((s) => ({
-      kod: s.kod,
+      anahtar: s.kod ?? s.ad,
       ad: s.ad,
+      adres: s.kod === null && s.acik_sayisi > 0 ? SORUMLUSU_OLMAYANLAR : undefined,
       acik: s.acik_sayisi,
       cozulen: s.cozulen_sayisi,
       gecen: s.sla_gecen_sayisi,

@@ -17,7 +17,7 @@ import frappe
 from frappe.custom.doctype.custom_field.custom_field import create_custom_fields
 from frappe.model.naming import make_autoname
 
-from sales_partner_core.crm import erpnext_randevu
+from sales_partner_core.crm import anlik_bildirim, erpnext_randevu
 from sales_partner_core.crm.sabitler import ACILABILEN_TABLOLAR, KOD_ONEKLERI, VARSAYILAN_ESLEME
 
 MODUL = "Sales Partner Core"
@@ -121,6 +121,7 @@ OZEL_ALANLAR = {
     "CRM Lead": [
         _kod_alani(),
         _ihtiyac_alani(),
+        {"fieldname": "sp_sehir", "fieldtype": "Data", "label": "Şehir", "module": MODUL},
         {"fieldname": "sp_son_temas", "fieldtype": "Date", "label": "Son görüşme günü", "module": MODUL},
         *_durum_alanlari(),
         _ozel_deger_alani(),
@@ -168,6 +169,16 @@ OZEL_ALANLAR = {
             "fieldname": "sp_durum_grubu",
             "fieldtype": "Data",
             "label": "Görevi açan durum grubu",
+            "hidden": 1,
+            "read_only": 1,
+            "no_copy": 1,
+            "module": MODUL,
+        },
+        {
+            # Hızlı kayıtta verilen randevunun türü: arama, ziyaret ya da tanisma. Öteki görevlerde boştur.
+            "fieldname": "sp_randevu_turu",
+            "fieldtype": "Data",
+            "label": "Randevunun türü",
             "hidden": 1,
             "read_only": 1,
             "no_copy": 1,
@@ -340,6 +351,24 @@ HAZIR_YANIT_ALANLARI = {
 EPOSTA_HESABI_ALANLARI = {
     "Email Account": [
         _proje_alani("Hesabı gönderimde kullanabilen proje. Boşsa hesap sitenin varsayılan projesine aittir."),
+        # Şirket posta kutusu. Alanları yalnız `crm/posta_kutusu.py` yazar. Masada değiştirilemezler.
+        *(
+            {
+                "fieldname": ad,
+                "fieldtype": tur,
+                "label": etiket,
+                "description": aciklama,
+                "read_only": 1,
+                "no_copy": 1,
+                "search_index": 1 if ad == "sp_kutu" else 0,
+                "module": MODUL,
+            }
+            for ad, tur, etiket, aciklama in (
+                ("sp_kutu", "Data", "Şirket posta kutusu", "kisisel ya da ortak. Boşsa hesap şirket posta kutusu değildir."),
+                ("sp_hata", "Data", "Kutunun hatası", "parola ya da sunucu. Doluysa kutu yeniden bağlanana kadar okunmaz."),
+                ("sp_son_esitleme", "Datetime", "Son okuma zamanı", "Kutunun son okunduğu zaman."),
+            )
+        ),
     ],
 }
 # Sözleşmedeki "beklemede" durumunun Helpdesk kaydı. Helpdesk 15 bu durumu hazır getirmez.
@@ -382,6 +411,18 @@ def calistir() -> None:
     eposta_durumlarini_yaz()
     randevu_gruplarini_yaz()
     erpnext_randevu.eksikleri_ac()
+    anlik_bildirim.anahtari_kur()
+    # İş modülü bu dosyayı kullanan modülleri yükler. Bu yüzden burada yüklenir.
+    from sales_partner_core.crm import posta_kutusu, sabah_isi
+
+    posta_kutusu.kapali_hesaplari_temizle()
+    sabah_isi.kur()
+
+
+def uygulama_kurulunca(ad: str) -> None:
+    """Siteye sonradan kurulan uygulamanın tablolarına alanlarımızı ekler. Göç beklenmez."""
+    if ad in ("crm", "helpdesk"):
+        calistir()
 
 
 def randevu_gruplarini_yaz() -> None:
