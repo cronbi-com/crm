@@ -7,6 +7,7 @@
  * - Eksik numara formda hata verir.
  */
 import { expect, test } from '@playwright/test';
+import { katmaniBekle } from './hareketOlcer';
 import { ac, axeDenetle, GENISLIKLER, ILK_GENISLIK, yerlesimiDenetle } from './yonetimYardimci';
 
 const masaustu = GENISLIKLER.find((g) => g.ad === 'masaustu') ?? ILK_GENISLIK;
@@ -41,10 +42,9 @@ for (const genislik of [ILK_GENISLIK, masaustu]) {
     const secenekler = pencere.getByRole('option');
     const arama = pencere.getByRole('combobox', { name: 'Ülke arayın' });
     await expect(secenekler.first()).toContainText('Türkiye');
-    // Açılış hareketi bitince ölçülür.
-    await pencere.evaluate((o) =>
-      Promise.all(o.getAnimations({ subtree: true }).map((a) => a.finished)),
-    );
+    // Pencere yerine oturunca ölçülür. antd hareketi bir iki kare sonra başlatır:
+    // yalnız o anda süren harekete bakan bekleyiş erken döner ve pencere ekranın altında ölçülür.
+    await katmaniBekle(page, '.ant-drawer-content-wrapper, .ant-modal');
     const kutu = await pencere.boundingBox();
     expect(kutu?.x ?? -1).toBeGreaterThanOrEqual(0);
     expect((kutu?.x ?? 0) + (kutu?.width ?? 9999)).toBeLessThanOrEqual(genislik.width);

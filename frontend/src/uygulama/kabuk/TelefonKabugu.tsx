@@ -13,6 +13,7 @@ import { ASISTAN_ACIK } from '@/baglanti/kip';
 import { useHizliKayitIzni } from '@/baglanti/saha';
 import { altSayfaStilleri } from '@/katalog/altSayfa';
 import { IkincilDugme } from '@/katalog/IkincilDugme';
+import { useKapanincaKaldir } from '@/katalog/useKapanincaKaldir';
 import { CikisDugmesi } from '@/ozellik/giris/CikisDugmesi';
 import { Fragment, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -129,6 +130,13 @@ export function TelefonKabugu({ children }: { children: ReactNode }) {
     gezinme.dahaFazla.map((o) => o.yol),
   );
 
+  const yasam = useKapanincaKaldir(cekmeceAcik, (acildi) => {
+    // Çekmece her açılışta sayfa listesiyle başlar.
+    if (acildi) return;
+    ayardanDonuldu.current = false;
+    ayariAc(false);
+  });
+
   return (
     <div className={stiller.kok} style={olcuDegiskenleri} data-telefon-kabugu>
       <header className={stiller.ustCubuk} data-kabuk-cubugu="ust">
@@ -232,15 +240,9 @@ export function TelefonKabugu({ children }: { children: ReactNode }) {
         onClose={kapat}
         placement="bottom"
         size="auto"
-        afterOpenChange={(acildi) => {
-          // Çekmece her açılışta sayfa listesiyle başlar.
-          if (acildi) return;
-          ayardanDonuldu.current = false;
-          ayariAc(false);
-        }}
         title={ayarAcik ? t('ortak:altMenu.baslik') : t('ortak:kabuk.dahaFazlaBaslik')}
         styles={altSayfaStilleri('icerik')}
-        destroyOnHidden
+        {...yasam}
       >
         {ayarAcik && altMenu ? (
           <AltMenuAyari

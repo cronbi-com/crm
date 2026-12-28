@@ -255,3 +255,51 @@ export async function serittekiRenkPayi(
     { veri: goruntu.toString('base64'), hedef: renk },
   );
 }
+
+/**
+ * Kutuda yazı olarak görünen piksellerin payını ölçer (0 ile 1 arası).
+ * Harflerin kenarı dolguyla karışır. Karışımın yarısından çoğu yazı rengiyse piksel yazıdır.
+ * Linux harfin kenarını mavi ve turuncu alt piksellerle yumuşatır, macOS gri tonlarla yumuşatır.
+ * Bu yüzden kanallara tek tek bakılmaz, üç kanalın ortak payına bakılır.
+ * Kutu yalnız yazıyı içermelidir. Yoksa yuvarlak köşenin ardındaki açık zemin de yazı sayılır.
+ */
+export async function yaziPikselPayi(
+  page: Page,
+  kutu: { x: number; y: number; width: number; height: number },
+  yazi: string,
+  dolgu: string,
+): Promise<number> {
+  const goruntu = await page.screenshot({ clip: kutu, animations: 'disabled', caret: 'hide' });
+  return page.evaluate(
+    async ({ veri, on, arka }) => {
+      const resim = new Image();
+      resim.src = `data:image/png;base64,${veri}`;
+      await resim.decode();
+      const tuval = document.createElement('canvas');
+      tuval.width = resim.naturalWidth;
+      tuval.height = resim.naturalHeight;
+      const cizim = tuval.getContext('2d');
+      if (!cizim) return 0;
+      cizim.drawImage(resim, 0, 0);
+      const coz = (renk: string) =>
+        (/rgba?\(([^)]+)\)/.exec(renk)?.[1] ?? '')
+          .split(/[,\s]+/)
+          .slice(0, 3)
+          .map(Number);
+      const zemin = coz(arka);
+      const fark = coz(on).map((kanal, i) => kanal - zemin[i]);
+      const boy = fark.reduce((toplam, f) => toplam + f * f, 0);
+      if (!boy) return 0;
+      const { data } = cizim.getImageData(0, 0, tuval.width, tuval.height);
+      let uyan = 0;
+      for (let i = 0; i < data.length; i += 4) {
+        const piksel = [0, 1, 2].map((k) => data[i + k] - zemin[k]);
+        // 0 dolgunun, 1 yazının rengidir.
+        const oran = piksel.reduce((toplam, p, k) => toplam + p * fark[k], 0) / boy;
+        if (oran >= 0.5) uyan += 1;
+      }
+      return uyan / (data.length / 4);
+    },
+    { veri: goruntu.toString('base64'), on: yazi, arka: dolgu },
+  );
+}

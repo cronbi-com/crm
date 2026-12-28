@@ -7,6 +7,7 @@ import { Gecis } from '@/katalog/Gecis';
 import { IkincilDugme } from '@/katalog/IkincilDugme';
 import { UyariKutusu } from '@/katalog/UyariKutusu';
 import { altSayfaStilleri } from '@/katalog/altSayfa';
+import { useKapanincaKaldir } from '@/katalog/useKapanincaKaldir';
 import { TaslakInceleme, type TaslakIncelemeVerisi } from './TaslakInceleme';
 import stiller from './TaslakInceleme.module.css';
 import { aiOznitelikleri } from '@/katalog/ai';
@@ -194,6 +195,10 @@ export function TaslakCekmecesi({
     );
   }
 
+  const yasam = useKapanincaKaldir(acik, (acildi) => {
+    if (!acildi) kapandi?.();
+  });
+
   return (
     <Drawer
       open={acik}
@@ -205,11 +210,8 @@ export function TaslakCekmecesi({
       closable={!mesgul}
       keyboard={!mesgul}
       mask={{ closable: !mesgul }}
-      afterOpenChange={(acildi) => {
-        if (!acildi) kapandi?.();
-      }}
       classNames={{ body: stiller.cekmeceGovdesi }}
-      destroyOnHidden
+      {...yasam}
       {...aiOznitelikleri('taslak-cekmecesi')}
     >
       <Gecis anahtar={asama}>{icerik}</Gecis>

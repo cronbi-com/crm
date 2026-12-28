@@ -16,6 +16,7 @@ import path from 'node:path';
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 import { kucukHedefleriBul, kucukMetinleriBul, yatayTasma } from '../yardimci';
+import { erkenEscapeDene } from './cekmeceYardimci';
 import { durulmayiBekle, katmaniBekle } from './hareketOlcer';
 import { ac, IPHONE4, type OrnekRol } from './yonetimYardimci';
 
@@ -256,6 +257,16 @@ test.afterAll(() => {
   // Her işçi kendi dosyasını yazar. Dosyalar rapor için birleştirilir.
   const dosya = path.join(KLASOR, `olcumler-${process.pid}.json`);
   writeFileSync(dosya, `${JSON.stringify(olcumler, null, 2)}\n`);
+});
+
+// Bütün CRM formları aynı çekmeceyi (`FormCekmecesi`) kullanır.
+test('320 × 480: form çekmecesi açılırken Escape basılırsa odak açan düğmeye döner', async ({
+  page,
+}) => {
+  await ac(page, '/crm/ayarlar/kullanicilar', { rol: 'sahip', genislik: IPHONE4 });
+  const acan = page.getByRole('button', { name: 'Kullanıcı davet edin' });
+  await expect(acan).toBeVisible({ timeout: 15_000 });
+  await erkenEscapeDene(page, acan, 'bottom');
 });
 
 for (const tema of ['aydinlik', 'karanlik'] as const) {

@@ -9,6 +9,7 @@ import {
   axeDenetle,
   GENISLIKLER,
   IPHONE4,
+  yenidenCizilmeyiBekle,
   yerlesimiDenetle,
 } from './yonetimYardimci';
 import {
@@ -233,6 +234,7 @@ test('sayfa yenilenince yazılan durur', async ({ page }) => {
   await dugme(page, 'Devam edin').click();
   await page.getByRole('textbox', { name: 'Ad ve soyad' }).fill('Deniz');
   await page.reload();
+  await yenidenCizilmeyiBekle(page);
   await expect(page.getByRole('textbox', { name: 'Ad ve soyad' })).toHaveValue('Deniz');
   await expect(page.getByText('Yarım kalan kaydınız açıldı.')).toBeVisible();
   await yerlesimiDenetle(page);

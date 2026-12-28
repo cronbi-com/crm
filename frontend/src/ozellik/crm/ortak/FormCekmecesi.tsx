@@ -6,6 +6,7 @@ import { AnaDugme } from '@/katalog/AnaDugme';
 import { HataDurumu } from '@/katalog/HataDurumu';
 import { jsonSemaMi, SemaForm } from '@/katalog/semaForm';
 import { YukleniyorDurumu } from '@/katalog/YukleniyorDurumu';
+import { useKapanincaKaldir } from '@/katalog/useKapanincaKaldir';
 import { useYerlesim } from '@/uygulama/hooks/useYerlesim';
 import { useFormSemasiSorgusu, type FormAdi, type FormVerisi } from '../sorgular';
 import stiller from './crm.module.css';
@@ -111,20 +112,21 @@ export function FormCekmecesi({
     );
   }
 
+  const yasam = useKapanincaKaldir(acik, (acildi) => {
+    if (!acildi) setHata(null);
+  });
+
   return (
     <Drawer
       open={acik}
       onClose={bekliyor ? undefined : kapat}
-      afterOpenChange={(acildi) => {
-        if (!acildi) setHata(null);
-      }}
       placement={genis ? 'right' : 'bottom'}
       size={genis ? 'min(100vw, 30rem)' : 'auto'}
       title={baslik}
       closable={{ 'aria-label': t('crm:islem.kapat') }}
       keyboard={!bekliyor}
       mask={{ closable: !bekliyor }}
-      destroyOnHidden
+      {...yasam}
       classNames={{ close: stiller.cekmeceKapat }}
       styles={genis ? undefined : altSayfaStilleri('icerik')}
       footer={

@@ -6,7 +6,13 @@
  */
 import { expect, test } from '@playwright/test';
 import { BASLIK_BEKLEME } from '../yardimci';
-import { ILK_GENISLIK, ORTAK_ROLLERI, YONETIM_ROLLERI, rolSec } from './yonetimYardimci';
+import {
+  ILK_GENISLIK,
+  ORTAK_ROLLERI,
+  YONETIM_ROLLERI,
+  rolSec,
+  yenidenCizilmeyiBekle,
+} from './yonetimYardimci';
 
 test.describe('eski özet adresi', () => {
   for (const rol of [...YONETIM_ROLLERI, ...ORTAK_ROLLERI]) {
@@ -16,6 +22,7 @@ test.describe('eski özet adresi', () => {
       await page.goto('/hakedis');
       await expect(page.locator('h1')).toHaveCount(1, { timeout: BASLIK_BEKLEME });
       await page.goto('/yonetim');
+      await yenidenCizilmeyiBekle(page);
       await expect(page).toHaveURL(/\/dashboard$/);
       await expect(page.getByRole('heading', { level: 1, name: 'Genel özet' })).toBeVisible({
         timeout: BASLIK_BEKLEME,

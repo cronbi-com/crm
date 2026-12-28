@@ -11,7 +11,7 @@
  * - axe 320 pikselde ve masaüstünde ciddi ihlal bulmaz.
  */
 import { readFile } from 'node:fs/promises';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import readXlsxFile from 'read-excel-file/node';
 import { EXCEL_TURU, ornekExcelBaytlari } from '../../src/ozellik/crm/test/ornekExcel';
 import { kucukHedefleriBul } from '../yardimci';
@@ -37,6 +37,27 @@ async function ayarlariAc(page: Page): Promise<void> {
   await expect(dugme).toBeVisible({ timeout: 15_000 });
   if ((await dugme.getAttribute('aria-expanded')) === 'false') await dugme.click();
   await expect(dugme).toHaveAttribute('aria-expanded', 'true');
+}
+
+/**
+ * Dosyayı indirtir ve adını denetler. Uygulamanın verdiği ad `download` özniteliğindedir.
+ * Linux WebKit kaydederken boşlukları alt çizgi yapar. Boş bir sayfada da aynısı olur.
+ * Bu yüzden ad bağlantıda aynen, inen dosyada boşluk farkıyla sınanır.
+ */
+async function indirmeyiDenetle(page: Page, dugme: Locator, ad: string): Promise<void> {
+  await page.evaluate(() => {
+    const tikla = HTMLAnchorElement.prototype.click;
+    HTMLAnchorElement.prototype.click = function izle() {
+      document.documentElement.dataset.indirilenAd = this.download;
+      HTMLAnchorElement.prototype.click = tikla;
+      tikla.call(this);
+    };
+  });
+  const indirme = page.waitForEvent('download');
+  await dugme.click();
+  const inenAd = (await indirme).suggestedFilename();
+  await expect(page.locator('html')).toHaveAttribute('data-indirilen-ad', ad);
+  expect([ad, ad.replaceAll(' ', '_')]).toContain(inenAd);
 }
 
 const MASAUSTU = GENISLIKLER.find((g) => g.ad === 'masaustu') as Genislik;
@@ -760,8 +781,12 @@ test.describe('CRM 320 piksel: olmazsa olmazlar', () => {
     await sonuc.getByRole('textbox', { name: 'Not', exact: true }).fill('Katalog istedi.');
     await sonuc.getByRole('combobox', { name: 'Nasıl görüştünüz?' }).click();
     await secenek(page, 'Telefonla').click();
+    // Seçimden sonra düğmenin 1-2 pikseli sabit alt çubuğun üstünden görünür. axe yarısı örtülü
+    // düğmeyi küçük hedef sayar. Kullanıcı gibi düğmeye kaydırılır ve sayfa orada taranır.
+    const kaydet = sonuc.getByRole('button', { name: 'Sonucu kaydedin' });
+    await kaydet.evaluate((oge) => oge.scrollIntoView({ block: 'center' }));
     await axeDenetle(page);
-    await sonuc.getByRole('button', { name: 'Sonucu kaydedin' }).click();
+    await kaydet.click();
     await expect(page.getByText('Yazdıklarınızı kaydettiniz.')).toBeVisible();
     await expect(page.getByText('Telefonla görüştünüz.')).toBeVisible();
 
@@ -1765,9 +1790,11 @@ test.describe('CRM 320 piksel: dosya ekleri', () => {
     await yerlesimiDenetle(page);
     await axeDenetle(page);
 
-    const indirme = page.waitForEvent('download');
-    await satir.getByRole('button', { name: 'Dosyayı indirin' }).click();
-    expect((await indirme).suggestedFilename()).toBe('Fiyat listesi.pdf');
+    await indirmeyiDenetle(
+      page,
+      satir.getByRole('button', { name: 'Dosyayı indirin' }),
+      'Fiyat listesi.pdf',
+    );
 
     await satir.getByRole('button', { name: 'Dosyayı silin' }).click();
     await expect(
@@ -3033,9 +3060,11 @@ test.describe('CRM 320 piksel: destek talebinin dosyaları', () => {
     await expect(satir).toHaveCount(1);
     await yerlesimiDenetle(page);
     await axeDenetle(page);
-    const indirme = page.waitForEvent('download');
-    await satir.getByRole('button', { name: 'Dosyayı indirin' }).click();
-    expect((await indirme).suggestedFilename()).toBe('Ekran goruntusu.pdf');
+    await indirmeyiDenetle(
+      page,
+      satir.getByRole('button', { name: 'Dosyayı indirin' }),
+      'Ekran goruntusu.pdf',
+    );
     await satir.getByRole('button', { name: 'Dosyayı silin' }).click();
     await satir.getByRole('button', { name: 'Evet, dosyayı silin' }).click();
     await expect(bolum.getByText('"Ekran goruntusu.pdf" dosyasını sildiniz.')).toBeVisible();
