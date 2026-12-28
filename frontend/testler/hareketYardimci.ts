@@ -22,9 +22,23 @@ declare global {
 export async function hareketBitsin(page: Page): Promise<void> {
   await page.waitForFunction(
     ({ bekleme, gereken }) => {
+      /*
+       * Açılan ya da kapanan parça önce hazırlık sınıfını alır, hareketi sonraki karelerde başlar.
+       * O arada süren animasyon görünmez, yine de beklenir. Hareket başlayınca sınıf "-active" olur.
+       * Başlayan hareketi `getAnimations` sayar. Görünmeyen parçada takılı kalan sınıf beklenmez.
+       */
+      const hazirlaniyor = Array.from(
+        document.querySelectorAll('[class*="-enter"], [class*="-appear"], [class*="-leave"]'),
+      ).some((oge) => {
+        const siniflar = Array.from(oge.classList);
+        return (
+          siniflar.some((ad) => /-(enter|appear|leave)$/.test(ad)) &&
+          !siniflar.some((ad) => /-(enter|appear|leave)-active$/.test(ad)) &&
+          oge.checkVisibility()
+        );
+      });
       const hareketli =
-        // Açılan menü önce hazırlık sınıfını alır, hareketi sonra başlar. O arada da beklenir.
-        document.querySelector('[class*="-enter"], [class*="-appear"]') !== null ||
+        hazirlaniyor ||
         document
           .getAnimations()
           .some(
@@ -34,13 +48,14 @@ export async function hareketBitsin(page: Page): Promise<void> {
           );
       const orta = (oge: Element) => {
         const kutu = oge.getBoundingClientRect();
-        return { x: kutu.left + kutu.width / 2, y: kutu.top + kutu.height / 2, en: kutu.width };
+        return kutu.left + kutu.width / 2;
       };
+      // Yalnız yatay sekmeler vardır. Satıra sığmayan sekmelerde zemin gizlidir ve beklenmez.
       const zeminYolda = Array.from(document.querySelectorAll('.ant-tabs-ink-bar')).some(
         (zemin) => {
           const sekme = zemin.parentElement?.querySelector('.ant-tabs-tab-active');
-          if (!sekme || orta(sekme).en === 0) return false;
-          return Math.abs(orta(sekme).x - orta(zemin).x) > 2;
+          if (!sekme?.checkVisibility() || getComputedStyle(zemin).opacity === '0') return false;
+          return Math.abs(orta(sekme) - orta(zemin)) > 2;
         },
       );
       // Her bekleme kendi sayacıyla başlar. Önceki beklemenin kareleri sayılmaz.

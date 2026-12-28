@@ -64,7 +64,8 @@ async function uygula(page: Page, p: ReturnType<Page['locator']>) {
   await expect(dugme).toHaveAttribute('aria-busy', 'false');
   const sayi = /^[\d.]+/.exec((await dugme.innerText()).trim())?.[0] ?? '';
   await dugme.click();
-  await expect(p).toBeHidden();
+  // Pencere kapanırken liste de yeniden çizilir. Yavaş makinede bu iş 5 saniyeyi aşar.
+  await expect(p).toBeHidden({ timeout: 15_000 });
   return sayi;
 }
 

@@ -65,3 +65,23 @@ test('açılan listede tıklama, liste durunca seçilen öğeye gider', async ({
   await acilirdanSec(page.getByRole('button', { name: 'İki' }));
   await expect(page.locator('body')).toHaveAttribute('data-secilen', 'İki 0');
 });
+
+test('görünmeyen zemin ve takılı kalan hareket sınıfı beklemeyi kilitlemez', async ({ page }) => {
+  await page.setContent(
+    SEKME.replace('background: #141414', 'opacity: 0').replace(
+      '<h1>',
+      '<i class="x-appear x-appear-active">a</i><i class="x-enter" style="display:none"></i><h1>',
+    ),
+  );
+  await hareketBitsin(page);
+  await expect(page.locator('h1')).toBeVisible();
+});
+
+test('kapanmaya hazırlanan parça beklenir', async ({ page }) => {
+  await page.setContent('<div id="kutu" class="x-leave x-leave-start">a</div>');
+  await page.evaluate(() => {
+    setTimeout(() => document.querySelector('#kutu')?.remove(), 400);
+  });
+  await hareketBitsin(page);
+  expect(await page.locator('#kutu').count()).toBe(0);
+});

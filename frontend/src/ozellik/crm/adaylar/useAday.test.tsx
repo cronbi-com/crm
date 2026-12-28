@@ -3,7 +3,7 @@
  * Durumu değiştirir, görevi tamamlar ve not ekler. Eski sürümle yazma kaydı bozmaz.
  */
 import { QueryClient } from '@tanstack/react-query';
-import { act, cleanup } from '@testing-library/react';
+import { act, cleanup, waitFor } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { crmSifirla } from '@/baglanti/api/mock/crm';
@@ -12,7 +12,7 @@ import { ornekRolSec } from '@/baglanti/api/mock/oturumSecimi';
 import { sunucu } from '@/baglanti/api/mock/sunucu';
 import { bekle, hookCiz } from '../test/hookCiz';
 
-import { useAday } from './useAday';
+import { ILK_CIZIM_SINIRI, useAday } from './useAday';
 
 const ciz = (kod: string, rol: Parameters<typeof hookCiz>[1] = 'ortak', istemci?: QueryClient) =>
   hookCiz(() => useAday(kod), rol, '/crm/adaylar/$adayKodu', `/crm/adaylar/${kod}`, istemci);
@@ -354,7 +354,7 @@ describe('useAday: sorumlu ve dönüştürme', () => {
 });
 
 /**
- * Kabul cümlesi: Aday sayfası "Müşterinin yolu" listesiyle birlikte, tek seferde çizilir.
+ * Kabul cümlesi: Aday sayfasında not alanı "Müşterinin yolu" listesiyle birlikte çizilir.
  * Liste sonradan gelirse not alanı aşağı kayar ve kullanıcı yanlış yere basar.
  */
 describe('useAday: sayfa durum listesini bekler', () => {
@@ -439,6 +439,15 @@ describe('useAday: sayfa durum listesini bekler', () => {
     expect(sonra.hataMesaji).toBeUndefined();
   });
 
+  it('izin hata verirse sayfa açılır', async () => {
+    const izinler = ucuTut('izinler', bozuk);
+    const kayit = ciz(ADAY);
+    const m = await bekle(kayit, (x) => x.aday !== null);
+    expect(m.durum).toBe('yukleniyor');
+    izinler.birak();
+    await bekle(kayit, (x) => x.durum === 'hazir', 2_000);
+  });
+
   it('liste hata verince sayfa ikinci denemeyi beklemez', async () => {
     // Uygulamada istemci hatalı isteği bir kez daha dener.
     const istemci = new QueryClient({
@@ -453,6 +462,21 @@ describe('useAday: sayfa durum listesini bekler', () => {
     expect(katalog.istek).toBe(1);
     istemci.clear();
   });
+
+  it.each(['durum-gruplari', 'izinler'])(
+    '%s hiç cevap vermezse sayfa süre dolunca açılır',
+    async (yol) => {
+      const uc = ucuTut(yol);
+      const kayit = ciz(ADAY);
+      const m = await bekle(kayit, (x) => x.aday !== null);
+      expect(m.durum).toBe('yukleniyor');
+      await waitFor(() => expect(kayit.son?.durum).toBe('hazir'), {
+        timeout: ILK_CIZIM_SINIRI + 2_000,
+      });
+      uc.birak();
+    },
+    15_000,
+  );
 
   it('yazma izni olmayan kullanıcıda listeyi istemez ve beklemez', async () => {
     const katalog = katalogTut();

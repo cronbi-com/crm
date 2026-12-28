@@ -7,7 +7,7 @@
  * Kimin yazabildiğini ve satış temsilcisini kimin değiştirebildiğini sunucu söyler.
  * Ekran yalnız izin verilen kontrolü gösterir. Yetkiyi sunucu yine denetler.
  */
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { adresEtkinMi, CRM_KIPI } from '@/baglanti/kip';
 import { useOturum, yonetimRoluMu } from '@/baglanti/oturum';
@@ -46,6 +46,9 @@ export function izlenenEpostaAdresi(
   return kapali || !epostaBaglantisi(aday.eposta) ? null : `/crm/adaylar/${aday.kod}/eposta`;
 }
 
+/** Aday geldikten sonra liste en çok bu kadar beklenir, milisaniye. Sonra sayfa listesiz açılır. */
+export const ILK_CIZIM_SINIRI = 3_000;
+
 /**
  * Sorgunun ilk cevabı hâlâ yoldaysa doğrudur. Hata da bir cevaptır.
  * İstemci hatalı isteği yeniden dener. Sayfa o denemeyi beklemez.
@@ -66,9 +69,16 @@ function useIlkCizim(kod: string, sorgu: ReturnType<typeof useAdaySorgusu>, yaza
   // Çizilen sayfa iskelete dönmez. Liste yeniden istense de açık form korunur.
   const [cizilenKod, setCizilenKod] = useState<string | null>(null);
   const durum = sayfaDurumu(gecerli, sorgu);
-  if (durum !== 'hazir' || cizilenKod === kod) return durum;
-  if (!CRM_KIPI && (ilkCevapYolda(izinler) || ilkCevapYolda(katalog))) return 'yukleniyor';
-  setCizilenKod(kod);
+  const acilir = durum === 'hazir' && cizilenKod !== kod;
+  const bekler = acilir && !CRM_KIPI && (ilkCevapYolda(izinler) || ilkCevapYolda(katalog));
+  // Hiç cevap vermeyen istek sayfayı kapalı tutmaz. Süre dolunca aday açılır ve not yazılır.
+  useEffect(() => {
+    if (!bekler) return;
+    const sinir = setTimeout(() => setCizilenKod(kod), ILK_CIZIM_SINIRI);
+    return () => clearTimeout(sinir);
+  }, [bekler, kod]);
+  if (bekler) return 'yukleniyor';
+  if (acilir) setCizilenKod(kod);
   return durum;
 }
 

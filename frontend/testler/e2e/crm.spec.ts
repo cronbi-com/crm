@@ -166,6 +166,27 @@ test.describe('CRM 320 piksel: adaylar', () => {
     expect(await anaDugmeSayisi(page)).toBe(1);
   });
 
+  test('not alanı müşterinin yoluyla birlikte gelir ve aşağı kaymaz', async ({ page }) => {
+    // Yol sonradan gelirse not alanı yaklaşık 394 piksel iner. Kullanıcı o anda yanlış yere basar.
+    await page.addInitScript(() => {
+      const bak = () => {
+        const not = Array.from(document.querySelectorAll('textarea')).find(
+          (alan) => alan.labels[0]?.textContent?.trim() === 'Not',
+        );
+        if (!not) {
+          requestAnimationFrame(bak);
+          return;
+        }
+        const yol = document.querySelector('ol[aria-label="Müşterinin yolu"]');
+        document.documentElement.dataset.ilkKaredeYol = yol ? 'var' : 'yok';
+      };
+      requestAnimationFrame(bak);
+    });
+    await ac(page, '/crm/adaylar/ADY-0002', { rol: 'ortak' });
+    await expect(page.getByRole('textbox', { name: 'Not', exact: true })).toBeVisible();
+    await expect(page.locator('html')).toHaveAttribute('data-ilk-karede-yol', 'var');
+  });
+
   test('mağazada görüşürken art arda kısa notlar yazılır', async ({ page }) => {
     // Test uzundur: beş not, yerleşim ve axe. Yavaş makinede 30 saniyeye sığmaz.
     test.setTimeout(60_000);
