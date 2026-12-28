@@ -42,12 +42,20 @@ import {
 import { adresleriCoz, dosyalariBul, ekSatirlari, istemeyeniReddet } from './crmEpostaEkleri';
 import { teklifIzi } from './crmEpostaGonderimleri';
 import { gonderimYaniti } from './crmEpostaSonucu';
-import { teklifBelgesi } from './crmTeklifBelgesi';
+import { onayEkli, teklifBelgesi } from './crmTeklifBelgesi';
 import { postaListesiniCoz } from './crmPostaSunucusu';
 import { ayarBolumuMu, formSemasi, semaylaDogrula, type AyarBolumu } from './crmSema';
 import { calisanBaglanti } from './crmRandevuBaglantisi';
-import { baglantiSatiri, gecerliBaglanti, hesapla } from './crmTeklif';
-import type { TeklifKaydi } from './crmVeri';
+import { baglantiyiAl, belgeyiEsitle, onayBilgisi, onaylananBelge } from './crmBaglantiKaydi';
+import {
+  baglantiSatiri,
+  fiyatlariDogrula,
+  gecerliBaglanti,
+  SURESI_DOLDU,
+  suresiDolduMu,
+  teklifHesabi,
+} from './crmTeklif';
+import type { FirsatKaydi, TeklifKaydi } from './crmVeri';
 import type { Sema } from './tipler';
 import { meta } from './veri';
 import { API, baglamAl, gorebilir, hata, HATALAR, yanit, type Baglam } from './yardimci';
@@ -60,6 +68,9 @@ const IMZA_ALANLARI: readonly ImzaAlani[] = ['ad', 'unvan', 'telefon', 'eposta']
 const GIZLI_ALANLAR = ['api_anahtari', 'webhook_anahtari'] as const;
 const TEKLIF_GIRISI =
   'Görüşmemizde konuştuğumuz fiyat teklifini hazırladık.\nTeklifin ayrıntısı ekteki PDF dosyasındadır.';
+/** Paketli teklifte müşterinin yapacağı iş vardır. Hazır metin bu işi de söyler. */
+const PAKETLI_TEKLIF_GIRISI =
+  'Görüşmemizde konuştuğumuz fiyat teklifini hazırladık.\nPaketinizi web sayfasında seçin. Bunun için “Paketinizi seçin” yazısına basın.\nTeklifin ayrıntısı ekteki PDF dosyasındadır.';
 const TEKLIF_KAPANISI = 'Sorunuz olursa bu e-postayı yanıtlayabilirsiniz.';
 export const ADRES_YOK = () =>
   hata(409, 'eposta-yok', 'Bu kaydın e-posta adresi yok. Önce e-posta adresini yazın.');
@@ -160,7 +171,7 @@ function ucNoktalari(e: EpostaDurumu): Sema<'CrmEpostaUcNoktasi'>[] {
       ad: 'Kayıtlı e-posta hesabı',
       yontem: 'SMTP',
       adres: e.alanlar.eposta_hesabi ?? '',
-      aciklama: 'Sistem e-postayı bu hesapla gönderir.',
+      aciklama: 'Sistem e-postayı bu teklifHesabi gönderir.',
     },
     {
       ad: 'Mailgun: e-posta gönderimi',
@@ -267,6 +278,24 @@ const gecerlilikCumlesi = (teklif: TeklifKaydi) =>
     ? `Teklif ${haftaGunluTarih(teklif.gecerlilik_tarihi)} gününe kadar geçerlidir.`
     : null;
 
+/** Seçenekli teklifin paketleri. Belge ve e-posta aynı metinleri yazar. */
+const paketler = (kalemler: Sema<'CrmTeklifOnizleme'>['kalemler']) =>
+  kalemler.map((k) => ({
+    ad: k.urun_adi,
+    fiyat: k.fiyat_metni ?? '',
+    notlar: k.notlar ?? [],
+    ozellikler: k.ozellikler,
+  }));
+
+/** Müşterinin web bağlantısında göreceği belge. Alıcı fırsatın kişisidir. */
+export function baglantiBelgesi(b: Baglam, teklif: TeklifKaydi, firsat: FirsatKaydi): string {
+  const kisi = crmDeposu().kisiler.find((k) => k.kod === firsat.kisi_kodu);
+  return teklifBelgesiniKur(b, teklif, {
+    ad: kisi?.ad ?? '',
+    firma: kurumBul(firsat.kurum_kodu)?.ad ?? '',
+  });
+}
+
 /**
  * Teklif belgesinin HTML metnini kurar. E-posta eki ve web bağlantısı aynı belgeyi kullanır.
  * Belgeyi hazırlayan kişi oturumdaki kullanıcıdır. Alıcı yoksa belge "Sayın Yetkili" diye başlar.
@@ -278,14 +307,15 @@ export function teklifBelgesiniKur(
   gonderen = imzaBul(b, crmDeposu().eposta),
 ): string {
   const e = crmDeposu().eposta;
-  const hesap = hesapla(teklif.kalemler, teklif.para_birimi);
-  const yaz = (deger: number) => para(deger, teklif.para_birimi);
-  const iskontoVar = hesap.iskonto_tutari > 0;
+  const hesap = teklifHesabi(teklif);
+  const secenekli = hesap.sunum === 'secenek';
+  const yaz = (deger: number | null) => para(deger ?? 0, teklif.para_birimi);
+  const iskontoVar = (hesap.iskonto_tutari ?? 0) > 0;
   return teklifBelgesi({
     kod: teklif.kod,
     tarih: `${haftaGunluTarih(teklif.olusturma_tarihi)} günü`,
     alici,
-    kalemler: hesap.kalemler.map((k) => ({
+    kalemler: (secenekli ? [] : hesap.kalemler).map((k) => ({
       ad: k.urun_adi,
       miktar: k.miktar,
       birim: yaz(k.birim_fiyat),
@@ -293,21 +323,28 @@ export function teklifBelgesiniKur(
       kdv: yuzde(k.kdv_orani),
       toplam: yaz(k.toplam),
       ozellikler: k.ozellikler,
+      ...(k.kapsam ? { kapsam: k.kapsam } : {}),
     })),
-    toplamlar: [
-      ['Ara toplam', yaz(hesap.ara_toplam)],
-      // İskonto yoksa belgede iskonto satırı ve sütunu olmaz.
-      ...(iskontoVar ? [['İskonto', yaz(hesap.iskonto_tutari)] as [string, string]] : []),
-      ['KDV', yaz(hesap.kdv_tutari)],
-      ['Genel toplam', yaz(hesap.genel_toplam)],
-    ],
+    // Seçenekli teklifte hesap tablosunun yerine paketler çizilir. Toplam yazılmaz.
+    paketler: secenekli ? paketler(hesap.kalemler) : [],
+    toplamlar: secenekli
+      ? []
+      : [
+          ['Ara toplam', yaz(hesap.ara_toplam)],
+          // İskonto yoksa belgede iskonto satırı ve sütunu olmaz.
+          ...(iskontoVar ? [['İskonto', yaz(hesap.iskonto_tutari)] as [string, string]] : []),
+          ['KDV', yaz(hesap.kdv_tutari)],
+          ['Genel toplam', yaz(hesap.genel_toplam)],
+        ],
     iskontoVar,
     gecerlilik: gecerlilikCumlesi(teklif),
     gecerlilikSuresi: gunFarki(teklif.olusturma_tarihi, teklif.gecerlilik_tarihi),
     gecerlilikGunu: teklif.gecerlilik_tarihi
       ? `${haftaGunluTarih(teklif.gecerlilik_tarihi)} günü`
       : null,
-    kosullar: (e.alanlar.teklif_kosullari ?? '').split(/\n+/).filter(Boolean),
+    // Teklife özel metin boşsa projenin ortak metni kullanılır.
+    giris: teklif.kapak_yazisi ? teklif.kapak_yazisi.split('\n') : null,
+    kosullar: (teklif.kosullar ?? e.alanlar.teklif_kosullari ?? '').split(/\n+/).filter(Boolean),
     gonderen,
     firma: {
       ad: e.alanlar.firma_adi ?? '',
@@ -411,8 +448,13 @@ function taslagiYaz(anahtar: string, taslak: EpostaTaslagi | null): void {
 }
 
 /** Önizlemeyi ve gönderimi aynı yoldan hazırlar. Böylece gönderilen e-posta önizlemeyle aynı olur. */
-function hazirla(b: Baglam, govde: Record<string, unknown> | null): Sonuc<Hazirlanan> {
-  const icerik = icerigiHazirla(b, govde);
+function hazirla(
+  b: Baglam,
+  govde: Record<string, unknown> | null,
+  /** Bağlantı yalnız e-posta giderken oluşur. Önizleme bağlantı oluşturmaz. */
+  gidiyor = false,
+): Sonuc<Hazirlanan> {
+  const icerik = icerigiHazirla(b, govde, gidiyor);
   if (!icerik.tamam || !govde) return icerik;
   const { onizleme } = icerik.deger;
   const adresler = adresleriCoz(govde, onizleme.alici_adresi);
@@ -434,7 +476,11 @@ function hazirla(b: Baglam, govde: Record<string, unknown> | null): Sonuc<Hazirl
 const KOPYASIZ: Hazirlanan['kopyalar'] = { cc: [], bcc: [], ekler: [] };
 
 /** E-postanın konusu, gövdesi ve teklif belgesi. CC, BCC ve dosyalar burada yoktur. */
-function icerigiHazirla(b: Baglam, govde: Record<string, unknown> | null): Sonuc<Hazirlanan> {
+function icerigiHazirla(
+  b: Baglam,
+  govde: Record<string, unknown> | null,
+  gidiyor: boolean,
+): Sonuc<Hazirlanan> {
   const red = (mesaj: string): Sonuc<Hazirlanan> => ({
     tamam: false,
     yanit: hata(400, 'alan-gecersiz', mesaj),
@@ -575,33 +621,60 @@ function icerigiHazirla(b: Baglam, govde: Record<string, unknown> | null): Sonuc
   }
   const dogrulama = semaylaDogrula(formSemasi('eposta-teklif', BOS_SECENEK), alanlar);
   if (!dogrulama.gecerli) return red(dogrulama.mesaj);
-  const hesap = hesapla(teklif.kalemler, teklif.para_birimi);
+  const hesap = teklifHesabi(teklif);
+  const secenekli = hesap.sunum === 'secenek';
   const yaz = (deger: number) => para(deger, teklif.para_birimi);
   const gecerlilik = gecerlilikCumlesi(teklif);
-  const baglanti = gecerliBaglanti(teklif.kod);
+  const bekliyor = teklif.durum === 'taslak' || teklif.durum === 'gonderildi';
+  const paketSecilecek = secenekli && bekliyor;
+  // Ekteki PDF fiyatı yazılmamış paketi 0 tutarla gösterirdi.
+  const fiyatHatasi = fiyatlariDogrula(teklif);
+  if (fiyatHatasi) return { tamam: false, yanit: fiyatHatasi };
+  let baglanti = gecerliBaglanti(teklif.kod);
+  const firsat = crmDeposu().firsatlar.find((f) => f.kod === teklif.firsat_kodu);
+  const suresiGecti = suresiDolduMu(teklif);
+  // Paketli teklifte müşteri paket seçemezdi. Satışçı ne yapacağını önizlemede okur.
+  if (bekliyor && !baglanti && suresiGecti && secenekli) {
+    return { tamam: false, yanit: SURESI_DOLDU(teklif) };
+  }
+  // Önizleme ve gönderim aynı kuralı kullanır. Günü geçen tek toplamlı teklif bağlantısız gider.
+  const baglantiGerekir = bekliyor && !baglanti && !suresiGecti;
+  if (gidiyor && baglantiGerekir && firsat) {
+    const kayit = baglantiyiAl(b, teklif, () => baglantiBelgesi(b, teklif, firsat));
+    if (kayit instanceof Response) return { tamam: false, yanit: kayit };
+    baglanti = kayit;
+  }
+  const baglantiOlusacak = !gidiyor && baglantiGerekir;
   const girdi: EpostaGirdisi = {
     alici: ortak.alici,
     konu: metin(alanlar.konu) || `Fiyat teklifiniz (${teklif.kod})`,
     talep: false,
-    giris: metin(alanlar.giris) || TEKLIF_GIRISI,
+    giris: metin(alanlar.giris) || (paketSecilecek ? PAKETLI_TEKLIF_GIRISI : TEKLIF_GIRISI),
     kapanis: metin(alanlar.kapanis) || TEKLIF_KAPANISI,
     kartlar: [],
     urunler: [],
     teklif: {
-      satirlar: hesap.kalemler.map((k) => `${k.urun_adi}, ${k.miktar} adet: ${yaz(k.toplam)}`),
-      toplam: `Genel toplam: ${yaz(hesap.genel_toplam)}`,
+      ...(secenekli ? { paketler: paketler(hesap.kalemler) } : {}),
+      satirlar: secenekli
+        ? []
+        : hesap.kalemler.map((k) => `${k.urun_adi}, ${k.miktar} adet: ${yaz(k.toplam)}`),
+      toplam: secenekli ? '' : `Genel toplam: ${yaz(hesap.genel_toplam ?? 0)}`,
       gecerlilik,
-      // Teklifin geçerli web bağlantısı varsa e-posta bağlantıyı da taşır.
-      baglanti: baglanti ? baglantiSatiri(baglanti).adres : null,
+      // Paket seçecek müşteri doğrudan seçim adımına gider. Belge o adımda da açılır.
+      baglanti: baglanti
+        ? `${baglantiSatiri(baglanti).adres}${paketSecilecek ? '/onay' : ''}`
+        : null,
+      baglanti_olusacak: baglantiOlusacak,
+      baglanti_yazisi: paketSecilecek ? 'Paketinizi seçin' : null,
     },
     gonderen,
     metinler,
   };
-  const belge = teklifBelgesiniKur(
-    b,
-    teklif,
-    { ad: alici.deger.ad, firma: alici.deger.firma },
-    gonderen,
+  // Kabul edilen teklifte onayın günü ve seçilen paket ayrı bir sayfada yazar. Saklanan belge değişmez.
+  const belge = onayEkli(
+    onaylananBelge(teklif) ??
+      teklifBelgesiniKur(b, teklif, { ad: alici.deger.ad, firma: alici.deger.firma }, gonderen),
+    onayBilgisi(teklif),
   );
   return {
     tamam: true,
@@ -628,12 +701,18 @@ function icerigiHazirla(b: Baglam, govde: Record<string, unknown> | null): Sonuc
         ],
         belge_html: belge,
         randevu_baglantisi: null,
+        baglanti_notu: baglantiOlusacak
+          ? 'Müşterinin açacağı bağlantı e-posta giderken oluşur.'
+          : null,
+        // Bağlantı e-posta giderken oluşur. Bu yüzden önizlemenin eskidiğini göstermez.
         kaynak_izi: JSON.stringify([
           ortak.alici,
           alici.deger.adres,
           ortak.yanitAdresi,
-          girdi.teklif,
+          { ...girdi.teklif, baglanti: null, baglanti_olusacak: false },
           teklif.surum,
+          // Ortak koşullar ve firma bilgileri belgededir. Biri değişirse kullanıcı ekteki PDF'i yeniden görür.
+          belge,
         ]),
       },
     },
@@ -696,16 +775,12 @@ export const crmEpostaIsleyicileri: HttpHandler[] = [
     if (!hazirMi(depo.eposta)) return HAZIR_DEGIL();
     const anahtar = request.headers.get('Idempotency-Key');
     const onceki = anahtar ? depo.eposta.gonderimler.find((g) => g.anahtar === anahtar) : undefined;
+    const icerikYaz = ({ onizleme: o, kopyalar }: Hazirlanan) =>
+      JSON.stringify([o.alici_adresi, o.konu, o.duz_metin, kopyalar]);
     const cevap = (g: EpostaGonderimKaydi) => yanit(gonderimYaniti(g, depo.eposta), 202);
     const { onizleme } = sonuc.deger;
-    const icerik = JSON.stringify([
-      onizleme.alici_adresi,
-      onizleme.konu,
-      onizleme.duz_metin,
-      sonuc.deger.kopyalar,
-    ]);
     if (onceki) {
-      if (onceki.icerik === icerik) return cevap(onceki);
+      if (onceki.icerik === icerikYaz(sonuc.deger)) return cevap(onceki);
       return hata(
         409,
         'onceki-gonderildi',
@@ -721,6 +796,10 @@ export const crmEpostaIsleyicileri: HttpHandler[] = [
     }
     const kayitTuru = govde?.kayit_turu === 'aday' ? 'aday' : 'firsat';
     const kayitKodu = String(govde?.kayit_kodu);
+    // Denetimler geçti. Teklifin bağlantısı şimdi oluşur ve giden metne yazılır.
+    const giden = hazirla(b, govde, true);
+    if (!giden.tamam) return giden.yanit;
+    const icerik = icerikYaz(giden.deger);
     const { teklifKodu } = sonuc.deger;
     const yeni: EpostaGonderimKaydi = {
       kod: sonrakiKod(
@@ -740,6 +819,11 @@ export const crmEpostaIsleyicileri: HttpHandler[] = [
       icerik,
     };
     depo.eposta.gonderimler.push(yeni);
+    const gidenTeklif = depo.teklifler.find((t) => t.kod === teklifKodu);
+    if (gidenTeklif && giden.deger.onizleme.belge_html) {
+      belgeyiEsitle(gidenTeklif, giden.deger.onizleme.belge_html);
+      yeni.belge_html = giden.deger.onizleme.belge_html;
+    }
     const taslak = taslakAnahtari(b, govde ?? {});
     if (typeof taslak === 'string') taslagiYaz(taslak, null);
     // Adayın durumu ve teklifin durumu e-posta gidince değişir: `crmEpostaGonderimleri.ts`.
@@ -941,6 +1025,8 @@ export const crmEpostaIsleyicileri: HttpHandler[] = [
     const teklif = depo.teklifler.find((t) => t.kod === String(params.kod));
     const firsat = depo.firsatlar.find((f) => f.kod === teklif?.firsat_kodu);
     if (!teklif || !firsat || !gorebilir(b, firsat.sahip_kodu)) return HATALAR.kayitYok();
+    const fiyatHatasi = fiyatlariDogrula(teklif);
+    if (fiyatHatasi) return fiyatHatasi;
     return hata(501, 'pdf-yok', 'Örnek sunucu PDF üretmez. PDF gerçek sunucuda hazırlanır.');
   }),
 ];

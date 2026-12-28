@@ -8,6 +8,7 @@
   "naming_series",
   "firsat",
   "durum",
+  "sunum",
   "para_birimi",
   "kur",
   "olusturma_tarihi",
@@ -15,7 +16,12 @@
   "gonderim_tarihi",
   "takip_gorevi",
   "kaynak_teklif",
-  "kalemler"
+  "kalemler",
+  "secilen_paket",
+  "kabul_tarihi",
+  "kabul_belgesi",
+  "kapak_yazisi",
+  "kosullar"
  ],
  "fields": [
   {
@@ -43,6 +49,14 @@
    "default": "taslak",
    "reqd": 1,
    "in_list_view": 1
+  },
+  {
+   "fieldname": "sunum",
+   "fieldtype": "Select",
+   "label": "Sunum",
+   "description": "“toplam” kalemleri toplar. “secenek” her kalemi ayrı paket yapar. Müşteri paketlerden birini seçer.",
+   "options": "toplam\nsecenek",
+   "default": "toplam"
   },
   {
    "fieldname": "para_birimi",
@@ -101,11 +115,48 @@
    "label": "Kalemler",
    "options": "SP CRM Teklif Kalemi",
    "reqd": 1
+  },
+  {
+   "fieldname": "secilen_paket",
+   "fieldtype": "Int",
+   "label": "Seçilen paketin sırası",
+   "description": "Seçenekli teklif kabul edilince yazılır. Fırsatın tutarı bu paketten gelir. 0 ise seçim yoktur.",
+   "default": "0",
+   "non_negative": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "kabul_tarihi",
+   "fieldtype": "Date",
+   "label": "Kabul günü",
+   "read_only": 1,
+   "description": "Teklif kabul edilince yazılır. Karar değişirse silinir."
+  },
+  {
+   "fieldname": "kabul_belgesi",
+   "fieldtype": "Long Text",
+   "label": "Kabul edilen belge (HTML)",
+   "read_only": 1,
+   "hidden": 1,
+   "ignore_xss_filter": 1,
+   "description": "Teklif kabul edilince o günkü belge buraya yazılır. Ortak koşullar sonradan değişse de bu belge değişmez."
+  },
+  {
+   "fieldname": "kapak_yazisi",
+   "fieldtype": "Small Text",
+   "label": "Kapak yazısı",
+   "description": "Boşsa projenin ortak giriş yazısı kullanılır."
+  },
+  {
+   "fieldname": "kosullar",
+   "fieldtype": "Small Text",
+   "label": "Bu teklifin koşulları (her satıra bir koşul)",
+   "description": "Boşsa ayarlardaki ortak koşullar kullanılır."
   }
  ],
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-12-26 18:00:00.000000",
+ "modified": "2026-12-28 20:00:00.000000",
  "modified_by": "Administrator",
  "module": "Sales Partner Core",
  "name": "SP CRM Teklif",

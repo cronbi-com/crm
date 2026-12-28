@@ -96,6 +96,8 @@ export const sorguAnahtari = {
   crmRaporTemsilcileri: (suzgec: object = {}) => ['crm', 'rapor', 'temsilciler', suzgec] as const,
   crmRaporTemsilciKayitlari: (suzgec: object) => ['crm', 'rapor', 'kayitlar', suzgec] as const,
   crmTeklifler: (firsat: string) => ['crm', 'teklifler', firsat] as const,
+  /** Yeni teklife başlangıç olabilecek teklifler. Boş arama en yeni teklifleri getirir. */
+  crmTeklifBaslangiclari: (ara: string) => ['crm', 'teklif-baslangiclari', ara] as const,
   crmTeklif: (kod: string) => ['crm', 'teklif', kod] as const,
   /** Teklif hesabı. Anahtar formun değerlerini taşır. Böylece eski hesap yeni değeri ezmez. */
   crmTeklifOnizleme: (firsat: string, alanlar: string) =>

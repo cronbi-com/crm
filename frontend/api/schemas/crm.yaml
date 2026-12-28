@@ -2542,6 +2542,14 @@ CrmTeklifDurumu:
     - gonderildi
     - kabul
     - red
+CrmTeklifSunumu:
+  type: string
+  description: >-
+    Teklifin fiyatı nasıl gösterilir? `toplam` kalemleri toplar. `secenek` her kalemi ayrı paket yapar
+    ve müşteri paketlerden birini seçer. Seçenekli teklifte toplam yoktur.
+  enum:
+    - toplam
+    - secenek
 CrmTeklifKalemi:
   type: object
   description: Teklifin bir kalemi. Bütün tutarları sunucu hesaplar. Tutarlar teklifin para birimindedir.
@@ -2593,10 +2601,28 @@ CrmTeklifKalemi:
     toplam:
       type: number
       description: Kalemin KDV dahil toplamı.
+    kapsam:
+      type: string
+      description: Fiyatın neyi kapsadığını söyleyen kısa metin. Yazılmadıysa alan yoktur.
+    sira:
+      type: integer
+      description: Paketin 1'den başlayan sırası. Müşterinin seçimi bu değerdir. Yalnız seçenekli teklifte vardır.
+    haric_tutar:
+      type: number
+      description: Paketin iskontodan sonraki KDV hariç tutarı. Yalnız seçenekli teklifte vardır.
+    fiyat_metni:
+      type: string
+      description: Paketin KDV hariç fiyatı. Sunucu yazar. Yalnız seçenekli teklifte vardır.
+    notlar:
+      type: array
+      description: Fiyatın altına yazılan kısa satırlar. Yalnız seçenekli teklifte vardır.
+      items:
+        type: string
 CrmTeklifOnizleme:
   type: object
   description: Kaydedilmemiş teklifin hesabı. Kullanıcı formu doldururken toplamları buradan görür.
   required:
+    - sunum
     - para_birimi
     - kalemler
     - ara_toplam
@@ -2604,6 +2630,8 @@ CrmTeklifOnizleme:
     - kdv_tutari
     - genel_toplam
   properties:
+    sunum:
+      $ref: ../openapi.yaml#/components/schemas/CrmTeklifSunumu
     para_birimi:
       $ref: ../openapi.yaml#/components/schemas/CrmParaBirimi
     kalemler:
@@ -2612,17 +2640,25 @@ CrmTeklifOnizleme:
       items:
         $ref: ../openapi.yaml#/components/schemas/CrmTeklifKalemi
     ara_toplam:
-      type: number
-      description: Kalemlerin iskontosuz toplamı.
+      type:
+        - number
+        - 'null'
+      description: Kalemlerin iskontosuz toplamı. Seçenekli teklifte `null` olur.
     iskonto_tutari:
-      type: number
-      description: Toplam iskonto.
+      type:
+        - number
+        - 'null'
+      description: Toplam iskonto. Seçenekli teklifte `null` olur.
     kdv_tutari:
-      type: number
-      description: Toplam KDV.
+      type:
+        - number
+        - 'null'
+      description: Toplam KDV. Seçenekli teklifte `null` olur.
     genel_toplam:
-      type: number
-      description: KDV dahil genel toplam.
+      type:
+        - number
+        - 'null'
+      description: KDV dahil genel toplam. Seçenekli teklifte `null` olur.
 CrmTeklif:
   type: object
   description: Bir teklif. Bütün tutarları sunucu hesaplar.
@@ -2636,12 +2672,16 @@ CrmTeklif:
     - sonraki_durumlar
     - olusturma_tarihi
     - gecerlilik_tarihi
+    - sunum
     - para_birimi
     - kalemler
     - ara_toplam
     - iskonto_tutari
     - kdv_tutari
     - genel_toplam
+    - secilen_paket
+    - kapak_yazisi
+    - kosullar
     - baglanti
     - firsat_acik
     - kaynak_teklif
@@ -2688,6 +2728,8 @@ CrmTeklif:
         - $ref: ../openapi.yaml#/components/schemas/Tarih
         - type: 'null'
       description: Teklifin geçerli olduğu son gün. Belirtilmediyse boştur.
+    sunum:
+      $ref: ../openapi.yaml#/components/schemas/CrmTeklifSunumu
     para_birimi:
       $ref: ../openapi.yaml#/components/schemas/CrmParaBirimi
     kalemler:
@@ -2696,17 +2738,40 @@ CrmTeklif:
       items:
         $ref: ../openapi.yaml#/components/schemas/CrmTeklifKalemi
     ara_toplam:
-      type: number
-      description: Kalemlerin iskontosuz toplamı.
+      type:
+        - number
+        - 'null'
+      description: Kalemlerin iskontosuz toplamı. Seçenekli teklifte `null` olur.
     iskonto_tutari:
-      type: number
-      description: Toplam iskonto.
+      type:
+        - number
+        - 'null'
+      description: Toplam iskonto. Seçenekli teklifte `null` olur.
     kdv_tutari:
-      type: number
-      description: Toplam KDV.
+      type:
+        - number
+        - 'null'
+      description: Toplam KDV. Seçenekli teklifte `null` olur.
     genel_toplam:
-      type: number
-      description: KDV dahil genel toplam.
+      type:
+        - number
+        - 'null'
+      description: KDV dahil genel toplam. Seçenekli teklifte `null` olur.
+    secilen_paket:
+      type:
+        - integer
+        - 'null'
+      description: Kabul edilen paketin sırası. Tek toplamlı teklifte ve karar yokken `null` olur.
+    kapak_yazisi:
+      type:
+        - string
+        - 'null'
+      description: Teklife özel kapak yazısı. `null` ise belge projenin ortak giriş yazısını yazar.
+    kosullar:
+      type:
+        - string
+        - 'null'
+      description: Teklife özel koşullar. Her satır bir koşuldur. `null` ise ortak koşullar yazılır.
     firsat_acik:
       type: boolean
       description: Teklifin fırsatı açık mı? Kapalı fırsatın teklifi düzenlenmez ve kopyalanmaz.
@@ -2714,7 +2779,9 @@ CrmTeklif:
       type:
         - string
         - 'null'
-      description: Teklif başka bir tekliften kopyalandıysa o teklifin kodu. Kopya değilse `null` olur.
+      description: >-
+        Teklif başka bir tekliften hazırlandıysa o teklifin kodu. Kaynak yoksa ya da kullanıcı kaynağı
+        göremiyorsa `null` olur.
     form_degerleri:
       description: >-
         Teklifi düzenleme ve kopyalama formunun ilk değerleri. Kapanan ürün yeni teklifte seçilemez. O
@@ -2723,7 +2790,8 @@ CrmTeklif:
     firsat_onerisi:
       description: >-
         Kabul edilen teklifin fırsata önerdiği tutar. Teklif kabul edilmediyse ya da fırsat kapalıysa
-        `null` olur. Sunucu fırsatı kendiliğinden değiştirmez.
+        `null` olur. Seçenekli teklifte yalnız seçilen paketin KDV hariç tutarı önerilir. Sunucu fırsatı
+        kendiliğinden değiştirmez.
       oneOf:
         - $ref: ../openapi.yaml#/components/schemas/CrmTeklifFirsatOnerisi
         - type: 'null'
@@ -2755,6 +2823,57 @@ CrmTeklifListesi:
       description: Teklifler. Yeni teklif önce gelir.
       items:
         $ref: ../openapi.yaml#/components/schemas/CrmTeklif
+CrmTeklifBaslangiclari:
+  type: object
+  description: Yeni teklife başlangıç olabilecek teklifler.
+  required:
+    - teklifler
+    - devami_var
+  properties:
+    teklifler:
+      type: array
+      description: En çok 20 teklif. Yeni teklif önce gelir.
+      items:
+        $ref: ../openapi.yaml#/components/schemas/CrmTeklifBaslangici
+    devami_var:
+      type: boolean
+      description: Listeye sığmayan başka teklif var mı? Varsa kullanıcı arama yapar.
+CrmTeklifBaslangici:
+  type: object
+  description: Yeni teklifin formunu dolduran eski teklif.
+  required:
+    - kod
+    - kurum_adi
+    - olusturma_tarihi
+    - sunum
+    - para_birimi
+    - genel_toplam
+    - paket_sayisi
+    - form_degerleri
+  properties:
+    kod:
+      type: string
+      description: Teklifin kodu.
+    kurum_adi:
+      type: string
+      description: Müşteri kurumun adı.
+    olusturma_tarihi:
+      $ref: ../openapi.yaml#/components/schemas/Tarih
+    sunum:
+      $ref: ../openapi.yaml#/components/schemas/CrmTeklifSunumu
+    para_birimi:
+      $ref: ../openapi.yaml#/components/schemas/CrmParaBirimi
+    genel_toplam:
+      type:
+        - number
+        - 'null'
+      description: KDV dahil genel toplam. Seçenekli teklifte `null` olur.
+    paket_sayisi:
+      type: integer
+      description: Seçenekli teklifin paket sayısı. Tek toplamlı teklifte 0 olur.
+    form_degerleri:
+      description: Yeni teklif formunun ilk değerleri. Kapanan ürünün kaleminde `urun_kodu` bulunmaz.
+      $ref: ../openapi.yaml#/components/schemas/CrmFormVerisi
 CrmTeklifIstegi:
   type: object
   description: Teklif hazırlama isteği. Alanlar teklif formunun şemasına uyar.
@@ -2768,7 +2887,9 @@ CrmTeklifIstegi:
     kaynak_teklif:
       type: string
       description: >-
-        Kopyalanan teklifin kodu. Aynı fırsatın teklifi olmalıdır. Hesap önizlemesi bu alanı kullanmaz.
+        Başlangıç olarak kullanılan teklifin kodu. Kullanıcının görebildiği bir teklif olmalıdır.
+        Teklif başka bir müşterinin olabilir. Görülemeyen teklifte sunucu 404 döner. Hesap önizlemesi
+        bu alanı kullanmaz.
     alanlar:
       $ref: ../openapi.yaml#/components/schemas/CrmFormVerisi
 CrmTeklifFirsatOnerisi:
@@ -2778,6 +2899,7 @@ CrmTeklifFirsatOnerisi:
     - firsat_surumu
     - firsat_tutari
     - yeni_tutar
+    - doviz
   properties:
     firsat_surumu:
       $ref: ../openapi.yaml#/components/schemas/CrmSurum
@@ -2787,6 +2909,24 @@ CrmTeklifFirsatOnerisi:
     yeni_tutar:
       type: number
       description: Teklifin KDV hariç tutarının lira karşılığı. Kur teklifin hazırlandığı günün kurudur.
+    doviz:
+      description: Teklifin döviz tutarı ve kuru. Lira teklifinde `null` olur.
+      oneOf:
+        - type: object
+          required:
+            - para_birimi
+            - tutar
+            - kur
+          properties:
+            para_birimi:
+              $ref: ../openapi.yaml#/components/schemas/CrmParaBirimi
+            tutar:
+              type: number
+              description: KDV hariç döviz tutarı.
+            kur:
+              type: number
+              description: Teklifin hazırlandığı gün bir birim dövizin lira karşılığı.
+        - type: 'null'
 CrmTeklifDuzenleme:
   type: object
   description: Taslak teklifin yeni değerleri. Alanlar teklif formunun şemasına uyar.
@@ -2809,6 +2949,13 @@ CrmTeklifFirsataIsleme:
       $ref: ../openapi.yaml#/components/schemas/CrmSurum
     firsat_surumu:
       $ref: ../openapi.yaml#/components/schemas/CrmSurum
+    tutar:
+      type: number
+      exclusiveMinimum: 0
+      maximum: 999999999999
+      description: >-
+        Fırsata yazılacak KDV hariç lira tutarı. Gönderilmezse teklifin önerdiği tutar yazılır. Paketin
+        fiyatı bir ay için olabilir. O zaman satışçı fırsatın kendi tutarını gönderir.
 CrmTeklifKararDuzeltmesi:
   type: object
   description: Kararı oturumdaki kullanıcının düzeltip düzeltemeyeceği. Koşulları sunucu belirler.
@@ -2876,6 +3023,12 @@ CrmTeklifKararDuzeltmeIstegi:
       description: Kararın neden düzeltildiği.
     surum:
       $ref: ../openapi.yaml#/components/schemas/CrmSurum
+    paket:
+      type: integer
+      minimum: 1
+      description: >-
+        Müşterinin seçtiği paketin sırası. Seçenekli teklif kabul edilirken zorunludur. Eksikse sunucu 400
+        döner. Tek toplamlı teklifte yok sayılır.
 CrmTeklifGuncelleme:
   type: object
   description: Teklifin yeni durumu.
@@ -2887,6 +3040,12 @@ CrmTeklifGuncelleme:
       $ref: ../openapi.yaml#/components/schemas/CrmTeklifDurumu
     surum:
       $ref: ../openapi.yaml#/components/schemas/CrmSurum
+    paket:
+      type: integer
+      minimum: 1
+      description: >-
+        Müşterinin seçtiği paketin sırası. Seçenekli teklif kabul edilirken zorunludur. Eksikse sunucu 400
+        döner. Tek toplamlı teklifte yok sayılır.
 CrmEpostaTuru:
   type: string
   description: >-
@@ -3175,6 +3334,13 @@ CrmEpostaOnizleme:
         - type: string
         - type: 'null'
       description: E-postadaki randevu bağlantısının adresi. E-postada bağlantı yoksa boştur.
+    baglanti_notu:
+      type:
+        - string
+        - 'null'
+      description: >-
+        Teklifin web bağlantısı e-posta giderken oluşacaksa bunu söyleyen cümle. Önizleme bağlantı
+        oluşturmaz. Bağlantı varsa ya da e-posta teklif taşımıyorsa boştur.
     kaynak_izi:
       type: string
       description: >-
@@ -6017,6 +6183,9 @@ CrmAcikTeklifOnayi:
     - durum
     - cumle
     - toplam_cumlesi
+    - paketler
+    - secilen_paket
+    - kosullar
     - belge_surumu
   properties:
     durum:
@@ -6033,10 +6202,57 @@ CrmAcikTeklifOnayi:
       description: Onay durumunu müşteriye anlatan cümle.
     toplam_cumlesi:
       type: string
-      description: Teklifin KDV dahil toplamını söyleyen cümle.
+      description: >-
+        Teklifin KDV dahil toplamını söyleyen cümle. Seçenekli teklifte paket sayısını ya da seçilen paketi söyler.
+    paketler:
+      type: array
+      description: Müşterinin seçeceği paketler. Tek toplamlı teklifte boştur.
+      items:
+        $ref: ../openapi.yaml#/components/schemas/CrmAcikTeklifPaketi
+    secilen_paket:
+      type:
+        - integer
+        - 'null'
+      description: Onaylanan paketin sırası. Onay yoksa `null` olur.
+    kosullar:
+      type: array
+      description: >-
+        Teklif belgesindeki koşullar. İlk madde teklifin son geçerlilik günüdür. Müşteri bunları onay
+        düğmesinden önce okur.
+      items:
+        type: string
     belge_surumu:
       type: string
       description: Müşterinin gördüğü belgenin özeti. Onay isteği bu değeri geri gönderir.
+CrmAcikTeklifPaketi:
+  type: object
+  description: Müşterinin seçebileceği bir paket. Metinleri sunucu yazar.
+  required:
+    - sira
+    - ad
+    - fiyat_metni
+    - notlar
+    - ozellikler
+  properties:
+    sira:
+      type: integer
+      description: Paketin sırası. Onay isteği bu değeri gönderir.
+    ad:
+      type: string
+      description: Paketin adı.
+    fiyat_metni:
+      type: string
+      description: Paketin KDV hariç fiyatı.
+    notlar:
+      type: array
+      description: Kapsam, adet ve iskonto satırları.
+      items:
+        type: string
+    ozellikler:
+      type: array
+      description: Paketin özellikleri.
+      items:
+        type: string
 CrmTeklifOnayIstegi:
   type: object
   description: Müşterinin onayı.
@@ -6046,6 +6262,12 @@ CrmTeklifOnayIstegi:
     belge_surumu:
       type: string
       description: Müşterinin okuduğu belgenin özeti. Belge o arada değiştiyse sunucu 409 döner.
+    paket:
+      type: integer
+      minimum: 1
+      description: >-
+        Müşterinin seçtiği paketin sırası. Seçenekli teklif kabul edilirken zorunludur. Eksikse sunucu 400
+        döner. Tek toplamlı teklifte yok sayılır.
 CrmIsCizelgesiHucresi:
   type: object
   description: Zaman çizelgesinde bir satırın bir günü.

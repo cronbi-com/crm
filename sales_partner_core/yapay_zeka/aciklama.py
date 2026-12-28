@@ -221,12 +221,17 @@ def _gorev(b: Baglam, t: Taslak, k: crm_veri.Kayit, bugun_: str) -> None:
 def _teklif(b: Baglam, t: Taslak, k: crm_veri.Kayit, bugun_: str) -> None:
     tk = k.ana
     t.adim("durum", f"Teklif “{tk['durum_adi']}” durumunda.", {"durum_adi": tk["durum_adi"]})
-    t.adim(
-        "tutar",
-        f"Ara toplam {para(tk['ara_toplam'])}. İskonto {para(tk['iskonto_tutari'])}. KDV {para(tk['kdv_tutari'])}. Genel toplam {para(tk['genel_toplam'])}.",
-        {"ara_toplam": tk["ara_toplam"], "iskonto_tutari": tk["iskonto_tutari"], "kdv_tutari": tk["kdv_tutari"]},
-        {"genel_toplam": tk["genel_toplam"], "para_birimi": tk.get("para_birimi")},
-    )
+    if tk["sunum"] == "secenek":
+        for p in tk["kalemler"]:
+            secildi = " Müşteri bu paketi seçti." if p["sira"] == tk["secilen_paket"] else ""
+            t.adim("paket", f"{p['urun_adi']} paketinin fiyatı {p['fiyat_metni']}.{secildi}", {"fiyat_metni": p["fiyat_metni"]})
+    else:
+        t.adim(
+            "tutar",
+            f"Ara toplam {para(tk['ara_toplam'])}. İskonto {para(tk['iskonto_tutari'])}. KDV {para(tk['kdv_tutari'])}. Genel toplam {para(tk['genel_toplam'])}.",
+            {"ara_toplam": tk["ara_toplam"], "iskonto_tutari": tk["iskonto_tutari"], "kdv_tutari": tk["kdv_tutari"]},
+            {"genel_toplam": tk["genel_toplam"], "para_birimi": tk.get("para_birimi")},
+        )
     if tk.get("gecerlilik_tarihi"):
         gecen = _fark(bugun_, tk["gecerlilik_tarihi"])
         gecti = " Bu gün geçti." if gecen is not None and gecen > 0 else ""
@@ -333,10 +338,14 @@ def _teklif_listesi(b: Baglam, t: Taslak) -> None:
     for durum, sayi in Counter(tk["durum_adi"] for tk in teklifler).most_common():
         t.adim("durum", f"“{durum}” durumunda {sayi} teklif var.", {"durum_adi": durum}, {"teklif_sayisi": sayi})
     toplamlar: Counter = Counter()
-    for tk in teklifler:
+    # Seçenekli teklifin toplamı yoktur. Paketleri toplamak yanlış tutar verir.
+    for tk in (x for x in teklifler if x["genel_toplam"] is not None):
         toplamlar[tk.get("para_birimi") or "TRY"] += float(tk.get("genel_toplam") or 0)
     for birim, toplam in toplamlar.items() if satis_toplami_gorur(b) else ():
         t.adim("toplam-tutar", f"Tekliflerin genel toplamı {para(toplam).replace('₺', birim)}.", {"para_birimi": birim}, {"genel_toplam": round(toplam, 2)})
+    secenekli = sum(1 for x in teklifler if x["genel_toplam"] is None)
+    if secenekli:
+        t.adim("secenekli", f"{secenekli} teklifte müşteri paketlerden birini seçer. Bu teklifler toplama girmez.", {"teklif_sayisi": secenekli})
     _satir_kaynaklari(t, "crm-teklif", [{**tk, "ad": f"{tk.get('firsat_adi') or tk['kod']} teklifi"} for tk in teklifler], "ad", ["durum_adi", "genel_toplam", "gecerlilik_tarihi"])
 
 

@@ -101,6 +101,7 @@ it('uzun formda gönder düğmesi alt çubuktan formu gönderir', async () => {
 
 it('teklif kalemleri telefonda alt alta, masaüstünde tabloda yazar', async () => {
   const hesap: TeklifOnizleme = {
+    sunum: 'toplam',
     para_birimi: 'TRY',
     kalemler: [
       {

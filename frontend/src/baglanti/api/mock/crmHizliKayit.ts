@@ -19,7 +19,7 @@ import {
   yazanBaglami,
 } from './crm';
 import { saatDoluMu, saatGectiMi } from './crmRandevuSaatleri';
-import { gunEkle } from './crmTeklifBaglantisi';
+import { gunEkle } from './crmBaglantiKaydi';
 import { birKez } from './crmTekrar';
 import type { AdayKaydi } from './crmVeri';
 import { kol } from './durumGruplari';

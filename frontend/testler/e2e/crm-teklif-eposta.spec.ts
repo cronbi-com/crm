@@ -3,7 +3,7 @@
  * Kabul edilen teklif fırsatı kazanıldı yapmayı tek düğmeyle sorar.
  */
 import { expect, test } from '@playwright/test';
-import { ac, anaDugmeSayisi, axeDenetle, yerlesimiDenetle } from './yonetimYardimci';
+import { ac, anaDugmeSayisi, axeDenetle, sonaIn, yerlesimiDenetle } from './yonetimYardimci';
 
 test.describe('CRM 320 piksel: teklifi değiştirme ve onay', () => {
   test('teklif kopyalanır ve yeni taslak kaynağını gösterir', async ({ page }) => {
@@ -23,6 +23,8 @@ test.describe('CRM 320 piksel: teklifi değiştirme ve onay', () => {
     await expect(page.getByRole('button', { name: 'Teklifi düzenleyin' })).toBeVisible();
     expect(await anaDugmeSayisi(page)).toBe(1);
     await yerlesimiDenetle(page);
+    // Alt çubuk kaydırılan içeriğin bir bölümünü örter. Denetim sayfanın sonunda yapılır.
+    await sonaIn(page);
     await axeDenetle(page);
   });
 
@@ -54,10 +56,194 @@ test.describe('CRM 320 piksel: teklifi değiştirme ve onay', () => {
     await axeDenetle(page);
     await soru.getByRole('button', { name: 'Fırsatı kazanıldı yapın' }).click();
     await expect(
-      page.getByText('Fırsatı kazanıldı yaptınız. Fırsatın tutarı 96.000 ₺ oldu.'),
+      page.getByText('Fırsatı kazanıldı yaptınız. Fırsatın tutarı değişmedi. Tutar 96.000 ₺.'),
     ).toBeVisible();
     await page.getByRole('link', { name: 'Fırsata dönün' }).click();
     await expect(page.getByText('Bu fırsatı kazandınız.')).toBeVisible();
+  });
+});
+
+for (const [ad, viewport] of [
+  ['320 piksel', { width: 320, height: 640 }],
+  ['masaüstü', { width: 1280, height: 800 }],
+] as const) {
+  test.describe(`CRM ${ad}: kabulden sonra tutar sorusu`, () => {
+    test.use({ viewport });
+
+    test('odak soruda kalır, fırsat sayfası soruya götürür, sonuç odağı alır', async ({ page }) => {
+      test.slow();
+      await ac(page, '/crm/teklifler/TKL-0001', { rol: 'ortak' });
+      await page.getByRole('button', { name: 'Teklifi kabul edildi yapın' }).click();
+      const pencere = page.getByRole('dialog');
+      await pencere.getByRole('button', { name: 'Teklifi kabul edildi yapın' }).click();
+      await expect(pencere).toHaveCount(0);
+      const baslik = page.getByRole('heading', { name: 'Bu fırsatı kazandınız mı?' });
+      await expect(baslik).toBeFocused();
+      // Pencere odağı sonradan geri vermez.
+      await page.waitForTimeout(700);
+      await expect(baslik).toBeFocused();
+
+      await page.getByRole('link', { name: 'Fırsata dönün' }).click();
+      await expect(page.getByText(/TKL-0001 numaralı teklifi kabul etti/)).toBeVisible();
+      expect(await anaDugmeSayisi(page)).toBe(1);
+      await yerlesimiDenetle(page);
+      await page.getByRole('button', { name: 'Kazanıldı yapın' }).click();
+      await expect(page).toHaveURL(/\/crm\/teklifler\/TKL-0001#firsat-sorusu$/);
+      await expect(baslik).toBeFocused();
+      await expect(baslik).toBeInViewport();
+
+      await page.goBack();
+      await page.getByRole('button', { name: 'Fırsatın tutarını seçin' }).click();
+      await expect(baslik).toBeFocused();
+      await yerlesimiDenetle(page);
+      await page.getByRole('button', { name: 'Fırsatı kazanıldı yapın' }).click();
+      await expect(page.locator('[data-parca="firsat-sonucu"]')).toBeFocused();
+      await expect(page.locator('[data-parca="firsat-sonucu"]')).toBeInViewport({ ratio: 1 });
+      await expect(page.locator('[data-parca="firsat-sonucu"]')).toHaveText(
+        /Fırsatın tutarı değişmedi/,
+      );
+    });
+  });
+}
+
+test.describe('CRM 320 piksel: seçenekli teklif', () => {
+  test('ortak paket seçenekli teklif hazırlar, müşteri tek paket seçip onaylar', async ({
+    page,
+  }) => {
+    test.slow();
+    await ac(page, '/crm/firsatlar/FRS-0001/teklif', { rol: 'ortak' });
+    const acikMenu = page.locator('.ant-select-dropdown:not(.ant-select-dropdown-hidden)');
+    const sec = async (alan: ReturnType<typeof page.getByRole>, ad: string) => {
+      await alan.click();
+      await acikMenu.locator('.ant-select-item-option', { hasText: ad }).click();
+      // Kapanan menü bitmeden ikinci menü açılırsa iki liste aynı anda görünür.
+      await expect(acikMenu).toHaveCount(0);
+    };
+    await sec(page.getByRole('combobox', { name: /Fiyat nasıl gösterilsin/ }), 'Paket seçenekleri');
+    await sec(page.getByRole('combobox', { name: /Ürün/ }).first(), 'Başlangıç paketi');
+    await page
+      .getByRole('textbox', { name: /Kapsam/ })
+      .first()
+      .fill('Aylık, 100 kullanıcı');
+    await expect(page.getByRole('group', { name: '1. paket' })).toBeVisible();
+    await page.getByRole('button', { name: 'Paket ekleyin' }).click();
+    await sec(page.getByRole('combobox', { name: /Ürün/ }).nth(1), 'Mağaza paketi');
+    const miktar = page.getByRole('spinbutton', { name: /Miktar/ }).nth(1);
+    if ((await miktar.inputValue()) === '') await miktar.fill('1');
+    const paketler = page.getByRole('list', { name: 'Paket seçenekleri' });
+    await expect(paketler.getByText('48.000 TL + KDV')).toBeVisible();
+    await expect(page.locator('[data-toplam="genel"]')).toHaveCount(0);
+    await yerlesimiDenetle(page);
+    await axeDenetle(page);
+    await page.getByRole('button', { name: 'Teklifi kaydedin' }).click();
+    await expect(page).toHaveURL(/\/crm\/teklifler\/TKL-0003$/);
+    await expect(page.getByText('Teklifte 2 paket seçeneği var.')).toBeVisible();
+    // 320 pikselde paketler alt alta durur.
+    const kutular = await Promise.all(
+      [0, 1].map((i) => page.locator('[data-paket]').nth(i).boundingBox()),
+    );
+    expect(kutular[1]?.y ?? 0).toBeGreaterThanOrEqual(
+      (kutular[0]?.y ?? 0) + (kutular[0]?.height ?? 0),
+    );
+    await yerlesimiDenetle(page);
+    await sonaIn(page);
+    await axeDenetle(page);
+
+    await page.getByRole('button', { name: 'Bağlantıyı kopyalayın' }).click();
+    await page.getByRole('link', { name: 'Müşterinin göreceği sayfayı açın' }).click();
+    const onayla = page.getByRole('button', { name: 'Devam edin' });
+    await onayla.click();
+    await expect(page.getByRole('alert')).toHaveText('Bir paket seçin.');
+    // E-postadaki düğme bu adresi açar. Müşteri doğrudan paketleri görür.
+    await page.evaluate(() => {
+      history.pushState({}, '', `${location.pathname}/onay`);
+      dispatchEvent(new PopStateEvent('popstate'));
+    });
+    await expect(page).toHaveURL(/\/teklif\/[\w-]+\/onay$/);
+    await expect(
+      page.getByRole('radiogroup', { name: 'Hangi paketi istiyorsunuz?' }),
+    ).toBeVisible();
+    await onayla.click();
+    await expect(page.getByRole('radio').first()).toBeFocused();
+    await yerlesimiDenetle(page);
+    await axeDenetle(page, 'iframe');
+    // Yazı iki katına çıkınca da sayfa yana kaymaz. Belirteçler piksel olduğu için yazı öğe öğe büyütülür.
+    const sigmayan = await page.evaluate(() => {
+      const ogeler = [
+        ...document.querySelectorAll<HTMLElement>('section[aria-label="Teklifin onayı"] *'),
+      ];
+      const boylar = ogeler.map((e) => parseFloat(getComputedStyle(e).fontSize));
+      ogeler.forEach((e, i) => {
+        e.style.fontSize = `${String((boylar[i] ?? 16) * 2)}px`;
+        e.style.lineHeight = '1.4';
+      });
+      const sayi = ogeler.filter((e) => e.getBoundingClientRect().right > window.innerWidth).length;
+      const kayan = document.documentElement.scrollWidth - window.innerWidth;
+      for (const e of ogeler) {
+        e.style.fontSize = '';
+        e.style.lineHeight = '';
+      }
+      return { sayi, kayan };
+    });
+    expect(sigmayan).toEqual({ sayi: 0, kayan: 0 });
+    // Radyo grubu klavyeyle de çalışır.
+    await page.getByRole('radio', { name: /Başlangıç paketi/ }).focus();
+    await page.keyboard.press('Space');
+    await page.keyboard.press('ArrowDown');
+    await expect(page.getByRole('radio', { name: /Mağaza paketi/ })).toBeChecked();
+    await onayla.click();
+    await expect(page.getByText(/“Mağaza paketi \(yıllık\)” paketini onaylıyor/)).toBeFocused();
+    await page.getByRole('button', { name: 'Evet, bu paketi onaylıyorum' }).click();
+    await expect(page.getByText(/^Seçilen paket: Mağaza paketi \(yıllık\)/)).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Teklif onaylandı' })).toBeFocused();
+    await page.goBack();
+    await page.goBack();
+    const soru = page.getByRole('region', { name: 'Bu fırsatı kazandınız mı?' });
+    await expect(soru).toContainText('48.000');
+    await soru.getByText('Doğru tutarı ben yazacağım').click();
+    await soru.getByRole('spinbutton', { name: 'Fırsatın yeni tutarı' }).fill('576.000');
+    await yerlesimiDenetle(page);
+    await axeDenetle(page);
+    await soru.getByRole('button', { name: 'Fırsatı kazanıldı yapın' }).click();
+    await expect(
+      page.getByText('Fırsatı kazanıldı yaptınız. Fırsatın tutarı 576.000 ₺ oldu.'),
+    ).toBeVisible();
+  });
+});
+
+test.describe('CRM: eski tekliften başlama', () => {
+  test('satışçı eski teklifi seçer, form dolar ve seçim geri alınır', async ({ page }) => {
+    await ac(page, '/crm/firsatlar/FRS-0002/teklif', { rol: 'ortak' });
+    const secim = page.getByRole('combobox', { name: 'Eski bir tekliften başlayın' });
+    await secim.click();
+    await page.locator('.ant-select-item-option', { hasText: 'TKL-0001' }).click();
+    await expect(page.getByText(/Form TKL-0001 numaralı teklifle doldu/)).toBeVisible();
+    await expect(page.getByRole('spinbutton', { name: /Miktar/ })).toHaveValue('2');
+    await yerlesimiDenetle(page);
+    await axeDenetle(page);
+    await page.getByRole('button', { name: 'Formu önceki hâline döndürün' }).click();
+    await expect(page.getByRole('spinbutton', { name: /Miktar/ })).toHaveValue('1');
+    // Basılan düğme kaybolur. Odak seçim kutusuna döner.
+    await expect(secim).toBeFocused();
+    await page.getByRole('button', { name: 'Geri aldığınız formu getirin' }).click();
+    await expect(page.getByRole('spinbutton', { name: /Miktar/ })).toHaveValue('2');
+  });
+
+  test('kaydın adının altında boş yükseklik kalmaz', async ({ page }) => {
+    for (const [adres, rol] of [
+      ['/crm/teklifler/TKL-0001', 'ortak'],
+      ['/crm/firsatlar/FRS-0001', 'ortak'],
+    ] as const) {
+      await ac(page, adres, { rol });
+      const ad = page.locator('main section h2').first();
+      await expect(ad).toBeVisible();
+      const bosluk = await ad.evaluate((h) => {
+        const metin = document.createRange();
+        metin.selectNodeContents(h);
+        return h.getBoundingClientRect().height - metin.getBoundingClientRect().height;
+      });
+      expect(bosluk).toBeLessThan(16);
+    }
   });
 });
 

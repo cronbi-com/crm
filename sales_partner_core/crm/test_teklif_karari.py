@@ -86,6 +86,16 @@ class TestKararDuzeltme(KararTesti):
         self.assertEqual(self.istek("GET", "crm/firsatlar/FRS-0001")[1]["firsat"]["tutar"], firsat["tutar"])
 
 
+class TestPaketliKarar(KararTesti):
+    def test_kabule_donen_karar_paket_ister_geri_donen_karar_secimi_siler(self):
+        kod = self.durum_yaz(self.secenekli_teklif(), "red")["kod"]
+        self.assertEqual(self.hata(self.duzelt(kod, durum="kabul"))[:2], [400, "paket-secin"])
+        durum, t, _ = self.duzelt(kod, durum="kabul", paket=3)
+        self.assertEqual([durum, t["durum"], t["secilen_paket"]], [200, "kabul", 3])
+        durum, t, _ = self.duzelt(kod, durum="gonderildi")
+        self.assertEqual([durum, t["durum"], t["secilen_paket"], t["firsat_onerisi"]], [200, "gonderildi", None, None])
+
+
 class TestMusteriOnayi(OnayTesti):
     def test_musterinin_kendi_onayi_duzeltilmez(self):
         self.assertEqual(self.onayla()[0], 200)
