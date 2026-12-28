@@ -162,6 +162,8 @@ for (const genislik of [ILK_GENISLIK, MASAUSTU]) {
   test(`hazır yanıt yazıyı sormadan silmez, ekran kapatma adımını söyler (${genislik.ad})`, async ({
     page,
   }, bilgi) => {
+    // Test üç kez seçim yapar ve talebi kapatır. CI'da 31 saniyeyi aşar. Tek tek beklemeler aynıdır.
+    test.setTimeout(60_000);
     await ac(page, '/crm/destek/TLP-0001', { rol: 'ortak', genislik });
     const metin = page.getByRole('textbox', { name: /Metin/ });
     const hazirSec = async () => {
