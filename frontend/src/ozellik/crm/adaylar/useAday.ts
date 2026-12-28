@@ -91,10 +91,13 @@ export function useAday(kod: string) {
     );
   }
 
-  /** Adayın bilgilerini değiştirir. Hata olursa form açık kalır ve cümle orada görünür. */
-  async function duzenle(alanlar: FormVerisi, onay: boolean): Promise<void> {
+  /**
+   * Adayın bilgilerini değiştirir. Hata olursa form açık kalır ve cümle orada görünür.
+   * `surum` verilirse kayıt o sürümden sonra değişmişse sunucu hiçbir şey yazmaz.
+   */
+  async function duzenle(alanlar: FormVerisi, onay: boolean, surum?: string): Promise<void> {
     if (!aday) throw new Error('Aday yok.');
-    await guncelle.mutateAsync({ alanlar, mukerrer_onayi: onay, surum: aday.surum });
+    await guncelle.mutateAsync({ alanlar, mukerrer_onayi: onay, surum: surum ?? aday.surum });
   }
 
   /** Adayı fırsata dönüştürür. Açılan fırsatın kodunu döner. */

@@ -2400,6 +2400,26 @@ Not, görev, dosya, e-posta, randevu, randevu bağlantısı, taslak, bildirim, s
 Kullanıcının kalan kayıtta taslağı varsa o taslak kalır. Silinen kaydın taslağı silinir.
 Frappe masasındaki eski atama ve paylaşım satırları da taşınır.
 
+#### Benzer kayıt uyarısından birleştirme
+
+Kullanıcı yeni kayıt ya da aday düzenleme formunu yazarken benzer kayıt uyarısı görebilir.
+Bu iki uç, formu uyarıdaki kayıtla birleştirir.
+
+`POST crm/benzer/karsilastir` formu ve benzer kaydı yan yana verir. Bu uç hiçbir şey yazmaz.
+`POST crm/benzer/birlestir` formu benzer kayda işler.
+
+- Yeni kayıt formunda ikinci kayıt açılmaz. Yazılan bilgiler benzer kayda geçer.
+- Düzenleme formunda istek `aday_kodu` taşır. Önce form adaya yazılır, sonra iki aday birleşir.
+- Bu iki adımdan biri hata verirse sunucu ikisini de geri alır.
+- `cakisanlar` iki tarafta da dolu ve farklı olan alanları sayar. Seçim eksikse istek 409 `secim-eksik` alır.
+- Telefonun ve adın yazılış farkı çakışma sayılmaz.
+- `kayit_surumu` zorunludur. Aynı istek ikinci kez gelirse 409 `surum-eski` alır.
+- `aday_surumu` eskiyse karşılaştırma da 409 `surum-eski` alır. Başkasının değişikliği böylece kaybolmaz.
+- Aday formu kişiye, kişi formu adaya işlenebilir. O kayıtta yeri olmayan bilgi nota yazılır.
+- Kayıtlı bir aday kişiyle birleşmez. İstek 409 `birlesmez` alır.
+- "Aramayın" diyen ya da fırsata dönüşen adaya yeni form işlenmez. İstek 409 `birlesmez` alır.
+- Kullanıcı yeni sorumlu seçerse sunucu olağan devir işlemini yapar.
+
 50.012 adaylı ölçümde gruplar 0,3 ile 0,7 saniye arasında geldi. Karşılaştırma en çok 0,5 saniye sürdü.
 Bir birleştirme 0,5 ile 1,5 saniye arasında sürdü.
 

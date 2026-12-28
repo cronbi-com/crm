@@ -1346,6 +1346,83 @@ birlestir:
         $ref: ../openapi.yaml#/components/responses/Bulunamadi
       '409':
         $ref: ../openapi.yaml#/components/responses/Cakisma
+benzer_karsilastirma:
+  post:
+    operationId: crmBenzerKarsilastir
+    tags:
+      - crm
+    summary: Formu benzer kayıtla yan yana verir.
+    description: >-
+      Formda yazılan bilgileri, uyarıda çıkan benzer kayıtla karşılaştırır. Hiçbir şey yazmaz. İlk
+      kayıt benzer kayıttır. Yeni kayıt formunda ikinci kaydın kodu `form` olur.
+    security:
+      - frappeOturumu: []
+        csrfBelirteci: []
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../openapi.yaml#/components/schemas/CrmBenzerKarsilastirmaIstegi
+    responses:
+      '200':
+        description: Başarılı yanıt.
+        headers:
+          X-Ornek-Veri:
+            $ref: ../openapi.yaml#/components/headers/OrnekVeri
+        content:
+          application/json:
+            schema:
+              $ref: ../openapi.yaml#/components/schemas/CrmBenzerKarsilastirma
+      '400':
+        $ref: ../openapi.yaml#/components/responses/GecersizIstek
+      '401':
+        $ref: ../openapi.yaml#/components/responses/Yetkisiz
+      '403':
+        $ref: ../openapi.yaml#/components/responses/Yasak
+      '404':
+        $ref: ../openapi.yaml#/components/responses/Bulunamadi
+      '409':
+        $ref: ../openapi.yaml#/components/responses/Cakisma
+benzer_birlestirme:
+  post:
+    operationId: crmBenzerBirlestir
+    tags:
+      - crm
+    summary: Formu benzer kayıtla birleştirir.
+    description: >-
+      Yeni kayıt formunda yazılan bilgiler benzer kayda geçer ve ikinci kayıt açılmaz. Düzenleme
+      formunda önce form adaya yazılır, sonra iki aday tek kayda iner. Biri hata verirse ikisi de
+      yazılmaz. Birleşemeyen kayıtta yanıt 409 `birlesmez` olur. İşlem geri alınmaz.
+    security:
+      - frappeOturumu: []
+        csrfBelirteci: []
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../openapi.yaml#/components/schemas/CrmBenzerBirlestirmeIstegi
+    responses:
+      '200':
+        description: Başarılı yanıt.
+        headers:
+          X-Ornek-Veri:
+            $ref: ../openapi.yaml#/components/headers/OrnekVeri
+        content:
+          application/json:
+            schema:
+              $ref: ../openapi.yaml#/components/schemas/CrmBirlestirmeSonucu
+      '400':
+        $ref: ../openapi.yaml#/components/responses/GecersizIstek
+      '401':
+        $ref: ../openapi.yaml#/components/responses/Yetkisiz
+      '403':
+        $ref: ../openapi.yaml#/components/responses/Yasak
+      '404':
+        $ref: ../openapi.yaml#/components/responses/Bulunamadi
+      '409':
+        $ref: ../openapi.yaml#/components/responses/Cakisma
 rapor:
   get:
     operationId: crmRaporGetir

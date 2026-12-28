@@ -2172,6 +2172,114 @@ CrmBirlestirmeIstegi:
         kalır.
       additionalProperties:
         type: string
+CrmBenzerKarsilastirmaIstegi:
+  type: object
+  description: Formu benzer kayıtla karşılaştırma isteği.
+  required:
+    - form
+    - alanlar
+    - kayit_turu
+    - kayit_kodu
+  properties:
+    form:
+      type: string
+      enum:
+        - aday
+        - kisi
+        - kurum
+      description: Bilgilerin yazıldığı form. Aday düzenleme formunda da `aday` gelir.
+    alanlar:
+      type: object
+      description: Formun değerleri. Formun şemasına uyar.
+      additionalProperties: true
+    kayit_turu:
+      $ref: ../openapi.yaml#/components/schemas/CrmMukerrerTuru
+    kayit_kodu:
+      type: string
+      description: Benzer kaydın kodu.
+    aday_kodu:
+      type: string
+      description: Düzenlenen adayın kodu. Yeni kayıt formunda gelmez.
+    aday_surumu:
+      $ref: ../openapi.yaml#/components/schemas/CrmSurum
+CrmBenzerKarsilastirma:
+  description: Form ile benzer kayıt yan yana. Hiçbir şey yazılmaz.
+  allOf:
+    - $ref: ../openapi.yaml#/components/schemas/CrmKarsilastirma
+    - type: object
+      required:
+        - onerilen_kalan
+        - cakisanlar
+        - yeri_olmayanlar
+      properties:
+        onerilen_kalan:
+          type: string
+          description: Kalması önerilen kaydın kodu. İki adayda en eski aday önerilir.
+        cakisanlar:
+          type: array
+          description: >-
+            İki tarafta da dolu ve farklı olan alanların kodları. Liste boşsa soru sormadan
+            birleştirilebilir.
+          items:
+            type: string
+        yeri_olmayanlar:
+          type: array
+          description: Benzer kayıtta yeri olmayan bilgiler. Birleşince kayda not olarak yazılır.
+          items:
+            type: object
+            required:
+              - ad
+              - deger
+            properties:
+              ad:
+                type: string
+                description: Bilginin formdaki adı.
+              deger:
+                type: string
+                description: Formda yazan değer.
+CrmBenzerBirlestirmeIstegi:
+  type: object
+  description: Formu benzer kayıtla birleştirme isteği.
+  required:
+    - form
+    - alanlar
+    - kayit_turu
+    - kayit_kodu
+    - kayit_surumu
+  properties:
+    form:
+      type: string
+      enum:
+        - aday
+        - kisi
+        - kurum
+      description: Bilgilerin yazıldığı form. Aday düzenleme formunda da `aday` gelir.
+    alanlar:
+      type: object
+      description: Formun değerleri. Formun şemasına uyar.
+      additionalProperties: true
+    kayit_turu:
+      $ref: ../openapi.yaml#/components/schemas/CrmMukerrerTuru
+    kayit_kodu:
+      type: string
+      description: Benzer kaydın kodu.
+    aday_kodu:
+      type: string
+      description: Düzenlenen adayın kodu. Yeni kayıt formunda gelmez.
+    aday_surumu:
+      $ref: ../openapi.yaml#/components/schemas/CrmSurum
+    kayit_surumu:
+      $ref: ../openapi.yaml#/components/schemas/CrmSurum
+    kalan_kodu:
+      type: string
+      description: Kalacak adayın kodu. Yalnız düzenlemede gelir. Gelmezse en eski aday kalır.
+    secimler:
+      type: object
+      description: >-
+        Alanın kodu ve o alanda değeri kalacak kaydın kodu. Formun kodu `form` olur. `cakisanlar`
+        içindeki her alan için seçim zorunludur. Eksikse yanıt 409 `secim-eksik` olur.
+      additionalProperties:
+        type: string
 CrmBirlestirmeSonucu:
   type: object
   description: Birleştirmeden sonra kalan kayıt.

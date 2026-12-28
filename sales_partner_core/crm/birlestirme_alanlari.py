@@ -125,6 +125,7 @@ def _aday(d: Depo, iki: tuple[Kayit, Kayit]) -> list[Alan]:
         Alan("konu", "Müşterinin ilgilendiği konu", lambda k: konular.get(k.satir["konu"]), _kopya("sp_konu")),
         Alan("kaynak", "Kaynak", lambda k: KAYNAK_ADLARI.get(k.satir["kaynak"]) if k.belge.source else None, _kopya("source")),
         Alan("ihtiyac", "İhtiyaç", lambda k: _metin(k.satir["ihtiyac"]), _kopya("sp_ihtiyac")),
+        Alan("sehir", "Şehir", lambda k: _metin(k.satir["sehir"]), _kopya("sp_sehir")),
     ]
 
 
@@ -222,7 +223,7 @@ def kisi_satirlarini_tasi(hedef, silinen: Kayit) -> None:
 
 def _kurum(d: Depo, iki: tuple[Kayit, Kayit]) -> list[Alan]:
     return [
-        # Kurumun adı Frappe'de kaydın adıdır. Ad birleştirmeden sonra değişir: `mukerrer._kurumu_adlandir`.
+        # Kurumun adı Frappe'de kaydın adıdır. Ad birleştirmeden sonra değişir: `mukerrer.kurumu_adlandir`.
         Alan("ad", "Ad", lambda k: _metin(k.satir["ad"]), lambda hedef, secilen: None),
         Alan("sektor", "Sektör", lambda k: k.satir["_sektor"], _kopya("industry")),
         Alan("sehir", "Şehir", lambda k: k.satir["_sehir"], _kopya("sp_sehir")),

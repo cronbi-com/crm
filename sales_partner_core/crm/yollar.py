@@ -22,6 +22,7 @@ from sales_partner_core.crm import (
     anlik_bildirim,
     arama,
     baglanti,
+    benzer_birlestirme,
     bildirim,
     bildirim_tercihi,
     denetim,
@@ -538,6 +539,9 @@ YOLLAR = [
     ("GET", r"crm/mukerrerler", uc(mukerrer.mukerrer_listesi, sorgu=("tur", "sayfa", "sayfa_boyutu"))),
     ("GET", r"crm/mukerrerler/karsilastir", uc(mukerrer.karsilastir, sorgu=("kayit_turu", "bir", "iki"))),
     ("POST", r"crm/birlestir", uc(mukerrer.birlestir, govdeli=True)),
+    # Benzer kayıt uyarısından birleştirme. Formdaki bilgi var olan kayda geçer.
+    ("POST", r"crm/benzer/karsilastir", uc(benzer_birlestirme.karsilastir, govdeli=True)),
+    ("POST", r"crm/benzer/birlestir", uc(benzer_birlestirme.birlestir, govdeli=True)),
     # Ürün kataloğu. Herkes okur. Yalnız işletme sahibi ve operasyon değiştirir.
     ("GET", r"crm/urunler", uc(urun.urun_listesi)),
     ("POST", r"crm/urunler", uc(urun.urun_ekle, 201, govdeli=True)),

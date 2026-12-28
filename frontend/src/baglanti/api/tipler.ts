@@ -2237,6 +2237,46 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/crm/benzer/karsilastir': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Formu benzer kayıtla yan yana verir.
+     * @description Formda yazılan bilgileri, uyarıda çıkan benzer kayıtla karşılaştırır. Hiçbir şey yazmaz. İlk kayıt benzer kayıttır. Yeni kayıt formunda ikinci kaydın kodu `form` olur.
+     */
+    post: operations['crmBenzerKarsilastir'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/crm/benzer/birlestir': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Formu benzer kayıtla birleştirir.
+     * @description Yeni kayıt formunda yazılan bilgiler benzer kayda geçer ve ikinci kayıt açılmaz. Düzenleme formunda önce form adaya yazılır, sonra iki aday tek kayda iner. Biri hata verirse ikisi de yazılmaz. Birleşemeyen kayıtta yanıt 409 `birlesmez` olur. İşlem geri alınmaz.
+     */
+    post: operations['crmBenzerBirlestir'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/crm/rapor': {
     parameters: {
       query?: never;
@@ -8209,6 +8249,63 @@ export interface components {
       hedef_surum?: components['schemas']['CrmSurum'];
       /** @description Alanın kodu ve o alanda değeri kalacak kaydın kodu. Gönderilmeyen alanda önerilen değer kalır. */
       alanlar?: {
+        [key: string]: string;
+      };
+    };
+    /** @description Formu benzer kayıtla karşılaştırma isteği. */
+    CrmBenzerKarsilastirmaIstegi: {
+      /**
+       * @description Bilgilerin yazıldığı form. Aday düzenleme formunda da `aday` gelir.
+       * @enum {string}
+       */
+      form: 'aday' | 'kisi' | 'kurum';
+      /** @description Formun değerleri. Formun şemasına uyar. */
+      alanlar: {
+        [key: string]: unknown;
+      };
+      kayit_turu: components['schemas']['CrmMukerrerTuru'];
+      /** @description Benzer kaydın kodu. */
+      kayit_kodu: string;
+      /** @description Düzenlenen adayın kodu. Yeni kayıt formunda gelmez. */
+      aday_kodu?: string;
+      aday_surumu?: components['schemas']['CrmSurum'];
+    };
+    /** @description Form ile benzer kayıt yan yana. Hiçbir şey yazılmaz. */
+    CrmBenzerKarsilastirma: components['schemas']['CrmKarsilastirma'] & {
+      /** @description Kalması önerilen kaydın kodu. İki adayda en eski aday önerilir. */
+      onerilen_kalan: string;
+      /** @description İki tarafta da dolu ve farklı olan alanların kodları. Liste boşsa soru sormadan birleştirilebilir. */
+      cakisanlar: string[];
+      /** @description Benzer kayıtta yeri olmayan bilgiler. Birleşince kayda not olarak yazılır. */
+      yeri_olmayanlar: {
+        /** @description Bilginin formdaki adı. */
+        ad: string;
+        /** @description Formda yazan değer. */
+        deger: string;
+      }[];
+    };
+    /** @description Formu benzer kayıtla birleştirme isteği. */
+    CrmBenzerBirlestirmeIstegi: {
+      /**
+       * @description Bilgilerin yazıldığı form. Aday düzenleme formunda da `aday` gelir.
+       * @enum {string}
+       */
+      form: 'aday' | 'kisi' | 'kurum';
+      /** @description Formun değerleri. Formun şemasına uyar. */
+      alanlar: {
+        [key: string]: unknown;
+      };
+      kayit_turu: components['schemas']['CrmMukerrerTuru'];
+      /** @description Benzer kaydın kodu. */
+      kayit_kodu: string;
+      /** @description Düzenlenen adayın kodu. Yeni kayıt formunda gelmez. */
+      aday_kodu?: string;
+      aday_surumu?: components['schemas']['CrmSurum'];
+      kayit_surumu: components['schemas']['CrmSurum'];
+      /** @description Kalacak adayın kodu. Yalnız düzenlemede gelir. Gelmezse en eski aday kalır. */
+      kalan_kodu?: string;
+      /** @description Alanın kodu ve o alanda değeri kalacak kaydın kodu. Formun kodu `form` olur. `cakisanlar` içindeki her alan için seçim zorunludur. Eksikse yanıt 409 `secim-eksik` olur. */
+      secimler?: {
         [key: string]: string;
       };
     };
@@ -15296,6 +15393,66 @@ export interface operations {
     requestBody: {
       content: {
         'application/json': components['schemas']['CrmBirlestirmeIstegi'];
+      };
+    };
+    responses: {
+      /** @description Başarılı yanıt. */
+      200: {
+        headers: {
+          'X-Ornek-Veri': components['headers']['OrnekVeri'];
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['CrmBirlestirmeSonucu'];
+        };
+      };
+      400: components['responses']['GecersizIstek'];
+      401: components['responses']['Yetkisiz'];
+      403: components['responses']['Yasak'];
+      404: components['responses']['Bulunamadi'];
+      409: components['responses']['Cakisma'];
+    };
+  };
+  crmBenzerKarsilastir: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['CrmBenzerKarsilastirmaIstegi'];
+      };
+    };
+    responses: {
+      /** @description Başarılı yanıt. */
+      200: {
+        headers: {
+          'X-Ornek-Veri': components['headers']['OrnekVeri'];
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['CrmBenzerKarsilastirma'];
+        };
+      };
+      400: components['responses']['GecersizIstek'];
+      401: components['responses']['Yetkisiz'];
+      403: components['responses']['Yasak'];
+      404: components['responses']['Bulunamadi'];
+      409: components['responses']['Cakisma'];
+    };
+  };
+  crmBenzerBirlestir: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['CrmBenzerBirlestirmeIstegi'];
       };
     };
     responses: {

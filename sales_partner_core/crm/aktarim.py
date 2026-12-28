@@ -36,6 +36,7 @@ from sales_partner_core.crm.kayitlar import (
     nesne,
     sade,
     secenekler,
+    sektoru_ac,
     sorumlu_ekli_ad,
     telefonu_dogrula,
     temsilciler,
@@ -509,9 +510,7 @@ def kurum_ac(d: Depo, alanlar: dict, sahip: str):
     if frappe.db.exists("CRM Organization", ad):
         # Veritabanı adı büyük harf ve aksan ayırmadan karşılaştırır. Bu ad sorumlunun kendi kurumundadır.
         return None
-    if not frappe.db.exists("CRM Industry", alanlar["sektor"]):
-        # Sistem işi: kullanıcının sektör tablosunda ekleme izni olmayabilir. Ad şemadan geçti.
-        frappe.get_doc({"doctype": "CRM Industry", "industry": alanlar["sektor"]}).insert(ignore_permissions=True)
+    sektoru_ac(alanlar["sektor"])
     belge = frappe.get_doc(
         {
             "doctype": "CRM Organization",

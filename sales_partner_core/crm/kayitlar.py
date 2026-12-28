@@ -1389,10 +1389,7 @@ def kurum_guncelle(b: Baglam, kod: str, govde) -> dict:
             belge.sp_ust_kurum = yeni_ust
             degisti = True
     if alanlar:
-        if not frappe.db.exists("CRM Industry", alanlar["sektor"]):
-            # Sektör Frappe CRM'de ayrı kayıttır. Yeni sektör adı ilk kullanıldığında açılır.
-            # Sistem işi: kullanıcının sektör tablosunda ekleme izni olmayabilir. Ad şemadan geçti.
-            frappe.get_doc({"doctype": "CRM Industry", "industry": alanlar["sektor"]}).insert(ignore_permissions=True)
+        sektoru_ac(alanlar["sektor"])
         yeni_ad = tekil_kurum_adi(alanlar["ad"], belge.name, d.kisi_rehberi.kod(k["_sahip"]))
         belge.industry = alanlar["sektor"]
         belge.sp_sehir = alanlar["sehir"]
@@ -1480,6 +1477,13 @@ def _birincil_satiri_yaz(belge, tablo: str, alan: str, isaretler: tuple[str, ...
     belge.set(tablo, kalan)
     if deger:
         belge.append(tablo, {alan: deger, isaretler[0]: 1})
+
+
+def sektoru_ac(ad: str) -> None:
+    """Sektör tabloda yoksa açar."""
+    if not frappe.db.exists("CRM Industry", ad):
+        # Sistem işi: kullanıcının sektör tablosunda ekleme izni olmayabilir. Ad şemadan geçti.
+        frappe.get_doc({"doctype": "CRM Industry", "industry": ad}).insert(ignore_permissions=True)
 
 
 def firsat_ekle(b: Baglam, govde) -> dict:

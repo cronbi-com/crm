@@ -80,9 +80,13 @@ def _anahtarlar(tur: str, k: dict) -> list[tuple[str, str]]:
     return sonuc
 
 
-def _sira(k: dict) -> tuple:
+def kod_sirasi(kod: str) -> tuple:
     """En eski kayıt önce gelir. Kodlar sırayla verilir: `ADY-0999` kodu `ADY-1000` kodundan eskidir."""
-    return (len(k["kod"]), k["kod"])
+    return (len(kod), kod)
+
+
+def _sira(k: dict) -> tuple:
+    return kod_sirasi(k["kod"])
 
 
 def grupla(tur: str, satirlar: list[dict]) -> list[list[dict]]:
@@ -199,6 +203,10 @@ def _silme_engeli(d: Depo, tur: str, iki: tuple[ba.Kayit, ba.Kayit]) -> str | No
     return "Kurum silme izniniz yok. Bu iki kurumu yönetim birleştirebilir."
 
 
+def birlesme_engeli(d: Depo, tur: str, iki: tuple[ba.Kayit, ba.Kayit]) -> str | None:
+    return _donusum_engeli(iki) or _silme_engeli(d, tur, iki)
+
+
 def _bagli_sayilari(d: Depo, tur: str, k: ba.Kayit) -> list[dict]:
     """Kayda bağlı olan ve birleşince taşınan kayıtlar. Sayısı sıfır olan tür gelmez.
 
@@ -266,38 +274,42 @@ def karsilastir(b: Baglam, tur, bir, iki) -> dict:
     donusen = [k for k in kayitlar if ba.donustu(k)]
     return {
         "kayit_turu": tur,
-        "engel": _donusum_engeli(kayitlar) or _silme_engeli(d, tur, kayitlar),
+        "engel": birlesme_engeli(d, tur, kayitlar),
         "kalmasi_gereken": donusen[0].kod if len(donusen) == 1 else None,
-        "kayitlar": [
-            {
-                "kayit_kodu": k.kod,
-                "ad": k.satir["ad"],
-                "kayit_tarihi": gun(k.belge.creation),
-                "surum": k.satir["surum"],
-                "baglilar": _bagli_sayilari(d, tur, k),
-                "durum_isleri": [g.title for g in _durum_isleri(tur, k)],
-            }
-            for k in kayitlar
-        ],
-        "alanlar": [
-            {
-                "kod": a.kod,
-                "ad": a.ad,
-                "degerler": [a.oku(k) for k in kayitlar],
-                "yalniz_kalan": a.yalniz_kalan,
-                "zorunlu_kod": a.zorunlu_kod,
-                "onerilen_kod": a.onerilen_kod,
-                "aciklama": a.aciklama,
-            }
-            for a in ba.alanlar(d, tur, kayitlar)
-        ],
+        "kayitlar": [kayit_yaniti(d, tur, k) for k in kayitlar],
+        "alanlar": [alan_yaniti(a, kayitlar) for a in ba.alanlar(d, tur, kayitlar)],
+    }
+
+
+def kayit_yaniti(d: Depo, tur: str, k: ba.Kayit) -> dict:
+    """Sözleşmedeki `CrmKarsilastirilanKayit`."""
+    return {
+        "kayit_kodu": k.kod,
+        "ad": k.satir["ad"],
+        "kayit_tarihi": gun(k.belge.creation),
+        "surum": k.satir["surum"],
+        "baglilar": _bagli_sayilari(d, tur, k),
+        "durum_isleri": [g.title for g in _durum_isleri(tur, k)],
+    }
+
+
+def alan_yaniti(a: ba.Alan, kayitlar: tuple[ba.Kayit, ba.Kayit]) -> dict:
+    """Sözleşmedeki `CrmKarsilastirmaAlani`."""
+    return {
+        "kod": a.kod,
+        "ad": a.ad,
+        "degerler": [a.oku(k) for k in kayitlar],
+        "yalniz_kalan": a.yalniz_kalan,
+        "zorunlu_kod": a.zorunlu_kod,
+        "onerilen_kod": a.onerilen_kod,
+        "aciklama": a.aciklama,
     }
 
 
 # --- Birleştirme -------------------------------------------------------------------------
 
 
-def _kilitle(d: Depo, tur: str, satir: dict, surum) -> ba.Kayit:
+def kilitle(d: Depo, tur: str, satir: dict, surum) -> ba.Kayit:
     """Kaydı kilitler, yazma iznini ve sürümü denetler. Sürüm gelmezse okunan sürüm geçerlidir."""
     if surum is not None and surum != satir["surum"]:
         raise surum_eski()
@@ -352,7 +364,7 @@ def _kurumun_kisilerini_tasi(d: Depo, eski: str, yeni: str) -> None:
             kisi.save()
 
 
-def _kurumu_adlandir(eski: str, yeni: str, izinsiz: bool) -> None:
+def kurumu_adlandir(eski: str, yeni: str, izinsiz: bool) -> None:
     """Kalan kuruma silinen kurumun adını verir. Kurumun adı Frappe'de kaydın adıdır."""
     rename_doc("CRM Organization", eski, yeni, show_alert=False, ignore_permissions=izinsiz, rebuild_search=False)
     # Sistem işi: kurumun bütün kişileri taşınır. Başka sorumlunun kişisi de aynı kuruma bağlı olabilir.
@@ -369,7 +381,7 @@ def birlestir(b: Baglam, govde) -> dict:
     # İki istek aynı kayıtları ters sırada kilitlemesin diye kilit sırası kayıt adına göredir.
     kilitli = {}
     for k, surum in sorted(((kaynak, govde.get("kaynak_surum")), (hedef, govde.get("hedef_surum"))), key=lambda x: x[0].belge.name):
-        kilitli[k.kod] = _kilitle(d, tur, k.satir, surum)
+        kilitli[k.kod] = kilitle(d, tur, k.satir, surum)
     kaynak, hedef = kilitli[kaynak.kod], kilitli[hedef.kod]
     if engel := _donusum_engeli((kaynak, hedef)):
         raise ApiHatasi(409, "donusmus-aday", engel)
@@ -405,7 +417,7 @@ def birlestir(b: Baglam, govde) -> dict:
     _kodla_baglilari_tasi(tur, kaynak, hedef)
     _secimi_yaz(b, tur, kaynak, hedef, alanlar, secim, izinsiz)
     if tur == "kurum" and secim["ad"] is kaynak:
-        _kurumu_adlandir(hedef.belge.name, kaynak.belge.name, izinsiz)
+        kurumu_adlandir(hedef.belge.name, kaynak.belge.name, izinsiz)
 
     ad = secim["ad"].satir["ad"] if "ad" in secim else hedef.satir["ad"]
     denetim.denetim_yaz(

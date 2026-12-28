@@ -300,6 +300,10 @@ paths:
     $ref: ./paths/crm.yaml#/mukerrer_karsilastirma
   /crm/birlestir:
     $ref: ./paths/crm.yaml#/birlestir
+  /crm/benzer/karsilastir:
+    $ref: ./paths/crm.yaml#/benzer_karsilastirma
+  /crm/benzer/birlestir:
+    $ref: ./paths/crm.yaml#/benzer_birlestirme
   /crm/rapor:
     $ref: ./paths/crm.yaml#/rapor
   /crm/rapor/temsilciler:
@@ -1175,6 +1179,12 @@ components:
       $ref: ./schemas/crm.yaml#/CrmKarsilastirmaAlani
     CrmBirlestirmeIstegi:
       $ref: ./schemas/crm.yaml#/CrmBirlestirmeIstegi
+    CrmBenzerKarsilastirmaIstegi:
+      $ref: ./schemas/crm.yaml#/CrmBenzerKarsilastirmaIstegi
+    CrmBenzerKarsilastirma:
+      $ref: ./schemas/crm.yaml#/CrmBenzerKarsilastirma
+    CrmBenzerBirlestirmeIstegi:
+      $ref: ./schemas/crm.yaml#/CrmBenzerBirlestirmeIstegi
     CrmBirlestirmeSonucu:
       $ref: ./schemas/crm.yaml#/CrmBirlestirmeSonucu
     CrmSurum:

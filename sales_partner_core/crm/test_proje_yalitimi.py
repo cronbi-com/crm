@@ -421,6 +421,8 @@ class TestBirinciProjeIkinciyiGormez(YalitimTesti):
             ("POST", "crm/birlestir", {"kayit_turu": "kisi", "hedef_kodu": "KSI-0001", "kaynak_kodu": k["kisi"]}, None),
             ("POST", "crm/birlestir", {"kayit_turu": "aday", "hedef_kodu": "ADY-0001", "kaynak_kodu": k["aday"]}, None),
             ("POST", "crm/birlestir", {"kayit_turu": "kurum", "hedef_kodu": k["kurum"], "kaynak_kodu": "KRM-0001"}, None),
+            ("POST", "crm/benzer/karsilastir", {"form": "aday", "alanlar": {}, "kayit_turu": "aday", "kayit_kodu": k["aday"]}, None),
+            ("POST", "crm/benzer/birlestir", {"form": "kisi", "alanlar": {}, "kayit_turu": "kisi", "kayit_kodu": k["kisi"]}, None),
             ("POST", "crm/eposta/onizle", {"tur": "tanitim", "kayit_turu": "aday", "kayit_kodu": k["aday"]}, None),
             ("POST", "crm/eposta/gonder", {"tur": "tanitim", "kayit_turu": "aday", "kayit_kodu": k["aday"]}, None),
             ("PATCH", f"crm/destek/talepler/{k['talep']}", {"durum": "cozuldu", "surum": "1"}, None),

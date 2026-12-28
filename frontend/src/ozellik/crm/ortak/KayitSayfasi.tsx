@@ -1,6 +1,8 @@
+import { useNavigate, useRouterState } from '@tanstack/react-router';
 import { Timeline } from 'antd';
-import type { ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
+import { BilgiKutusu } from '@/katalog/BilgiKutusu';
 import { BosDurum } from '@/katalog/BosDurum';
 import { DurumEtiketi } from '@/katalog/DurumEtiketi';
 import { HataDurumu } from '@/katalog/HataDurumu';
@@ -66,6 +68,46 @@ export function KayitSayfasiGovdesi({
   return <div className={stiller.kayit}>{children}</div>;
 }
 
+declare module '@tanstack/react-router' {
+  interface HistoryState {
+    /** Kayıt birleştirmeyle açıldı: yeni kayıt formundan ya da aday düzenlemeden. */
+    birlesti?: 'yeni' | 'duzenleme';
+  }
+}
+
+/**
+ * Birleştirmenin sonucu. Kalan kaydın başında bir kez yazar. Odak buraya gelir, ekran okuyucu okur.
+ * İleti ekrana gelince tarayıcı geçmişinden silinir. Yenileme ve geri dönüş onu yeniden göstermez.
+ */
+function BirlestirmeSonucu() {
+  const { t } = useTranslation();
+  const gezin = useNavigate();
+  const pathname = useRouterState({ select: (durum) => durum.location.pathname });
+  // Adres, sayfa değişmeden önce değişir. Silinen adayın sayfası iletiyi almaz, yeni sayfa beklenir.
+  const gelen = useRouterState({
+    select: ({ location, resolvedLocation }) =>
+      resolvedLocation?.pathname === location.pathname ? location.state.birlesti : undefined,
+  });
+  const [sonuc, setSonuc] = useState<{ tur: 'yeni' | 'duzenleme'; yol: string } | null>(null);
+  if (gelen && (sonuc?.tur !== gelen || sonuc.yol !== pathname)) {
+    setSonuc({ tur: gelen, yol: pathname });
+  }
+  const kutu = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!gelen) return;
+    kutu.current?.focus();
+    void gezin({ to: pathname, replace: true, state: {}, resetScroll: false });
+  }, [gelen, gezin, pathname]);
+  if (sonuc?.yol !== pathname) return null;
+  return (
+    <div ref={kutu} tabIndex={-1} data-parca="birlestirme-sonucu">
+      <BilgiKutusu>
+        {sonuc.tur === 'yeni' ? t('crm:benzer.yeniBirlesti') : t('crm:benzer.adaylarBirlesti')}
+      </BilgiKutusu>
+    </div>
+  );
+}
+
 /**
  * Bir kaydın sayfa iskeleti: geri bağlantısı, başlık ve kaydın gövdesi.
  * Telefonda geri bağlantısı altta sabittir. Sayfa ana düğmesini oraya `SabitAnaEylem` ile koyar.
@@ -103,6 +145,7 @@ export function KayitSayfasi({
               )
             }
           />
+          <BirlestirmeSonucu />
           <KayitSayfasiGovdesi durum={durum} hataMesaji={hataMesaji} tekrarDene={tekrarDene}>
             {children}
           </KayitSayfasiGovdesi>
