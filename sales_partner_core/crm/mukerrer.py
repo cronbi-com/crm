@@ -23,7 +23,7 @@ from frappe.query_builder.functions import Count
 
 from sales_partner_core.baglam import ApiHatasi, Baglam, kayit_yok
 from sales_partner_core.crm import birlestirme_alanlari as ba
-from sales_partner_core.crm import bildirim, denetim, sayfalama
+from sales_partner_core.crm import bildirim, denetim, kurulum, sayfalama
 from sales_partner_core.crm.depo import Depo, gun, sade
 from sales_partner_core.crm.kayitlar import eposta_anahtari, kilitli_belge, nesne, surum_eski, ust_zincirinde_mi
 from sales_partner_core.crm.ozet_sorgulari import Kapsam, okuma_izni, sahip_ifadesi
@@ -231,7 +231,8 @@ def _bagli_sayilari(d: Depo, tur: str, k: ba.Kayit) -> list[dict]:
         "firsat": _firsat_sayisi(kapsam, tur, ad),
         "kisi": _kisi_sayisi(kapsam, ad) if tur == "kurum" else 0,
     }
-    if frappe.db.has_column("HD Ticket", f"sp_{tur}"):
+    # Tablo yalnız Helpdesk kuruluysa vardır. Frappe olmayan tablonun sütununu sorunca hata verir.
+    if kurulum.tablo_var("HD Ticket") and frappe.db.has_column("HD Ticket", f"sp_{tur}"):
         sayilar["talep"] = frappe.db.count("HD Ticket", {f"sp_{tur}": ad})
     return [{"ad": tur_adi, "sayi": sayi} for tur_adi, sayi in sayilar.items() if sayi]
 

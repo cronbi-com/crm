@@ -8,7 +8,7 @@ from unittest.mock import patch
 
 import frappe
 
-from sales_partner_core.crm import ekler, mukerrer
+from sales_partner_core.crm import ekler, kurulum, mukerrer
 from sales_partner_core.crm.test_ayar_yalitimi import AyarYalitimTesti
 from sales_partner_core.crm.test_crm import LIDER, MUHASEBE, OPERASYON, ORTAK, SAHIP
 from sales_partner_core.crm.yetki import crm_baglami
@@ -123,6 +123,23 @@ class TestKarsilastirma(BirlestirmeTesti):
         self.ekle(ORTAK, "crm/notlar", {"kayit_turu": "aday", "kayit_kodu": self.yeni["kod"], "metin": "Not."})
         baglilar = {x["ad"]: x["sayi"] for x in self.karsilastir()["kayitlar"][1]["baglilar"]}
         self.assertEqual(baglilar["not"], 1)
+
+    def test_helpdesk_kurulu_degilse_karsilastirma_ve_birlestirme_calisir(self):
+        """Helpdesk olmayan sitede `HD Ticket` tablosu yoktur. Frappe olmayan tablonun sütununu sorunca hata verir."""
+        asil_sutun, asil_tablo = frappe.db.has_column, kurulum.tablo_var
+
+        def sutun_var(tablo, sutun):
+            if tablo == "HD Ticket":
+                raise frappe.db.TableMissingError("DocType", tablo)
+            return asil_sutun(tablo, sutun)
+
+        with (
+            patch.object(frappe.db, "has_column", side_effect=sutun_var),
+            patch.object(kurulum, "tablo_var", side_effect=lambda tablo: tablo != "HD Ticket" and asil_tablo(tablo)),
+        ):
+            yanit = self.karsilastir()
+            self.assertNotIn("talep", [x["ad"] for k in yanit["kayitlar"] for x in k["baglilar"]])
+            self.assertEqual(self.birlestir()["aday"]["kod"], self.eski["kod"])
 
     def test_yetkisiz_kullanici_yabanci_kayit_ve_gecersiz_istek(self):
         baskasi = self.aday(SAHIP, sahip_kodu=LIDER_KODU, ad="Onur Ege", kurum_adi="Ege Kuruyemiş")
