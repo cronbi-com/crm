@@ -34,6 +34,18 @@ async function govdeOku(request: Request): Promise<Record<string, unknown>> {
   return typeof govde === 'object' && govde !== null ? (govde as Record<string, unknown>) : {};
 }
 
+/** Para alanının taşıyabildiği en büyük tutar. */
+const EN_BUYUK_TUTAR = 999_999_999_999;
+
+/** Satışçının yazdığı fırsat tutarı. Alan yoksa `null` döner ve teklifin önerdiği tutar yazılır. */
+function yazilanTutar(govde: Record<string, unknown>) {
+  if (!('tutar' in govde)) return null;
+  const tutar = typeof govde.tutar === 'number' ? Math.round(govde.tutar * 100) / 100 : NaN;
+  return tutar > 0 && tutar <= EN_BUYUK_TUTAR
+    ? tutar
+    : hata(400, 'tutar-gecersiz', 'Tutarı rakamla yazın. Tutar 0’dan büyük olmalı.');
+}
+
 export const crmTeklifIslemiIsleyicileri: HttpHandler[] = [
   http.put(`${API}/crm/teklifler/:kod`, async ({ params, request }) => {
     const b = firsatYazanBaglami();
@@ -83,6 +95,7 @@ export const crmTeklifIslemiIsleyicileri: HttpHandler[] = [
     return yanit(teklifSatiri(b, teklif, firsat));
   }),
 
+  // Tutar gelmezse teklifin önerdiği tutar yazılır. Satışçı fırsatın kendi tutarını da gönderebilir.
   http.post(`${API}/crm/teklifler/:kod/firsata-isle`, async ({ params, request }) => {
     const b = firsatYazanBaglami();
     if (b instanceof HttpResponse) return b;
@@ -90,6 +103,8 @@ export const crmTeklifIslemiIsleyicileri: HttpHandler[] = [
     const firsat = teklif ? gorunenFirsat(b, teklif.firsat_kodu) : null;
     if (!teklif || !firsat) return HATALAR.kayitYok();
     const govde = await govdeOku(request);
+    const yazilan = yazilanTutar(govde);
+    if (yazilan instanceof HttpResponse) return yazilan;
     if (govde.surum !== teklif.surum) return SURUM_ESKI();
     if (teklif.durum !== 'kabul') {
       return hata(409, 'teklif-kabul-degil', 'Müşteri bu teklifi henüz kabul etmedi.');
@@ -104,7 +119,9 @@ export const crmTeklifIslemiIsleyicileri: HttpHandler[] = [
     const oneri = firsatOnerisi(teklif, firsat);
     if (!oneri) return hata(409, 'firsat-kapali', 'Bu fırsat zaten kapandı.');
     if (govde.firsat_surumu !== firsat.surum) return SURUM_ESKI();
-    firsat.tutar = oneri.yeni_tutar;
+    const tutar = yazilan ?? oneri.yeni_tutar;
+    const degisti = tutar !== oneri.firsat_tutari;
+    firsat.tutar = tutar;
     firsat.asama = 'kazanildi';
     firsat.kayip_nedeni = null;
     firsat.surum = sonrakiSurum(firsat.surum);
@@ -116,7 +133,9 @@ export const crmTeklifIslemiIsleyicileri: HttpHandler[] = [
     denetimYaz(
       b,
       'kayit-degisikligi',
-      `“${firsat.ad}” adlı fırsatı ${teklif.kod} numaralı teklifle “Kazanıldı” aşamasına taşıdı ve tutarını güncelledi.`,
+      `“${firsat.ad}” adlı fırsatı ${teklif.kod} numaralı teklifle “Kazanıldı” aşamasına taşıdı${
+        degisti ? ' ve tutarını güncelledi.' : '. Fırsatın tutarını değiştirmedi.'
+      }`,
       firsat,
     );
     return yanit(teklifSatiri(b, teklif, firsat));

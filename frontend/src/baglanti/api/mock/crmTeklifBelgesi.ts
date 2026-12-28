@@ -244,11 +244,41 @@ function kapak(b: BelgeGirdisi, s: TeklifSablonu): string {
 </div>`;
 }
 
+const HITAP = '(?:[Ss]ay[ıi]n|SAYIN)[ ]+';
+/** "Sayın Yetkili" ve benzeri genel hitap. Aynı paragrafta yazı sürebilir. */
+const GENEL_HITAP = new RegExp(
+  `^${HITAP}(?:(?:[Yy]etkili|[İi]lgili)(?:ler)?|YETKİLİ(?:LER)?|İLGİLİ(?:LER)?)(?:[ ]*[,:.!][ ]*|$)`,
+);
+/** Tek başına duran hitap satırı: "Sayın Ayşe Korkmaz,". */
+const OZEL_HITAP = new RegExp(`^${HITAP}[^,.:!?]{1,80},$`);
+
+/**
+ * Kapak yazısını ve sayfanın tek hitabını döner. Kişi biliniyorsa hitap onun adıdır.
+ * Kişi bilinmiyorsa satışçının yazdığı özel hitap kalır. O da yoksa "Sayın Yetkili," yazılır.
+ */
+export function tekHitap(
+  giris: readonly string[] | null | undefined,
+  ad: string,
+): { giris: readonly string[]; hitap: string } {
+  if (!giris?.length) return { giris: [], hitap: selam(ad) };
+  const [bas = '', ...kalan] = giris;
+  const ilk = bas.trim();
+  const genel = GENEL_HITAP.exec(ilk)?.[0];
+  if (genel === undefined && OZEL_HITAP.test(ilk)) {
+    return t(ad) ? { giris: kalan, hitap: selam(ad) } : { giris, hitap: '' };
+  }
+  if (genel === undefined) return { giris, hitap: selam(ad) };
+  const yazi = ilk.slice(genel.length);
+  const yeni = yazi.charAt(0).toLocaleUpperCase('tr') + yazi.slice(1);
+  return { giris: [yeni, ...kalan].filter(Boolean), hitap: selam(ad) };
+}
+
 function ozet(b: BelgeGirdisi, s: TeklifSablonu): string {
+  const { giris, hitap } = tekHitap(b.giris, b.alici.ad);
   const firma = t(b.alici.firma);
   const satirlar: [string, string][] = [
     ['Firma', firma || 'Belirtilmedi'],
-    ['Yetkili', t(b.alici.ad) || 'Sayın Yetkili'],
+    ['Yetkili', t(b.alici.ad) || (hitap ? 'Sayın Yetkili' : 'Belirtilmedi')],
     ['Teklif günü', b.tarih],
     ['Geçerlilik süresi', b.gecerlilikSuresi ?? 'Belirtilmedi'],
     ['Son geçerlilik günü', b.gecerlilikGunu ?? 'Belirtilmedi'],
@@ -259,7 +289,7 @@ function ozet(b: BelgeGirdisi, s: TeklifSablonu): string {
     ['Hazırlayan', b.gonderen.ad],
   ];
   // Teklife özel kapak yazısı ortak yazıdan uzun olabilir. En uzun yazı da yan panele sığar.
-  const girisBicimi = b.giris?.length
+  const girisBicimi = giris.length
     ? 'margin-top:3mm;font-size:16px;line-height:21px'
     : 'margin-top:14mm;font-size:17px;line-height:27px';
   return `<div class="s" data-sayfa="ozet">
@@ -268,13 +298,12 @@ function ozet(b: BelgeGirdisi, s: TeklifSablonu): string {
 <div class="logo" style="padding:4mm 5mm"><img src="${TEKLIF_LOGO_VERISI}" alt="Segika" style="width:34mm"></div>
 <p class="k" style="margin-top:22mm;font-size:24px;line-height:32px;color:${R.canli}">FİYAT TEKLİFİ</p>
 <p class="k" style="margin-top:4mm;font-size:20px;line-height:28px">${kacis(firma || 'Size özel')}</p>
-<p style="${girisBicimi};color:${R.geceYazi}">${(b.giris ?? s.giris).map(kacis).join('<br><br>')}</p>
+<p style="${girisBicimi};color:${R.geceYazi}">${(giris.length ? giris : s.giris).map(kacis).join('<br><br>')}</p>
 </div></div>
 <div class="sag">
 <p class="b2">Size özel</p>
 <div class="bar" style="margin-top:2mm">Fiyat teklifimiz</div>
-<p class="k" style="margin-top:8mm;font-size:19px;line-height:28px">${kacis(selam(b.alici.ad))}</p>
-<table class="bilgi" style="margin-top:4mm">${satirlar.map(([e, d]) => `<tr><td class="e">${kacis(e)}</td><td><div class="d">${kacis(d)}</div></td></tr>`).join('')}</table>
+${hitap ? `<p class="k" style="margin-top:8mm;font-size:19px;line-height:28px">${kacis(hitap)}</p>\n` : ''}<table class="bilgi" style="margin-top:4mm">${satirlar.map(([e, d]) => `<tr><td class="e">${kacis(e)}</td><td><div class="d">${kacis(d)}</div></td></tr>`).join('')}</table>
 <p class="b3" style="margin-top:5mm">Neden Segika?</p>
 <table class="ist">${ikili(s.istatistikler.map((i) => `<div class="kart"><p class="sayi">${kacis(i.deger)}</p><p style="font-size:16px;line-height:24px">${kacis(i.aciklama)}</p></div>`))}</table>
 <p class="kaynak">${kacis(s.istatistikKaynagi)}</p>

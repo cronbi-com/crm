@@ -48,6 +48,8 @@ BELIRTEC_DESENI = re.compile(r"^[A-Za-z0-9_-]{22,128}$")
 # Açık uca bir adresten bir dakikada en çok bu kadar istek gelir. Fazlası 429 alır.
 ACIK_UC_SINIRI = 30
 ACIK_UC_SURESI = 60
+# Onay sayfasının işareti: `teklif_belgesi.onay_ekli`.
+ONAY_SAYFASI = 'data-sayfa="onay"'
 SAYAC_ADI = "sales_partner_core.teklif_baglantisi"
 
 
@@ -216,6 +218,37 @@ def baglantinin_belgesi(teklif: dict) -> str | None:
     return (s.belge_html or None) if s and iz_uyuyor_mu(teklif, s.teklif_izi) else None
 
 
+def musterinin_belgesi(teklif: dict) -> str | None:
+    """Müşterinin gördüğü son belge. Gönderilen teklifin PDF'i ve elle kabulde sabitlenen belge budur.
+
+    Sıra şöyledir: geçerli bağlantının belgesi, giden son e-postanın belgesi, kapanan son bağlantının belgesi.
+    İzi teklifle uyuşmayan belge atlanır. Müşteri hiçbir belge görmediyse `None` döner.
+    """
+    from sales_partner_core.crm import eposta_sonucu
+    from sales_partner_core.crm.teklif import iz_uyuyor_mu
+
+    belge = baglantinin_belgesi(teklif)
+    if belge:
+        return belge
+    # İç tablolar. Çağıran, teklifi görme kuralından geçirmiştir.
+    giden = {
+        "teklif": teklif["kod"],
+        "durum": ("in", eposta_sonucu.GIDEN),
+        "teklif_izi": eposta_sonucu.teklif_izi(teklif),
+        "belge_html": ("is", "set"),
+    }
+    # Kabul edilen teklifin e-postası onay sayfası da taşır. O sayfa düzeltilen karara aittir.
+    for ad in frappe.get_all(eposta_sonucu.TABLO, filters=giden, order_by="zaman desc, creation desc", pluck="name", limit=OKUMA_SINIRI):
+        belge = frappe.db.get_value(eposta_sonucu.TABLO, ad, "belge_html")
+        if belge and ONAY_SAYFASI not in belge:
+            return belge
+    kapanan = frappe.get_all(
+        TABLO, filters={"teklif": teklif["kod"]}, fields=["name", "teklif_izi"], order_by="creation desc, name desc", limit=OKUMA_SINIRI
+    )
+    uyan = next((s.name for s in kapanan if iz_uyuyor_mu(teklif, s.teklif_izi)), None)
+    return (frappe.db.get_value(TABLO, uyan, "belge_html") or None) if uyan else None
+
+
 def onaylanan_belge(teklif: dict) -> str | None:
     """Kabul edilen teklifin sabitlenen belgesi. PDF, e-posta eki ve web sayfası sonradan başka koşul yazmaz."""
     if teklif["durum"] != "kabul":
@@ -225,18 +258,18 @@ def onaylanan_belge(teklif: dict) -> str | None:
         frappe.db.get_value("SP CRM Teklif", teklif["kod"], "kabul_belgesi")
         # Bu alandan önce onaylanan teklifin belgesi bağlantıdadır.
         or frappe.db.get_value(TABLO, {"teklif": teklif["kod"], "onay_zamani": ("is", "set")}, "belge_html")
-        or baglantinin_belgesi(teklif)
+        or musterinin_belgesi(teklif)
     )
 
 
 def kabul_alanlari(b: Baglam, d: Depo, teklif: dict) -> dict:
-    """Kullanıcı teklifi kendisi kabul edince yazılan alanlar: o günkü belge ve gün.
+    """Kullanıcı teklifi kendisi kabul edince yazılan alanlar: müşterinin gördüğü belge ve gün.
 
-    Müşterinin geçerli bağlantıda gördüğü belge varsa o belge sabitlenir. Yoksa belge o anda üretilir.
+    Müşteri hiçbir belge görmediyse belge o anda üretilir.
     """
     from sales_partner_core.crm import eposta
 
-    belge = baglantinin_belgesi(teklif)
+    belge = musterinin_belgesi(teklif)
     if not belge and eposta.hazir_metin_var(b.proje):
         belge = eposta.teklif_belgesi_html(b, d, teklif)
     return {"kabul_belgesi": belge, "kabul_tarihi": d.bugun}

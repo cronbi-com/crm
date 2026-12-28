@@ -19,6 +19,15 @@ class SPCRMTeklif(Document):
         elif not 1 <= (self.secilen_paket or 0) <= len(self.kalemler):
             frappe.throw("Seçenekli teklifi kabul etmek için bir paket seçin.")
 
+    def on_update(self):
+        """Sabitlenen belge yaklaşık 140 KB tutar. Sürüm geçmişi belgeyi kopyalamaz, durum değişikliğini yazar.
+
+        Frappe sürüm satırını bu adımdan sonra, önceki kayıtla karşılaştırarak yazar. İki kayıtta belge aynı görünür.
+        """
+        onceki = self.get_doc_before_save()
+        if onceki:
+            onceki.kabul_belgesi = self.kabul_belgesi
+
     def before_save(self):
         """Teklifin gönderildiği günü yazar. Durumu değiştiren bütün yollar belgeyi kaydeder."""
         if self.durum != "gonderildi" or self.gonderim_tarihi:

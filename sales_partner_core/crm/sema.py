@@ -639,7 +639,8 @@ def form_semasi(form: str, secenekler: dict, ozel_alanlar: dict | list | None = 
                                 "type": "string",
                                 "title": "Kapsam",
                                 "maxLength": 80,
-                                "x-yardim": "Fiyatın neyi kapsadığını kısaca yazın. Örneğin: Aylık, 100 kullanıcı.",
+                                "x-yardim": "Fiyatın neyi kapsadığını kısaca yazın. Örneğin: Aylık, 100 kullanıcı. "
+                                "Bu yazı fiyatı değiştirmez. Başka çalışan sayısı için yöneticiniz fiyatı ürün listesinde değiştirir.",
                                 "x-sira": 3,
                             },
                             "iskonto_yuzdesi": {
@@ -658,7 +659,8 @@ def form_semasi(form: str, secenekler: dict, ozel_alanlar: dict | list | None = 
                     "format": "cok-satir",
                     "title": "Kapak yazısı",
                     "maxLength": 600,
-                    "x-yardim": "En çok 5 paragraf ve 600 karakter yazın. Boş bırakırsanız belgede ortak giriş yazısı görünür.",
+                    "x-yardim": "En çok 5 paragraf ve 600 karakter yazın. Boş bırakırsanız belgede ortak giriş yazısı görünür. "
+                    "Hitap yazmayın. Belge hitabı kendisi yazar.",
                     "x-sira": 5,
                 },
                 "kosullar": {

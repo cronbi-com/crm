@@ -3790,7 +3790,7 @@ export interface paths {
     put?: never;
     /**
      * Kabul edilen teklifi fırsata işler.
-     * @description Fırsatın tutarını teklifin KDV hariç lira tutarı yapar ve fırsatı “Kazanıldı” aşamasına taşır. İki değer tek işlemde yazılır. Teklif kabul edilmediyse, fırsat kapalıysa ya da sürüm eskiyse sunucu 409 döner.
+     * @description Fırsatın tutarını yazar ve fırsatı “Kazanıldı” aşamasına taşır. Tutar gönderilmezse teklifin KDV hariç lira tutarı yazılır. Hakediş fırsatın tutarından hesaplanır. İki değer tek işlemde yazılır. Tutar geçersizse sunucu 400 döner. Teklif kabul edilmediyse, fırsat kapalıysa ya da sürüm eskiyse sunucu 409 döner.
      */
     post: operations['crmTeklifiFirsataIsle'];
     delete?: never;
@@ -10037,6 +10037,8 @@ export interface components {
     CrmTeklifFirsataIsleme: {
       surum: components['schemas']['CrmSurum'];
       firsat_surumu: components['schemas']['CrmSurum'];
+      /** @description Fırsata yazılacak KDV hariç lira tutarı. Gönderilmezse teklifin önerdiği tutar yazılır. Paketin fiyatı bir ay için olabilir. O zaman satışçı fırsatın kendi tutarını gönderir. */
+      tutar?: number;
     };
     /** @description Zaman çizelgesinde bir satırın bir günü. */
     CrmIsCizelgesiHucresi: {

@@ -7,6 +7,7 @@ import { haftaGunluTarih } from './bicim';
 import { crmDeposu, denetimYaz } from './crm';
 import { baglantiBelgesi } from './crmEposta';
 import { teklifIzi } from './crmEpostaGonderimleri';
+import { gittiMi } from './crmEpostaSonucu';
 import {
   fiyatlariDogrula,
   gecerliBaglanti,
@@ -59,9 +60,33 @@ function baglantininBelgesi(teklif: TeklifKaydi): string | null {
   return baglanti && iziUyuyorMu(teklif, baglanti.teklif_izi) ? baglanti.belge_html : null;
 }
 
-/** Kullanıcı teklifi kendisi kabul edince o günkü belgeyi ve günü yazar. */
+/** Onay sayfasının işareti: `onayEkli`. */
+const ONAY_SAYFASI = 'data-sayfa="onay"';
+
+/**
+ * Müşterinin gördüğü son belge: geçerli bağlantı, giden son e-posta, kapanan son bağlantı.
+ * İzi teklifle uyuşmayan belge atlanır. Kural `teklif_baglantisi.musterinin_belgesi` ile aynıdır.
+ */
+export function musterininBelgesi(teklif: TeklifKaydi): string | null {
+  const { eposta, teklifBaglantilari } = crmDeposu();
+  // Kabul edilen teklifin e-postası onay sayfası da taşır. O sayfa düzeltilen karara aittir.
+  const giden = eposta.gonderimler.findLast(
+    (g) =>
+      g.teklif === teklif.kod &&
+      gittiMi(g) &&
+      g.teklif_izi === teklifIzi(teklif.kod) &&
+      g.belge_html &&
+      !g.belge_html.includes(ONAY_SAYFASI),
+  );
+  const kapanan = teklifBaglantilari.findLast(
+    (k) => k.teklif_kodu === teklif.kod && iziUyuyorMu(teklif, k.teklif_izi),
+  );
+  return baglantininBelgesi(teklif) ?? giden?.belge_html ?? kapanan?.belge_html ?? null;
+}
+
+/** Kullanıcı teklifi kendisi kabul edince müşterinin gördüğü belgeyi ve günü yazar. */
 export function kabuluSabitle(b: Baglam, teklif: TeklifKaydi, firsat: FirsatKaydi): void {
-  teklif.kabul_belgesi = baglantininBelgesi(teklif) ?? baglantiBelgesi(b, teklif, firsat);
+  teklif.kabul_belgesi = musterininBelgesi(teklif) ?? baglantiBelgesi(b, teklif, firsat);
   teklif.kabul_tarihi = meta.bugun;
 }
 
@@ -93,7 +118,7 @@ export function onaylananBelge(teklif: TeklifKaydi): string | null {
   const onaylanan = crmDeposu().teklifBaglantilari.find(
     (k) => k.teklif_kodu === teklif.kod && k.onay_gunu,
   );
-  return teklif.kabul_belgesi ?? onaylanan?.belge_html ?? baglantininBelgesi(teklif);
+  return teklif.kabul_belgesi ?? onaylanan?.belge_html ?? musterininBelgesi(teklif);
 }
 
 /** Geçerli bağlantı varsa onu verir. Yoksa yenisini kaydeder. `belge` müşterinin göreceği belgedir. */

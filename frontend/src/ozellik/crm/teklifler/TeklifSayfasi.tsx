@@ -259,25 +259,30 @@ function Icerik({ teklif, model }: { teklif: Teklif; model: TeklifModeli }) {
               <p className={stiller.cumle}>
                 {model.baglanti.acilma_cumlesi ?? t('crm:teklif.baglantiAcilmadi')}
               </p>
-              <p className={stiller.ikincilCumle}>{t('crm:teklif.baglantiAdresi')}</p>
-              <p className={stiller.ucAdresi}>{model.baglanti.adres}</p>
-              {ORNEK_VERI_ETKIN ? (
-                <p className={stiller.ikincilCumle}>{t('crm:teklif.baglantiOrnekVeri')}</p>
-              ) : null}
-              {/* Örnek veride sunucu yoktur. O zaman sayfayı uygulamanın kendisi açar. */}
-              {ORNEK_VERI_ETKIN ? (
-                <Link to={model.baglanti.yol} className={stiller.kayitBaglantisi}>
-                  {t('crm:teklif.baglantiAc')}
-                </Link>
-              ) : (
-                <a
-                  href={model.baglanti.adres}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className={stiller.kayitBaglantisi}
-                >
-                  {t('crm:teklif.baglantiAc')}
-                </a>
+              {/* Kapalı sayfa müşteride açılmaz. Adresi ve bağlantısı da görünmez. */}
+              {sayfaKapali ? null : (
+                <>
+                  <p className={stiller.ikincilCumle}>{t('crm:teklif.baglantiAdresi')}</p>
+                  <p className={stiller.ucAdresi}>{model.baglanti.adres}</p>
+                  {ORNEK_VERI_ETKIN ? (
+                    <p className={stiller.ikincilCumle}>{t('crm:teklif.baglantiOrnekVeri')}</p>
+                  ) : null}
+                  {/* Örnek veride sunucu yoktur. O zaman sayfayı uygulamanın kendisi açar. */}
+                  {ORNEK_VERI_ETKIN ? (
+                    <Link to={model.baglanti.yol} className={stiller.kayitBaglantisi}>
+                      {t('crm:teklif.baglantiAc')}
+                    </Link>
+                  ) : (
+                    <a
+                      href={model.baglanti.adres}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className={stiller.kayitBaglantisi}
+                    >
+                      {t('crm:teklif.baglantiAc')}
+                    </a>
+                  )}
+                </>
               )}
               {model.izin.yazabilir ? (
                 <EylemSatiri>

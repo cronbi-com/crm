@@ -1380,7 +1380,8 @@ class TestEpostaOnizleme(EpostaTesti):
             eslik["belgeler"],
             [
                 "belge", "belge_gunsuz", "belge_ozellikli", "belge_kacis", "belge_sablonlu", "belge_iskontosuz", "belge_thoptan",
-                "belge_secenekli", "belge_kapsamli", "belge_cok_paketli",
+                "belge_secenekli", "belge_kapsamli", "belge_cok_paketli", "belge_genel_hitapli", "belge_bitisik_hitapli",
+                "belge_ozel_hitapli", "belge_baska_hitapli", "belge_yalniz_hitapli",
             ],
         )
         isaretler = eslik["isaretler"]
@@ -1393,6 +1394,17 @@ class TestEpostaOnizleme(EpostaTesti):
             self.assertEqual(kisa, beklenen[ad], ad)
             # Tam çıktının özeti de aynıdır. Böylece belge örnek API'nin belgesiyle bayt bayt aynıdır.
             self.assertEqual(ozet(belge), ozetler[ad], ad)
+        # Özet sayfasında tek hitap vardır. Kişi biliniyorsa hitap onun adıdır.
+        for ad, hitaplar in (
+            ("genel", ["Sayın Selin Akın,"]),
+            ("bitisik", ["Sayın Yetkili,", "Sayın Yetkili</div>"]),
+            ("ozel", ["Sayın Örnek Kişi,"]),
+            # İkinci satır hitap değildir. Satışçının yazısıdır ve kalır.
+            ("baska", ["Sayın müşterimiz,", "Sayın Selin Akın,"]),
+            ("yalniz", ["Sayın Yetkili,", "Sayın Yetkili</div>"]),
+        ):
+            sayfa = teklif_belgesi.teklif_belgesi(girdi[f"belge_{ad}_hitapli"]).split('data-sayfa="ozet"')[1].split("data-sayfa=")[0]
+            self.assertEqual(re.findall(r"Sayın [^<,]+(?:,|</div>)", sayfa), hitaplar, ad)
         # Kabul edilen teklifin çıktısı saklanan belgeyi bozmaz, sonuna bir sayfa ekler.
         self.assertEqual(eslik["onaylar"], ["onay_paketli", "onay_gunlu"])
         for ad in eslik["onaylar"]:

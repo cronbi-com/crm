@@ -101,8 +101,19 @@ class TestAyniBelge(ButunlukTesti):
             self.ortak_kosul("Sonraki ortak koşul.")
             self.assertEqual(self.pdf_belgesi(kod), self.sayfadaki_belge(belirtec), kod)
             self.assertNotIn("Sonraki ortak koşul.", self.pdf_belgesi(kod))
+            # Gönderilen teklifte PDF, kabulde sabitlenecek belgedir. Yeni koşul yeni bağlantıyla ya da e-postayla gider.
             self.iptal(kod)
+            self.assertNotIn("Sonraki ortak koşul.", self.pdf_belgesi(kod))
+            self.olustur(kod)
             self.assertIn("Sonraki ortak koşul.", self.pdf_belgesi(kod))
+
+    def test_taslagin_pdf_belgesi_kapanan_baglantiyi_izlemez(self):
+        self.ortak_kosul("İlk ortak koşul.")
+        kod = self.secenekli_teklif("taslak")["kod"]
+        self.olustur(kod)
+        self.iptal(kod)
+        self.ortak_kosul("Sonraki ortak koşul.")
+        self.assertIn("Sonraki ortak koşul.", self.pdf_belgesi(kod))
 
     def test_elle_kabul_edilen_teklifin_belgesi_o_anda_sabitlenir(self):
         self.ortak_kosul("Kabul günündeki koşul.")
@@ -118,6 +129,77 @@ class TestAyniBelge(ButunlukTesti):
             self.assertNotIn("Kabulden sonraki koşul.", belge, kod)
             self.assertEqual(self.onizle(kod)["belge_html"], belge, kod)
         self.assertIn("Kabul günündeki koşul.", self.sayfadaki_belge(belirtec))
+
+    def gonderilen(self, kod: str) -> str:
+        """Teklifi e-postayla gönderir. Gönderimin sonucu "gitti" olur."""
+        durum, yanit, _ = self.istek("POST", "crm/eposta/gonder", teklif_postasi(kod))
+        self.assertEqual(durum, 202, yanit)
+        frappe.db.set_value("SP Eposta Gonderimi", yanit["kod"], "durum", "gonderildi")
+        return yanit["kod"]
+
+    def test_elle_kabul_musterinin_gordugu_belgeyi_sabitler(self):
+        yollar = {
+            "e-posta gitti, süre geçti": (True, lambda kod: frappe.db.set_value(BAGLANTI, {"teklif": kod}, "bitis_tarihi", SON_GUN)),
+            "e-posta gitti, bağlantı iptal": (True, self.iptal),
+            "yalnız bağlantı, süre geçti": (False, lambda kod: frappe.db.set_value(BAGLANTI, {"teklif": kod}, "bitis_tarihi", SON_GUN)),
+            "yalnız bağlantı, iptal": (False, self.iptal),
+        }
+        for ad, (eposta_gitti, kapat) in yollar.items():
+            with self.subTest(ad):
+                self.ortak_kosul("Müşterinin gördüğü koşul.")
+                t = self.secenekli_teklif()
+                if eposta_gitti:
+                    self.gonderilen(t["kod"])
+                else:
+                    self.olustur(t["kod"])
+                self.ortak_kosul("Müşterinin görmediği koşul.")
+                kapat(t["kod"])
+                self.assertIn("Müşterinin gördüğü koşul.", self.pdf_belgesi(t["kod"]))
+                self.durum_yaz(self.teklif(t["kod"]), "kabul", paket=2)
+                belge = frappe.db.get_value("SP CRM Teklif", t["kod"], "kabul_belgesi")
+                self.assertIn("Müşterinin gördüğü koşul.", belge)
+                self.assertNotIn("Müşterinin görmediği koşul.", belge)
+
+    def test_uymayan_ya_da_gitmeyen_belge_sabitlenmez(self):
+        self.ortak_kosul("Eski koşul.")
+        t = self.secenekli_teklif()
+        gonderim = self.gonderilen(t["kod"])
+        self.iptal(t["kod"])
+        frappe.db.set_value(BAGLANTI, {"teklif": t["kod"]}, "teklif_izi", "başka")
+        self.ortak_kosul("Bugünkü koşul.")
+        for alan in ({"teklif_izi": None}, {"teklif_izi": "başka"}, {"durum": "hata"}):
+            once = frappe.db.get_value("SP Eposta Gonderimi", gonderim, list(alan), as_dict=True)
+            frappe.db.set_value("SP Eposta Gonderimi", gonderim, alan)
+            self.assertIn("Bugünkü koşul.", self.pdf_belgesi(t["kod"]), alan)
+            frappe.db.set_value("SP Eposta Gonderimi", gonderim, once)
+        self.assertIn("Eski koşul.", self.pdf_belgesi(t["kod"]))
+
+    def test_onay_sayfasi_eklenmis_belge_yeniden_sabitlenmez(self):
+        t = self.durum_yaz(self.secenekli_teklif(), "kabul", paket=1)
+        self.gonderilen(t["kod"])
+        self.kullanici = SAHIP
+        govde = {"gerekce": "Yanlış yazıldı."}
+        for durum, ek in (("gonderildi", {}),):
+            kod, t, _ = self.istek("POST", f"crm/teklifler/{t['kod']}/karar-duzelt", {**govde, "durum": durum, "surum": t["surum"], **ek})
+            self.assertEqual(kod, 200, t)
+        self.assertNotIn("Onay <span", self.pdf_belgesi(t["kod"]))
+
+    def test_kabul_belgesi_surum_gecmisine_yazilmaz(self):
+        t = self.secenekli_teklif()
+        belge = self.pdf_belgesi(t["kod"])
+        for degerler in ({"durum": "kabul", "secilen_paket": 1, "kabul_belgesi": belge}, {"durum": "red"}):
+            kayit = frappe.get_doc("SP CRM Teklif", t["kod"])
+            # Frappe testte sürüm geçmişi yazmaz. Gerçek sitedeki davranış burada açılır.
+            kayit.update(degerler).save(ignore_permissions=True, ignore_version=False)
+            self.assertEqual(frappe.db.get_value("SP CRM Teklif", t["kod"], "kabul_belgesi"), degerler.get("kabul_belgesi"))
+        suzgec = {"ref_doctype": "SP CRM Teklif", "docname": t["kod"]}
+        satirlar = frappe.get_all("Version", filters=suzgec, pluck="data", order_by="creation asc, name asc")
+        self.assertEqual(len(satirlar), 2)
+        for satir in satirlar:
+            self.assertLess(len(satir), 5000)
+            self.assertNotIn("kabul_belgesi", satir)
+        self.assertIn('"kabul"', satirlar[0])
+        self.assertIn('"red"', satirlar[1])
 
     def test_duzeltilen_karar_belgeyi_birakir_ve_yeniden_sabitler(self):
         self.ortak_kosul("Birinci koşul.")

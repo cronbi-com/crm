@@ -110,16 +110,20 @@ export function useTeklif(
   // Muhasebe teklifin durumunu değiştirir ama fırsatı değiştiremez. Öneriyi yalnız yazabilen kullanıcı görür.
   const firsatOnerisi = izin.yazabilir ? (teklif?.firsat_onerisi ?? null) : null;
 
-  /** Kullanıcının tek onayıyla fırsatın tutarını ve aşamasını değiştirir. */
-  function firsataIsle() {
+  /** Kullanıcının seçtiği tutarı yazar ve fırsatı kazanıldı yapar. Tutarı sunucu da doğrular. */
+  function firsataIsle(tutar: number) {
     if (!teklif || !firsatOnerisi || firsataIsleme.isPending) return;
     setFirsatHatasi(null);
-    const { firsat_surumu, yeni_tutar } = firsatOnerisi;
+    const { firsat_surumu, firsat_tutari } = firsatOnerisi;
     firsataIsleme.mutate(
-      { surum: teklif.surum, firsat_surumu },
+      { surum: teklif.surum, firsat_surumu, tutar },
       {
         onSuccess: () =>
-          setFirsatSonucu(t('crm:teklif.oneri.oldu', { tutar: paraMetni(yeni_tutar, 'TRY') })),
+          setFirsatSonucu(
+            tutar === firsat_tutari
+              ? t('crm:teklif.oneri.ayniKaldi', { tutar: paraMetni(tutar, 'TRY') })
+              : t('crm:teklif.oneri.oldu', { tutar: paraMetni(tutar, 'TRY') }),
+          ),
         onError: (h) => setFirsatHatasi(hataMesaji(h) ?? t('crm:durum.islemHatasi')),
       },
     );

@@ -8,12 +8,12 @@ E-posta kuyruğuna hiçbir şey yazılmaz. Kuyruk işlevi testte boş bir işlev
 
 import threading
 import time
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 
 import frappe
 
 from sales_partner_core.baglam import ApiHatasi, ayni_anda_yazmaya_izin_ver
-from sales_partner_core.crm import eposta, proje_izni, teklif, teklif_baglantisi, teklif_islemleri, teklif_onayi
+from sales_partner_core.crm import eposta, eposta_sonucu, proje_izni, teklif, teklif_baglantisi, teklif_islemleri, teklif_onayi
 from sales_partner_core.crm.test_crm import BUGUN, ORTAK, CrmTesti, teklif_postasi
 from sales_partner_core.crm.test_teklif_degisikligi import secenekli
 from sales_partner_core.crm.yetki import crm_baglami
@@ -22,7 +22,7 @@ BEKLEME = 1.5
 # Testin yazdığı satırların tabloları. Satırlar oluşma zamanıyla bulunur ve silinir.
 TABLOLAR = (
     "SP CRM Teklif", "SP CRM Teklif Kalemi", "SP CRM Teklif Baglantisi", "SP Eposta Gonderimi", "Communication",
-    "SP CRM Hareket", "SP CRM Denetim", "SP CRM Bildirim", "Communication Link", "Comment", "Version",
+    "SP CRM Hareket", "SP CRM Denetim", "SP CRM Bildirim", "Communication Link", "Comment", "Version", "Email Queue",
 )  # fmt: skip
 YENI_KALEMLER = [{"urun_kodu": "URN-0003", "miktar": 1}, {"urun_kodu": "URN-0001", "miktar": 5}]
 
@@ -125,6 +125,18 @@ class TestAyniAnda(CrmTesti):
     def gonder(self):
         return eposta.gonder(self.ortak(), teklif_postasi(self.kod))
 
+    def giden(self, **alanlar) -> str:
+        """Kesinleşmiş bir teklif gönderimi. `alanlar` gönderim satırına yazılır."""
+        with (
+            patch.object(eposta, "hazir_mi", return_value=True),
+            patch.object(eposta, "eposta_hesabi", return_value=object()),
+            patch.object(eposta, "_frappe_kuyruguna_al", lambda kayit, *_, **__: kayit.save(ignore_permissions=True)),
+        ):
+            kod = eposta.gonder(self.ortak(), teklif_postasi(self.kod), "yaris")["kod"]
+        frappe.db.set_value("SP Eposta Gonderimi", kod, alanlar)
+        frappe.db.commit()
+        return kod
+
     def musteri(self) -> dict:
         """Müşterinin açtığı sayfa. Belgedeki fiyatlar ile seçilecek paketler aynı olmalıdır."""
         self.ol(ORTAK)
@@ -190,3 +202,69 @@ class TestAyniAnda(CrmTesti):
         self.assertEqual(len(duzenlenen["kalemler"]), 2)
         self.assertIn(onaylanan, ("teklif-degisti", "teklif-hazir-degil"))
         self.assertEqual(frappe.db.get_value("SP CRM Teklif", self.kod, ["durum", "secilen_paket"]), ("taslak", 0))
+
+    def mailgun_ile(self, kod_: int):
+        """Mailgun işi gönderim satırını tutarken satışçı taslağı düzenler."""
+        gonderim = self.giden(gonderim_yolu="mailgun-api")
+        yanit = MagicMock(status_code=kod_)
+        yanit.json.return_value = {"id": "<yaris@mg.ornek.test>"}
+        with (
+            patch("frappe.model.document.Document.get_password", return_value="deneme"),
+            patch.object(eposta, "mailgun_adresi", return_value="https://mailgun.ornek.test"),
+            patch.object(eposta, "pdf_uret", return_value=b"%PDF-"),
+            patch.object(eposta, "_mailgun_cagir", return_value=yanit),
+        ):
+            sonuc = self.birlikte(lambda: eposta.mailgun_ile_gonder(gonderim), self.duzenle, (eposta, "_mailgun_cagir"))
+        return sonuc[1], frappe.db.get_value("SP Eposta Gonderimi", gonderim, "durum")
+
+    def test_mailgun_gonderirken_taslak_duzenlenmez(self):
+        baslama = time.monotonic()
+        self.assertEqual(self.mailgun_ile(200), ("gonderim-suruyor", "gonderildi"))
+        # Düzenleme satırı beklemez, hemen yanıt alır. Kilit beklemesi elli saniye sürerdi.
+        self.assertLess(time.monotonic() - baslama, 15)
+        self.assertEqual(frappe.db.get_value("SP CRM Teklif", self.kod, "durum"), "gonderildi")
+        self.assertEqual(len(self.musteri()["onay"]["paketler"]), 3)
+
+    def test_mailgun_reddederse_taslak_sonra_duzenlenir(self):
+        self.assertEqual(self.mailgun_ile(400), ("gonderim-suruyor", "hata"))
+        self.assertEqual(frappe.db.get_value("SP CRM Teklif", self.kod, "durum"), "taslak")
+        self.assertEqual(len(self.duzenle()["kalemler"]), 2)
+        frappe.db.commit()
+        self.assertEqual(len(self.musteri()["onay"]["paketler"]), 2)
+
+    def yeniden(self, gonderim: str):
+        return eposta_sonucu.yeniden_gonder(self.ortak(), gonderim)
+
+    def test_yeniden_gonderilirken_taslak_duzenlenmez(self):
+        gonderim = self.giden(durum="hata", neden="baglanti")
+        durak = (teklif_baglantisi, "kilitli_baglanti")
+        giden, duzenlenen = self.birlikte(lambda: self.yeniden(gonderim), self.duzenle, durak, sonra=True)
+        self.assertEqual([giden["durum"], duzenlenen], ["kuyrukta", "gonderim-suruyor"])
+        self.assertEqual(len(self.musteri()["onay"]["paketler"]), 3)
+
+    def test_duzenlenirken_eski_eposta_yeniden_gonderilmez(self):
+        gonderim = self.giden(durum="hata", neden="baglanti")
+        durak = (teklif_islemleri, "belgeyi_yenile")
+        duzenlenen, giden = self.birlikte(self.duzenle, lambda: self.yeniden(gonderim), durak, sonra=True)
+        self.assertEqual([len(duzenlenen["kalemler"]), giden], [2, "surum-eski"])
+        self.assertEqual(frappe.db.get_value("SP Eposta Gonderimi", gonderim, "durum"), "hata")
+        self.assertEqual(len(self.musteri()["onay"]["paketler"]), 2)
+
+    def test_yinelenen_gonderim_sonuc_isiyle_kilitlenmez(self):
+        """Sonuç işi önce gönderimi, sonra teklifi kilitler. Aynı anahtarlı istek de bu sırayı izler."""
+        gonderim = self.giden()
+        kuyruk = frappe.get_doc({"doctype": "Email Queue", "sender": "a@ornek.test", "message": "x", "status": "Sent"})
+        kuyruk.insert(ignore_permissions=True)
+        frappe.db.set_value("SP Eposta Gonderimi", gonderim, "kuyruk_kaydi", kuyruk.name)
+        frappe.db.commit()
+
+        def sonuc():
+            frappe.set_user("Administrator")
+            return eposta._sonuclari_isle([gonderim])
+
+        def yinele():
+            return eposta.gonder(self.ortak(), teklif_postasi(self.kod), "yaris")
+
+        islenen, yanit = self.birlikte(sonuc, yinele, (eposta_sonucu, "yan_etkiler"))
+        self.assertEqual([islenen, yanit["kod"], yanit["durum"]], [1, gonderim, "gonderildi"])
+        self.assertEqual(frappe.db.count("SP Eposta Gonderimi", {"teklif": self.kod}), 1)

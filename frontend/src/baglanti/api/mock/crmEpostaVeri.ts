@@ -277,7 +277,7 @@ function istocBaslangici(): EpostaDurumu {
       imza_unvani: 'Satış danışmanı',
       imza_telefonu: '(0555) 000 00 00',
       firma_adi: 'Örnek Yazılım A.Ş.',
-      firma_adresi: 'Örnek Mahallesi Örnek Sokak No 1\nŞişli, İstanbul',
+      firma_adresi: 'Örnek Mahallesi Örnek Sokak No 1\nBağcılar, İstanbul',
       firma_telefonu: '(0212) 000 00 00',
       firma_sitesi: 'https://www.ornek.test',
       posta_sunuculari: 'ornek.test = mail.ornek.test',

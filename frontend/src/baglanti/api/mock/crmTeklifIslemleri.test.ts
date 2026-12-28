@@ -6,6 +6,7 @@
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { ApiHatasi, istemciOlustur } from '../istemci';
 import { crmDeposu, crmSifirla } from './crm';
+import { teklifIzi } from './crmEpostaGonderimleri';
 import { oturumDurumunuSifirla, oturumuKapat } from './oturumDurumu';
 import { ornekRolSec } from './oturumSecimi';
 import { sunucu } from './sunucu';
@@ -175,11 +176,25 @@ describe('CRM örnek API: müşterinin onayı', () => {
 });
 
 describe('CRM örnek API: kabul edilen teklifi fırsata işleme', () => {
-  const isle = (surum: string, firsat_surumu: string) =>
+  const isle = (surum: string, firsat_surumu: string, ek: { tutar?: number } = {}) =>
     api.POST('/crm/teklifler/{kod}/firsata-isle', {
       ...yol('TKL-0001'),
-      body: { surum, firsat_surumu },
+      body: { surum, firsat_surumu, ...ek },
     });
+
+  it('satışçının yazdığı tutarı kaydeder, geçersiz tutarı reddeder', async () => {
+    ornekRolSec('ortak');
+    const firsat = dolu(crmDeposu().firsatlar.find((f) => f.kod === 'FRS-0001'));
+    firsat.tutar = 80000;
+    const { surum, firsat_onerisi } = await kabulEt();
+    const firsatSurumu = firsat_onerisi?.firsat_surumu ?? '';
+    for (const tutar of [0, -5, 0.001, 1e13]) {
+      expect(await hataAl(isle(surum, firsatSurumu, { tutar }))).toEqual([400, 'tutar-gecersiz']);
+    }
+    expect(firsat).toMatchObject({ asama: 'teklif', tutar: 80000 });
+    await isle(surum, firsatSurumu, { tutar: 80000 });
+    expect(firsat).toMatchObject({ asama: 'kazanildi', tutar: 80000 });
+  });
 
   it('tutarı ve aşamayı yalnız istek gelince birlikte yazar', async () => {
     ornekRolSec('ortak');
@@ -237,5 +252,49 @@ describe('CRM örnek API: seçenekli teklif', () => {
     expect(await hataAl(yaz('kabul', 3))).toEqual([400, 'paket-secin']);
     t = dolu((await yaz('kabul', 2)).data);
     expect(t).toMatchObject({ secilen_paket: 2, firsat_onerisi: { yeni_tutar: 84000 } });
+  });
+});
+
+describe('CRM örnek API: elle kabulde sabitlenen belge', () => {
+  const ortakKosul = (yazi: string) => {
+    crmDeposu().eposta.alanlar.teklif_kosullari = yazi;
+  };
+
+  it.each(['süre', 'iptal'])(
+    'müşterinin gördüğü belgeyi sabitler, bağlantı kapansa da (%s)',
+    async (neden) => {
+      ornekRolSec('ortak');
+      ortakKosul('Müşterinin gördüğü koşul.');
+      await paylas('TKL-0001');
+      ortakKosul('Müşterinin görmediği koşul.');
+      const baglanti = crmDeposu().teklifBaglantilari.find((b) => b.teklif_kodu === 'TKL-0001');
+      if (neden === 'iptal') await api.DELETE('/crm/teklifler/{kod}/baglanti', yol('TKL-0001'));
+      else if (baglanti) baglanti.bitis_tarihi = '2026-01-01';
+      await kabulEt();
+      const belge = crmDeposu().teklifler.find((t) => t.kod === 'TKL-0001')?.kabul_belgesi;
+      expect(belge).toContain('Müşterinin gördüğü koşul.');
+      expect(belge).not.toContain('Müşterinin görmediği koşul.');
+    },
+  );
+
+  it('giden e-postanın belgesi kapanan bağlantıdan önce gelir', async () => {
+    ornekRolSec('ortak');
+    await paylas('TKL-0001');
+    await api.DELETE('/crm/teklifler/{kod}/baglanti', yol('TKL-0001'));
+    crmDeposu().eposta.gonderimler.push({
+      kod: 'EPG-9001',
+      anahtar: 'deneme',
+      durum: 'gonderildi',
+      zaman: '2026-11-18',
+      tur: 'teklif',
+      kayit_turu: 'firsat',
+      kayit_kodu: 'FRS-0001',
+      teklif: 'TKL-0001',
+      teklif_izi: teklifIzi('TKL-0001'),
+      belge_html: '<p>Giden belge</p>',
+    });
+    await kabulEt();
+    const kayit = crmDeposu().teklifler.find((t) => t.kod === 'TKL-0001');
+    expect(kayit?.kabul_belgesi).toBe('<p>Giden belge</p>');
   });
 });

@@ -17,6 +17,7 @@ Saf işlevdir: aynı girdi aynı çıktıyı verir.
 import base64
 import json
 import os
+import re
 from functools import lru_cache
 
 from sales_partner_core.crm.eposta_sablonu import KLASOR, KOK_PROJE, kacis, marka, proje_dosyasi, selam, t
@@ -198,13 +199,41 @@ def kapak(b: dict, s: dict, proje: str) -> str:
 </div>"""
 
 
+HITAP = r"(?:[Ss]ay[ıi]n|SAYIN)[ ]+"
+# "Sayın Yetkili" ve benzeri genel hitap. Aynı paragrafta yazı sürebilir.
+GENEL_HITAP = re.compile(HITAP + r"(?:(?:[Yy]etkili|[İi]lgili)(?:ler)?|YETKİLİ(?:LER)?|İLGİLİ(?:LER)?)(?:[ ]*[,:.!][ ]*|$)")
+# Tek başına duran hitap satırı: "Sayın Ayşe Korkmaz,".
+OZEL_HITAP = re.compile(HITAP + r"[^,.:!?]{1,80},$")
+
+
+def tek_hitap(giris: list[str] | None, ad: str) -> tuple[list[str], str]:
+    """Kapak yazısını ve sayfanın tek hitabını döner. Kişi biliniyorsa hitap onun adıdır.
+
+    Kişi bilinmiyorsa satışçının yazdığı özel hitap kalır. O da yoksa "Sayın Yetkili," yazılır.
+    Satışçının hitap dışındaki yazısı değişmez.
+    """
+    if not giris:
+        return [], selam(ad)
+    ilk, *kalan = giris
+    ilk = ilk.strip()
+    if OZEL_HITAP.fullmatch(ilk) and not GENEL_HITAP.fullmatch(ilk):
+        return (kalan, selam(ad)) if t(ad) else (giris, "")
+    yeni = GENEL_HITAP.sub("", ilk, count=1) if GENEL_HITAP.match(ilk) else None
+    if yeni is None:
+        return giris, selam(ad)
+    if yeni:
+        yeni = {"i": "İ", "ı": "I"}.get(yeni[0], yeni[0].upper()) + yeni[1:]
+    return [x for x in (yeni, *kalan) if x], selam(ad)
+
+
 def ozet(b: dict, s: dict, proje: str) -> str:
     r = renkler(proje)
     firma = t(b["alici"].get("firma"))
     toplamlar = b["toplamlar"]
+    giris, hitap = tek_hitap(b.get("giris"), b["alici"].get("ad"))
     satirlar = [
         ("Firma", firma or "Belirtilmedi"),
-        ("Yetkili", t(b["alici"].get("ad")) or "Sayın Yetkili"),
+        ("Yetkili", t(b["alici"].get("ad")) or ("Sayın Yetkili" if hitap else "Belirtilmedi")),
         ("Teklif günü", b["tarih"]),
         ("Geçerlilik süresi", _yoksa(b.get("gecerlilik_suresi"), "Belirtilmedi")),
         ("Son geçerlilik günü", _yoksa(b.get("gecerlilik_gunu"), "Belirtilmedi")),
@@ -217,7 +246,8 @@ def ozet(b: dict, s: dict, proje: str) -> str:
     )
     neden = s.get("neden_basligi", "Neden Segika?")
     # Teklife özel kapak yazısı ortak yazıdan uzun olabilir. En uzun yazı da yan panele sığar.
-    giris_bicimi = "margin-top:3mm;font-size:16px;line-height:21px" if b.get("giris") else "margin-top:14mm;font-size:17px;line-height:27px"
+    giris_bicimi = "margin-top:3mm;font-size:16px;line-height:21px" if giris else "margin-top:14mm;font-size:17px;line-height:27px"
+    hitap_satiri = f'<p class="k" style="margin-top:8mm;font-size:19px;line-height:28px">{kacis(hitap)}</p>\n' if hitap else ""
     istatistikler = ikili(
         [
             f'<div class="kart"><p class="sayi">{kacis(i["deger"])}</p>'
@@ -231,13 +261,12 @@ def ozet(b: dict, s: dict, proje: str) -> str:
 {kucuk_logo(proje)}
 <p class="k" style="margin-top:22mm;font-size:24px;line-height:32px;color:{r["canli"]}">FİYAT TEKLİFİ</p>
 <p class="k" style="margin-top:4mm;font-size:20px;line-height:28px">{kacis(firma or "Size özel")}</p>
-<p style="{giris_bicimi};color:{r["gece_yazi"]}">{"<br><br>".join(kacis(x) for x in b.get("giris") or s["giris"])}</p>
+<p style="{giris_bicimi};color:{r["gece_yazi"]}">{"<br><br>".join(kacis(x) for x in giris or s["giris"])}</p>
 </div></div>
 <div class="sag">
 <p class="b2">Size özel</p>
 <div class="bar" style="margin-top:2mm">Fiyat teklifimiz</div>
-<p class="k" style="margin-top:8mm;font-size:19px;line-height:28px">{kacis(selam(b["alici"].get("ad")))}</p>
-<table class="bilgi" style="margin-top:4mm">{bilgi}</table>
+{hitap_satiri}<table class="bilgi" style="margin-top:4mm">{bilgi}</table>
 <p class="b3" style="margin-top:5mm">{kacis(neden)}</p>
 <table class="ist">{istatistikler}</table>
 <p class="kaynak">{kacis(s["istatistik_kaynagi"])}</p>

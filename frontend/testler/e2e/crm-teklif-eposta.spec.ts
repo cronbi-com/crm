@@ -56,7 +56,7 @@ test.describe('CRM 320 piksel: teklifi değiştirme ve onay', () => {
     await axeDenetle(page);
     await soru.getByRole('button', { name: 'Fırsatı kazanıldı yapın' }).click();
     await expect(
-      page.getByText('Fırsatı kazanıldı yaptınız. Fırsatın tutarı 96.000 ₺ oldu.'),
+      page.getByText('Fırsatı kazanıldı yaptınız. Fırsatın tutarı değişmedi. Tutar 96.000 ₺.'),
     ).toBeVisible();
     await page.getByRole('link', { name: 'Fırsata dönün' }).click();
     await expect(page.getByText('Bu fırsatı kazandınız.')).toBeVisible();
@@ -157,8 +157,14 @@ test.describe('CRM 320 piksel: seçenekli teklif', () => {
     await page.goBack();
     const soru = page.getByRole('region', { name: 'Bu fırsatı kazandınız mı?' });
     await expect(soru).toContainText('48.000');
+    await soru.getByText('Doğru tutarı ben yazacağım').click();
+    await soru.getByRole('spinbutton', { name: 'Fırsatın yeni tutarı' }).fill('576.000');
     await yerlesimiDenetle(page);
     await axeDenetle(page);
+    await soru.getByRole('button', { name: 'Fırsatı kazanıldı yapın' }).click();
+    await expect(
+      page.getByText('Fırsatı kazanıldı yaptınız. Fırsatın tutarı 576.000 ₺ oldu.'),
+    ).toBeVisible();
   });
 });
 

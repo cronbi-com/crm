@@ -93,6 +93,12 @@ describe('yeni teklif', () => {
     expect(screen.getByRole('group', { name: '1. paket' })).toBeInTheDocument();
     expect(screen.queryByRole('group', { name: '1. satır' })).toBeNull();
     expect(screen.getByRole('textbox', { name: /Kapsam/ })).toHaveValue('Aylık, 100 kullanıcı');
+    expect(
+      screen.getByText(
+        'Kapsamı, kapak yazısını ve koşulları okuyun. Çalışan sayısı yeni müşteriye uymuyorsa sayıyı düzeltin. Eski müşterinin adı yazıyorsa adı silin.',
+      ),
+    ).toBeInTheDocument();
+    expect(screen.getByText(/Bu yazı fiyatı değiştirmez/)).toBeInTheDocument();
     expect(screen.getByRole('spinbutton', { name: /Miktar/ })).toHaveValue('2');
     expect(screen.getByRole('spinbutton', { name: /İskonto/ })).toHaveValue('0');
     expect(screen.getByRole('textbox', { name: /Kapak yazısı/ })).toHaveValue('Örnek kapak.');
@@ -315,12 +321,12 @@ describe('kabul edilen teklif', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Teklifi kabul edildi yapın' }));
     fireEvent.click(await onayDugmesi('Teklifi kabul edildi yapın'));
     const bolum = await screen.findByRole('region', { name: 'Bu fırsatı kazandınız mı?' });
-    expect(within(bolum).getByText(/80\.000 ₺/)).toBeInTheDocument();
-    expect(within(bolum).getByText(/96\.000 ₺/)).toBeInTheDocument();
+    expect(within(bolum).getByText('Fırsatın şimdiki tutarı 80.000 ₺.')).toBeInTheDocument();
+    expect(within(bolum).getByText('Teklifin KDV hariç tutarı 96.000 ₺.')).toBeInTheDocument();
     expect(firsat()).toMatchObject({ tutar: 80000, asama: 'teklif' });
-    fireEvent.click(
-      within(bolum).getByRole('button', { name: 'Tutarı güncelleyin ve fırsatı kazanıldı yapın' }),
-    );
+    // Tek toplamlı teklifte önerilen tutar seçili gelir.
+    expect(within(bolum).getByRole('radio', { name: /Teklifin tutarı/ })).toBeChecked();
+    fireEvent.click(within(bolum).getByRole('button', { name: 'Fırsatı kazanıldı yapın' }));
     await waitFor(() => expect(firsat()).toMatchObject({ tutar: 96000, asama: 'kazanildi' }));
     expect(
       await screen.findByText('Fırsatı kazanıldı yaptınız. Fırsatın tutarı 96.000 ₺ oldu.'),
@@ -445,7 +451,8 @@ describe('seçenekli teklif', () => {
     expect(
       screen.getByText('Seçilen paket: Mağaza paketi (yıllık). Fiyatı 48.000 TL + KDV.'),
     ).toBeInTheDocument();
-    fireEvent.click(within(bolum).getByRole('button'));
+    fireEvent.click(within(bolum).getByRole('radio', { name: /Seçilen paketin fiyatı/ }));
+    fireEvent.click(within(bolum).getByRole('button', { name: 'Fırsatı kazanıldı yapın' }));
     await waitFor(() =>
       expect(crmDeposu().firsatlar.find((f) => f.kod === 'FRS-0001')).toMatchObject({
         tutar: 48000,
@@ -454,13 +461,59 @@ describe('seçenekli teklif', () => {
     );
   });
 
-  it('fırsat sorusu seçilen paketin kapsamını tutarın yanında yazar', async () => {
-    Object.assign(paketliYap(), { durum: 'kabul', secilen_paket: 1 });
-    teklifCiz('TKL-0001');
-    const bolum = await screen.findByRole('region', { name: 'Bu fırsatı kazandınız mı?' });
-    expect(bolum).toHaveTextContent(
-      'Seçilen paketin KDV hariç tutarı 24.000 ₺. Paketin kapsamı: Aylık, 100 kullanıcı.',
-    );
+  describe('paketli teklifte fırsatın tutarı', () => {
+    const firsat = () => crmDeposu().firsatlar.find((f) => f.kod === 'FRS-0001');
+    const kazan = (bolum: HTMLElement) =>
+      fireEvent.click(within(bolum).getByRole('button', { name: 'Fırsatı kazanıldı yapın' }));
+    async function soruyuAc(tutar = 288000) {
+      const f = firsat();
+      if (f) f.tutar = tutar;
+      Object.assign(paketliYap(), { durum: 'kabul', secilen_paket: 1 });
+      teklifCiz('TKL-0001');
+      return screen.findByRole('region', { name: 'Bu fırsatı kazandınız mı?' });
+    }
+
+    it('iki tutarı, kapsamı ve hakedişi yazar, seçim yapılmadan kaydetmez', async () => {
+      const bolum = await soruyuAc();
+      expect(bolum).toHaveTextContent('Paketin KDV hariç fiyatı 24.000 ₺.');
+      expect(bolum).toHaveTextContent('Paketin kapsamı: Aylık, 100 kullanıcı.');
+      expect(bolum).toHaveTextContent('Fırsatın şimdiki tutarı 288.000 ₺.');
+      expect(bolum).toHaveTextContent('Hakediş, fırsatın tutarından hesaplanır.');
+      expect(bolum).toHaveTextContent('Önerilen tutar yalnız paketin fiyatıdır.');
+      const secenekler = within(bolum).getAllByRole('radio');
+      expect(secenekler).toHaveLength(3);
+      for (const s of secenekler) expect(s).not.toBeChecked();
+      kazan(bolum);
+      expect(await within(bolum).findByRole('alert')).toHaveTextContent('Bir tutar seçin.');
+      await waitFor(() => expect(secenekler[0]).toHaveFocus());
+      expect(firsat()).toMatchObject({ tutar: 288000, asama: 'teklif' });
+    });
+
+    it('tutarı değiştirmeden fırsatı kazanıldı yapar', async () => {
+      const bolum = await soruyuAc();
+      fireEvent.click(within(bolum).getByRole('radio', { name: /şimdiki tutarı kalsın/ }));
+      kazan(bolum);
+      expect(
+        await screen.findByText(
+          'Fırsatı kazanıldı yaptınız. Fırsatın tutarı değişmedi. Tutar 288.000 ₺.',
+        ),
+      ).toBeInTheDocument();
+      expect(firsat()).toMatchObject({ tutar: 288000, asama: 'kazanildi' });
+    });
+
+    it('satışçının yazdığı tutarı kaydeder, boş tutarı kaydetmez', async () => {
+      const bolum = await soruyuAc(80000);
+      fireEvent.click(within(bolum).getByRole('radio', { name: 'Doğru tutarı ben yazacağım' }));
+      kazan(bolum);
+      expect(await within(bolum).findByRole('alert')).toHaveTextContent(
+        'Tutarı rakamla yazın. Tutar 0’dan büyük olmalı.',
+      );
+      const kutu = within(bolum).getByRole('spinbutton', { name: 'Fırsatın yeni tutarı' });
+      await waitFor(() => expect(kutu).toHaveFocus());
+      fireEvent.change(kutu, { target: { value: '288.000,50' } });
+      kazan(bolum);
+      await waitFor(() => expect(firsat()).toMatchObject({ tutar: 288000.5, asama: 'kazanildi' }));
+    });
   });
 
   it('ret penceresi paket sormaz, düzeltme kabule dönerken sorar', async () => {
@@ -610,7 +663,21 @@ describe('seçenekli teklif', () => {
 
   it('gönderilen teklifte düğmelerin nedeni kopyalamayı söyler', async () => {
     fiyatsizYap().durum = 'gonderildi';
+    crmDeposu().teklifBaglantilari.push({
+      belirtec: BELIRTEC,
+      teklif_kodu: 'TKL-0001',
+      olusturma_tarihi: '2026-11-18',
+      bitis_tarihi: '2026-11-30',
+      iptal: false,
+      belge_html: '<p>Belge</p>',
+    });
     teklifCiz('TKL-0001');
+    // Sayfa kapalıdır. Çalışmayan adres ve bağlantı görünmez, iptal düğmesi kalır.
+    expect(
+      await screen.findByRole('button', { name: 'Bağlantıyı iptal edin' }),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Müşterinin göreceği sayfayı açın' })).toBeNull();
+    expect(document.body).not.toHaveTextContent(BELIRTEC);
     expect(
       await screen.findByRole('button', { name: 'Teklifi e-postayla gönderin' }),
     ).toHaveAccessibleDescription(

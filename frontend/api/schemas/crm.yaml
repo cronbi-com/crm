@@ -2822,6 +2822,13 @@ CrmTeklifFirsataIsleme:
       $ref: ../openapi.yaml#/components/schemas/CrmSurum
     firsat_surumu:
       $ref: ../openapi.yaml#/components/schemas/CrmSurum
+    tutar:
+      type: number
+      exclusiveMinimum: 0
+      maximum: 999999999999
+      description: >-
+        Fırsata yazılacak KDV hariç lira tutarı. Gönderilmezse teklifin önerdiği tutar yazılır. Paketin
+        fiyatı bir ay için olabilir. O zaman satışçı fırsatın kendi tutarını gönderir.
 CrmTeklifKararDuzeltmesi:
   type: object
   description: Kararı oturumdaki kullanıcının düzeltip düzeltemeyeceği. Koşulları sunucu belirler.

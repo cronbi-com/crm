@@ -96,7 +96,9 @@ export function useYeniTeklif(firsatKodu: string) {
       degerler,
       kaynak: {
         kod,
-        yaziVar: Boolean(degerler.kapak_yazisi ?? degerler.kosullar),
+        yaziVar:
+          Boolean(degerler.kapak_yazisi ?? degerler.kosullar) ||
+          (degerler.kalemler as FormVerisi[]).some((k) => Boolean(k.kapsam)),
         kapananUrunVar: (degerler.kalemler as FormVerisi[]).some((k) => k.urun_kodu === undefined),
       },
       // Kullanıcının yazdığı hiçbir hâl silinmez. Geri alınmış hâl de sırada durur.

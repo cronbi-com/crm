@@ -296,6 +296,27 @@ class TestSecenekliTeklif(TeklifIslemiTesti):
         t = self.durum_yaz(self.secenekli_teklif(para_birimi="USD"), "kabul", paket=1)
         self.assertEqual(t["firsat_onerisi"]["yeni_tutar"], 24000)
 
+    def test_satisci_tutari_degistirmez_ya_da_dogrusunu_yazar(self):
+        acik = frappe.db.get_value("CRM Deal", {"sp_kod": "FRS-0001"}, "status")
+        for tutar, beklenen in ((80000, 80000), (288000.505, 288000.51), (None, 24000)):
+            with self.subTest(tutar):
+                frappe.db.set_value("CRM Deal", {"sp_kod": "FRS-0001"}, {"deal_value": 80000, "status": acik})
+                t = self.durum_yaz(self.secenekli_teklif(), "kabul", paket=1)
+                durum, yanit, _ = self.isle(t, **({} if tutar is None else {"tutar": tutar}))
+                self.assertEqual(durum, 200, yanit)
+                firsat = self.firsat()
+                self.assertEqual([firsat["tutar"], firsat["asama"]], [beklenen, "kazanildi"])
+                cumle = frappe.get_all("SP CRM Denetim", filters={"kayit_kodu": "FRS-0001"}, pluck="cumle", order_by="creation desc, name desc", limit=1)[0]
+                self.assertIn("Fırsatın tutarını değiştirmedi." if tutar == 80000 else "ve tutarını güncelledi.", cumle)
+
+    def test_gecersiz_tutar_firsata_yazilmaz(self):
+        t = self.durum_yaz(self.secenekli_teklif(), "kabul", paket=1)
+        once = self.firsat()
+        for tutar in (0, -5, 0.001, "24000", True, None, [1], 10**13, float("nan")):
+            sonuc = self.hata(self.isle(t, tutar=tutar))
+            self.assertEqual(sonuc, [400, "tutar-gecersiz", "Tutarı rakamla yazın. Tutar 0’dan büyük olmalı."], tutar)
+        self.assertEqual(self.firsat(), once)
+
     def test_secimi_olmayan_kabul_firsata_islenmez(self):
         # Ekranlar bu duruma izin vermez. Veri elle bozulursa toplam yazılmaz.
         t = self.secenekli_teklif()

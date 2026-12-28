@@ -1824,8 +1824,9 @@ teklif_firsata_isle:
       - crm
     summary: Kabul edilen teklifi fırsata işler.
     description: >-
-      Fırsatın tutarını teklifin KDV hariç lira tutarı yapar ve fırsatı “Kazanıldı” aşamasına taşır. İki
-      değer tek işlemde yazılır. Teklif kabul edilmediyse, fırsat kapalıysa ya da sürüm eskiyse sunucu
+      Fırsatın tutarını yazar ve fırsatı “Kazanıldı” aşamasına taşır. Tutar gönderilmezse teklifin KDV
+      hariç lira tutarı yazılır. Hakediş fırsatın tutarından hesaplanır. İki değer tek işlemde yazılır.
+      Tutar geçersizse sunucu 400 döner. Teklif kabul edilmediyse, fırsat kapalıysa ya da sürüm eskiyse sunucu
       409 döner.
     security:
       - frappeOturumu: []

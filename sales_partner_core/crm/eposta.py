@@ -63,6 +63,7 @@ from sales_partner_core.crm.teklif_baglantisi import (
     baglantinin_belgesi,
     belgeyi_esitle,
     kilitli_baglanti,
+    musterinin_belgesi,
     onay_bilgisi,
     onaylanan_belge,
     teklifi_kilitle,
@@ -1038,8 +1039,10 @@ def teklif_pdf(b: Baglam, kod: str) -> tuple[str, bytes]:
     if not teklif:
         raise kayit_yok()
     fiyatlari_dogrula(teklif)
-    # Müşterinin geçerli bağlantısı varsa PDF o sayfanın belgesidir.
-    belge = onaylanan_belge(teklif) or baglantinin_belgesi(teklif) or teklif_belgesi_html(b, d, teklif)
+    # Gönderilen teklifin PDF'i müşterinin gördüğü belgedir. Elle kabulde de aynı belge sabitlenir.
+    # Taslak yalnız geçerli bağlantının belgesini izler. Bağlantı yoksa bugünkü ortak koşulla üretilir.
+    gorulen = baglantinin_belgesi if teklif["durum"] == "taslak" else musterinin_belgesi
+    belge = onaylanan_belge(teklif) or gorulen(teklif) or teklif_belgesi_html(b, d, teklif)
     return f"Teklif-{kod}.pdf", pdf_uret(_son_belge(b, teklif, belge))
 
 
@@ -1074,7 +1077,8 @@ def _onceki_gonderim(b: Baglam, anahtar: str | None):
     )
     if not adlar:
         return None
-    kayit = frappe.get_doc(GONDERIM_TABLOSU, adlar[0])
+    # Sonucu şu anda başka iş yazıyorsa o iş beklenir. Kilitli okuma yazılan sonucu görür.
+    kayit = frappe.get_doc(GONDERIM_TABLOSU, adlar[0], for_update=True)
     kuyruk_durumunu_isle(kayit)
     return kayit
 
@@ -1203,8 +1207,11 @@ def gonder(b: Baglam, govde, anahtar: str | None = None) -> dict:
     if nesne(govde).get("tur") == "teklif":
         # Teklifi göndermek teklifin durumunu değiştirir. Teklifi yazamayan rol gönderemez.
         yazma_izni(b, "teklif-ekle")
+    # Önceki gönderim teklif kilitlenmeden önce sonuçlanır. Sonuç işi de önce gönderimi, sonra teklifi kilitler.
+    onceki = _onceki_gonderim(b, metin(anahtar) or None)
+    # Yinelenen istek yeni e-posta ve yeni bağlantı üretmez. Yalnız içeriği önceki gönderimle karşılaştırılır.
     # Aşağıdaki denetimlerden biri düşerse yönlendirici yeni bağlantıyı da geri alır.
-    hazir = hazirla(b, govde, gidiyor=True)
+    hazir = hazirla(b, govde, gidiyor=onceki is None)
     if hazir["tur"] == "kisa":
         yazilar = sablon.yazilar(hazir["girdi"])
         if not yazilar["kisa:konu"]:
@@ -1218,7 +1225,6 @@ def gonder(b: Baglam, govde, anahtar: str | None = None) -> dict:
     hesap = None if api_yolu else eposta_hesabi(ayar.eposta_hesabi, b.proje)
     if not api_yolu and not hesap:
         raise hazir_degil()
-    onceki = _onceki_gonderim(b, metin(anahtar) or None)
     onizleme = hazir["onizleme"]
     alicilar = {
         "cc": ", ".join(hazir["cc"]),

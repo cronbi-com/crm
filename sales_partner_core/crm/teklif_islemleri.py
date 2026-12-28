@@ -5,9 +5,12 @@
 - Kabul edilen teklif fırsatı kendiliğinden değiştirmez. Kullanıcı onay verince fırsatın tutarı ve aşaması birlikte yazılır.
 """
 
+import math
+
 import frappe
 
 from sales_partner_core.baglam import ApiHatasi, Baglam
+from sales_partner_core.bicim import kurus
 from sales_partner_core.crm import denetim, eposta
 from sales_partner_core.crm.depo import Depo
 from sales_partner_core.crm.kayitlar import acik_mi, eslesme_yok, hareket_yaz, kilitli_belge, nesne, surum_eski
@@ -57,13 +60,32 @@ def teklif_duzenle(b: Baglam, kod: str, govde) -> dict:
     return _teklif(Depo(b), kod)
 
 
+# Para alanının taşıyabildiği en büyük tutar.
+EN_BUYUK_TUTAR = 999_999_999_999
+
+
+def _yazilan_tutar(govde: dict) -> float | None:
+    """Satışçının yazdığı fırsat tutarı. Alan yoksa teklifin önerdiği tutar yazılır."""
+    if "tutar" not in govde:
+        return None
+    tutar = govde["tutar"]
+    sayi = isinstance(tutar, int | float) and not isinstance(tutar, bool) and math.isfinite(tutar)
+    if not sayi or not 0 < kurus(tutar) <= EN_BUYUK_TUTAR:
+        raise ApiHatasi(400, "tutar-gecersiz", "Tutarı rakamla yazın. Tutar 0’dan büyük olmalı.")
+    return kurus(tutar)
+
+
 def firsata_isle(b: Baglam, kod: str, govde) -> dict:
-    """Fırsatın tutarını teklifin KDV hariç lira tutarı yapar ve fırsatı kazanır. İki değer tek yazıda değişir.
+    """Fırsatın tutarını yazar ve fırsatı kazanır. İki değer tek yazıda değişir.
+
+    Tutar gelmezse teklifin KDV hariç lira tutarı yazılır. Paketin fiyatı bir ay için, fırsatın tutarı bir yıl için olabilir.
+    Bu yüzden satışçı kendi tutarını da gönderebilir. Hakediş fırsatın tutarından hesaplanır.
 
     Seçenekli teklifte yalnız seçilen paketin tutarı yazılır. Seçim yoksa fırsat değişmez.
     """
     yazma_izni(b, "firsat")
     govde = nesne(govde)
+    yazilan = _yazilan_tutar(govde)
     d = Depo(b)
     teklif = _teklif(d, kod)
     kilitli = _kilitli_teklif(kod, govde.get("surum"))
@@ -82,7 +104,9 @@ def firsata_isle(b: Baglam, kod: str, govde) -> dict:
     if not asama["_ad"]:
         raise eslesme_yok()
     belge = kilitli_belge("CRM Deal", f["_ad"], govde.get("firsat_surumu"), d.kisi_rehberi.ekip_kaydi(f["_sahip"]))
-    belge.deal_value = oneri["yeni_tutar"]
+    tutar = oneri["yeni_tutar"] if yazilan is None else yazilan
+    degisti = tutar != oneri["firsat_tutari"]
+    belge.deal_value = tutar
     belge.status = asama["_ad"]
     belge.lost_reason = None
     belge.lost_notes = None
@@ -91,7 +115,8 @@ def firsata_isle(b: Baglam, kod: str, govde) -> dict:
     denetim.denetim_yaz(
         b,
         "kayit-degisikligi",
-        f"“{f['ad']}” adlı fırsatı {kod} numaralı teklifle “{asama['ad']}” aşamasına taşıdı ve tutarını güncelledi.",
+        f"“{f['ad']}” adlı fırsatı {kod} numaralı teklifle “{asama['ad']}” aşamasına taşıdı"
+        + (" ve tutarını güncelledi." if degisti else ". Fırsatın tutarını değiştirmedi."),
         f,
     )
     return _teklif(Depo(b), kod)
