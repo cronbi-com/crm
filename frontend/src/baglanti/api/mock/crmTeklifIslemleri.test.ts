@@ -24,6 +24,7 @@ function dolu<T>(deger: T | undefined): T {
 }
 
 const alanlar = (miktar = 3, ek: Record<string, unknown> = {}) => ({
+  sunum: 'toplam',
   para_birimi: 'TRY',
   gecerlilik_tarihi: '2026-12-15',
   kalemler: [{ urun_kodu: 'URN-0002', miktar, iskonto_yuzdesi: 7 }],
@@ -92,14 +93,18 @@ describe('CRM örnek API: teklifi düzenleme ve kopyalama', () => {
     expect(await hataAl(onayla(belirtec, once.onay.belge_surumu))).toEqual([409, 'teklif-degisti']);
   });
 
-  it('kopya kaynağını bilir, başka fırsatın teklifi kaynak olmaz', async () => {
+  it('kopya kaynağını bilir, görülemeyen teklif kaynak olmaz', async () => {
     ornekRolSec('ortak');
     expect(await getir('TKL-0001')).toMatchObject({ kaynak_teklif: null, firsat_acik: true });
     expect(await ekle({ kaynak_teklif: 'TKL-0001' })).toMatchObject({
       durum: 'taslak',
       kaynak_teklif: 'TKL-0001',
     });
-    expect((await hataAl(ekle({ kaynak_teklif: 'TKL-0001' }, 'FRS-0002')))[0]).toBe(404);
+    // Görülen eski teklif başka bir müşterinin teklifine başlangıç olur.
+    expect(await ekle({ kaynak_teklif: 'TKL-0001' }, 'FRS-0002')).toMatchObject({
+      firsat_kodu: 'FRS-0002',
+      kaynak_teklif: 'TKL-0001',
+    });
     expect((await hataAl(ekle({ kaynak_teklif: 'TKL-0002' })))[0]).toBe(404);
   });
 
@@ -110,6 +115,7 @@ describe('CRM örnek API: teklifi düzenleme ve kopyalama', () => {
     const kayit = crmDeposu().teklifler.find((k) => k.kod === 'TKL-0001');
     if (kayit) kayit.gecerlilik_tarihi = '2026-11-10';
     expect((await getir('TKL-0001')).form_degerleri).toEqual({
+      sunum: 'toplam',
       para_birimi: 'TRY',
       gecerlilik_tarihi: null,
       kalemler: [{ miktar: 2, iskonto_yuzdesi: 0 }],
@@ -186,7 +192,7 @@ describe('CRM örnek API: kabul edilen teklifi fırsata işleme', () => {
     const oneri = kabul.firsat_onerisi;
     expect(oneri).toMatchObject({
       firsat_tutari: 80000,
-      yeni_tutar: kabul.ara_toplam - kabul.iskonto_tutari,
+      yeni_tutar: (kabul.ara_toplam ?? 0) - (kabul.iskonto_tutari ?? 0),
     });
     expect(firsat).toMatchObject({ asama: 'teklif', tutar: 80000 });
     expect(await hataAl(isle(kabul.surum, 'eski'))).toEqual([409, 'surum-eski']);
@@ -196,5 +202,40 @@ describe('CRM örnek API: kabul edilen teklifi fırsata işleme', () => {
     expect(await hataAl(isle(kabul.surum, '1'))).toEqual([409, 'firsat-kapali']);
     ornekRolSec('muhasebe');
     expect((await hataAl(isle(kabul.surum, '1')))[0]).toBe(403);
+  });
+});
+
+describe('CRM örnek API: seçenekli teklif', () => {
+  it('sunucuyla aynı fiyat metnini yazar ve yalnız seçilen paketin tutarını önerir', async () => {
+    ornekRolSec('ortak');
+    const kalemler = [
+      { urun_kodu: 'URN-0001', miktar: 1, kapsam: 'Aylık, 100 kullanıcı' },
+      { urun_kodu: 'URN-0002', miktar: 2, iskonto_yuzdesi: 12.5 },
+    ];
+    const govde = (ek: Record<string, unknown> = {}) => ({
+      body: { firsat_kodu: 'FRS-0001', alanlar: alanlar(1, { sunum: 'secenek', kalemler, ...ek }) },
+    });
+    const dovizli = dolu(
+      (await api.POST('/crm/teklifler/onizle', govde({ para_birimi: 'USD' }))).data,
+    );
+    expect(dovizli.kalemler[0]?.fiyat_metni).toBe('$600,00 + KDV');
+    let t = dolu((await api.POST('/crm/teklifler', govde())).data);
+    expect(t).toMatchObject({ genel_toplam: null, ara_toplam: null, secilen_paket: null });
+    expect(t.kalemler[1]).toMatchObject({
+      sira: 2,
+      haric_tutar: 84000,
+      fiyat_metni: '84.000 TL + KDV',
+      notlar: ['2 adet', 'Fiyattan %12,5 iskonto düşüldü.'],
+    });
+    const yaz = (durum: 'gonderildi' | 'kabul', paket?: number) =>
+      api.PATCH('/crm/teklifler/{kod}', {
+        ...yol(t.kod),
+        body: { durum, surum: t.surum, ...(paket ? { paket } : {}) },
+      });
+    t = dolu((await yaz('gonderildi')).data);
+    expect(await hataAl(yaz('kabul'))).toEqual([400, 'paket-secin']);
+    expect(await hataAl(yaz('kabul', 3))).toEqual([400, 'paket-secin']);
+    t = dolu((await yaz('kabul', 2)).data);
+    expect(t).toMatchObject({ secilen_paket: 2, firsat_onerisi: { yeni_tutar: 84000 } });
   });
 });

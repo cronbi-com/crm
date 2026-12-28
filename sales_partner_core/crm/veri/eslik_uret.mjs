@@ -27,7 +27,7 @@ for (const ad of DOSYALAR) {
 }
 const yukle = (ad) => import(pathToFileURL(join(gecici, `${ad}.ts`)).href);
 const { epostaHtml, epostaMetni } = await yukle('crmEpostaSablonu');
-const { teklifBelgesi, TEKLIF_SABLONU } = await yukle('crmTeklifBelgesi');
+const { onayEkli, teklifBelgesi, TEKLIF_SABLONU } = await yukle('crmTeklifBelgesi');
 const { TEKLIF_LOGO_VERISI, TEKLIF_YAZI_TIPI_CSS } = await yukle('crmTeklifVarliklari');
 rmSync(gecici, { recursive: true });
 
@@ -79,7 +79,7 @@ const kisalt = (html) =>
   html.split(TEKLIF_YAZI_TIPI_CSS).join(YAZI_TIPI_ISARETI).split(TEKLIF_LOGO_VERISI).join(LOGO_ISARETI);
 
 const eslikYolu = join(BURASI, 'sablon_eslik.json');
-const { epostalar, belgeler, girdi } = JSON.parse(readFileSync(eslikYolu, 'utf8'));
+const { epostalar, belgeler, onaylar, girdi } = JSON.parse(readFileSync(eslikYolu, 'utf8'));
 const beklenen = {};
 const ozetler = { yazi_tipi_css: ozet(TEKLIF_YAZI_TIPI_CSS), logo_verisi: ozet(TEKLIF_LOGO_VERISI) };
 for (const ad of epostalar) {
@@ -93,11 +93,19 @@ for (const ad of belgeler) {
   if (beklenen[ad].includes('base64,')) throw new Error(`Gömülü veri kaldı: ${ad}`);
   ozetler[ad] = ozet(html);
 }
+// Kabul edilen teklifin çıktısı: belgenin sonuna onay sayfası eklenir. Girdi bir belgenin adını ve iki cümleyi taşır.
+for (const ad of onaylar) {
+  const { belge, onay } = girdi[ad];
+  const html = onayEkli(teklifBelgesi(belgeCevir(girdi[belge])), onay);
+  beklenen[ad] = kisalt(html);
+  ozetler[ad] = ozet(html);
+}
 const eslik = {
   aciklama:
     'E-posta ve teklif belgesi şablonlarının eşlik verisi. Beklenen çıktıyı ön yüzün örnek API şablonları üretti: crmEpostaSablonu.ts ve crmTeklifBelgesi.ts. Belgedeki gömülü yazı tipi ve logo yerine işaret yazılır. Tam çıktının SHA-256 özeti `ozetler` alanındadır. Bu dosyayı eslik_uret.mjs betiği üretir. `girdi` alanı elle değiştirilebilir, öteki alanlar değiştirilmez.',
   epostalar,
   belgeler,
+  onaylar,
   isaretler: { yazi_tipi_css: YAZI_TIPI_ISARETI, logo_verisi: LOGO_ISARETI },
   ozetler,
   girdi,

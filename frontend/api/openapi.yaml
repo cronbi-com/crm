@@ -312,6 +312,8 @@ paths:
     $ref: ./paths/crm.yaml#/urun
   /crm/teklifler:
     $ref: ./paths/crm.yaml#/teklifler
+  /crm/teklif-baslangiclari:
+    $ref: ./paths/crm.yaml#/teklif_baslangiclari
   /crm/teklifler/onizle:
     $ref: ./paths/crm.yaml#/teklif_onizle
   /crm/teklifler/{kod}:
@@ -1245,12 +1247,18 @@ components:
       $ref: ./schemas/crm.yaml#/CrmTeklifDurumu
     CrmTeklifKalemi:
       $ref: ./schemas/crm.yaml#/CrmTeklifKalemi
+    CrmTeklifSunumu:
+      $ref: ./schemas/crm.yaml#/CrmTeklifSunumu
     CrmTeklifOnizleme:
       $ref: ./schemas/crm.yaml#/CrmTeklifOnizleme
     CrmTeklif:
       $ref: ./schemas/crm.yaml#/CrmTeklif
     CrmTeklifListesi:
       $ref: ./schemas/crm.yaml#/CrmTeklifListesi
+    CrmTeklifBaslangiclari:
+      $ref: ./schemas/crm.yaml#/CrmTeklifBaslangiclari
+    CrmTeklifBaslangici:
+      $ref: ./schemas/crm.yaml#/CrmTeklifBaslangici
     CrmTeklifIstegi:
       $ref: ./schemas/crm.yaml#/CrmTeklifIstegi
     CrmTeklifGuncelleme:
@@ -1445,6 +1453,8 @@ components:
       $ref: ./schemas/crm.yaml#/CrmTeklifBaglantisi
     CrmAcikTeklif:
       $ref: ./schemas/crm.yaml#/CrmAcikTeklif
+    CrmAcikTeklifPaketi:
+      $ref: ./schemas/crm.yaml#/CrmAcikTeklifPaketi
     CrmAcikTeklifOnayi:
       $ref: ./schemas/crm.yaml#/CrmAcikTeklifOnayi
     CrmTeklifOnayIstegi:

@@ -10,7 +10,7 @@
  *
  * Saf fonksiyondur: aynı girdi aynı çıktıyı verir. Gerçek sunucuda aynı belgeyi Frappe hazırlar.
  */
-import { kacis, selam } from './crmEpostaSablonu';
+import { kacis, selam, type TeklifPaketi } from './crmEpostaSablonu';
 import { TEKLIF_LOGO_VERISI, TEKLIF_YAZI_TIPI_CSS } from './crmTeklifVarliklari';
 
 export interface TeklifSablonu {
@@ -111,7 +111,13 @@ export interface BelgeGirdisi {
     toplam: string;
     /** Ürünün özellikleri. Kalemin altında madde olarak yazılır. */
     ozellikler?: readonly string[];
+    /** Fiyatın neyi kapsadığı. Ürün adının altına yazılır. */
+    kapsam?: string;
   }[];
+  /** Seçenekli teklifin paketleri. Doluysa `kalemler` ve `toplamlar` boştur. */
+  paketler?: readonly TeklifPaketi[];
+  /** Teklife özel giriş paragrafları. Yoksa ortak giriş yazılır. */
+  giris?: readonly string[] | null;
   /** Son satır genel toplamdır. */
   toplamlar: readonly [ad: string, deger: string][];
   /**
@@ -247,16 +253,22 @@ function ozet(b: BelgeGirdisi, s: TeklifSablonu): string {
     ['Geçerlilik süresi', b.gecerlilikSuresi ?? 'Belirtilmedi'],
     ['Son geçerlilik günü', b.gecerlilikGunu ?? 'Belirtilmedi'],
     ['Teklif numarası', b.kod],
-    ['Genel toplam', b.toplamlar.at(-1)?.[1] ?? ''],
+    b.paketler?.length
+      ? ['Paket seçeneği', `${b.paketler.length} paket`]
+      : ['Genel toplam', b.toplamlar.at(-1)?.[1] ?? ''],
     ['Hazırlayan', b.gonderen.ad],
   ];
+  // Teklife özel kapak yazısı ortak yazıdan uzun olabilir. En uzun yazı da yan panele sığar.
+  const girisBicimi = b.giris?.length
+    ? 'margin-top:3mm;font-size:16px;line-height:21px'
+    : 'margin-top:14mm;font-size:17px;line-height:27px';
   return `<div class="s" data-sayfa="ozet">
 <div class="yan"><div class="d3"></div>
 <div style="position:relative;padding:18mm 9mm 0 12mm">
 <div class="logo" style="padding:4mm 5mm"><img src="${TEKLIF_LOGO_VERISI}" alt="Segika" style="width:34mm"></div>
 <p class="k" style="margin-top:22mm;font-size:24px;line-height:32px;color:${R.canli}">FİYAT TEKLİFİ</p>
 <p class="k" style="margin-top:4mm;font-size:20px;line-height:28px">${kacis(firma || 'Size özel')}</p>
-<p style="margin-top:14mm;font-size:17px;line-height:27px;color:${R.geceYazi}">${s.giris.map(kacis).join('<br><br>')}</p>
+<p style="${girisBicimi};color:${R.geceYazi}">${(b.giris ?? s.giris).map(kacis).join('<br><br>')}</p>
 </div></div>
 <div class="sag">
 <p class="b2">Size özel</p>
@@ -285,6 +297,136 @@ function ozellikler(s: TeklifSablonu): string {
 </div>`;
 }
 
+/** Bir paket: adı, kapsamı, KDV hariç fiyatı ve iki sütunda özellikleri. Kart iki sayfaya bölünmez. */
+// Paketli teklifin sayfaları. PDF motoru taşan sayfaya logo ve zemin koymaz, bu yüzden belgeyi biz böleriz.
+// Hesap `teklif_belgesi.py` içindeki hesapla aynıdır.
+const SAYFA_PAYI = 960;
+const PAKET_BASLIGI_BOYU = 120;
+/** Zemin kâğıdın alt kenarına kadar iner. */
+const TAM_BOY = ' style="min-height:297mm"';
+
+const topla = (sayilar: readonly number[]): number => sayilar.reduce((a, b) => a + b, 0);
+
+/** Metnin kaç satır tutacağı. Satır yalnız kelime arasından bölünür. */
+function satirSayisi(metin: string, enCokHarf: number): number {
+  let satir = 1;
+  let dolu = 0;
+  for (const kelime of metin.split(' ')) {
+    const boy = [...kelime].length;
+    if (dolu && dolu + 1 + boy > enCokHarf) {
+      satir += 1;
+      dolu = boy;
+    } else dolu += boy + (dolu ? 1 : 0);
+  }
+  return satir;
+}
+
+function paketBasligiBoyu(p: TeklifPaketi): number {
+  const notlar = topla(p.notlar.map((n) => 24 * satirSayisi(n, 34)));
+  return 61 + Math.max(30, 26 * satirSayisi(p.ad, 26) + notlar);
+}
+
+function ozellikSatirlari(p: TeklifPaketi): string[][] {
+  const satirlar: string[][] = [];
+  for (let i = 0; i < p.ozellikler.length; i += 2) satirlar.push(p.ozellikler.slice(i, i + 2));
+  return satirlar;
+}
+
+const ozellikBoyu = (satir: readonly string[]): number =>
+  24 * Math.max(...satir.map((o) => satirSayisi(`✓ ${o}`, 30)));
+
+function paketKarti(p: TeklifPaketi, ozellikler: readonly string[][], devam = false): string {
+  const satirlar = ozellikler
+    .map((satir) => {
+      const [sol = '', sag = ''] = satir.map(
+        (o) => `<p style="font-size:16px;line-height:24px">✓ ${kacis(o)}</p>`,
+      );
+      return `<tr><td style="width:50%;vertical-align:top;padding-right:4mm">${sol}</td><td style="width:50%;vertical-align:top">${sag}</td></tr>`;
+    })
+    .join('');
+  const notlar = p.notlar.map((n) => `<p class="kucuk">${kacis(n)}</p>`).join('');
+  return `<div class="kart" style="margin-top:4mm;page-break-inside:avoid"${devam ? '' : ' data-paket=""'}><table style="width:100%"><tr><td style="vertical-align:top;padding-right:6mm"><p class="b3">${kacis(p.ad)}${devam ? ' (devamı)' : ''}</p>${notlar}</td><td style="vertical-align:top;text-align:right;white-space:nowrap"><p class="k" style="font-size:24px;line-height:30px;color:${R.yesil}">${kacis(p.fiyat)}</p></td></tr></table>${satirlar ? `<table style="width:100%;margin-top:2mm">${satirlar}</table>` : ''}</div>`;
+}
+
+const kosulListesi = (maddeler: readonly string[], ilk: boolean): string => `
+<div style="margin-top:5mm;page-break-inside:avoid">${ilk ? '<p class="b3">Koşullar</p>\n' : ''}<ul class="m" style="margin-top:2mm">${maddeler.join('')}</ul></div>
+`;
+
+/** Paketleri, koşulları ve belgenin son bölümünü sayfalara böler. Her öğe bir sayfanın içidir. */
+function paketSayfalari(
+  paketler: readonly TeklifPaketi[],
+  maddeler: readonly string[],
+  bitis: string,
+  bitisBoyu: number,
+): string[] {
+  const bitenler: string[] = [];
+  let sayfa = `<h2 class="k" style="margin-top:6mm;font-size:36px;line-height:46px">Paket <span class="v">seçenekleri</span></h2>
+<p style="margin-top:2mm">Paketler birbirinin seçeneğidir. Birini seçersiniz.</p>
+`;
+  let dolu = PAKET_BASLIGI_BOYU;
+  const yeniSayfa = () => {
+    bitenler.push(sayfa);
+    sayfa = '';
+    dolu = 0;
+  };
+  for (const p of paketler) {
+    const satirlar = ozellikSatirlari(p);
+    const baslik = paketBasligiBoyu(p);
+    const boy = baslik + topla(satirlar.map(ozellikBoyu));
+    if (dolu + boy > SAYFA_PAYI && boy <= SAYFA_PAYI && dolu > PAKET_BASLIGI_BOYU) yeniSayfa();
+    if (dolu + boy <= SAYFA_PAYI) {
+      sayfa += paketKarti(p, satirlar);
+      dolu += boy;
+      continue;
+    }
+    // Kart bir sayfaya sığmıyor. Özellikler sığdığı yerden bölünür.
+    let sira = 0;
+    let devam = false;
+    const siradaki = () => {
+      const satir = satirlar[sira];
+      return satir ? ozellikBoyu(satir) : 0;
+    };
+    while (sira < satirlar.length || !devam) {
+      if (dolu + baslik + siradaki() > SAYFA_PAYI && dolu) yeniSayfa();
+      const ilk = sira;
+      dolu += baslik;
+      while (sira < satirlar.length && (sira === ilk || dolu + siradaki() <= SAYFA_PAYI)) {
+        dolu += siradaki();
+        sira += 1;
+      }
+      sayfa += paketKarti(p, satirlar.slice(ilk, sira), devam);
+      devam = true;
+    }
+  }
+  const maddeBoyu = (m: string) => 8 + 25 * satirSayisi(m, 68);
+  if (dolu + 53 + topla(maddeler.map(maddeBoyu)) + bitisBoyu > SAYFA_PAYI) yeniSayfa();
+  let parca: string[] = [];
+  let ilk = true;
+  for (const m of maddeler) {
+    // Uzun koşul listesi de sığdığı yerden bölünür.
+    if (parca.length > 0 && dolu + 53 + maddeBoyu(m) > SAYFA_PAYI) {
+      sayfa += kosulListesi(parca, ilk);
+      yeniSayfa();
+      parca = [];
+      ilk = false;
+    }
+    parca.push(`<li>${kacis(m)}</li>`);
+    dolu += maddeBoyu(m);
+  }
+  sayfa += kosulListesi(parca, ilk);
+  if (dolu + 53 + bitisBoyu > SAYFA_PAYI) yeniSayfa();
+  return [...bitenler, sayfa + bitis];
+}
+
+/** Logosu, üst boşluğu ve zemini olan bir sayfa. */
+const hesapSayfasi = (icerik: string, ad: string, son: boolean, ek = ''): string =>
+  `<div class="a${son ? ' son' : ''}" data-sayfa="${ad}"${ek}>
+<div class="ic" style="padding-top:11mm;padding-bottom:4mm">
+<div class="logo" style="padding:4mm 5mm"><img src="${TEKLIF_LOGO_VERISI}" alt="Segika" style="width:34mm"></div>
+${icerik}
+</div>
+</div>`;
+
 function hesap(b: BelgeGirdisi, s: TeklifSablonu): string {
   const iskontoVar = b.iskontoVar !== false;
   const basliklar = [
@@ -298,47 +440,90 @@ function hesap(b: BelgeGirdisi, s: TeklifSablonu): string {
   const araSatirlar = b.toplamlar.slice(0, -1);
   const genel = b.toplamlar.at(-1);
   const maddeler = [...(b.gecerlilik ? [b.gecerlilik] : []), ...b.kosullar];
-  return `<div class="a son" data-sayfa="hesap">
-<div class="ic" style="padding-top:11mm;padding-bottom:4mm">
-<div class="logo" style="padding:4mm 5mm"><img src="${TEKLIF_LOGO_VERISI}" alt="Segika" style="width:34mm"></div>
-<h2 class="k" style="margin-top:6mm;font-size:36px;line-height:46px">Teklifin <span class="v">hesabı</span></h2>
-<table class="kalem">
-<thead><tr>${basliklar.map((ad, i) => `<th scope="col"${i === 0 ? ' class="u"' : ''}>${ad}</th>`).join('')}</tr></thead>
-<tbody>${b.kalemler
-    .map(
-      (k, i) =>
-        `<tr${i % 2 === 1 ? ' class="c"' : ''}><td class="u"><span class="k">${kacis(k.ad)}</span>${(k.ozellikler ?? []).map((o) => `<br>✓ ${kacis(o)}`).join('')}</td><td>${k.miktar}</td><td>${kacis(k.birim)}</td>${iskontoVar ? `<td>${kacis(k.iskonto)}</td>` : ''}<td>${kacis(k.kdv)}</td><td class="k">${kacis(k.toplam)}</td></tr>`,
-    )
-    .join('')}</tbody>
-</table>
-<table class="top"><tr>
-<td style="width:52%;padding-right:8mm">
-<p class="b3">Koşullar</p>
-<ul class="m" style="margin-top:2mm">${maddeler.map((m) => `<li>${kacis(m)}</li>`).join('')}</ul>
-</td>
-<td style="width:48%">
-<table class="tut" style="width:100%">${araSatirlar.map(([ad, deger]) => `<tr><td>${kacis(ad)}</td><td style="text-align:right">${kacis(deger)}</td></tr>`).join('')}</table>
-<div class="gt"><p style="font-size:17px;line-height:26px">${kacis(genel?.[0] ?? 'Genel toplam')}</p><p class="t">${kacis(genel?.[1] ?? '')}</p></div>
-</td>
-</tr></table>
-<p class="b3" style="margin-top:5mm">Nasıl başlarız?</p>
+  const maddeSatirlari = maddeler.map((m) => `<li>${kacis(m)}</li>`).join('');
+  const imza = [b.gonderen.unvan, b.gonderen.eposta, b.gonderen.telefon].filter(Boolean);
+  const firma = [...b.firma.adres, b.firma.telefon, b.firma.site].filter(Boolean);
+  const bitis = `<p class="b3" style="margin-top:5mm">Nasıl başlarız?</p>
 <table class="ad"><tr>${s.adimlar.map((a, i) => `<td><p class="no">${iki(i + 1)}</p><p class="b3">${kacis(a.baslik)}</p><p style="font-size:16px;line-height:24px">${kacis(a.metin)}</p></td>`).join('')}</tr></table>
 <table class="top" style="margin-top:4mm"><tr>
 <td style="width:52%;padding-right:8mm">
 <p style="font-size:16px;line-height:25px">${kacis(s.kapanis)}</p>
 <p style="margin-top:3mm;font-size:16px;line-height:25px">Saygılarımızla</p>
 <p class="b3" style="margin-top:1mm">${kacis(b.gonderen.ad)}</p>
-<p style="font-size:16px;line-height:25px">${[b.gonderen.unvan, b.gonderen.eposta, b.gonderen.telefon].filter(Boolean).map(kacis).join('<br>')}</p>
+<p style="font-size:16px;line-height:25px">${imza.map(kacis).join('<br>')}</p>
 </td>
-<td style="width:48%"><div class="kart"><p class="b3">${kacis(b.firma.ad)}</p><p style="font-size:16px;line-height:25px">${[...b.firma.adres, b.firma.telefon, b.firma.site].filter(Boolean).map(kacis).join('<br>')}</p></div></td>
-</tr></table>
-</div>
-</div>`;
+<td style="width:48%"><div class="kart"><p class="b3">${kacis(b.firma.ad)}</p><p style="font-size:16px;line-height:25px">${firma.map(kacis).join('<br>')}</p></div></td>
+</tr></table>`;
+  if (b.paketler?.length) {
+    const bitisBoyu =
+      71 +
+      Math.max(
+        ...s.adimlar.map(
+          (x) => 32 + 26 * satirSayisi(x.baslik, 14) + 24 * satirSayisi(x.metin, 17),
+        ),
+      ) +
+      Math.max(
+        66 + 25 * satirSayisi(s.kapanis, 34) + 25 * Math.max(1, imza.length),
+        64 + 25 * Math.max(1, firma.length),
+      );
+    return paketSayfalari(b.paketler, maddeler, bitis, bitisBoyu)
+      .map((icerik, i, hepsi) =>
+        hesapSayfasi(icerik, i === 0 ? 'hesap' : 'hesap-devam', i === hepsi.length - 1, TAM_BOY),
+      )
+      .join('');
+  }
+  const tablo = `<h2 class="k" style="margin-top:6mm;font-size:36px;line-height:46px">Teklifin <span class="v">hesabı</span></h2>
+<table class="kalem">
+<thead><tr>${basliklar.map((ad, i) => `<th scope="col"${i === 0 ? ' class="u"' : ''}>${ad}</th>`).join('')}</tr></thead>
+<tbody>${b.kalemler
+    .map(
+      (k, i) =>
+        `<tr${i % 2 === 1 ? ' class="c"' : ''}><td class="u"><span class="k">${kacis(k.ad)}</span>${k.kapsam ? `<br>${kacis(k.kapsam)}` : ''}${(k.ozellikler ?? []).map((o) => `<br>✓ ${kacis(o)}`).join('')}</td><td>${k.miktar}</td><td>${kacis(k.birim)}</td>${iskontoVar ? `<td>${kacis(k.iskonto)}</td>` : ''}<td>${kacis(k.kdv)}</td><td class="k">${kacis(k.toplam)}</td></tr>`,
+    )
+    .join('')}</tbody>
+</table>
+<table class="top"><tr>
+<td style="width:52%;padding-right:8mm">
+<p class="b3">Koşullar</p>
+<ul class="m" style="margin-top:2mm">${maddeSatirlari}</ul>
+</td>
+<td style="width:48%">
+<table class="tut" style="width:100%">${araSatirlar.map(([ad, deger]) => `<tr><td>${kacis(ad)}</td><td style="text-align:right">${kacis(deger)}</td></tr>`).join('')}</table>
+<div class="gt"><p style="font-size:17px;line-height:26px">${kacis(genel?.[0] ?? 'Genel toplam')}</p><p class="t">${kacis(genel?.[1] ?? '')}</p></div>
+</td>
+</tr></table>`;
+  return hesapSayfasi(`${tablo}\n${bitis}`, 'hesap', true);
+}
+
+/** Kabul edilen teklifin iki cümlesi: onayın günü ve seçilen paket. */
+export interface OnayBilgisi {
+  cumle: string;
+  paket: string | null;
+}
+
+/** Kabul edilen teklifin çıktısı: saklanan belge ve sonuna eklenen onay sayfası. Saklanan belge değişmez. */
+export function onayEkli(belgeHtml: string, onay: OnayBilgisi | null): string {
+  if (!onay) return belgeHtml;
+  const satirlar = [onay.paket, onay.cumle]
+    .filter((c): c is string => Boolean(c))
+    .map((c) => `<p class="b3" style="margin-top:3mm">${kacis(c)}</p>`)
+    .join('');
+  const icerik = `<h2 class="k" style="margin-top:6mm;font-size:36px;line-height:46px">Onay <span class="v">bilgisi</span></h2>
+<div class="kart" style="margin-top:6mm;padding-top:2mm">${satirlar}</div>
+<p style="margin-top:4mm">Bu sayfa teklif kabul edildikten sonra eklendi. Önceki sayfalar kabul edilen belgedir.</p>`;
+  const sayfa = hesapSayfasi(
+    icerik,
+    'onay',
+    true,
+    ' style="min-height:297mm;page-break-before:always"',
+  );
+  const yer = belgeHtml.lastIndexOf('</body>');
+  return yer < 0 ? belgeHtml + sayfa : belgeHtml.slice(0, yer) + sayfa + belgeHtml.slice(yer);
 }
 
 /**
  * Teklif belgesinin tam HTML'i: kapak, özet, özellikler ve hesap sayfaları.
- * Hesap sayfası uzun teklifte kendiliğinden ikinci sayfaya taşar.
+ * Tek toplamlı uzun teklifte hesap kendiliğinden ikinci sayfaya taşar. Paketli belgeyi `paketSayfalari` böler.
  */
 export function teklifBelgesi(b: BelgeGirdisi): string {
   const s = b.sablon ?? TEKLIF_SABLONU;

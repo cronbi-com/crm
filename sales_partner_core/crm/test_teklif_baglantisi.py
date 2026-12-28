@@ -124,7 +124,7 @@ class TestBaglanti(BaglantiTesti):
         durum, yanit, basliklar = self.ac(belirtec)
         self.assertEqual(durum, 200, yanit)
         self.assertEqual(sorted(yanit), ["belge_html", "cumle", "onay"])
-        self.assertEqual(sorted(yanit["onay"]), ["belge_surumu", "cumle", "durum", "toplam_cumlesi"])
+        self.assertEqual(sorted(yanit["onay"]), ["belge_surumu", "cumle", "durum", "kosullar", "paketler", "secilen_paket", "toplam_cumlesi"])
         self.assertEqual(yanit["cumle"], KASIM_CUMLESI)
         self.assertIn("Akın Mobilya için hazırlandı.", yanit["belge_html"])
         self.assertIn("Teklif numarası: TKL-0001", yanit["belge_html"])
@@ -180,7 +180,7 @@ class TestBaglanti(BaglantiTesti):
         frappe.db.set_value("SP CRM Teklif", "TKL-0001", "gecerlilik_tarihi", "2026-11-10")
         self.assertEqual(
             self.hata(self.olustur("TKL-0001")),
-            [409, "teklif-suresi-doldu", "Teklifin geçerlilik günü geçti. Bu teklif için bağlantı oluşturulamaz."],
+            [409, "teklif-suresi-doldu", "Teklifin geçerlilik günü geçti. Teklifi kopyalayın ve kopyaya yeni bir gün yazın."],
         )
 
     def test_muhasebe_baglanti_olusturamaz_baska_ortak_teklifi_goremez(self):
@@ -250,10 +250,11 @@ class TestBelirtecGuvenligi(BaglantiTesti):
         self.assertNotEqual(ilk, ikinci)
         self.assertEqual(frappe.db.count(teklif_baglantisi.TABLO, {"teklif": "TKL-0001"}), 2)
 
-    def test_belge_baglanti_olusturulurken_saklanir_ve_teklif_degisse_de_degismez(self):
+    def test_belge_baglanti_olusturulurken_saklanir_ve_urun_degisse_de_degismez(self):
         belirtec = self.olustur("TKL-0001")[1]["belirtec"]
         once = self.ac(belirtec)[1]["belge_html"]
-        frappe.db.set_value("SP CRM Teklif Kalemi", {"parent": "TKL-0001"}, "urun_adi", "Sonradan değişen ad")
+        urun = frappe.db.get_value("SP CRM Teklif Kalemi", {"parent": "TKL-0001"}, "urun")
+        frappe.db.set_value("CRM Product", urun, "product_name", "Sonradan değişen ad")
         self.assertEqual(self.ac(belirtec)[1]["belge_html"], once)
         self.assertNotIn("Sonradan değişen ad", once)
 

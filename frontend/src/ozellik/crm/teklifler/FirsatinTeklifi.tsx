@@ -3,8 +3,9 @@ import { useTranslation } from 'react-i18next';
 import { DurumEtiketi } from '@/katalog/DurumEtiketi';
 import { SorguDurumu } from '../firsatlar/gorunumler/SorguDurumu';
 import stiller from '../ortak/crm.module.css';
-import { paraMetni, TEKLIF_ETIKETI } from '../ortak/model';
+import { TEKLIF_ETIKETI } from '../ortak/model';
 import { useTekliflerSorgusu } from '../sorgular';
+import { TeklifTutari } from './Paketler';
 
 /**
  * "Teklif" aşamasındaki fırsatın üst kartında duran bölüm: en yeni teklif.
@@ -26,11 +27,7 @@ export function FirsatinTeklifi({ firsatKodu }: { firsatKodu: string }) {
                 </Link>
                 <DurumEtiketi durum={TEKLIF_ETIKETI[teklif.durum]} metin={teklif.durum_adi} />
               </div>
-              <p className={stiller.cumle}>
-                {t('crm:teklif.toplam', {
-                  tutar: paraMetni(teklif.genel_toplam, teklif.para_birimi),
-                })}
-              </p>
+              <TeklifTutari teklif={teklif} />
             </>
           ) : (
             <p className={stiller.cumle}>{t('crm:teklif.bos')}</p>

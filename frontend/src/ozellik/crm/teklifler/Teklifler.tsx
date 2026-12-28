@@ -3,10 +3,11 @@ import { useTranslation } from 'react-i18next';
 import { DurumEtiketi } from '@/katalog/DurumEtiketi';
 import { SorguDurumu } from '../firsatlar/gorunumler/SorguDurumu';
 import stiller from '../ortak/crm.module.css';
-import { paraMetni, TEKLIF_ETIKETI } from '../ortak/model';
+import { TEKLIF_ETIKETI } from '../ortak/model';
 import { Bolum, KayitKarti } from '../ortak/parcalar';
 import { useFirsatIzinleri } from '../ortak/useIzinler';
 import { useTekliflerSorgusu } from '../sorgular';
+import { TeklifTutari } from './Paketler';
 
 /**
  * Fırsatın teklifleri ve "Teklif hazırlayın" bağlantısı.
@@ -47,11 +48,7 @@ export function Teklifler({
                   <div className={stiller.etiketler}>
                     <DurumEtiketi durum={TEKLIF_ETIKETI[teklif.durum]} metin={teklif.durum_adi} />
                   </div>
-                  <p className={stiller.cumle}>
-                    {t('crm:teklif.toplam', {
-                      tutar: paraMetni(teklif.genel_toplam, teklif.para_birimi),
-                    })}
-                  </p>
+                  <TeklifTutari teklif={teklif} />
                 </KayitKarti>
               ))}
             </ul>

@@ -763,6 +763,24 @@ export function useTekliflerSorgusu(firsatKodu: string) {
   });
 }
 
+export type TeklifBaslangici = Sema<'CrmTeklifBaslangici'>;
+
+/** Yeni teklife başlangıç olabilecek teklifler. Aramayı sunucu yapar. Bütün teklifler ekrana inmez. */
+export function useTeklifBaslangiclariSorgusu(ara: string, etkin: boolean) {
+  return useQuery({
+    queryKey: sorguAnahtari.crmTeklifBaslangiclari(ara),
+    queryFn: async ({ signal }): Promise<Sema<'CrmTeklifBaslangiclari'>> => {
+      const { data } = await api.GET('/crm/teklif-baslangiclari', {
+        params: { query: ara === '' ? {} : { ara } },
+        signal,
+      });
+      return dolu(data);
+    },
+    enabled: etkin,
+    placeholderData: keepPreviousData,
+  });
+}
+
 export function useTeklifSorgusu(kod: string) {
   return useQuery({
     queryKey: sorguAnahtari.crmTeklif(kod),
@@ -1551,10 +1569,10 @@ export function useAcikTeklifSorgusu(belirtec: string) {
 export function useAcikTeklifOnayi(belirtec: string) {
   const istemci = useQueryClient();
   return useMutation({
-    mutationFn: async (belgeSurumu: string): Promise<AcikTeklif> => {
+    mutationFn: async (istek: Sema<'CrmTeklifOnayIstegi'>): Promise<AcikTeklif> => {
       const { data } = await api.POST('/teklif-baglantisi/{belirtec}/onay', {
         params: { path: { belirtec } },
-        body: { belge_surumu: belgeSurumu },
+        body: istek,
       });
       return dolu(data);
     },

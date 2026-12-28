@@ -17,27 +17,28 @@ import {
   crmDeposu,
   denetimSatiriYaz,
   denetimYaz,
-  kurumBul,
   MUSTERI_TEKLIF_ONAYI,
   sonrakiKod,
   sonrakiSurum,
   firsatYazanBaglami,
 } from './crm';
-import { para, teklifBelgesiniKur } from './crmEposta';
+import { baglantiyiAl, iziUyuyorMu } from './crmBaglantiKaydi';
+import { baglantiBelgesi, para } from './crmEposta';
 import {
   baglantiCumlesi,
   baglantiSatiri,
+  fiyatsizPaketler,
   gecerliBaglanti,
   gorunenFirsat,
-  hesapla,
+  paketiDogrula,
+  secilenPaket,
+  secimCumlesi,
+  teklifHesabi,
 } from './crmTeklif';
-import type { FirsatKaydi, TeklifBaglantisiKaydi, TeklifKaydi } from './crmVeri';
+import type { TeklifBaglantisiKaydi, TeklifKaydi } from './crmVeri';
 import type { Sema } from './tipler';
 import { meta } from './veri';
-import { API, bosYanit, hata, HATALAR, yanit, type Baglam } from './yardimci';
-
-/** Geçerlilik günü olmayan teklifin bağlantısı bu kadar gün çalışır. */
-export const VARSAYILAN_GUN = 30;
+import { API, bosYanit, hata, HATALAR, yanit } from './yardimci';
 
 const GECERSIZ = () =>
   hata(
@@ -45,32 +46,6 @@ const GECERSIZ = () =>
     'baglanti-gecersiz',
     'Bu bağlantı çalışmıyor. Teklifi gönderen kişiden yeni bağlantı isteyin.',
   );
-
-export function gunEkle(iso: string, gun: number): string {
-  return new Date(Date.parse(`${iso}T00:00:00Z`) + gun * 86_400_000).toISOString().slice(0, 10);
-}
-
-/** 24 rastgele bayttan 32 karakterlik adres güvenli belirteç üretir. */
-export function belirtecUret(): string {
-  const baytlar = crypto.getRandomValues(new Uint8Array(24));
-  return btoa(String.fromCharCode(...baytlar))
-    .replace(/\+/g, '-')
-    .replace(/\//g, '_')
-    .replace(/=+$/, '');
-}
-
-/** Müşterinin göreceği belge. Alıcı fırsatın kişisidir. */
-export function baglantiBelgesi(b: Baglam, teklif: TeklifKaydi, firsat: FirsatKaydi): string {
-  const kisi = crmDeposu().kisiler.find((k) => k.kod === firsat.kisi_kodu);
-  return teklifBelgesiniKur(b, teklif, {
-    ad: kisi?.ad ?? '',
-    firma: kurumBul(firsat.kurum_kodu)?.ad ?? '',
-  });
-}
-
-export function baglantiBitisi(teklif: TeklifKaydi): string {
-  return teklif.gecerlilik_tarihi ?? gunEkle(meta.bugun, VARSAYILAN_GUN);
-}
 
 /** Belgenin kısa özeti. Müşterinin onayı bu değerle gelir. */
 function belgeSurumu(belge: string): string {
@@ -84,6 +59,26 @@ function acikBaglanti(belirtec: string): TeklifBaglantisiKaydi | null {
   return kayit && !kayit.iptal && kayit.bitis_tarihi >= meta.bugun ? kayit : null;
 }
 
+const HAZIR_DEGIL = () =>
+  hata(
+    409,
+    'teklif-hazir-degil',
+    'Bu teklif henüz hazır değil. Teklifi gönderen kişiye haber verin.',
+  );
+
+/** Belgedeki koşullar. İlk madde teklifin son günüdür. Onay adımı ile belge aynı koşulu gösterir. */
+function belgedekiKosullar(belge: string): string[] {
+  const listeler = [...belge.matchAll(/<ul class="m"[^>]*>(.*?)<\/ul>/gs)].map((l) => l[1] ?? '');
+  return [...listeler.join('').matchAll(/<li>(.*?)<\/li>/gs)].map((madde) =>
+    (madde[1] ?? '')
+      .replaceAll('&lt;', '<')
+      .replaceAll('&gt;', '>')
+      .replaceAll('&quot;', '"')
+      .replaceAll('&#39;', "'")
+      .replaceAll('&amp;', '&'),
+  );
+}
+
 const ONAY_DURUMU = {
   taslak: 'bekliyor',
   gonderildi: 'bekliyor',
@@ -91,26 +86,59 @@ const ONAY_DURUMU = {
   red: 'kapali',
 } as const;
 
+/** Tutarı 0 olan paket açılmaz. Belgesi canlı teklifle uyuşmayan bağlantı da açılmaz. */
+const musteriyeHazirDegil = (kayit: TeklifBaglantisiKaydi, teklif: TeklifKaydi): boolean =>
+  ONAY_DURUMU[teklif.durum] === 'bekliyor' &&
+  (fiyatsizPaketler(teklif).length > 0 || !iziUyuyorMu(teklif, kayit.teklif_izi));
+
 const KAPANDI = 'Bu teklif kapandı. Teklifi gönderen kişiden yeni teklif isteyin.';
 
+/** Müşterinin onayladığı şey: tek toplam ya da paketlerden biri. */
+function tutarCumlesi(teklif: TeklifKaydi): string {
+  const hesap = teklifHesabi(teklif);
+  if (hesap.sunum !== 'secenek') {
+    return `Teklifin KDV dahil toplamı ${para(hesap.genel_toplam ?? 0, hesap.para_birimi)}.`;
+  }
+  const secilen = secilenPaket(teklif);
+  if (secilen) return `Seçilen paket: ${secilen.urun_adi}. Fiyatı ${secilen.fiyat_metni}.`;
+  const sayi = `Bu teklifte ${hesap.kalemler.length} paket var.`;
+  return ONAY_DURUMU[teklif.durum] === 'bekliyor' ? `${sayi} Birini seçin.` : sayi;
+}
+
 function acikYanit(kayit: TeklifBaglantisiKaydi, teklif: TeklifKaydi): Sema<'CrmAcikTeklif'> {
-  const hesap = hesapla(teklif.kalemler, teklif.para_birimi);
+  const hesap = teklifHesabi(teklif);
   const durum = ONAY_DURUMU[teklif.durum];
+  // Kabul edilen teklifte müşteri sabitlenen belgeyi okur.
+  const belge = (teklif.durum === 'kabul' ? teklif.kabul_belgesi : null) ?? kayit.belge_html;
   const cumleler = {
     bekliyor: 'Onayınız teklifi hazırlayan ekibe iletilir. Bu onay ödeme değildir.',
     onaylandi: kayit.onay_gunu
       ? `Bu teklifi ${haftaGunluTarih(kayit.onay_gunu)} günü onayladınız.`
-      : 'Bu teklif onaylandı.',
+      : teklif.kabul_tarihi
+        ? `Bu teklif ${haftaGunluTarih(teklif.kabul_tarihi)} günü onaylandı.`
+        : 'Bu teklif onaylandı.',
     kapali: KAPANDI,
   };
   return {
-    belge_html: kayit.belge_html,
+    belge_html: belge,
     cumle: baglantiCumlesi(kayit.bitis_tarihi),
     onay: {
       durum,
       cumle: cumleler[durum],
-      toplam_cumlesi: `Teklifin KDV dahil toplamı ${para(hesap.genel_toplam, hesap.para_birimi)}.`,
-      belge_surumu: belgeSurumu(kayit.belge_html),
+      toplam_cumlesi: tutarCumlesi(teklif),
+      paketler:
+        hesap.sunum === 'secenek'
+          ? hesap.kalemler.map((k) => ({
+              sira: k.sira ?? 0,
+              ad: k.urun_adi,
+              fiyat_metni: k.fiyat_metni ?? '',
+              notlar: k.notlar ?? [],
+              ozellikler: k.ozellikler,
+            }))
+          : [],
+      secilen_paket: teklif.secilen_paket ?? null,
+      kosullar: belgedekiKosullar(belge),
+      belge_surumu: belgeSurumu(belge),
     },
   };
 }
@@ -135,34 +163,8 @@ export const crmTeklifBaglantisiIsleyicileri: HttpHandler[] = [
     const teklif = depo.teklifler.find((t) => t.kod === String(params.kod));
     const firsat = teklif ? gorunenFirsat(b, teklif.firsat_kodu) : null;
     if (!teklif || !firsat) return HATALAR.kayitYok();
-    const onceki = gecerliBaglanti(teklif.kod);
-    if (onceki) return yanit(baglantiSatiri(onceki));
-    if (teklif.gecerlilik_tarihi !== null && teklif.gecerlilik_tarihi < meta.bugun) {
-      return hata(
-        409,
-        'teklif-suresi-doldu',
-        'Teklifin geçerlilik günü geçti. Bu teklif için bağlantı oluşturulamaz.',
-      );
-    }
-    const yeni = {
-      belirtec: belirtecUret(),
-      teklif_kodu: teklif.kod,
-      olusturma_tarihi: meta.bugun,
-      bitis_tarihi: baglantiBitisi(teklif),
-      iptal: false,
-      belge_html: baglantiBelgesi(b, teklif, firsat),
-    };
-    depo.teklifBaglantilari.push(yeni);
-    denetimYaz(
-      b,
-      'kayit-degisikligi',
-      `${teklif.kod} numaralı teklif için web bağlantısı oluşturdu.`,
-      {
-        kod: teklif.kod,
-        ad: `${teklif.kod} numaralı teklif`,
-      },
-    );
-    return yanit(baglantiSatiri(yeni));
+    const kayit = baglantiyiAl(b, teklif, () => baglantiBelgesi(b, teklif, firsat));
+    return kayit instanceof Response ? kayit : yanit(baglantiSatiri(kayit));
   }),
 
   http.delete(`${API}/crm/teklifler/:kod/baglanti`, ({ params }) => {
@@ -190,6 +192,7 @@ export const crmTeklifBaglantisiIsleyicileri: HttpHandler[] = [
     const kayit = acikBaglanti(String(params.belirtec));
     const teklif = crmDeposu().teklifler.find((t) => t.kod === kayit?.teklif_kodu);
     if (!kayit || !teklif) return GECERSIZ();
+    if (musteriyeHazirDegil(kayit, teklif)) return HAZIR_DEGIL();
     if (!kayit.ilk_acilma) {
       kayit.ilk_acilma = meta.bugun;
       sorumluyaBildir(teklif, `Müşteri ${teklif.kod} numaralı teklifin sayfasını ilk kez açtı.`);
@@ -205,6 +208,7 @@ export const crmTeklifBaglantisiIsleyicileri: HttpHandler[] = [
     if (teklif.durum === 'red') return hata(409, 'teklif-kapandi', KAPANDI);
     // İkinci onay aynı yanıtı alır. Yeni kayıt ve bildirim yazmaz.
     if (teklif.durum === 'kabul') return yanit(acikYanit(kayit, teklif));
+    if (musteriyeHazirDegil(kayit, teklif)) return HAZIR_DEGIL();
     const govde: unknown = await request.json().catch(() => null);
     const gelen =
       typeof govde === 'object' && govde !== null && 'belge_surumu' in govde
@@ -217,9 +221,17 @@ export const crmTeklifBaglantisiIsleyicileri: HttpHandler[] = [
         'Teklif değişti. Yeni teklifi okuyun ve yeniden onaylayın.',
       );
     }
+    const paket = paketiDogrula(
+      teklif,
+      typeof govde === 'object' && govde !== null && 'paket' in govde ? govde.paket : null,
+    );
+    if (paket instanceof Response) return paket;
     teklif.durum = 'kabul';
+    teklif.secilen_paket = paket;
     teklif.surum = sonrakiSurum(teklif.surum);
     kayit.onay_gunu = meta.bugun;
+    teklif.kabul_belgesi = kayit.belge_html;
+    teklif.kabul_tarihi = meta.bugun;
     const firsat = depo.firsatlar.find((f) => f.kod === teklif.firsat_kodu);
     if (firsat) {
       depo.hareketler.push({
@@ -233,9 +245,10 @@ export const crmTeklifBaglantisiIsleyicileri: HttpHandler[] = [
         tarih: meta.bugun,
         tur: 'teklif',
         ek: MUSTERI_TEKLIF_ONAYI,
+        ...(paket ? { ozet: secimCumlesi(teklif).trim() } : {}),
       });
     }
-    const is = `${teklif.kod} numaralı teklifi web sayfasından onayladı.`;
+    const is = `${teklif.kod} numaralı teklifi web sayfasından onayladı.${secimCumlesi(teklif)}`;
     denetimSatiriYaz({ kimlik: 'musteri', ad: 'Müşteri' }, 'kayit-degisikligi', is, {
       kod: teklif.kod,
       ad: `${teklif.kod} numaralı teklif`,

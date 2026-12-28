@@ -22,6 +22,10 @@ export function FirsatOnerisi({ model }: { model: TeklifModeli }) {
   }, [odaklan]);
   if (!oneri) return <IslemDurumu sonuc={model.firsatSonucu} hata={null} />;
   const yeni = paraMetni(oneri.yeni_tutar, 'TRY');
+  const { teklif } = model;
+  const paket = teklif?.kalemler.find(
+    (k) => k.sira !== undefined && k.sira === teklif.secilen_paket,
+  );
   const ayni = oneri.yeni_tutar === oneri.firsat_tutari;
   return (
     <section className={stiller.yuzey} aria-labelledby={baslikKimligi}>
@@ -31,8 +35,16 @@ export function FirsatOnerisi({ model }: { model: TeklifModeli }) {
       <div className={stiller.cumleler}>
         <p className={stiller.cumle}>
           {ayni
-            ? t('crm:teklif.oneri.ayni', { yeni })
-            : t('crm:teklif.oneri.fark', { eski: paraMetni(oneri.firsat_tutari, 'TRY'), yeni })}
+            ? t('crm:teklif.oneri.ayni', { yeni }) +
+              (paket?.kapsam ? ` ${t('crm:teklif.oneri.kapsam', { kapsam: paket.kapsam })}` : '')
+            : paket
+              ? t('crm:teklif.oneri.farkPaket', {
+                  paket: paket.urun_adi,
+                  eski: paraMetni(oneri.firsat_tutari, 'TRY'),
+                  yeni,
+                }) +
+                (paket.kapsam ? ` ${t('crm:teklif.oneri.kapsam', { kapsam: paket.kapsam })}` : '')
+              : t('crm:teklif.oneri.fark', { eski: paraMetni(oneri.firsat_tutari, 'TRY'), yeni })}
         </p>
         <p className={stiller.ikincilCumle}>{t('crm:teklif.oneri.aciklama')}</p>
       </div>

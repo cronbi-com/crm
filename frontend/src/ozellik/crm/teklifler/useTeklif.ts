@@ -41,6 +41,9 @@ export function useTeklif(
   const [hata, setHata] = useState<string | null>(null);
   /** Onay penceresinde bekleyen karar. */
   const [karar, setKarar] = useState<'kabul' | 'red' | null>(null);
+  /** Kabul penceresinde seçilen paket. Seçenekli teklifte zorunludur. */
+  const [paket, setPaket] = useState<number | null>(null);
+  const [paketHatasi, setPaketHatasi] = useState<string | null>(null);
   const duzeltme = useTeklifKarariDuzelt(kod);
   const [pdfBekliyor, setPdfBekliyor] = useState(false);
   /** Bağlantı işleminin sonucu. Çıktı bölümünde, bağlantının yanında yazar. */
@@ -55,11 +58,18 @@ export function useTeklif(
     setHata(null);
     // Kabul ve ret kolay geri alınmaz. Kullanıcı önce pencerede onaylar.
     if ((durum === 'kabul' || durum === 'red') && karar !== durum) {
+      setPaket(null);
+      setPaketHatasi(null);
       setKarar(durum);
       return;
     }
+    const paketli = teklif.sunum === 'secenek' && durum === 'kabul';
+    if (paketli && paket === null) {
+      setPaketHatasi(t('crm:teklif.paket.secin'));
+      return;
+    }
     guncelle.mutate(
-      { durum, surum: teklif.surum },
+      { durum, surum: teklif.surum, ...(paketli && paket !== null ? { paket } : {}) },
       {
         onSuccess: (yeni) => {
           setSonuc(t('crm:teklif.durumDegisti', { durum: yeni.durum_adi }));
@@ -72,10 +82,20 @@ export function useTeklif(
   }
 
   /** Yanlış kararı düzeltir. Gerekçeyi ve yetkiyi sunucu denetler. */
-  function karariDuzelt(durum: TeklifDurumu, gerekce: string, bitti: () => void) {
+  function karariDuzelt(
+    durum: TeklifDurumu,
+    gerekce: string,
+    secilenPaket: number | null,
+    bitti: () => void,
+  ) {
     if (!teklif || duzeltme.isPending) return;
     duzeltme.mutate(
-      { durum, gerekce, surum: teklif.surum },
+      {
+        durum,
+        gerekce,
+        surum: teklif.surum,
+        ...(secilenPaket === null ? {} : { paket: secilenPaket }),
+      },
       {
         onSuccess: (yeni) => {
           setHata(null);
@@ -193,6 +213,12 @@ export function useTeklif(
     simdiKabulEdildi,
     durumDegistir,
     karar,
+    paket,
+    paketSec: (sira: number) => {
+      setPaket(sira);
+      setPaketHatasi(null);
+    },
+    paketHatasi,
     kararVazgec: () => {
       setKarar(null);
       setHata(null);

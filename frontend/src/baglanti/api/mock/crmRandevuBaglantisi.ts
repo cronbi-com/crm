@@ -10,7 +10,7 @@ import { haftaGunluTarih } from './bicim';
 import { adayGruplari, crmDeposu, denetimYaz, ortakAdi, yazanBaglami } from './crm';
 import { bosSaatler, saatGectiMi } from './crmRandevuSaatleri';
 import { baglantiCumlesi, siteAdresi } from './crmTeklif';
-import { belirtecUret, gunEkle, VARSAYILAN_GUN } from './crmTeklifBaglantisi';
+import { belirtecUret, gunEkle, VARSAYILAN_GUN } from './crmBaglantiKaydi';
 import type { AdayKaydi } from './crmVeri';
 import type { Sema } from './tipler';
 import { meta } from './veri';

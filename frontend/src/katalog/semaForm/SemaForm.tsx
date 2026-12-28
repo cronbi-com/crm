@@ -301,10 +301,16 @@ function Liste({ ad, sema, yol, zorunlu, t }: AlanOzellikleri) {
   const yardim = yardimMetni(sema);
   const yardimKimligi = useId();
   const enCok = sema.maxItems ?? Number.POSITIVE_INFINITY;
+  const paketAdi = sema['x-paket-adi'];
+  const komsu: unknown = Form.useWatch(
+    paketAdi ? [...yol.slice(0, -1), paketAdi.alan] : [],
+    Form.useFormInstance(),
+  );
+  const paketli = paketAdi !== undefined && komsu === paketAdi.deger;
   return (
     <fieldset className={stiller.alanGrubu} aria-describedby={yardim ? yardimKimligi : undefined}>
       <legend className={stiller.grupBasligi}>
-        {sema.title ?? ad}
+        {paketli ? paketAdi.baslik : (sema.title ?? ad)}
         {zorunlu ? (
           <>
             {' '}
@@ -331,14 +337,18 @@ function Liste({ ad, sema, yol, zorunlu, t }: AlanOzellikleri) {
         {(satirlar, { add, remove }, { errors }) => (
           <>
             {satirlar.length === 0 ? (
-              <p className={stiller.grupAciklama}>{t('form:liste.bos')}</p>
+              <p className={stiller.grupAciklama}>
+                {paketli ? t('form:paket.bos') : t('form:liste.bos')}
+              </p>
             ) : (
               <ol className={stiller.satirlar}>
                 {satirlar.map((satir, sira) => (
                   <li key={satir.key} className={stiller.satir}>
                     <fieldset className={stiller.alanGrubu}>
                       <legend className={stiller.satirBasligi}>
-                        {t('form:liste.satirBasligi', { sira: sira + 1 })}
+                        {paketli
+                          ? t('form:paket.baslik', { sira: sira + 1 })
+                          : t('form:liste.satirBasligi', { sira: sira + 1 })}
                       </legend>
                       {satirNesneMi ? (
                         <NesneAlanlari sema={satirSemasi} yol={[satir.name]} t={t} />
@@ -353,9 +363,13 @@ function Liste({ ad, sema, yol, zorunlu, t }: AlanOzellikleri) {
                       )}
                       <IkincilDugme
                         onClick={() => remove(satir.name)}
-                        aria-label={t('form:liste.satiriSilinErisim', { sira: sira + 1 })}
+                        aria-label={
+                          paketli
+                            ? t('form:paket.silinErisim', { sira: sira + 1 })
+                            : t('form:liste.satiriSilinErisim', { sira: sira + 1 })
+                        }
                       >
-                        {t('form:liste.satiriSilin')}
+                        {paketli ? t('form:paket.silin') : t('form:liste.satiriSilin')}
                       </IkincilDugme>
                     </fieldset>
                   </li>
@@ -367,7 +381,7 @@ function Liste({ ad, sema, yol, zorunlu, t }: AlanOzellikleri) {
               onClick={() => add(ilkDegerleriKur(satirSemasi, undefined))}
               disabled={satirlar.length >= enCok}
             >
-              {t('form:liste.satirEkleyin')}
+              {paketli ? t('form:paket.ekleyin') : t('form:liste.satirEkleyin')}
             </IkincilDugme>
           </>
         )}

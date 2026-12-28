@@ -519,6 +519,42 @@ CRM her sabah saat 09.00'da kuralları uygular ve ekibe haber verir. Bunun için
 
 Kuralların ayrıntısı `docs/SUNUCU.md` dosyasının “Otomatik kurallar” bölümündedir.
 
+## 6f. Paket seçenekli teklif
+
+Bu sürüm teklif tablolarına yeni alanlar ekler. Alanları `bench migrate` kurar. Migrate çalışmadan teklif ekranı hata verir.
+
+| Tablo | Yeni alanlar |
+| --- | --- |
+| `SP CRM Teklif` | `sunum`, `secilen_paket`, `kapak_yazisi`, `kosullar`, `kabul_tarihi`, `kabul_belgesi` |
+| `SP CRM Teklif Kalemi` | `kapsam` |
+| `SP CRM Teklif Baglantisi` | `teklif_izi` |
+
+Eski teklifler tek toplamlı kalır. Eski web bağlantıları çalışmayı sürdürür.
+
+### Migrate çalıştı mı
+
+Press bazen “Update Site Pull” işini seçer. Bu iş yeni kodu alır, ama migrate çalıştırmaz. Bu yüzden her siteyi ayrı denetleyin.
+
+Aşağıdaki adımları Segika, İstoç ve Thoptan sitelerinde sırayla yapın.
+
+1. Yayından önce sitenin yedeğini alın.
+2. Press'te sitenin “Jobs” sayfasını açın. Son güncelleme işine bakın.
+3. İşin adı “Update Site Pull” ise migrate işini Press'ten elle başlatın.
+4. Sitenin konsolunda aşağıdaki komutu çalıştırın.
+5. Komut boş liste yazarsa site hazırdır.
+6. Komut alan adı yazarsa migrate işini yeniden başlatın. Sonra dördüncü adıma dönün.
+
+```python
+beklenen = {
+    "SP CRM Teklif": ["sunum", "secilen_paket", "kapak_yazisi", "kosullar", "kabul_tarihi", "kabul_belgesi"],
+    "SP CRM Teklif Kalemi": ["kapsam"],
+    "SP CRM Teklif Baglantisi": ["teklif_izi"],
+}
+[f"{tablo}: {alan}" for tablo, alanlar in beklenen.items() for alan in alanlar if not frappe.db.has_column(tablo, alan)]
+```
+
+Site hazır olunca CRM'de eski bir teklifi açın. Teklifin toplamı yayından önceki toplamla aynı olmalıdır.
+
 ## 7. Tarayıcıdan doğrulama
 
 Aşağıdaki adresleri tarayıcının adres çubuğuna yazın. `<site>` yerine sitenin adresini yazın.

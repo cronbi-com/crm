@@ -6,7 +6,11 @@ Kural ön yüzün örnek API'sindeki kuraldır. Kaynak: `crmTeklifBaglantisi.ts`
 - Açık uç oturum istemez. Yalnız belgeyi, geçerlilik cümlesini ve onay bilgisini döner. Onayı `teklif_onayi.py` işler.
 - Bilinmeyen, süresi dolan ve iptal edilen bağlantı aynı 404 yanıtını alır.
 - Belge, bağlantı oluşturulurken hazırlanır ve saklanır. Belgeyi hazırlayan kişi bağlantıyı oluşturan kullanıcıdır.
-  Taslak teklif düzenlenince belge yenilenir. Gönderilen teklif düzenlenmez, belgesi de değişmez.
+  Taslak teklif düzenlenince belge yenilenir. E-posta giderken belge ekteki PDF ile eşitlenir.
+  Kabul edilen teklifin belgesi teklif kaydında sabitlenir ve hiçbir yoldan değişmez.
+- Bağlantı, belgesinin üretildiği teklifin içerik izini taşır. İz tutmazsa müşteri belgeyi görmez ve onaylayamaz.
+
+Kilit sırası her yerde aynıdır: önce teklif, sonra bağlantı. Belge üreten iş teklifi önce kilitler: `teklifi_kilitle`.
 
 Güvenlik:
 - Belirteç `secrets` modülünden gelen 32 rastgele bayttır (256 bit). Adrese güvenli harflerle yazılır.
@@ -25,13 +29,14 @@ import secrets
 
 import frappe
 from frappe.rate_limiter import rate_limit
-from frappe.utils.password import get_decrypted_password
+from frappe.utils.password import decrypt, get_decrypted_password
 
 from sales_partner_core.baglam import ApiHatasi, Baglam, kayit_yok
 from sales_partner_core.bicim import gun_metni
 from sales_partner_core.crm import denetim
 from sales_partner_core.crm.adres import acik_sayfa_adresi
 from sales_partner_core.crm.depo import Depo, bugun, gun
+from sales_partner_core.crm.kayitlar import surum_eski
 from sales_partner_core.crm.sabitler import OKUMA_SINIRI
 from sales_partner_core.crm.yetki import yazma_izni
 
@@ -135,32 +140,140 @@ def bitis_gunu(teklif: dict, bugun_: str) -> str:
     return teklif["gecerlilik_tarihi"] or gun_ekle(bugun_, VARSAYILAN_GUN)
 
 
+def teklifi_kilitle(teklif: dict) -> None:
+    """Teklifi istek bitene kadar kilitler. Teklif okunduktan sonra değiştiyse 409 verir.
+
+    Belge üreten her iş bu işlevi önce çağırır. Böylece belge, kilitli tekliften üretilmiş olur.
+    """
+    # İç tablo. Çağıran, teklifi görme kuralından geçirmiştir. Kilitli okuma en güncel satırı verir.
+    if str(frappe.db.get_value("SP CRM Teklif", teklif["kod"], "modified", for_update=True)) != teklif["surum"]:
+        raise surum_eski()
+
+
+def _acik_satirlar(kod: str) -> list[str]:
+    """Teklifin geçerli bağlantılarının adları. Kilitli okuma, başka isteğin az önce eklediği bağlantıyı da görür."""
+    suzgec = {"teklif": kod, "iptal": 0, "bitis_tarihi": (">=", bugun())}
+    satirlar = frappe.db.get_values(TABLO, suzgec, ["name", "creation"], as_dict=True, for_update=True, order_by=None)
+    return [s.name for s in sorted(satirlar, key=lambda s: (s.creation, s.name))]
+
+
+def kilitli_baglanti(teklif: dict, proje: str | None) -> dict | None:
+    """Kilitli teklifin geçerli bağlantısı. Çağıran önce `teklifi_kilitle` işlevini çağırır."""
+    for ad in _acik_satirlar(teklif["kod"]):
+        if teklif["baglanti"] and frappe.db.get_value(TABLO, ad, "belirtec_ozeti") == ozet(teklif["baglanti"]["belirtec"]):
+            return teklif["baglanti"]
+        # Bağlantıyı başka istek az önce ekledi. Düz okuma onu görmez, kilitli okuma görür.
+        s = frappe.db.get_value(TABLO, ad, ["bitis_tarihi", "ilk_acilma"], as_dict=True, for_update=True)
+        gizli = frappe.db.sql(
+            "select `password` from `__Auth` where doctype = %s and name = %s and fieldname = 'belirtec' and encrypted = 1 for update",
+            (TABLO, ad),
+        )
+        if gizli:
+            return baglanti_satiri(decrypt(gizli[0][0]), gun(s.bitis_tarihi), proje, s.ilk_acilma)
+    return None
+
+
 def belgeyi_yenile(b: Baglam, d: Depo, kod: str) -> None:
     """Düzenlenen taslağın geçerli bağlantısındaki belgeyi ve son günü yeniler. Belirteç aynı kalır."""
     from sales_partner_core.crm import eposta
+    from sales_partner_core.crm.teklif import icerik_izi
 
-    # İç tablo. Teklifin fırsatını çağıran görme kuralından geçirmiştir.
-    adlar = frappe.get_all(TABLO, filters={"teklif": kod, "iptal": 0, "bitis_tarihi": (">=", bugun())}, pluck="name", limit=OKUMA_SINIRI)
+    # İç tablo. Teklifin fırsatını çağıran görme kuralından geçirmiştir. Çağıran teklifi kilitlemiştir.
+    adlar = _acik_satirlar(kod)
     if not adlar:
         return
     teklif = _gorunen_teklif(d, kod)
-    yeni = {"belge_html": eposta.teklif_belgesi_html(b, d, teklif), "bitis_tarihi": bitis_gunu(teklif, d.bugun)}
+    yeni = {
+        "belge_html": eposta.teklif_belgesi_html(b, d, teklif),
+        "teklif_izi": icerik_izi(teklif),
+        "bitis_tarihi": bitis_gunu(teklif, d.bugun),
+    }
     for ad in adlar:
         frappe.db.set_value(TABLO, ad, yeni)
+
+
+def belgeyi_esitle(teklif: dict, belge_html: str | None) -> None:
+    """Müşterinin açacağı sayfayı, e-postayla giden PDF'in belgesiyle aynı yapar.
+
+    Ortak koşullar ayarlardan gelir ve bağlantı oluştuktan sonra değişebilir. PDF ile sayfa farklı koşul göstermez.
+    Karar verilmiş teklife yazılmaz. Çağıran teklifi `teklifi_kilitle` ile kilitlemiştir. Belge o teklifin belgesidir.
+    """
+    from sales_partner_core.crm.teklif import icerik_izi
+
+    if not belge_html or teklif["durum"] not in ("taslak", "gonderildi"):
+        return
+    for ad in _acik_satirlar(teklif["kod"]):
+        frappe.db.set_value(TABLO, ad, {"belge_html": belge_html, "teklif_izi": icerik_izi(teklif)})
+
+
+def baglantinin_belgesi(teklif: dict) -> str | None:
+    """Müşterinin geçerli bağlantıda gördüğü belge. Bağlantı yoksa ya da belge bu teklifin değilse `None` döner."""
+    from sales_partner_core.crm.teklif import iz_uyuyor_mu
+
+    # İç tablo. Çağıran, teklifi görme kuralından geçirmiştir.
+    suzgec = {"teklif": teklif["kod"], "iptal": 0, "bitis_tarihi": (">=", bugun())}
+    s = frappe.db.get_value(TABLO, suzgec, ["belge_html", "teklif_izi"], as_dict=True, order_by="creation asc")
+    return (s.belge_html or None) if s and iz_uyuyor_mu(teklif, s.teklif_izi) else None
+
+
+def onaylanan_belge(teklif: dict) -> str | None:
+    """Kabul edilen teklifin sabitlenen belgesi. PDF, e-posta eki ve web sayfası sonradan başka koşul yazmaz."""
+    if teklif["durum"] != "kabul":
+        return None
+    # İç tablo. Çağıran, teklifi görme kuralından geçirmiştir.
+    return (
+        frappe.db.get_value("SP CRM Teklif", teklif["kod"], "kabul_belgesi")
+        # Bu alandan önce onaylanan teklifin belgesi bağlantıdadır.
+        or frappe.db.get_value(TABLO, {"teklif": teklif["kod"], "onay_zamani": ("is", "set")}, "belge_html")
+        or baglantinin_belgesi(teklif)
+    )
+
+
+def kabul_alanlari(b: Baglam, d: Depo, teklif: dict) -> dict:
+    """Kullanıcı teklifi kendisi kabul edince yazılan alanlar: o günkü belge ve gün.
+
+    Müşterinin geçerli bağlantıda gördüğü belge varsa o belge sabitlenir. Yoksa belge o anda üretilir.
+    """
+    from sales_partner_core.crm import eposta
+
+    belge = baglantinin_belgesi(teklif)
+    if not belge and eposta.hazir_metin_var(b.proje):
+        belge = eposta.teklif_belgesi_html(b, d, teklif)
+    return {"kabul_belgesi": belge, "kabul_tarihi": d.bugun}
+
+
+def onay_bilgisi(teklif: dict) -> dict | None:
+    """Kabul edilen teklifin çıktısına eklenen iki cümle: onayın günü ve seçilen paket. Bilgi yoksa `None` döner."""
+    if teklif["durum"] != "kabul":
+        return None
+    onay = frappe.db.get_value(TABLO, {"teklif": teklif["kod"], "onay_zamani": ("is", "set")}, "onay_zamani")
+    gunu = gun(onay) if onay else gun(frappe.db.get_value("SP CRM Teklif", teklif["kod"], "kabul_tarihi"))
+    if onay:
+        cumle = f"Müşteri bu teklifi {gun_metni(gunu)} günü web sayfasından onayladı."
+    else:
+        cumle = f"Bu teklif {gun_metni(gunu)} günü kabul edildi." if gunu else "Bu teklif kabul edildi."
+    secilen = next((k for k in teklif["kalemler"] if k.get("sira") and k["sira"] == teklif["secilen_paket"]), None)
+    if not gunu and not secilen:
+        return None
+    paket = f"Seçilen paket: {secilen['urun_adi']}. Fiyatı {secilen['fiyat_metni']}." if secilen else None
+    return {"cumle": cumle, "paket": paket}
 
 
 def baglanti_olustur(b: Baglam, kod: str) -> dict:
     """Teklif için web bağlantısı oluşturur. Geçerli bağlantı varsa aynı bağlantıyı döner."""
     from sales_partner_core.crm import eposta
+    from sales_partner_core.crm.teklif import fiyatlari_dogrula, icerik_izi, suresi_doldu, suresi_doldu_mu
 
     yazma_izni(b, "teklif-ekle")
     d = Depo(b)
     teklif = _gorunen_teklif(d, kod)
-    if teklif["baglanti"]:
-        return teklif["baglanti"]
-    son_gun = teklif["gecerlilik_tarihi"]
-    if son_gun is not None and son_gun < d.bugun:
-        raise ApiHatasi(409, "teklif-suresi-doldu", "Teklifin geçerlilik günü geçti. Bu teklif için bağlantı oluşturulamaz.")
+    teklifi_kilitle(teklif)
+    fiyatlari_dogrula(teklif)
+    var_olan = kilitli_baglanti(teklif, b.proje)
+    if var_olan:
+        return var_olan
+    if suresi_doldu_mu(teklif, d.bugun):
+        raise suresi_doldu(teklif)
     belirtec = secrets.token_urlsafe(BELIRTEC_BAYTI)
     bitis = bitis_gunu(teklif, d.bugun)
     belge = frappe.get_doc(
@@ -173,7 +286,8 @@ def baglanti_olustur(b: Baglam, kod: str) -> dict:
             "bitis_tarihi": bitis,
             "iptal": 0,
             "olusturan": b.kullanici,
-            "belge_html": eposta.teklif_belgesi_html(b, d, teklif),
+            "belge_html": onaylanan_belge(teklif) or eposta.teklif_belgesi_html(b, d, teklif),
+            "teklif_izi": icerik_izi(teklif),
         }
     )
     # `SP CRM Teklif Baglantisi` iç tablodur. Teklifin fırsatı yukarıda görme kuralından geçti.
@@ -188,13 +302,14 @@ def baglanti_iptal(b: Baglam, kod: str) -> None:
     teklif = _gorunen_teklif(Depo(b), kod)
     if not teklif["baglanti"]:
         raise kayit_yok()
+    teklifi_kilitle(teklif)
     # İç tablo. Teklifin fırsatı yukarıda görme kuralından geçti. Teklifin bütün geçerli bağlantıları kapanır.
     for ad in frappe.get_all(TABLO, filters={"teklif": kod, "iptal": 0}, pluck="name", limit=OKUMA_SINIRI):
         frappe.db.set_value(TABLO, ad, "iptal", 1)
     denetim.denetim_yaz(b, "kayit-degisikligi", f"{kod} numaralı teklifin web bağlantısını iptal etti.", _denetim_kaydi(kod))
 
 
-SATIR_ALANLARI = ["name", "teklif", "belirtec_ozeti", "iptal", "bitis_tarihi", "belge_html", "olusturan", "ilk_acilma", "onay_zamani"]
+SATIR_ALANLARI = ["name", "teklif", "belirtec_ozeti", "iptal", "bitis_tarihi", "belge_html", "olusturan", "ilk_acilma", "onay_zamani", "teklif_izi"]
 
 
 def satir_oku(belirtec: str, kilitle: bool = False):

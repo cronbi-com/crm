@@ -135,6 +135,10 @@ test.describe('CRM 320 piksel: teklif kararı ve teklif aşaması', () => {
     const y = async (secici: ReturnType<Page['locator']>) => (await secici.boundingBox())?.y ?? 0;
     const dugme = page.getByRole('button', { name: 'Teklifi kaydedin' });
     expect(await y(page.locator('[data-parca="teklif-toplami"]'))).toBeLessThan(await y(dugme));
+    // Yan menü kendi içinde kayar. Alt kenarda yarısı örtülen bağlantıyı axe küçük hedef sayar.
+    await page
+      .getByRole('link', { name: 'Kurumlar', exact: true })
+      .evaluate((baglanti) => baglanti.scrollIntoView({ block: 'center' }));
     await axeDenetle(page);
   });
 });

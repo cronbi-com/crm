@@ -245,6 +245,8 @@ export interface EpostaGonderimKaydi {
   anahtar: string | null;
   /** Alıcı, konu ve metin. Aynı anahtarla gelen isteğin aynı e-posta olduğu bununla anlaşılır. */
   icerik?: string;
+  /** E-postaya eklenen teklif belgesi. Yeniden gönderilen e-posta aynı belgeyi taşır. */
+  belge_html?: string;
 }
 
 export interface EpostaDurumu {

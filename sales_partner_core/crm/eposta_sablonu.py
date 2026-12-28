@@ -265,27 +265,66 @@ def kutu(r: dict, satirlar: list[tuple], renk: str, bolum: str, alt: int) -> str
     return "".join(parcalar)
 
 
+def teklif_basligi(teklif: dict) -> str:
+    return "Paket seçenekleri" if teklif.get("paketler") else "Teklifin özeti"
+
+
+TEKLIF_BAGLANTI_YAZISI = "Teklifi tarayıcınızda açın"
+
+
+def teklif_baglanti_yazisi(teklif: dict) -> str:
+    """Bağlantı müşteriye yapacağı işi söyler. Paketli teklifte iş paket seçmektir."""
+    return teklif.get("baglanti_yazisi") or TEKLIF_BAGLANTI_YAZISI
+
+
+def paket_satirlari(paket: dict) -> list[str]:
+    """Paketin fiyatının altındaki satırlar: kapsamı ve özellikleri."""
+    return [*paket["notlar"], *(f"✓ {o}" for o in paket["ozellikler"])]
+
+
+def secim_dugmesi(g: dict, r: dict) -> str:
+    """Paket seçme sayfasını açan düğme. Önizlemede bağlantı henüz yoktur, düğme yalnız yerini gösterir."""
+    teklif = g["teklif"]
+    if not teklif.get("baglanti_yazisi"):
+        return ""
+    stil, yazi = dugme_stili(r, tasarim(g).get("dugme_kosesi", 5)), kacis(teklif["baglanti_yazisi"])
+    if teklif.get("baglanti"):
+        return f'<a href="{kacis(teklif["baglanti"])}" style="{stil}">{yazi}</a>'
+    return f'<span style="{stil}">{yazi}</span>' if teklif.get("baglanti_olusacak") else ""
+
+
 def teklif_html(g: dict) -> str:
     teklif = g.get("teklif")
     if not teklif:
         return ""
     r = renkler(g)
+    # Paketli teklifte müşterinin işi paket seçmektir. Düğme paketlerin hem üstünde hem altında durur.
+    secim = secim_dugmesi(g, r)
     satirlar = [
-        ("Teklifin özeti", f"font-size:16px;line-height:24px;font-weight:bold;color:{r['yesil']};padding:16px 20px 4px"),
+        (teklif_basligi(teklif), f"font-size:16px;line-height:24px;font-weight:bold;color:{r['yesil']};padding:16px 20px 4px"),
+        *([(secim, f"{govde(r)};padding:8px 20px 8px")] if secim else []),
         *((kacis(s), f"{govde(r)};padding:0 20px 4px") for s in teklif["satirlar"]),
-        (
-            kacis(teklif["toplam"]),
-            f"font-size:18px;line-height:26px;font-weight:bold;color:{r['murekkep']};"
-            f"padding:4px 20px {'4px' if teklif.get('gecerlilik') else '16px'}",
-        ),
     ]
+    kalin = f"font-size:18px;line-height:26px;font-weight:bold;color:{r['murekkep']}"
+    for p in teklif.get("paketler") or []:
+        satirlar.append((kacis(p["ad"]), f"{kalin};padding:12px 20px 0"))
+        satirlar.append((kacis(p["fiyat"]), f"{kalin};padding:0 20px 4px"))
+        satirlar.extend((kacis(s), f"{govde(r)};padding:0 20px 4px") for s in paket_satirlari(p))
+    if teklif["toplam"]:
+        satirlar.append((kacis(teklif["toplam"]), f"{kalin};padding:4px 20px {'4px' if teklif.get('gecerlilik') else '16px'}"))
     if teklif.get("gecerlilik"):
         satirlar.append(
-            (kacis(teklif["gecerlilik"]), f"{govde(r)};padding:0 20px {'4px' if teklif.get('baglanti') else '16px'}")
+            (kacis(teklif["gecerlilik"]), f"{govde(r)};padding:0 20px {'4px' if teklif.get('baglanti') or teklif.get('baglanti_olusacak') else '16px'}")
         )
-    if teklif.get("baglanti"):
+    if secim:
+        satirlar.append((secim, f"{govde(r)};padding:12px 20px 16px"))
+    elif teklif.get("baglanti"):
         # Teklifin web bağlantısı. Bağlantı yoksa satır yazılmaz.
-        satirlar.append((bag(teklif["baglanti"], "Teklifi tarayıcınızda açın", r["bag"]), f"{govde(r)};padding:4px 20px 16px"))
+        satirlar.append((bag(teklif["baglanti"], teklif_baglanti_yazisi(teklif), r["bag"]), f"{govde(r)};padding:4px 20px 16px"))
+    elif teklif.get("baglanti_olusacak"):
+        # Önizleme bağlantı oluşturmaz. Yalnız bağlantının yerini ve yazısını gösterir.
+        yer = f'<span style="color:{r["bag"]};text-decoration:underline">{kacis(teklif_baglanti_yazisi(teklif))}</span>'
+        satirlar.append((yer, f"{govde(r)};padding:4px 20px 16px"))
     return kutu(r, satirlar, r["nane"], "teklif", 16)
 
 
@@ -653,14 +692,17 @@ def eposta_metni(g: dict) -> str:
         "\n".join((y[f"urun:{u['kod']}:ad"], y[f"urun:{u['kod']}:ozet"], u["adres"])) for u in secilen_urunler(g)
     ]
     if teklif:
+        baglanti = f"{teklif_baglanti_yazisi(teklif)}: {teklif['baglanti']}" if teklif.get("baglanti") else ""
         ozet = "\n".join(
             x
             for x in (
-                "Teklifin özeti",
+                teklif_basligi(teklif),
+                baglanti if teklif.get("baglanti_yazisi") else "",
                 *teklif["satirlar"],
+                *(x for p in teklif.get("paketler") or [] for x in (f"{p['ad']}: {p['fiyat']}", *paket_satirlari(p))),
                 teklif["toplam"],
                 teklif.get("gecerlilik") or "",
-                f"Teklifi tarayıcınızda açın: {teklif['baglanti']}" if teklif.get("baglanti") else "",
+                baglanti,
             )
             if x
         )

@@ -168,6 +168,10 @@
       "baslik": "Fiyat teklifi",
       "soru": "Size hazırlanan teklif burada."
     },
+    "crm-teklif-secimi": {
+      "baslik": "Fiyat teklifi",
+      "soru": "Size hazırlanan teklif burada."
+    },
     "crm-baglantilar": {
       "baslik": "Hesap bağlantıları",
       "soru": "Hangi hesaplarım CRM'e bağlı?"
@@ -1288,6 +1292,24 @@
     "hesapAciklama": "Tutarları sunucu hesaplar.",
     "kurOrnek": "Döviz kuru örnek değerdir.",
     "kalemlerBasligi": "Kalemler",
+    "paketlerBasligi": "Paketler",
+    "eski": {
+      "etiket": "Eski bir tekliften başlayın",
+      "secin": "Eski teklifi seçin",
+      "secenek": "{{kurum}}, {{tarih}}, {{kod}}. {{tutar}}",
+      "aciklama": "İsterseniz eski bir teklifi seçin. Paketler, kapak yazısı ve koşullar forma gelir.",
+      "doldu": "Form {{kod}} numaralı teklifle doldu. Fiyatlar ürünlerin bugünkü fiyatıdır.",
+      "gelmeyen": "Eski müşterinin bilgileri, iskontosu ve geçerlilik günü gelmedi.",
+      "yaziyiOkuyun": "Kapak yazısını ve koşulları okuyun. Eski müşterinin adı yazıyorsa adı silin.",
+      "geriAl": "Formu önceki hâline döndürün",
+      "devami": "Listede en yeni 20 teklif var. Aradığınız teklif yoksa müşterinin adını ya da teklifin numarasını yazın.",
+      "araniyor": "Teklifler aranıyor.",
+      "bulunamadi": "Bu aramaya uyan teklif yok.",
+      "yuklenemedi": "Eski teklifler yüklenemedi. Teklifi yine de hazırlayabilirsiniz.",
+      "tekrarDeneyin": "Yeniden deneyin",
+      "geriAlindi": "Form önceki hâline döndü. Geri aldığınız form silinmedi.",
+      "getir": "Geri aldığınız formu getirin"
+    },
     "bolge": "Teklif kalemleri, yatay kayar",
     "urun": "Ürün",
     "miktar": "Miktar",
@@ -1333,6 +1355,8 @@
     "oneri": {
       "baslik": "Bu fırsatı kazandınız mı?",
       "fark": "Müşteri teklifi kabul etti. Fırsatın tutarı {{eski}}. Teklifin KDV hariç tutarı {{yeni}}.",
+      "farkPaket": "Müşteri {{paket}} paketini seçti. Fırsatın tutarı {{eski}}. Seçilen paketin KDV hariç tutarı {{yeni}}.",
+      "kapsam": "Paketin kapsamı: {{kapsam}}.",
       "ayni": "Müşteri teklifi kabul etti. Fırsatın tutarı teklifle aynı: {{yeni}}.",
       "aciklama": "Düğmeye basmazsanız fırsat değişmez.",
       "guncelle": "Tutarı güncelleyin ve fırsatı kazanıldı yapın",
@@ -1362,8 +1386,43 @@
     "sonTeklif": "Fırsatın teklifi",
     "eskiTeklifler": "Eski teklifler",
     "kdvDahil": "KDV dahil",
+    "paket": {
+      "liste": "Paket seçenekleri",
+      "sayi": "Teklifte {{sayi}} paket seçeneği var.",
+      "kisaSayi": "{{sayi}} paket",
+      "secilen": "Seçilen paket: {{ad}}. Fiyatı {{fiyat}}.",
+      "fiyati": "{{ad}}: {{fiyat}}",
+      "secildi": "Müşteri bu paketi seçti.",
+      "soru": "Müşteri hangi paketi seçti?",
+      "secin": "Bir paket seçin."
+    },
+    "fiyatsiz": {
+      "urun": "“{{urun}}” ürününün fiyatı yazılmamış.",
+      "engel": "Bu paket 0 TL kaldıkça teklif müşteriye gönderilemez.",
+      "serbest": "Müşteri bu ürünü 0 tutarla görür. Ürün ücretsizse bir şey yapmayın.",
+      "dugmeNedeni": "Bir paketin fiyatı 0 TL. Fiyatı düzeltin. Sonra teklifi düzenleyin ve yeniden kaydedin. Bu düğmeler o zaman açılır.",
+      "cubukNedeni": "Bir paketin fiyatı 0 TL. Teklifi düzeltip yeniden kaydedin.",
+      "adimlar": "Yapılacaklar",
+      "fiyatiYazin": "“Ürünler” ekranını açın ve ürünün fiyatını yazın.",
+      "haberVerin": "Yöneticinize haber verin. Ürünün fiyatını yöneticiniz yazar.",
+      "formuAcin": "Fiyat yazılınca bu formu yeniden açın ve teklifi kaydedin.",
+      "duzenleyin": "Fiyat yazılınca teklifi düzenleyin ve yeniden kaydedin.",
+      "kopyalayin": "Fiyat yazılınca teklifi kopyalayın ve yeni teklifi kaydedin.",
+      "dugmeNedeniGonderildi": "Bir paketin fiyatı 0 TL. Bu teklif artık düzenlenmez. Fiyatı düzeltin. Sonra teklifi kopyalayın ve yeni teklifi gönderin.",
+      "durumNedeni": "Bir paketin fiyatı 0 TL. Fiyatı düzeltin. Teklifi yeniden kaydedince bu düğme açılır.",
+      "sayfaKapali": "Müşteri bu sayfayı şimdi açamaz. Teklifi düzeltip yeniden kaydedince sayfa açılır.",
+      "sayfaKapaliGonderildi": "Müşteri bu sayfayı açamaz. Teklifi kopyalayın ve yeni teklifin bağlantısını gönderin.",
+      "yazdirilmaz": "Bir paketin fiyatı 0 TL. Bu yüzden paket fiyatları yazdırılmaz.",
+      "iskonto": {
+        "paket": "“{{paket}}” paketinin fiyatı iskontoyla 0 TL oluyor.",
+        "form": "Paketin iskontosunu düşürün.",
+        "taslak": "Teklifi düzenleyin. Paketin iskontosunu düşürün ve teklifi yeniden kaydedin.",
+        "gonderildi": "Teklifi kopyalayın. Paketin iskontosunu düşürün ve yeni teklifi kaydedin."
+      }
+    },
     "kime": "Müşteri {{kurum}}. Fırsat {{firsat}}.",
-    "kimeKurumsuz": "Fırsat {{firsat}}."
+    "kimeKurumsuz": "Fırsat {{firsat}}.",
+    "epostaSurerken": "Teklifin e-postası gönderiliyor. Gönderim bitince bu düğme açılır."
   },
   "eposta": {
     "hazirla": "Tanıtım e-postası hazırlayın",
@@ -2128,6 +2187,7 @@
   "acikTeklif": {
     "belge": "Teklif belgesi",
     "buyut": "Belgeyi büyütmek için ekranı iki parmağınızla açın.",
+    "yukleniyor": "Teklif yükleniyor.",
     "gecersizBaslik": "Bu bağlantı çalışmıyor.",
     "gecersizAciklama": "Teklifi gönderen kişiden yeni bağlantı isteyin.",
     "hataBaslik": "Teklifi şu an gösteremiyoruz.",
@@ -2135,6 +2195,14 @@
     "onayla": "Teklifi onaylayın",
     "onaySorusu": "Bu teklifi onaylıyor musunuz?",
     "onayliyorum": "Evet, teklifi onaylıyorum",
+    "onaylandi": "Teklif onaylandı",
+    "kapandi": "Teklif kapandı",
+    "paketSorusu": "Hangi paketi istiyorsunuz?",
+    "devam": "Devam edin",
+    "baskaPaket": "Başka paket seçin",
+    "kosullar": "Koşullar",
+    "paketOnaySorusu": "“{{ad}}” paketini onaylıyor musunuz? Fiyatı {{fiyat}}.",
+    "paketiOnayliyorum": "Evet, bu paketi onaylıyorum",
     "vazgec": "Vazgeçin"
   },
   "sirketEpostasi": {

@@ -22,7 +22,7 @@ export default function AcikTeklifSayfasi({ adresKimligi }: { adresKimligi: stri
 
   let govde: ReactNode;
   if (model.durum === 'yukleniyor') {
-    govde = <YukleniyorDurumu metin={t('crm:durum.yukleniyor')} />;
+    govde = <YukleniyorDurumu metin={t('crm:acikTeklif.yukleniyor')} />;
   } else if (model.durum === 'gecersiz') {
     govde = (
       <BosDurum
