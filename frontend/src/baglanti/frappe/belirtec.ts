@@ -60,9 +60,21 @@ export function belirteciSil(): void {
   yaz(null);
 }
 
+/** Belirteci sunucuda iptal eder. Sonuç beklenmese de olur. */
+function iptalIste(alanlar: Record<string, string>): Promise<unknown> {
+  const { adres, istemciKimligi: client_id } = frappeAyari();
+  return fetch(`${adres}${OAUTH}.revoke_token`, {
+    method: 'POST',
+    credentials: 'omit',
+    body: new URLSearchParams({ ...alanlar, client_id }),
+  }).catch(() => undefined);
+}
+
 async function belirtecIste(
   alanlar: Record<string, string>,
   eskiler: string[] = [],
+  /** Yanıt geç gelebilir. O sırada oturum kapandıysa yeni belirteç saklanmaz. */
+  hala: () => boolean = () => true,
 ): Promise<boolean> {
   const { adres, istemciKimligi } = frappeAyari();
   let yanit: Response;
@@ -79,6 +91,10 @@ async function belirtecIste(
   const govde: unknown = await yanit.json().catch(() => null);
   const g = (govde ?? {}) as Record<string, unknown>;
   if (!yanit.ok || typeof g.access_token !== 'string') return false;
+  if (!hala()) {
+    void iptalIste({ token: g.access_token });
+    return false;
+  }
   const sure = typeof g.expires_in === 'number' ? g.expires_in : 3600;
   yaz({
     erisim: g.access_token,
@@ -101,13 +117,15 @@ export function koduTakasEt(kod: string, dogrulayici: string, donus: string): Pr
 
 async function yenile(): Promise<string | null> {
   const { yenileme, eskiler = [] } = oku() ?? {};
+  const hala = () => oku()?.yenileme === yenileme;
   const oldu = yenileme
-    ? await belirtecIste({ grant_type: 'refresh_token', refresh_token: yenileme }, [
-        ...eskiler,
-        yenileme,
-      ])
+    ? await belirtecIste(
+        { grant_type: 'refresh_token', refresh_token: yenileme },
+        [...eskiler, yenileme],
+        hala,
+      )
     : false;
-  if (!oldu) yaz(null);
+  if (!oldu && hala()) yaz(null);
   return oku()?.erisim ?? null;
 }
 
@@ -136,15 +154,10 @@ export async function belirteciIptalEt(): Promise<void> {
   const simdiki = oku();
   yaz(null);
   if (!simdiki) return;
-  const { adres, istemciKimligi: client_id } = frappeAyari();
-  const iptal = (alanlar: Record<string, string>) =>
-    fetch(`${adres}${OAUTH}.revoke_token`, {
-      method: 'POST',
-      credentials: 'omit',
-      body: new URLSearchParams({ ...alanlar, client_id }),
-    }).catch(() => undefined);
   await Promise.all([
-    ...(simdiki.eskiler ?? []).map((token) => iptal({ token, token_type_hint: 'refresh_token' })),
-    iptal({ token: simdiki.erisim }),
+    ...(simdiki.eskiler ?? []).map((token) =>
+      iptalIste({ token, token_type_hint: 'refresh_token' }),
+    ),
+    iptalIste({ token: simdiki.erisim }),
   ]);
 }

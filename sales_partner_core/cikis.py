@@ -20,11 +20,13 @@ Güvenlik:
 """
 
 import hashlib
+import hmac
 import json
 import re
 import secrets
 
 import frappe
+from frappe.utils.password import get_encryption_key
 from werkzeug.wrappers import Response
 
 from sales_partner_core.baglam import ApiHatasi, oturum_yok
@@ -62,6 +64,15 @@ def bilet_harca(bilet, istemci: str) -> str | None:
     return sahibi if biletin_istemcisi == istemci else None
 
 
+def hesap_isareti(kullanici: str, istemci: str) -> str:
+    """Hesabın gizli işareti. Ekran iki işareti karşılaştırır ve açık hesabın aynı hesap olup olmadığını anlar.
+
+    İşaretten kişinin kim olduğu anlaşılmaz. İşaret hiçbir oturumu kapatmaz, onu yalnız bilet yapar.
+    """
+    veri = json.dumps(["sp-cikis-hesabi", istemci, kullanici]).encode()
+    return hmac.new(get_encryption_key().encode(), veri, hashlib.sha256).hexdigest()[:32]
+
+
 def istek_belirteci() -> str | None:
     """İsteği yapan ekranın erişim belirteci. Çerezli istekte `None` döner."""
     tur, _, belirtec = (frappe.get_request_header("Authorization") or "").partition(" ")
@@ -92,7 +103,7 @@ def baslat(govde=None) -> dict:
     if eskiler:
         suzgec = {"user": kullanici, "client": istemci, "refresh_token": ("in", eskiler), "status": "Active"}
         frappe.db.set_value(BELIRTEC_TABLOSU, suzgec, "status", "Revoked")
-    return {"bilet": bilet}
+    return {"bilet": bilet, "hesap": hesap_isareti(kullanici, istemci)}
 
 
 def ekran_adresleri() -> list[str]:
@@ -117,6 +128,7 @@ def tamamla(bilet=None, istemci=None, donus=None, **_):
 
     Dönüş adresindeki `cikis` değeri: `tamam`, `baska-hesap` ya da `yarim`. Son ikisinde sunucuda bir oturum açıktır.
     O zaman ekran açık olan hesap için yeni bilet alır. Bilet yalnız kişi ekrandaki düğmeye basınca harcanır.
+    Yanında hesabın işareti de döner. Kişinin onayladığı hesap değiştiyse ekran yeniden sorar.
     """
     # Bilet, hata kaydına girebilecek istek girdisinden silinir.
     frappe.local.form_dict.pop("bilet", None)
@@ -133,7 +145,8 @@ def tamamla(bilet=None, istemci=None, donus=None, **_):
         frappe.db.commit()
         return _yanit(adres=f"{ekran}?cikis=tamam")
     sonuc = "baska-hesap" if sahibi else "yarim"
-    return _yanit(adres=f"{ekran}?cikis={sonuc}#bilet={bilet_ver(oturumdaki, istemci)}")
+    bolum = f"bilet={bilet_ver(oturumdaki, istemci)}&hesap={hesap_isareti(oturumdaki, istemci)}"
+    return _yanit(adres=f"{ekran}?cikis={sonuc}#{bolum}")
 
 
 def _yanit(metin: str = "", durum: int = 303, adres: str | None = None) -> Response:

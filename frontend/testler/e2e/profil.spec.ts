@@ -7,7 +7,14 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect as temelExpect, test, type Page } from '@playwright/test';
 import { GENISLIKLER } from '../genislikler';
-import { BASLIK_BEKLEME, kucukHedefleriBul, kucukMetinleriBul, yatayTasma } from '../yardimci';
+import {
+  BASLIK_BEKLEME,
+  kucukHedefleriBul,
+  kesilenYazilar,
+  kucukMetinleriBul,
+  yatayTasma,
+  yaziyiIkiKatYap,
+} from '../yardimci';
 
 type AxeSayfasi = ConstructorParameters<typeof AxeBuilder>[0]['page'];
 const ETIKETLER = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
@@ -137,6 +144,39 @@ test('ortak uzmanlık alanını değiştirip kaydeder', async ({ page }) => {
   await expect(page.getByText('Bilgileriniz kaydedildi.')).toBeVisible();
   await expect(uzmanlik(page)).toHaveValue('Lojistik');
 });
+
+for (const hata of [false, true]) {
+  test(`telefonda ortak formunun ${hata ? 'hatası' : 'sonucu'} alt çubuğun üstünde görünür`, async ({
+    page,
+  }) => {
+    if (hata) {
+      await page.addInitScript(() => {
+        const asil = window.fetch;
+        window.fetch = (girdi, secenek) => {
+          const istek = new Request(girdi, secenek);
+          return istek.method === 'PUT' && istek.url.includes('/profil')
+            ? Promise.resolve(new Response('{}', { status: 500 }))
+            : asil(istek);
+        };
+      });
+    }
+    await ac(page, 'ortak');
+    const dugme = page.getByRole('button', { name: KAYDET });
+    await dugme.focus();
+    await page.keyboard.press('Enter');
+    const sonuc = page.getByText(hata ? /Sunucuda bir sorun oldu/ : 'Bilgileriniz kaydedildi.');
+    await expect(sonuc).toBeVisible();
+    await expect(dugme).toBeFocused();
+    const ustte = await sonuc.evaluate((oge) => {
+      const kutu = oge.getBoundingClientRect();
+      const cubuk = document.querySelector('[data-kabuk-cubugu="alt"]')?.getBoundingClientRect();
+      return kutu.top >= 0 && kutu.bottom <= (cubuk?.top ?? window.innerHeight);
+    });
+    expect(ustte).toBe(true);
+    await uzmanlik(page).fill('Lojistik 2');
+    if (!hata) await expect(sonuc).toHaveCount(0);
+  });
+}
 
 test('zorunlu alan boşsa Türkçe hata çıkar ve kayıt olmaz', async ({ page }) => {
   await ac(page, 'ortak');
@@ -294,22 +334,24 @@ test('telefonda parola hatası alt çubuğun arkasında kalmaz ve vazgeçince si
   await expect(hata).toHaveCount(0);
 });
 
-test('yazı yüzde 200 büyüyünce sayfa yana taşmaz', async ({ page }) => {
+for (const rol of ['sahip', 'ortak']) {
+  test(`${rol}: yazı iki kat büyüyünce hiçbir yazı kesilmez`, async ({ page }) => {
+    await ac(page, rol);
+    await page.getByRole('button', { name: 'Parolanızı değiştirin' }).click();
+    await yaziyiIkiKatYap(page);
+    expect(await yatayTasma(page)).toBeNull();
+    expect(await kesilenYazilar(page, 'main')).toEqual([]);
+  });
+}
+
+test('yazı iki kat büyüyünce "Daha fazla" sayfasında hiçbir yazı kesilmez', async ({ page }) => {
   await ac(page, 'sahip');
-  await page.addStyleTag({ content: 'html { font-size: 200% !important; }' });
-  await page.getByRole('button', { name: 'Parolanızı değiştirin' }).click();
-  expect(await yatayTasma(page)).toBeNull();
   await page.getByRole('button', { name: /^Daha fazla/ }).click();
   const cekmece = page.getByRole('dialog');
   await expect(cekmece.getByRole('button', { name: 'Çıkış yapın' })).toBeVisible();
+  await yaziyiIkiKatYap(page);
   expect(await yatayTasma(page)).toBeNull();
-  const tasan = await cekmece.evaluate(
-    (o) =>
-      Array.from(o.querySelectorAll('a, button, p')).filter(
-        (e) => e.scrollWidth > e.clientWidth + 1,
-      ).length,
-  );
-  expect(tasan).toBe(0);
+  expect(await kesilenYazilar(page, '[role="dialog"]')).toEqual([]);
 });
 
 test('fare üstündeyken ve basılıyken ikincil düğmenin çevresinde çizgi görünmez', async ({

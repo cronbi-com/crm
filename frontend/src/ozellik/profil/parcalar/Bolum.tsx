@@ -26,7 +26,7 @@ export function IsSonucu({ hata, basari }: { hata: string | null; basari: string
   }, [sonuc]);
   return (
     <div ref={alan} aria-live="polite" className={stiller.durum}>
-      {hata ? <UyariKutusu>{hata}</UyariKutusu> : null}
+      {hata ? <UyariKutusu duyurulur={false}>{hata}</UyariKutusu> : null}
       {!hata && basari ? <BilgiKutusu>{basari}</BilgiKutusu> : null}
     </div>
   );

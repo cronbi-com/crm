@@ -283,6 +283,32 @@ describe('ProfilSayfasi', () => {
     expect(screen.getByLabelText('Yeni parolanız')).toHaveValue('');
   });
 
+  it('ortak formunun sonucu düğmenin üstünde çıkar, odak kalır, alan değişince silinir', async () => {
+    ornekRolSec('ortak');
+    const kullanici = userEvent.setup();
+    let bekleyen: (() => void) | undefined;
+    sunucu.use(
+      http.put('*/api/v1/profil', async () => {
+        await new Promise<void>((coz) => (bekleyen = coz));
+        return undefined;
+      }),
+    );
+    ciz();
+    const dugme = await screen.findByRole('button', { name: KAYDET });
+    await kullanici.click(dugme);
+    // Kaydederken düğme kapanmaz. Kapanırsa odak kaybolur.
+    await waitFor(() => expect(bekleyen).toBeDefined());
+    expect(dugme).toBeEnabled();
+    expect(dugme).toHaveFocus();
+    bekleyen?.();
+    const sonuc = await screen.findByText('Bilgileriniz kaydedildi.');
+    expect(dugme).toHaveFocus();
+    expect(sonuc.compareDocumentPosition(dugme) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(sonuc.closest('[aria-live]')?.querySelector('[role="status"]')).toBeNull();
+    await kullanici.type(screen.getByRole('textbox', { name: /^Uzmanlık/ }), 'x');
+    expect(screen.queryByText('Bilgileriniz kaydedildi.')).toBeNull();
+  });
+
   it('paroladan vazgeçince odak formu açan düğmeye döner', async () => {
     const kullanici = userEvent.setup();
     ciz();

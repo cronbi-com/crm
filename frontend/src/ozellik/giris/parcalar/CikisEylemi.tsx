@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { silinecekler, useSaha } from '@/baglanti/saha';
 import { IkincilDugme } from '@/katalog/IkincilDugme';
@@ -23,6 +23,7 @@ export function CikisEylemi({
   useSaha();
   const [soruyor, setSoruyor] = useState(false);
   const { tasi, hedef } = useOdakTasi();
+  const soruKimligi = useId();
 
   function sor(acik: boolean) {
     tasi();
@@ -42,9 +43,16 @@ export function CikisEylemi({
   if (soru.length > 0) {
     return (
       <UyariKutusu
+        duyurulur={false}
         eylem={
           <>
-            <IkincilDugme ref={hedef} block={block} disabled={cikiliyor} onClick={() => sor(false)}>
+            <IkincilDugme
+              ref={hedef}
+              aria-describedby={soruKimligi}
+              block={block}
+              disabled={cikiliyor}
+              onClick={() => sor(false)}
+            >
               {t('saha:cikis.kal')}
             </IkincilDugme>
             <IkincilDugme block={block} loading={cikiliyor} onClick={cikisYap}>
@@ -53,7 +61,8 @@ export function CikisEylemi({
           </>
         }
       >
-        {soru.join(' ')}
+        {/* Odak düğmeye gelince ekran okuyucu soruyu da okur. */}
+        <span id={soruKimligi}>{soru.join(' ')}</span>
       </UyariKutusu>
     );
   }

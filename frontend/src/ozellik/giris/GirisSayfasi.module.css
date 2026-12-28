@@ -17,3 +17,8 @@
 .cikisUyarisi {
   scroll-margin-block: calc(var(--sp-dokunma-alani) * 3);
 }
+
+/* Boş bölge yer kaplamaz ama ekran okuyucu için sayfada kalır. */
+.cikisUyarisi:empty {
+  position: absolute;
+}

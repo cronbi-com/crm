@@ -12,6 +12,8 @@ export const tanim: KatalogTanimi = {
     ai: 'AI bağlamı: kayıt, konu, üretim, veri zamanı ve izin verilen eylemler.',
     aiDugmesi:
       'Yanlışsa parça AI düğmesini çizmez. Özellik aynı alana kendi düğmesini koyduysa kullanılır. Varsayılan doğru.',
+    duyurulur:
+      'Yanlışsa kutu kendini duyurmaz. Saran canlı bölge ya da odak duyuruyorsa kullanılır. Varsayılan doğru.',
   },
   telefon: 'Kutu tam genişlikte durur. İkon solda, metin sağda yazar.',
   masaustu: 'Telefonla aynı görünür. Kutu antd Alert bileşeniyle çizilir.',

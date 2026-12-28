@@ -11,6 +11,8 @@ export const tanim: KatalogTanimi = {
     onDegis: 'Her değişiklikte formun canlı değerini verir.',
     gonderEtiketi: 'Gönder düğmesinin metni. Fiille biter.',
     devreDisi: 'Doğruysa alanlar düzenlenemez.',
+    gonderiliyor: 'Kayıt sürüyor. Düğme bekleme gösterir, odak düğmede kalır.',
+    sonuc: 'Gönder düğmesinin hemen üstünde duran sonuç alanı.',
     formKimligi:
       'Alan kimliklerinin ön eki ve form öğesinin kimliği. Sayfada birden çok form varsa verilir.',
     gonderYeri:

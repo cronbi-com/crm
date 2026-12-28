@@ -8,7 +8,8 @@
 import frappe
 from frappe.auth import MAX_PASSWORD_SIZE, get_login_attempt_tracker
 from frappe.core.doctype.activity_log.activity_log import add_authentication_log
-from frappe.core.doctype.user.user import test_password_strength as parola_gucu
+# Modül alınır, işlev alınmaz. Dışarıya açık bir işlev bu dosyanın adına alınırsa burada da bir adres açar.
+from frappe.core.doctype.user import user as kullanici_belgesi
 from frappe.sessions import clear_sessions
 from frappe.utils import cstr, today, validate_phone_number
 from frappe.utils.password import check_password, update_password
@@ -214,7 +215,7 @@ def _parola_degistir(b: Baglam, govde) -> None:
     if password_new == password_old:
         raise ApiHatasi(400, "parola-ayni", "Yeni parola eskisiyle aynı. Başka bir parola yazın.")
     # Kural açıksa Frappe'nin sistem ayarındaki en düşük puan geçerlidir. Kural kapalıysa yanıt boştur.
-    sonuc = (parola_gucu(password_new) or {}).get("feedback")
+    sonuc = (kullanici_belgesi.test_password_strength(password_new) or {}).get("feedback")
     if sonuc and not sonuc.get("password_policy_validation_passed"):
         raise ApiHatasi(400, "parola-zayif", "Yeni parola kolay tahmin edilir. Daha uzun ve farklı bir parola yazın.")
     update_password(b.kullanici, password_new)

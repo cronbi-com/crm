@@ -25,6 +25,11 @@ export interface UyariKutusuOzellikleri {
    * Özellik aynı alana kendi AI düğmesini koyduysa bunu kullanır. Böylece alanda tek düğme olur.
    */
   aiDugmesi?: boolean;
+  /**
+   * Yanlışsa kutu kendini duyurmaz. Kutuyu saran canlı bölge ya da kutuya gelen odak duyuruyorsa seçilir.
+   * Yoksa ekran okuyucu aynı metni iki kez okur. Varsayılan doğru.
+   */
+  duyurulur?: boolean;
 }
 
 /**
@@ -40,6 +45,7 @@ export function UyariKutusu({
   yuzey = 'kart',
   ai,
   aiDugmesi = true,
+  duyurulur = true,
 }: UyariKutusuOzellikleri) {
   const { t } = useTranslation();
   return (
@@ -48,7 +54,7 @@ export function UyariKutusu({
       variant="filled"
       showIcon
       icon={<WarningFilled aria-hidden="true" />}
-      role="status"
+      role={duyurulur ? 'status' : 'note'}
       data-tur="uyari"
       {...aiOznitelikleri('uyari-kutusu', ai, tanim.ai.eylemler)}
       data-yuzey={yuzey}

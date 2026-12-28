@@ -11,6 +11,7 @@ Testler çalışan sunucuya gider. Kullanıcıları ve OAuth istemcisini kendile
 import secrets
 import time
 from unittest.mock import patch
+from urllib.parse import parse_qsl, urlsplit
 
 import frappe
 import requests
@@ -42,6 +43,11 @@ def ayarla(deger) -> None:
     update_site_config(AYAR, "None" if deger is None else deger, validate=False)
     if deger is None:
         frappe.local.conf.pop(AYAR, None)
+
+
+def parca(adres: str) -> dict:
+    """Adresin `#` bölümü. Ekran bileti ve hesabın işaretini buradan okur."""
+    return dict(parse_qsl(urlsplit(adres).fragment))
 
 
 _onceki_ayar = None
@@ -232,7 +238,7 @@ class TestCikis(OAuthTesti):
         self.assertNotIn(oteki_eposta, adres)
         self.assertEqual(self.girisli(oteki.s), oteki_eposta)
         # Kişi ekranda onaylar. Yeni bilet yalnız açık olan hesabı kapatır.
-        yeni_bilet = adres.split("#bilet=")[1]
+        yeni_bilet = parca(adres)["bilet"]
         self.assertEqual(self.tamamla(oteki.s, bilet=yeni_bilet).headers["Location"], f"{EKRAN}?cikis=tamam")
         self.assertEqual(self.girisli(oteki.s), "Guest")
 
@@ -290,7 +296,7 @@ class TestCikis(OAuthTesti):
         adres = yanit.headers["Location"]
         # Bilet yalnız bizim ekrana döner ve adresin sunucuya gitmeyen bölümündedir.
         self.assertTrue(adres.startswith(f"{EKRAN}?cikis=yarim#bilet="), adres)
-        self.assertIn("cikis=yarim", self.tamamla(o.s, bilet=adres.split("#bilet=")[1]).headers["Location"])
+        self.assertIn("cikis=yarim", self.tamamla(o.s, bilet=parca(adres)["bilet"]).headers["Location"])
         bizim = self.uc(b["access_token"], "POST", "oturum/cikis").json()["bilet"]
         self.assertIn("cikis=yarim", self.tamamla(o.s, istemci=yabanci, bilet=bizim).headers["Location"])
         self.assertEqual(self.girisli(o.s), eposta)
@@ -314,6 +320,21 @@ class TestCikis(OAuthTesti):
         for govde in ([], {"eski_yenilemeler": "x"}, {"eski_yenilemeler": [{"a": 1}, ["b"]]}, None):
             b = self.kisi()[2]
             self.assertEqual(self.uc(b["access_token"], "POST", "oturum/cikis", govde).status_code, 200, govde)
+
+    def test_ekran_acik_hesabin_kendisi_mi_baskasi_mi_ayirir(self):
+        """Bileti kaybolan ekran, dönen işarete bakıp hesabın aynı hesap olup olmadığını anlar."""
+        eposta, o, b = self.kisi()
+        baslat = self.uc(b["access_token"], "POST", "oturum/cikis").json()
+        self.assertEqual(parca(self.tamamla(o.s).headers["Location"])["hesap"], baslat["hesap"])
+        oteki = self.kisi()[1]
+        donen = parca(self.tamamla(oteki.s).headers["Location"])
+        self.assertNotEqual(donen["hesap"], baslat["hesap"])
+        for isaret in (donen["hesap"], baslat["hesap"]):
+            self.assertRegex(isaret, r"^[0-9a-f]{32}$")
+        # İşaret tek başına hiçbir oturumu kapatmaz ve başka ekranda aynı değildir.
+        self.tamamla(o.s, hesap=baslat["hesap"], bilet=baslat["hesap"])
+        self.assertEqual(self.girisli(o.s), eposta)
+        self.assertNotEqual(cikis.hesap_isareti(eposta, "baska-istemci"), baslat["hesap"])
 
     def test_oturumu_olmayan_tarayici_cikmis_sayilir(self):
         bos = requests.Session()

@@ -8,6 +8,18 @@
   margin: 0;
 }
 
+/* Boş bölge yer kaplamaz ama ekran okuyucu için sayfada kalır. */
+.sonuc:empty {
+  position: absolute;
+}
+
+.adimlar {
+  display: grid;
+  gap: var(--sp-bosluk-b1);
+  margin: var(--sp-bosluk-b2) 0;
+  padding-inline-start: var(--sp-bosluk-b5);
+}
+
 .dugmeler {
   display: flex;
   flex-direction: column;

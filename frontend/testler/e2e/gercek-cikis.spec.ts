@@ -7,6 +7,7 @@
  */
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
+import { kesilenYazilar, kucukMetinleriBul, yatayTasma, yaziyiIkiKatYap } from '../yardimci';
 
 const EKRAN = process.env.SP_GERCEK_EKRAN ?? '';
 const SUNUCU = process.env.SP_GERCEK_SUNUCU ?? '';
@@ -43,26 +44,33 @@ async function gir(page: Page, kisi = KISI) {
 
 type AxeSayfasi = ConstructorParameters<typeof AxeBuilder>[0]['page'];
 
-/** Giriş ekranının bu durumu erişilebilir mi? Yazı iki kat büyüyünce ve 320 pikselde de taşmamalı. */
+/**
+ * Giriş ekranının bu durumu erişilebilir mi? İki temada kontrast ve yazı boyutu ölçülür.
+ * Yazı iki kat büyüyünce 320 pikselde taşmamalı. Odak sonuçtadır ve çevresinde çerçeve yoktur.
+ */
 async function ekraniDenetle(page: Page) {
-  const { violations } = await new AxeBuilder({ page: page as unknown as AxeSayfasi })
-    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
-    .analyze();
-  expect(violations.map((v) => v.id)).toEqual([]);
+  const sonuc = page.getByRole('group', { name: /^(Bilgi|Uyarı)/ });
+  await expect(sonuc).toBeFocused();
+  expect(await sonuc.evaluate((o) => getComputedStyle(o).outlineStyle)).toBe('none');
   const once = page.viewportSize();
   await page.setViewportSize({ width: 320, height: 640 });
-  for (const oran of ['100%', '200%']) {
-    await page.evaluate((o) => {
-      document.documentElement.style.fontSize = o;
-    }, oran);
-    const tasma = await page.evaluate(
-      () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
-    );
-    expect(tasma, oran).toBeLessThanOrEqual(0);
+  for (const tema of ['light', 'dark'] as const) {
+    await page.emulateMedia({ colorScheme: tema });
+    const { violations } = await new AxeBuilder({ page: page as unknown as AxeSayfasi })
+      .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
+      .analyze();
+    expect(
+      violations.map((v) => v.id),
+      tema,
+    ).toEqual([]);
+    expect(await kucukMetinleriBul(page), tema).toEqual([]);
+    expect(await yatayTasma(page), tema).toBeNull();
   }
-  await page.evaluate(() => {
-    document.documentElement.style.removeProperty('font-size');
-  });
+  await page.emulateMedia({ colorScheme: null });
+  const eskiHaline = await yaziyiIkiKatYap(page);
+  expect(await yatayTasma(page), 'iki kat yazı').toBeNull();
+  expect(await kesilenYazilar(page)).toEqual([]);
+  await eskiHaline();
   if (once) await page.setViewportSize(once);
 }
 
@@ -148,6 +156,24 @@ test('tarayıcıda başka hesap açıksa kişi onunla sessizce içeri girmez', a
   expect(page.url()).toBe(`${EKRAN}/giris`);
   expect(await sunucudakiKisi(page)).toBe(BASKA_KISI);
   await ekraniDenetle(page);
+
+  // Sayfa yenilense de başka sekmede açılsa da aynı soru durur. Hesap kendiliğinden kapanmaz.
+  await page.reload();
+  const ikinci = await context.newPage();
+  await ikinci.goto(`${EKRAN}/giris`);
+  for (const sekme of [page, ikinci]) {
+    await expect(sekme.getByText('Tarayıcıda başka bir hesap açık')).toBeVisible(bekle);
+    await expect(sekme.getByRole('button', { name: 'Çıkışı tamamlayın' })).toHaveCount(0);
+    await expect(sekme.getByRole('button', { name: 'Giriş yapın' })).toHaveCount(0);
+  }
+  expect(await sunucudakiKisi(page)).toBe(BASKA_KISI);
+
+  // İnternet yoksa kişi aynı ekranda kalır ve nedenini görür.
+  await context.setOffline(true);
+  await page.getByRole('button', { name: 'O hesaptan çıkın' }).click();
+  await expect(page.getByText(/Çıkış tamamlanamadı. İnternet bağlantınızı/)).toBeVisible(bekle);
+  expect(page.url()).toBe(`${EKRAN}/giris`);
+  await context.setOffline(false);
   await page.getByRole('button', { name: 'O hesaptan çıkın' }).click();
   await expect(page.getByText('Tarayıcıda başka bir hesap açık')).toHaveCount(0, bekle);
   await expect(page.getByText('Çıkış yaptınız')).toBeVisible(bekle);
@@ -162,9 +188,29 @@ test('izni olmayan hesap nedenini görür ve o hesaptan çıkar', async ({ page 
   await expect(page.getByText('Bu hesabın izni yok')).toBeVisible(bekle);
   expect(await sunucudakiKisi(page)).toBe(IZINSIZ_KISI);
   await ekraniDenetle(page);
+  // Sayfa yenilense de neden ve çıkış yolu ekranda kalır. Çıkış tek basışta biter.
+  await page.reload();
+  await expect(page.getByText('Bu hesabın izni yok')).toBeVisible(bekle);
   await page.getByRole('button', { name: 'Bu hesaptan çıkın' }).click();
   await expect(page.getByText('Çıkış yaptınız')).toBeVisible(bekle);
   expect(await sunucudakiKisi(page)).toBeNull();
+});
+
+test('kişi onayladıktan sonra açık hesap değişirse yeniden sorulur', async ({ page, context }) => {
+  test.skip(!BASKA_KISI, 'İkinci kişi verilmedi.');
+  await gir(page);
+  await page.route('**/sales_partner_core.cikis.tamamla**', (yol) => yol.abort());
+  await cikis(page).click();
+  await page.waitForTimeout(2_000);
+  await page.unroute('**/sales_partner_core.cikis.tamamla**');
+  // Kendi çıkışı yarım kaldı. O sırada aynı tarayıcıda başka hesap açıldı.
+  await context.request.post(`${SUNUCU}/api/method/login`, {
+    form: { usr: BASKA_KISI, pwd: PAROLA },
+  });
+  await page.goto(`${EKRAN}/giris`);
+  await page.getByRole('button', { name: 'Çıkışı tamamlayın' }).click();
+  await expect(page.getByText('Tarayıcıda başka bir hesap açık')).toBeVisible(bekle);
+  expect(await sunucudakiKisi(page)).toBe(BASKA_KISI);
 });
 
 test('sunucuda çıkış ucu yoksa ekran parola sorulacağını söylemez', async ({ page }) => {

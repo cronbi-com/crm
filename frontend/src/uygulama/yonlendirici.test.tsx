@@ -123,7 +123,7 @@ describe('yönlendirici', () => {
       mevcutOturum: () =>
         Promise.reject(new OturumHatasi(GIRIS_HATA_KODLARI.hesapYok, 'izin yok', 403)),
       cikisDurumu: () => 'izinsiz-hesap',
-      cikisiTamamla: () => undefined,
+      cikisiTamamla: () => Promise.resolve(),
     };
     const yonlendirici = ac('/', null, port);
     await waitFor(() => expect(yonlendirici.state.location.pathname).toBe('/giris'));

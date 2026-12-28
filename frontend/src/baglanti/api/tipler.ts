@@ -5975,6 +5975,8 @@ export interface components {
     CikisBileti: {
       /** @description İki dakika geçerlidir ve bir kez kullanılır. */
       bilet: string;
+      /** @description Hesabın gizli işareti. Ekran, açık kalan hesabın aynı hesap olup olmadığını bununla anlar. */
+      hesap?: string;
     };
     /**
      * @description Yardım ekranındaki iletişim konusu. Her konunun bir kişisi vardır.

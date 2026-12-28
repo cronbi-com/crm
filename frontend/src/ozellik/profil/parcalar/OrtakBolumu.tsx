@@ -28,6 +28,7 @@ export function OrtakBolumu() {
         baslangic={model.baslangic}
         kaydet={model.kaydet}
         kaydediliyor={model.kaydediliyor}
+        sonucuSil={model.kayitSonucunuSil}
         kaydedildi={model.kaydedildi}
         kayitHatasi={model.kayitHatasi}
       />

@@ -86,3 +86,6 @@ CikisBileti:
     bilet:
       type: string
       description: İki dakika geçerlidir ve bir kez kullanılır.
+    hesap:
+      type: string
+      description: Hesabın gizli işareti. Ekran, açık kalan hesabın aynı hesap olup olmadığını bununla anlar.

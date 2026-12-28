@@ -24,7 +24,7 @@ import {
   guvenliDonusAdresi,
   oturumGorulduMu,
 } from '@/baglanti/oturum/donusAdresi';
-import { cikisHataMetni, hataMetni, hedefAdresiSec } from './girisModeli';
+import { cikisHataMetni, hataMetni, hedefAdresiSec, tamamlamaHataMetni } from './girisModeli';
 
 /** Giriş başka bir sitenin sayfasında mı yapılıyor (Keycloak ya da Frappe)? Parola burada sorulmaz. */
 const KEYCLOAK_MODU: boolean = UZAK_KIP || import.meta.env.VITE_OTURUM_UYARLAYICI === 'keycloak';
@@ -60,7 +60,9 @@ export interface GirisModeli {
   /** Sunucudaki çıkışın sonucu. `tamam` dışındaki durumlarda sunucuda bir hesap açıktır. */
   cikisDurumu: CikisDurumu | null;
   cikisTamamlaniyor: boolean;
-  cikisiTamamla(): void;
+  cikisiTamamla(): Promise<void>;
+  /** Yarım kalan çıkış neden tamamlanamadı? Hata yoksa `null`. */
+  tamamlamaHatasi: string | null;
   keycloakModu: boolean;
   gonder(bilgi: GirisBilgisi): Promise<void>;
   keycloakIleGir(): void;
@@ -85,6 +87,7 @@ export function useGirisModeli(): GirisModeli {
   const port = useOturumPortu();
   const cikisDurumu = useCikisDurumu();
   const [cikisTamamlaniyor, cikisTamamlaniyorAyarla] = useState(false);
+  const [tamamlamaHatasi, tamamlamaHatasiAyarla] = useState<unknown>(null);
   const arama = useRouterState({ select: (s) => s.location.search as Arama });
 
   // İlk çizimdeki durum saklanır. Keycloak dönüşünde adres hemen temizlenir.
@@ -171,9 +174,17 @@ export function useGirisModeli(): GirisModeli {
     girisYap.reset();
   }
 
-  function cikisiTamamla(): void {
+  async function cikisiTamamla(): Promise<void> {
+    if (cikisTamamlaniyor) return;
+    tamamlamaHatasiAyarla(null);
     cikisTamamlaniyorAyarla(true);
-    port.cikisiTamamla?.();
+    try {
+      // Başarılıysa tarayıcı sayfadan ayrılır. Düğme o âna kadar beklemede kalır.
+      await port.cikisiTamamla?.();
+    } catch (h) {
+      tamamlamaHatasiAyarla(h);
+      cikisTamamlaniyorAyarla(false);
+    }
   }
 
   async function ornekKisiyleGir(kimlik: string): Promise<void> {
@@ -195,6 +206,7 @@ export function useGirisModeli(): GirisModeli {
     cikisDurumu,
     cikisTamamlaniyor,
     cikisiTamamla,
+    tamamlamaHatasi: tamamlamaHataMetni(tamamlamaHatasi, t),
     keycloakModu: KEYCLOAK_MODU,
     gonder,
     keycloakIleGir,

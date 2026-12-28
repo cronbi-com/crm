@@ -36,11 +36,11 @@ export function CikisDugmesi({ block = false }: { block?: boolean }) {
   return (
     <>
       {/* Uyarı düğmenin üstündedir. Menünün ve sayfanın altındaki düğmede uyarı ekrandan taşmaz. */}
-      {cikis.isError ? (
-        <div ref={uyari} className={stiller.cikisUyarisi}>
-          <UyariKutusu>{cikisHataMetni(cikis.error, t)}</UyariKutusu>
-        </div>
-      ) : null}
+      <div ref={uyari} aria-live="polite" className={stiller.cikisUyarisi}>
+        {cikis.isError ? (
+          <UyariKutusu duyurulur={false}>{cikisHataMetni(cikis.error, t)}</UyariKutusu>
+        ) : null}
+      </div>
       <CikisEylemi block={block} cikiliyor={cikis.isPending} cikisYap={() => void cikisYap()} />
     </>
   );

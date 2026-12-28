@@ -39,6 +39,8 @@ import { kodOzeti, rastgeleMetin } from './pkce';
 const ISTEK_ANAHTARI = 'sp-frappe-istek';
 /** Çıkış isteği bu sürede bitmezse kişi beklemez, yeniden dener. */
 const CIKIS_SURESI_MS = 15_000;
+/** Sayfadan ayrılmadan önce sunucuya bakılan en uzun süre. */
+const DENEME_SURESI_MS = 8_000;
 
 type Bekleyen = { durum: string; dogrulayici: string; donus: string };
 
@@ -113,6 +115,8 @@ export function frappeOAuthUyarlayicisi(
   let ayriliyor = false;
   /** Çıkış isteği sürüyor. O sırada gelen oturum yanıtı çıkışın izini silmez. */
   let cikiliyor = false;
+  /** Kişi bu sayfada az önce giriş yaptı. */
+  let yeniGiris = false;
   let cikisDurumu: CikisDurumu | null = null;
   const kanal =
     sunucudanCik && typeof BroadcastChannel !== 'undefined'
@@ -122,7 +126,7 @@ export function frappeOAuthUyarlayicisi(
   /** Çıkışın ikinci adımı. Tarayıcı çerezi yalnız üst düzey bir gezinmede gönderir. */
   function sunucuyaGit(): void {
     ayriliyor = true;
-    cikisIzi.koy();
+    if (!cikisIzi.varMi()) cikisIzi.koy();
     // Geri tuşu bu sayfayı bellekten açarsa önceki kişinin ekranı görünmesin.
     window.addEventListener('pageshow', (olay) => {
       if (olay.persisted) window.location.reload();
@@ -150,10 +154,40 @@ export function frappeOAuthUyarlayicisi(
       cikisDurumu = 'tamam';
       return;
     }
-    if (sonuc === 'baska-hesap') cikisDurumu = sonuc;
-    bilet = new URLSearchParams(simdi.hash.slice(1)).get('bilet');
-    // Onay yalnız yarım çıkış içindir. Araya başka bir hesap girdiyse kişiye yeniden sorulur.
-    if (cikisIzi.onayiAl() && bilet && sonuc === 'yarim') sunucuyaGit();
+    if (sonuc !== 'baska-hesap' && sonuc !== 'yarim') return;
+    const bolum = new URLSearchParams(simdi.hash.slice(1));
+    const acik = bolum.get('hesap');
+    const onaylanan = cikisIzi.onayiAl();
+    const { kendi, durum } = cikisIzi.oku();
+    bilet = bolum.get('bilet');
+    // Kişi bu hesaptan çıkmayı zaten onayladı. Onay başka bir hesaba geçmez.
+    if (sonuc === 'yarim' && bilet && acik && onaylanan === acik) {
+      sunucuyaGit();
+      return;
+    }
+    // Durum izde durur. Sayfa yenilense de başka sekmede açılsa da kişiye aynı soru sorulur.
+    const iz = { ...(kendi ? { kendi } : {}), ...(acik ? { acik } : {}) };
+    if (acik && acik === kendi) cikisIzi.koy(iz);
+    else {
+      const kendiKapandi = sonuc === 'baska-hesap' || durum === 'baska-hesap' || (kendi && acik);
+      cikisIzi.koy({ ...iz, durum: kendiKapandi ? 'baska-hesap' : 'acik-hesap' });
+    }
+  }
+
+  /** Sunucu yanıt veriyor mu? Vermiyorsa kişi hata sayfasına düşmez, giriş ekranında kalır. */
+  async function sunucuyuDene(): Promise<void> {
+    if (!navigator.onLine) throw baglantiYok();
+    let yanit: Response;
+    try {
+      yanit = await fetch(`${adres}/api/method/ping`, {
+        credentials: 'omit',
+        cache: 'no-store',
+        signal: AbortSignal.timeout(DENEME_SURESI_MS),
+      });
+    } catch {
+      throw baglantiYok();
+    }
+    if (yanit.status >= 500) throw sunucuHatasi(yanit.status);
   }
 
   if (sunucudanCik) cikisDonusunuOku();
@@ -164,8 +198,39 @@ export function frappeOAuthUyarlayicisi(
     void belirteciIptalEt().then(() => konum.git(GIRIS_YOLU));
   });
 
-  /** Belirteçleri iptal ettirir ve bileti alır. Sunucuya ulaşılamazsa hiçbir şey silinmez. */
-  async function sunucudaBaslat(): Promise<void> {
+  /**
+   * Çıkış isteği. Süre bütün işi kapsar: önce belirteç yenilenecekse o bekleme de sayılır.
+   * Süre dolunca istek bırakılır. Ortak yenileme sürer, onu bekleyen başka istekler olabilir.
+   */
+  async function cikisIste(): Promise<Response> {
+    const denetci = new AbortController();
+    let sayac: ReturnType<typeof setTimeout> | undefined;
+    const istek = salesPartnerGetirici(
+      new Request(`${window.location.origin}${API_KOKU}/oturum/cikis`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ eski_yenilemeler: yenilemeZinciri() }),
+        signal: denetci.signal,
+      }),
+    );
+    const sure = new Promise<never>((_, reddet) => {
+      sayac = setTimeout(() => {
+        denetci.abort();
+        reddet(sonucBelirsiz());
+      }, CIKIS_SURESI_MS);
+    });
+    try {
+      return await Promise.race([istek, sure]);
+    } finally {
+      clearTimeout(sayac);
+    }
+  }
+
+  /**
+   * Belirteçleri iptal ettirir ve bileti alır. Sunucuya ulaşılamazsa hiçbir şey silinmez.
+   * Sunucu eskiyse ve çıkış ucu yoksa `false` döner.
+   */
+  async function biletAl(): Promise<boolean> {
     // Tarayıcı internetin olmadığını biliyorsa istek hiç gitmez. Hesabın açık kaldığı kesindir.
     if (!navigator.onLine) throw baglantiYok();
     // İz istekten önce yazılır. Yanıt yolda kaybolursa çıkışın yarım kaldığı yine bilinir.
@@ -173,14 +238,7 @@ export function frappeOAuthUyarlayicisi(
     cikisIzi.koy();
     let yanit: Response;
     try {
-      yanit = await salesPartnerGetirici(
-        new Request(`${window.location.origin}${API_KOKU}/oturum/cikis`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ eski_yenilemeler: yenilemeZinciri() }),
-          signal: AbortSignal.timeout(CIKIS_SURESI_MS),
-        }),
-      );
+      yanit = await cikisIste();
     } catch (h) {
       // Belirteç önceden ölmüşse sunucu oturumu yine açık olabilir. Çıkış o oturum için sürer.
       if (h instanceof ApiHatasi && h.kod === 'baglanti-yok') {
@@ -194,22 +252,38 @@ export function frappeOAuthUyarlayicisi(
     if (yanit.status === 404) {
       cikisIzi.sil();
       await belirteciIptalEt();
-      cikisDurumu = 'sunucuda-acik';
-      return;
+      return false;
     }
     if (yanit.status === 504) throw sonucBelirsiz();
     if (yanit.status !== 401) {
       const govde: unknown = await yanit.json().catch(() => null);
-      const gelen = (govde as { bilet?: unknown } | null)?.bilet;
+      const { bilet: gelen, hesap } = (govde ?? {}) as { bilet?: unknown; hesap?: unknown };
       if (!yanit.ok || typeof gelen !== 'string') {
         // Sunucu bozulmadan önce belirteci kapatmış olabilir. İz kalır, sıradaki başarılı okuma onu siler.
         if (yanit.status < 500) cikisIzi.sil();
         throw sunucuHatasi(yanit.status);
       }
       bilet = gelen;
+      if (typeof hesap === 'string') cikisIzi.koy({ kendi: hesap });
     }
     belirteciSil();
-    ayriliyor = true;
+    return true;
+  }
+
+  async function sunucudaBaslat(): Promise<void> {
+    if (await biletAl()) ayriliyor = true;
+    else cikisDurumu = 'sunucuda-acik';
+  }
+
+  /** İzni olmayan hesabın belirtecini kapatır. Kişi düğmeye basınca hesaptan hemen çıksın diye bileti de alır. */
+  async function izinsizHesabiBirak(): Promise<void> {
+    try {
+      await biletAl();
+    } catch {
+      await belirteciIptalEt();
+    }
+    cikisIzi.koy({ ...cikisIzi.oku(), durum: 'izinsiz-hesap' });
+    cikisDurumu = 'izinsiz-hesap';
   }
 
   async function donusuTamamla(): Promise<void> {
@@ -226,6 +300,7 @@ export function frappeOAuthUyarlayicisi(
     } catch (h) {
       throw h instanceof BelirtecAgHatasi ? baglantiYok() : h;
     }
+    yeniGiris = true;
     // Yönlendirici adres değişimini görür ve kullanıcıyı kaldığı sayfaya götürür.
     konum.adresiDegistir(guvenliDonusAdresi(bekleyen.donus) ?? '/');
   }
@@ -256,9 +331,9 @@ export function frappeOAuthUyarlayicisi(
       }
       oturumuYayinla(oturum);
       if (!oturum) {
-        await belirteciIptalEt();
         // Sunucuda izni olmayan bir hesap açık. Kişi ondan çıkamazsa kendi hesabıyla da giremez.
-        if (sunucudanCik) cikisDurumu = 'izinsiz-hesap';
+        if (sunucudanCik) await izinsizHesabiBirak();
+        else await belirteciIptalEt();
         donusHatasi = hata(
           GIRIS_HATA_KODLARI.hesapYok,
           'Bu hesabın CRM izni yok. Yöneticinize yazın.',
@@ -268,7 +343,9 @@ export function frappeOAuthUyarlayicisi(
       }
       oturumGorulduIsaretle();
       kisi = oturum.kullanici.eposta;
-      if (!cikiliyor) cikisIzi.sil();
+      // Başka sekmede açık kalan ekran, bu tarayıcıda yarım kalan çıkışın bilgisini silmez.
+      if (!cikiliyor && (yeniGiris || Object.keys(cikisIzi.oku()).length === 0)) cikisIzi.sil();
+      yeniGiris = false;
       cikisDurumu = null;
       return oturum;
     },
@@ -325,11 +402,16 @@ export function frappeOAuthUyarlayicisi(
     },
 
     // İz durduğu sürece çıkışın bittiği bilinmez. Başka sekme bitirirse iz silinir.
-    cikisDurumu: () => cikisDurumu ?? (sunucudanCik && cikisIzi.varMi() ? 'yarim' : null),
+    cikisDurumu: () =>
+      cikisDurumu ?? (sunucudanCik && cikisIzi.varMi() ? (cikisIzi.oku().durum ?? 'yarim') : null),
 
-    cikisiTamamla() {
-      // Bilet yoksa ya da süresi dolduysa sunucu yeni bilet verir. Onay saklanır, kişi ikinci kez basmaz.
-      cikisIzi.onayla();
+    async cikisiTamamla() {
+      // Kişi ekranda gördüğü hesabı onayladı. Hesap beklerken değişirse onay ona geçmez.
+      const { kendi, acik, durum } = cikisIzi.oku();
+      const onaylanan = durum === 'baska-hesap' || durum === 'acik-hesap' ? acik : kendi;
+      await sunucuyuDene();
+      // Bilet yoksa ya da süresi dolduysa sunucu yeni bilet verir. Hesap aynıysa kişi ikinci kez basmaz.
+      if (onaylanan) cikisIzi.onayla(onaylanan);
       sunucuyaGit();
     },
 

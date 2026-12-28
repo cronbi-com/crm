@@ -49,6 +49,12 @@
     "cikin": "O hesaptan çıkın",
     "girin": "O hesapla girin"
   },
+  "acikHesap": {
+    "baslik": "Tarayıcıda bir hesap açık",
+    "metin": "Bu hesap sizin ya da başkasının olabilir. Hesaptan çıkarsanız sahibi yeniden parola yazar.",
+    "cikin": "Açık hesaptan çıkın",
+    "girin": "Açık hesapla girin"
+  },
   "izinsizHesap": {
     "baslik": "Bu hesabın izni yok",
     "metin": "Girdiğiniz hesap bu sisteme kapalı. İzin için yöneticinize yazın. Başka hesapla girmek için önce bu hesaptan çıkın.",
@@ -56,7 +62,16 @@
   },
   "sunucudaAcik": {
     "baslik": "Bu ekrandan çıktınız",
-    "metin": "Sunucudaki oturumunuz hâlâ açık olabilir. Başkası parola yazmadan girebilir. Bu cihazı başkası da kullanıyorsa tarayıcının çerezlerini silin."
+    "metin": "Hesabınız bu tarayıcıda hâlâ açık olabilir. Başkası parola yazmadan girebilir. Bu cihazı başkası da kullanıyorsa şu adımları izleyin.",
+    "adim1": "Tarayıcınızın ayarlarını açın.",
+    "adim2": "Geçmişi silme bölümünü bulun.",
+    "adim3": "Adında “site verileri” geçen seçeneği seçin.",
+    "adim4": "Seçtiğiniz verileri silin.",
+    "sonrasi": "Sonra öteki sitelere de yeniden giriş yaparsınız. Bu adımları yapamazsanız yöneticinize yazın."
+  },
+  "tamamlama": {
+    "baglantiYok": "Çıkış tamamlanamadı. İnternet bağlantınızı kontrol edin. Sonra düğmeye yeniden basın.",
+    "sunucuHatasi": "Çıkış tamamlanamadı. Sistemde bir sorun var. Birkaç dakika bekleyin. Sonra düğmeye yeniden basın."
   },
   "acikOturum": {
     "baslik": "Oturumunuz açık",

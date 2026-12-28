@@ -7,6 +7,7 @@ import { UyariKutusu } from '@/katalog/UyariKutusu';
 import { YukleniyorDurumu } from '@/katalog/YukleniyorDurumu';
 import stiller from './GirisSayfasi.module.css';
 import { AcikKalanHesap } from './parcalar/AcikKalanHesap';
+import { CikisSonucu } from './parcalar/CikisSonucu';
 import { AcikOturum } from './parcalar/AcikOturum';
 import { GirisFormu } from './parcalar/GirisFormu';
 import { OrnekKisiler } from './parcalar/OrnekKisiler';
@@ -23,6 +24,11 @@ export default function GirisSayfasi({ adresKimligi }: { adresKimligi: string })
   const { t } = useTranslation();
   const m = useGirisModeli();
   const { cikisDurumu } = m;
+  // Çıkıştan sonra girişte hata olduysa eski "çıkış yaptınız" yazısı kalkar.
+  const sonuc =
+    cikisDurumu === 'tamam' && m.hataMetni
+      ? null
+      : (cikisDurumu ?? (m.cikisYapildi ? 'cikildi' : null));
 
   function govde() {
     if (m.yukleniyor) return <YukleniyorDurumu />;
@@ -45,36 +51,19 @@ export default function GirisSayfasi({ adresKimligi }: { adresKimligi: string })
             {t('giris:oturumKapandi.metin')}
           </BilgiKutusu>
         ) : null}
-        {cikisDurumu === 'baska-hesap' ? (
-          <BilgiKutusu baslik={t('giris:cikisYapildi.baslik')}>
-            {t('giris:cikisYapildi.kendiHesabi')}
-          </BilgiKutusu>
-        ) : null}
-        {cikisDurumu === 'sunucuda-acik' ? (
-          <UyariKutusu baslik={t('giris:sunucudaAcik.baslik')}>
-            {t('giris:sunucudaAcik.metin')}
-          </UyariKutusu>
-        ) : null}
-        {cikisDurumu === 'tamam' && !m.hataMetni ? (
-          <BilgiKutusu baslik={t('giris:cikisYapildi.baslik')}>
-            {t('giris:cikisYapildi.parolaSorulur')}
-          </BilgiKutusu>
-        ) : null}
-        {m.cikisYapildi ? (
-          <BilgiKutusu baslik={t('giris:cikisYapildi.baslik')}>
-            {UZAK_KIP ? t('giris:frappe.cikisYapildi') : t('giris:cikisYapildi.metin')}
-          </BilgiKutusu>
-        ) : null}
+        {sonuc ? <CikisSonucu durum={sonuc} /> : null}
         {/* İzni olmayan hesapta nedeni ve çıkış yolunu aşağıdaki tek uyarı anlatır. */}
         {m.hataMetni && cikisDurumu !== 'izinsiz-hesap' ? (
           <UyariKutusu baslik={t('giris:hata.baslik')}>{m.hataMetni}</UyariKutusu>
         ) : null}
         {cikisDurumu === 'yarim' ||
         cikisDurumu === 'baska-hesap' ||
+        cikisDurumu === 'acik-hesap' ||
         cikisDurumu === 'izinsiz-hesap' ? (
           <AcikKalanHesap
             durum={cikisDurumu}
-            cikisiTamamla={m.cikisiTamamla}
+            cikisiTamamla={() => void m.cikisiTamamla()}
+            hata={m.tamamlamaHatasi}
             tamamlaniyor={m.cikisTamamlaniyor}
             acikHesaplaGir={m.keycloakIleGir}
             giriliyor={m.gonderiliyor}

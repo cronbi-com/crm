@@ -75,11 +75,13 @@
 }
 
 /* Form içindeki sonuç düğmenin hemen üstünde durur. */
-.form .durum {
+.form .durum,
+.semaForm .durum {
   margin-block: 0 var(--sp-oge-arasi);
 }
 
-.form .durum:empty {
+.form .durum:empty,
+.semaForm .durum:empty {
   margin-block: 0;
 }
 
