@@ -2,8 +2,8 @@
  * Kabul cümlesi: Ekran e-postanın gerçek sonucunu yazar. Kabul ve ret kararı onay ister.
  * Teklif aşamasında teklif üst karttadır. Yeni teklifte müşteri ve toplam kaydetmeden önce görünür.
  */
-import { expect, test, type Page } from '@playwright/test';
 import { acilirdanSec } from '../hareketYardimci';
+import { expect, test, type Page } from '@playwright/test';
 import {
   ac,
   anaDugmeSayisi,
