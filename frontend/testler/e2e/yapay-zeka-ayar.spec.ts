@@ -14,6 +14,7 @@
  */
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { GOSTERGE_YOK_SORUNU, odakDegerlendir } from '../../src/tasarim/odak/degerlendir';
+import { hareketBitsin } from '../hareketYardimci';
 import { kucukHedefleriBul, kucukMetinleriBul, yatayTasma } from '../yardimci';
 import { erkenEscapeDene } from './cekmeceYardimci';
 import { durulmayiBekle } from './hareketOlcer';
@@ -75,6 +76,16 @@ async function ayrintiyiAc(page: Page, kod: string): Promise<void> {
   const dugme = saglayici(page, kod).locator('button[aria-expanded]');
   if ((await dugme.getAttribute('aria-expanded')) === 'false') await dugme.click();
   await expect(dugme).toHaveAttribute('aria-expanded', 'true');
+}
+
+/**
+ * Kaydedilen formun çekmecesi kapandı mı? Önce kaydın sonucu görünür, sonra kapanış hareketi biter.
+ * Ekran kartı olmayan yavaş makinede tek kare saniyeler sürebilir. O süre çekmecenin kusuru değildir.
+ */
+async function kaydedipKapansin(page: Page, cekmece: Locator, sonuc: Locator): Promise<void> {
+  await expect(sonuc).toBeVisible();
+  await hareketBitsin(page);
+  await expect(cekmece).toBeHidden();
 }
 
 /** Odaklı öğenin stili. Bileşik antd denetiminde gösterge dıştaki kabuktadır. */
@@ -382,10 +393,11 @@ test.describe('Yapay zekâ ayarı: klavye', () => {
       await page.keyboard.type(ORNEK_DEGER);
       await page.keyboard.press('Enter');
 
-      await expect(cekmece).toBeHidden();
-      await expect(
+      await kaydedipKapansin(
+        page,
+        cekmece,
         saglayici(page, 'openai').getByText('“Klavye anahtarı” anahtarını eklediniz.'),
-      ).toBeVisible();
+      );
       // Çekmece kapanınca odak onu açan düğmeye döner.
       await expect(ekle).toBeFocused();
 
@@ -476,6 +488,7 @@ test.describe('Yapay zekâ ayarı: klavye', () => {
     // Çekmecenin açılışı bitince odak çekmecededir. Escape o zaman odağı açan düğmeye döndürür.
     await durulmayiBekle(page);
     await page.keyboard.press('Escape');
+    await hareketBitsin(page);
     await expect(cekmece).toBeHidden();
     await expect(degistir).toBeFocused();
   });
@@ -573,18 +586,19 @@ test.describe('Yapay zekâ ayarı: fare (masaüstü)', () => {
     );
     await cekmece.getByLabel('Sağlayıcının adresi').fill('https://ornek.test/openai/v1');
     await cekmece.getByRole('button', { name: 'Sağlayıcıyı ekleyin' }).click();
-    await expect(cekmece).toBeHidden();
+    await kaydedipKapansin(
+      page,
+      cekmece,
+      saglayici(page, 'azure').getByText(
+        'Azure (Microsoft) sağlayıcısını eklediniz. Şimdi bir anahtar ekleyin.',
+      ),
+    );
     await expect(sira(page)).toHaveText([
       'Claude (Anthropic)',
       'ChatGPT (OpenAI)',
       'Gemini (Google)',
       'Azure (Microsoft)',
     ]);
-    await expect(
-      saglayici(page, 'azure').getByText(
-        'Azure (Microsoft) sağlayıcısını eklediniz. Şimdi bir anahtar ekleyin.',
-      ),
-    ).toBeVisible();
     await ayrintiyiAc(page, 'azure');
     await expect(saglayici(page, 'azure').getByText('Model yazılmadı')).toHaveCount(3);
   });
@@ -602,13 +616,14 @@ test.describe('Yapay zekâ ayarı: fare (masaüstü)', () => {
     const cekmece = page.getByRole('dialog');
     await cekmece.getByLabel('Güçlü kademenin modeli').fill('gpt-ornek-guclu');
     await cekmece.getByRole('button', { name: 'Modelleri kaydedin' }).click();
-    await expect(cekmece).toBeHidden();
+    await kaydedipKapansin(
+      page,
+      cekmece,
+      saglayici(page, 'openai').getByText('ChatGPT (OpenAI) modellerini kaydettiniz.'),
+    );
     await expect(saglayici(page, 'openai').locator('[data-kademe="guclu"] dd')).toHaveText(
       'gpt-ornek-guclu',
     );
-    await expect(
-      saglayici(page, 'openai').getByText('ChatGPT (OpenAI) modellerini kaydettiniz.'),
-    ).toBeVisible();
 
     await expect(page.getByText('Kullanıcıların günlük sınırı yok.')).toBeVisible();
     await page.getByLabel('Bir kullanıcının günlük sınırı').fill('40');
