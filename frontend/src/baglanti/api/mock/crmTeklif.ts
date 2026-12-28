@@ -396,6 +396,14 @@ export function firsatOnerisi(
     firsat_surumu: firsat.surum,
     firsat_tutari: firsat.tutar,
     yeni_tutar: Math.round(haric * crmDeposu().kurlar[t.para_birimi] * 100) / 100,
+    doviz:
+      t.para_birimi === 'TRY'
+        ? null
+        : {
+            para_birimi: t.para_birimi,
+            tutar: Math.round(haric * 100) / 100,
+            kur: crmDeposu().kurlar[t.para_birimi],
+          },
   };
 }
 

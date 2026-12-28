@@ -19,7 +19,7 @@ import { TEKLIF_ETIKETI } from '../ortak/model';
 import { Bolum } from '../ortak/parcalar';
 import type { Teklif, TeklifDurumu } from '../sorgular';
 import { FirsatOnerisi } from './FirsatOnerisi';
-import { fiyatEngeli, FiyatsizUyarisi, tutarCumlesi } from './Paketler';
+import { fiyatEngeli, FiyatsizUyarisi, tutarCumlesi, useEngelMetinleri } from './Paketler';
 import { KararDuzeltme, KararOnayi } from './TeklifKarari';
 import { hesapAciklamalari } from './hesapAciklamasi';
 import paketStilleri from './Paketler.module.css';
@@ -49,6 +49,7 @@ function Icerik({ teklif, model }: { teklif: Teklif; model: TeklifModeli }) {
   const engelli = fiyatEngeli(teklif);
   // Taslak düzeltilip yeniden kaydedilir. Gönderilen teklif değişmez, kopyalanır.
   const taslak = teklif.durum === 'taslak';
+  const engelMetni = useEngelMetinleri(teklif, taslak ? 'taslak' : 'gonderildi');
   // Karar verilmiş teklifin web sayfası açık kalır. Kuralı sunucu uygular.
   const sayfaKapali = engelli && (taslak || teklif.durum === 'gonderildi');
   const durumNedeniKimligi = useId();
@@ -56,7 +57,7 @@ function Icerik({ teklif, model }: { teklif: Teklif; model: TeklifModeli }) {
   const durumNedeni =
     model.sonrakiDurumlar.includes('gonderildi') && gonderildiKapali
       ? engelli
-        ? t('crm:teklif.fiyatsiz.durumNedeni')
+        ? engelMetni.durum
         : t('crm:teklif.epostaSurerken')
       : null;
   const neden = engelli ? { 'aria-describedby': nedenKimligi } : {};
@@ -192,9 +193,7 @@ function Icerik({ teklif, model }: { teklif: Teklif; model: TeklifModeli }) {
         <Bolum baslik={t('crm:teklif.ciktiBasligi')}>
           {engelli ? (
             <p id={nedenKimligi} className={stiller.cumle}>
-              {taslak
-                ? t('crm:teklif.fiyatsiz.dugmeNedeni')
-                : t('crm:teklif.fiyatsiz.dugmeNedeniGonderildi')}
+              {engelMetni.dugmeler}
             </p>
           ) : null}
           <EylemSatiri>
@@ -202,9 +201,7 @@ function Icerik({ teklif, model }: { teklif: Teklif; model: TeklifModeli }) {
             {!model.izin.yazabilir ? null : teklif.durum === 'taslak' ? (
               <SabitAnaEylem>
                 {/* Telefonda düğme alt çubuktadır. Kapalı düğmenin nedeni ilk ekranda da okunur. */}
-                {engelli && telefonda ? (
-                  <p className={stiller.cumle}>{t('crm:teklif.fiyatsiz.cubukNedeni')}</p>
-                ) : null}
+                {engelli && telefonda ? <p className={stiller.cumle}>{engelMetni.cubuk}</p> : null}
                 <AnaDugme
                   {...neden}
                   disabled={model.epostaSirada || engelli}
@@ -245,6 +242,8 @@ function Icerik({ teklif, model }: { teklif: Teklif; model: TeklifModeli }) {
               </IkincilDugme>
             ) : null}
           </EylemSatiri>
+          {/* PDF hatası, basılan düğmenin yanında yazar. */}
+          <IslemDurumu sonuc={null} hata={model.pdfHatasi} />
           <p className={stiller.ikincilCumle}>{t('crm:teklif.yazdirAciklama')}</p>
           {model.baglanti ? (
             <div className={stiller.cumleler} data-bolum="teklif-baglantisi">

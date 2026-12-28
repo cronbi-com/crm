@@ -87,7 +87,10 @@ export function EskiTeklifSecimi({ model }: { model: YeniTeklifModeli }) {
             <p className={stiller.cumle}>{t('crm:teklif.eski.doldu', { kod: kaynak.kod })}</p>
             <p className={stiller.cumle}>{t('crm:teklif.eski.gelmeyen')}</p>
             {kaynak.yaziVar ? (
-              <p className={stiller.cumle}>{t('crm:teklif.eski.yaziyiOkuyun')}</p>
+              <>
+                <p className={stiller.cumle}>{t('crm:teklif.eski.yaziyiOkuyun')}</p>
+                <p className={stiller.cumle}>{t('crm:teklif.eski.sayiUyarisi')}</p>
+              </>
             ) : null}
             {kaynak.kapananUrunVar ? (
               <p className={stiller.cumle}>{t('crm:teklif.kapananUrun')}</p>

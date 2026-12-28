@@ -208,6 +208,7 @@ describe('CRM örnek API: kabul edilen teklifi fırsata işleme', () => {
     expect(oneri).toMatchObject({
       firsat_tutari: 80000,
       yeni_tutar: (kabul.ara_toplam ?? 0) - (kabul.iskonto_tutari ?? 0),
+      doviz: null,
     });
     expect(firsat).toMatchObject({ asama: 'teklif', tutar: 80000 });
     expect(await hataAl(isle(kabul.surum, 'eski'))).toEqual([409, 'surum-eski']);

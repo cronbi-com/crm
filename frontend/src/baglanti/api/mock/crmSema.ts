@@ -820,7 +820,7 @@ function temelSema(
             title: 'Kapak yazısı',
             maxLength: 600,
             'x-yardim':
-              'En çok 5 paragraf ve 600 karakter yazın. Boş bırakırsanız belgede ortak giriş yazısı görünür. Hitap yazmayın. Belge hitabı kendisi yazar.',
+              'En çok 5 paragraf ve 600 karakter yazın. Boş bırakırsanız belgede ortak giriş yazısı görünür. Yazı “Sayın Yetkili,” diye başlayabilir. Belge müşterinin adını biliyorsa onun yerine adı yazar.',
             'x-sira': 5,
           },
           kosullar: {

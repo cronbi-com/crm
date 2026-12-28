@@ -6,7 +6,7 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import { crmSifirla } from '@/baglanti/api/mock/crm';
+import { crmDeposu, crmSifirla } from '@/baglanti/api/mock/crm';
 import { oturumDurumunuSifirla } from '@/baglanti/api/mock/oturumDurumu';
 import { ornekRolSec } from '@/baglanti/api/mock/oturumSecimi';
 import { sunucu } from '@/baglanti/api/mock/sunucu';
@@ -99,5 +99,64 @@ describe('Fırsat sayfasının üst kartı', () => {
     );
     expect(screen.queryByRole('button', { name: 'Kazanıldı yapın' })).toBeNull();
     expect(screen.getByRole('link', { name: 'Telefonla arayın' })).toBeInTheDocument();
+  });
+});
+
+describe('Kabul edilmiş teklifi olan fırsat', () => {
+  const kabulEt = () => {
+    const teklif = crmDeposu().teklifler.find((k) => k.kod === 'TKL-0001');
+    if (teklif) teklif.durum = 'kabul';
+  };
+  const asama = () => crmDeposu().firsatlar.find((f) => f.kod === 'FRS-0001')?.asama;
+
+  it('teklifin cevabını sordurmaz, tutar sorusuna götürür', async () => {
+    kabulEt();
+    const adres = ac('FRS-0001');
+    const kart = await screen.findByRole('region', { name: 'Akın Mobilya yıllık paket' });
+    expect(
+      await within(kart).findByText(
+        'Müşteri TKL-0001 numaralı teklifi kabul etti. Şimdi fırsatın tutarını seçin.',
+      ),
+    ).toBeInTheDocument();
+    expect(within(kart).queryByText('Teklifin cevabını sorun.')).toBeNull();
+    const ozet = screen.getByRole('region', { name: 'Fırsatın özeti' });
+    expect(within(ozet).queryByText('Teklifin cevabını sorun.')).toBeNull();
+    expect(document.querySelectorAll('.ant-btn-primary')).toHaveLength(1);
+    await userEvent.click(screen.getByRole('button', { name: 'Fırsatın tutarını seçin' }));
+    await waitFor(() => expect(adres.yol()).toBe('/crm/teklifler/TKL-0001'));
+    expect(asama()).toBe('teklif');
+  });
+
+  it('kazanıldı düğmesi aşamayı değiştirmez, aynı soruya götürür', async () => {
+    kabulEt();
+    const adres = ac('FRS-0001');
+    await userEvent.click(await screen.findByRole('button', { name: 'Kazanıldı yapın' }));
+    await waitFor(() => expect(adres.yol()).toBe('/crm/teklifler/TKL-0001'));
+    expect(asama()).toBe('teklif');
+  });
+
+  it('teklif sayfa açıkken kabul edildiyse de soruyu atlamaz', async () => {
+    const adres = ac('FRS-0001');
+    const dugme = await screen.findByRole('button', { name: 'Kazanıldı yapın' });
+    expect((await screen.findAllByText('Teklifin cevabını sorun.')).length).toBeGreaterThan(1);
+    kabulEt();
+    await userEvent.click(dugme);
+    await waitFor(() => expect(adres.yol()).toBe('/crm/teklifler/TKL-0001'));
+    expect(asama()).toBe('teklif');
+  });
+
+  it('teklifler okunamazsa aşamayı değiştirmez ve nedenini yazar', async () => {
+    ac('FRS-0001');
+    const dugme = await screen.findByRole('button', { name: 'Kazanıldı yapın' });
+    sunucu.use(http.get('*/api/v1/crm/teklifler', () => HttpResponse.error()));
+    await userEvent.click(dugme);
+    expect(await screen.findByRole('alert')).toBeInTheDocument();
+    expect(asama()).toBe('teklif');
+  });
+
+  it('kabul edilmiş teklif yoksa tek dokunuşla kazanır', async () => {
+    ac('FRS-0001');
+    await userEvent.click(await screen.findByRole('button', { name: 'Kazanıldı yapın' }));
+    await waitFor(() => expect(asama()).toBe('kazanildi'));
   });
 });

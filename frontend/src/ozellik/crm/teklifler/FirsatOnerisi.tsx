@@ -1,4 +1,5 @@
 import { Radio } from 'antd';
+import { useLocation } from '@tanstack/react-router';
 import { useEffect, useId, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { AnaDugme } from '@/katalog/AnaDugme';
@@ -6,7 +7,8 @@ import { EylemSatiri } from '@/katalog/EylemSatiri';
 import stiller from '../ortak/crm.module.css';
 import { IslemDurumu } from '../ortak/GorevListesi';
 import { SayiKutusu } from '../ortak/liste/KuralDegeri';
-import { paraMetni } from '../ortak/model';
+import { bolunmezTutar, paraMetni } from '../ortak/model';
+import { FIRSAT_SORUSU, soruyaOdaklan } from './firsatSorusu';
 import karar from './TeklifKarari.module.css';
 import type { TeklifModeli } from './useTeklif';
 
@@ -16,22 +18,47 @@ type Secim = 'firsat' | 'oneri' | 'yaz';
 /**
  * Kabul edilen teklifin fırsata etkisini sorar. Fırsat kendiliğinden değişmez.
  * Paketin fiyatı ile fırsatın tutarı ayrı süreler için olabilir. Kapsam serbest yazıdır, ekran süre tahmin etmez.
- * Bu yüzden paketli teklifte iki tutar farklıysa seçim hazır gelmez. Seçimi satışçı yapar.
+ * Bu yüzden iki tutar farklıysa seçim hazır gelmez. Seçimi satışçı yapar.
  */
 export function FirsatOnerisi({ model }: { model: TeklifModeli }) {
+  const sonuc = useRef<HTMLParagraphElement>(null);
+  const { firsatSonucu } = model;
+  useEffect(() => {
+    // Basılan düğme soruyla birlikte kaybolur. Odak sonuç cümlesine geçer.
+    if (firsatSonucu) sonuc.current?.focus();
+  }, [firsatSonucu]);
+  return (
+    <>
+      <Soru model={model} />
+      {/* Satır işlemden önce de sayfadadır. Ekran okuyucu yalnız var olan satırın değişimini okur. */}
+      <p
+        ref={sonuc}
+        tabIndex={-1}
+        role="status"
+        className={stiller.durumSatiri}
+        data-parca="firsat-sonucu"
+      >
+        {firsatSonucu ?? ''}
+      </p>
+    </>
+  );
+}
+
+function Soru({ model }: { model: TeklifModeli }) {
   const { t } = useTranslation();
   const kimlik = useId();
-  const baslik = useRef<HTMLHeadingElement>(null);
+  // Fırsat sayfasından gelen kullanıcı doğrudan soruya iner.
+  const sorudanGeldi = useLocation({ select: (konum) => konum.hash === FIRSAT_SORUSU });
   const secenekler = useRef<HTMLDivElement>(null);
   const [secilen, setSecilen] = useState<Secim | null>(null);
   const [yazilan, setYazilan] = useState<number | null>(null);
   const [hata, setHata] = useState<string | null>(null);
   const oneri = model.firsatOnerisi;
-  const odaklan = oneri !== null && model.simdiKabulEdildi;
+  const odaklan = oneri !== null && (model.simdiKabulEdildi || sorudanGeldi);
   useEffect(() => {
-    if (odaklan) baslik.current?.focus();
+    if (odaklan) soruyaOdaklan();
   }, [odaklan]);
-  if (!oneri) return <IslemDurumu sonuc={model.firsatSonucu} hata={null} />;
+  if (!oneri) return null;
 
   const { teklif } = model;
   const paket = teklif?.kalemler.find(
@@ -39,9 +66,15 @@ export function FirsatOnerisi({ model }: { model: TeklifModeli }) {
   );
   const { firsat_tutari: simdiki, yeni_tutar: yeni } = oneri;
   const ayni = yeni === simdiki;
-  const secim: Secim | null = secilen ?? (ayni ? 'firsat' : paket ? null : 'oneri');
+  // Sunucu 0 tutarı kabul etmez. Korunacak ya da yazılacak tutar yoksa o seçenek çizilmez.
+  const simdikiVar = simdiki > 0;
+  const oneriVar = yeni > 0 && !ayni;
+  const hazir: Secim | null = simdikiVar && ayni ? 'firsat' : null;
+  const secim: Secim | null = secilen ?? (simdikiVar || oneriVar ? hazir : 'yaz');
   const hataKimligi = `${kimlik}-hata`;
-  const yaz = (tutar: number) => paraMetni(tutar, 'TRY');
+  const yaz = bolunmezTutar;
+  // Tek toplamlı teklifte her kalemin kapsamı ayrı yazar.
+  const kapsamlar = paket ? [] : (teklif?.kalemler ?? []).filter((k) => k.kapsam);
 
   const sec = (deger: Secim) => {
     setSecilen(deger);
@@ -65,8 +98,8 @@ export function FirsatOnerisi({ model }: { model: TeklifModeli }) {
   };
 
   return (
-    <section className={stiller.yuzey} aria-labelledby={`${kimlik}-baslik`}>
-      <h2 id={`${kimlik}-baslik`} ref={baslik} tabIndex={-1} className={stiller.bolumBasligi}>
+    <section className={stiller.yuzey} aria-labelledby={FIRSAT_SORUSU}>
+      <h2 id={FIRSAT_SORUSU} tabIndex={-1} className={stiller.bolumBasligi}>
         {t('crm:teklif.oneri.baslik')}
       </h2>
       <div className={stiller.cumleler}>
@@ -81,9 +114,28 @@ export function FirsatOnerisi({ model }: { model: TeklifModeli }) {
             : t('crm:teklif.oneri.teklifTutari', { tutar: yaz(yeni) })}
           {paket?.kapsam ? ` ${t('crm:teklif.oneri.kapsam', { kapsam: paket.kapsam })}` : ''}
         </p>
+        {oneri.doviz ? (
+          <p className={stiller.cumle}>
+            {t('crm:teklif.oneri.doviz', {
+              tutar: paraMetni(oneri.doviz.tutar, oneri.doviz.para_birimi),
+              birim: paraMetni(1, oneri.doviz.para_birimi),
+              kur: yaz(oneri.doviz.kur),
+            })}
+          </p>
+        ) : null}
+        {kapsamlar.map((k, sira) => (
+          <p key={`${sira}-${k.urun_adi}`} className={stiller.cumle}>
+            {t('crm:teklif.oneri.urunKapsami', { urun: k.urun_adi, kapsam: k.kapsam })}
+          </p>
+        ))}
         <p className={stiller.cumle}>{t('crm:teklif.oneri.simdiki', { tutar: yaz(simdiki) })}</p>
         <p className={stiller.cumle}>{t('crm:teklif.oneri.hakedis')}</p>
-        {paket ? <p className={stiller.cumle}>{t('crm:teklif.oneri.sureUyarisi')}</p> : null}
+        {yeni > 0 ? (
+          <p className={stiller.cumle}>
+            {paket ? t('crm:teklif.oneri.surePaket') : t('crm:teklif.oneri.sureTeklif')}
+            {ayni ? '' : ` ${t('crm:teklif.oneri.karsilastirin')}`}
+          </p>
+        ) : null}
       </div>
       <div ref={secenekler} className={karar.alan}>
         <p id={`${kimlik}-soru`} className={`${stiller.cumle} ${karar.etiket}`}>
@@ -103,13 +155,12 @@ export function FirsatOnerisi({ model }: { model: TeklifModeli }) {
           disabled={model.firsatBekliyor}
           onChange={(olay) => sec(olay.target.value as Secim)}
         >
-          {/* Tutarı yazılmamış fırsatta korunacak tutar yoktur. */}
-          {simdiki > 0 ? (
+          {simdikiVar ? (
             <Radio value="firsat" className={karar.secenek}>
               {t('crm:teklif.oneri.kalsin', { tutar: yaz(simdiki) })}
             </Radio>
           ) : null}
-          {ayni ? null : (
+          {!oneriVar ? null : (
             <Radio value="oneri" className={karar.secenek}>
               {paket
                 ? t('crm:teklif.oneri.paketYazilsin', { tutar: yaz(yeni) })

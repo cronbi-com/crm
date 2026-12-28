@@ -7,7 +7,7 @@
 import { useNavigate } from '@tanstack/react-router';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { dosyaIndir, gecerliKodMu, hataMesaji, paraMetni, sayfaDurumu } from '../ortak/model';
+import { bolunmezTutar, dosyaIndir, gecerliKodMu, hataMesaji, sayfaDurumu } from '../ortak/model';
 import {
   teklifPdfGetir,
   useTeklifBaglantisiIptal,
@@ -46,6 +46,7 @@ export function useTeklif(
   const [paketHatasi, setPaketHatasi] = useState<string | null>(null);
   const duzeltme = useTeklifKarariDuzelt(kod);
   const [pdfBekliyor, setPdfBekliyor] = useState(false);
+  const [pdfHatasi, setPdfHatasi] = useState<string | null>(null);
   /** Bağlantı işleminin sonucu. Çıktı bölümünde, bağlantının yanında yazar. */
   const [baglantiSonucu, setBaglantiSonucu] = useState<string | null>(null);
   const [baglantiHatasi, setBaglantiHatasi] = useState<string | null>(null);
@@ -121,8 +122,8 @@ export function useTeklif(
         onSuccess: () =>
           setFirsatSonucu(
             tutar === firsat_tutari
-              ? t('crm:teklif.oneri.ayniKaldi', { tutar: paraMetni(tutar, 'TRY') })
-              : t('crm:teklif.oneri.oldu', { tutar: paraMetni(tutar, 'TRY') }),
+              ? t('crm:teklif.oneri.ayniKaldi', { tutar: bolunmezTutar(tutar) })
+              : t('crm:teklif.oneri.oldu', { tutar: bolunmezTutar(tutar) }),
           ),
         onError: (h) => setFirsatHatasi(hataMesaji(h) ?? t('crm:durum.islemHatasi')),
       },
@@ -132,13 +133,12 @@ export function useTeklif(
   /** PDF belgesini sunucudan alır ve tarayıcıya indirtir. Belgeyi sunucu hazırlar. */
   async function pdfIndir() {
     if (!teklif || pdfBekliyor) return;
-    setSonuc(null);
-    setHata(null);
+    setPdfHatasi(null);
     setPdfBekliyor(true);
     try {
       dosyaIndir(await teklifPdfGetir(teklif.kod), `Teklif-${teklif.kod}.pdf`);
     } catch (h) {
-      setHata(hataMesaji(h) ?? t('crm:eposta.pdfHatasi'));
+      setPdfHatasi(hataMesaji(h) ?? t('crm:eposta.pdfHatasi'));
     } finally {
       setPdfBekliyor(false);
     }
@@ -244,6 +244,7 @@ export function useTeklif(
     bekliyor: guncelle.isPending,
     pdfIndir,
     pdfBekliyor,
+    pdfHatasi,
     epostaAdresi: teklif ? `/crm/teklifler/${teklif.kod}/eposta` : '',
     sonuc,
     hata,

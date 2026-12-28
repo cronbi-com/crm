@@ -355,6 +355,10 @@ def firsat_onerisi(s, firsat: dict, acik: bool, hesap: dict) -> dict | None:
         "firsat_surumu": firsat["surum"],
         "firsat_tutari": firsat["tutar"],
         "yeni_tutar": yuvarla(haric * float(s.kur or 1) * 100) / 100,
+        # Satışçı lira tutarının hangi kurla hesaplandığını görür.
+        "doviz": None
+        if hesap["para_birimi"] == "TRY"
+        else {"para_birimi": hesap["para_birimi"], "tutar": yuvarla(haric * 100) / 100, "kur": float(s.kur or 1)},
     }
 
 

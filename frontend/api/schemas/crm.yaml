@@ -2791,6 +2791,7 @@ CrmTeklifFirsatOnerisi:
     - firsat_surumu
     - firsat_tutari
     - yeni_tutar
+    - doviz
   properties:
     firsat_surumu:
       $ref: ../openapi.yaml#/components/schemas/CrmSurum
@@ -2800,6 +2801,24 @@ CrmTeklifFirsatOnerisi:
     yeni_tutar:
       type: number
       description: Teklifin KDV hariç tutarının lira karşılığı. Kur teklifin hazırlandığı günün kurudur.
+    doviz:
+      description: Teklifin döviz tutarı ve kuru. Lira teklifinde `null` olur.
+      oneOf:
+        - type: object
+          required:
+            - para_birimi
+            - tutar
+            - kur
+          properties:
+            para_birimi:
+              $ref: ../openapi.yaml#/components/schemas/CrmParaBirimi
+            tutar:
+              type: number
+              description: KDV hariç döviz tutarı.
+            kur:
+              type: number
+              description: Teklifin hazırlandığı gün bir birim dövizin lira karşılığı.
+        - type: 'null'
 CrmTeklifDuzenleme:
   type: object
   description: Taslak teklifin yeni değerleri. Alanlar teklif formunun şemasına uyar.

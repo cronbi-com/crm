@@ -9995,6 +9995,14 @@ export interface components {
       firsat_tutari: number;
       /** @description Teklifin KDV hariç tutarının lira karşılığı. Kur teklifin hazırlandığı günün kurudur. */
       yeni_tutar: number;
+      /** @description Teklifin döviz tutarı ve kuru. Lira teklifinde `null` olur. */
+      doviz: {
+        para_birimi: components['schemas']['CrmParaBirimi'];
+        /** @description KDV hariç döviz tutarı. */
+        tutar: number;
+        /** @description Teklifin hazırlandığı gün bir birim dövizin lira karşılığı. */
+        kur: number;
+      } | null;
     };
     /** @description Taslak teklifin yeni değerleri. Alanlar teklif formunun şemasına uyar. */
     CrmTeklifDuzenleme: {

@@ -175,7 +175,8 @@ class TestFirsataIsleme(TeklifIslemiTesti):
         self.assertEqual([firsat["tutar"], firsat["asama"]], [80000, "teklif"])
         kdv_haric = t["ara_toplam"] - t["iskonto_tutari"]
         self.assertEqual(
-            t["firsat_onerisi"], {"firsat_surumu": firsat["surum"], "firsat_tutari": 80000, "yeni_tutar": kdv_haric}
+            t["firsat_onerisi"],
+            {"firsat_surumu": firsat["surum"], "firsat_tutari": 80000, "yeni_tutar": kdv_haric, "doviz": None},
         )
         durum, sonra, _ = self.isle(t)
         self.assertEqual(durum, 200, sonra)
@@ -195,6 +196,8 @@ class TestFirsataIsleme(TeklifIslemiTesti):
         kur = frappe.db.get_value("SP CRM Teklif", t["kod"], "kur")
         self.assertGreater(kur, 1)
         self.assertAlmostEqual(t["firsat_onerisi"]["yeni_tutar"], (t["ara_toplam"] - t["iskonto_tutari"]) * kur, places=1)
+        haric = round(t["ara_toplam"] - t["iskonto_tutari"], 2)
+        self.assertEqual(t["firsat_onerisi"]["doviz"], {"para_birimi": "USD", "tutar": haric, "kur": kur})
 
     def test_kabul_edilmeyen_teklif_eski_surum_ve_yetkisiz_kullanici_reddedilir(self):
         t = self.teklif("TKL-0001")

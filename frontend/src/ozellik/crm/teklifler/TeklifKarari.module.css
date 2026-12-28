@@ -25,6 +25,8 @@
 .secenekler {
   display: flex;
   flex-direction: column;
+  /* İki satıra inen seçenek komşusundan ayrılır. */
+  gap: var(--sp-bosluk-b3);
 }
 
 .secenek {

@@ -63,6 +63,49 @@ test.describe('CRM 320 piksel: teklifi değiştirme ve onay', () => {
   });
 });
 
+for (const [ad, viewport] of [
+  ['320 piksel', { width: 320, height: 640 }],
+  ['masaüstü', { width: 1280, height: 800 }],
+] as const) {
+  test.describe(`CRM ${ad}: kabulden sonra tutar sorusu`, () => {
+    test.use({ viewport });
+
+    test('odak soruda kalır, fırsat sayfası soruya götürür, sonuç odağı alır', async ({ page }) => {
+      test.slow();
+      await ac(page, '/crm/teklifler/TKL-0001', { rol: 'ortak' });
+      await page.getByRole('button', { name: 'Teklifi kabul edildi yapın' }).click();
+      const pencere = page.getByRole('dialog');
+      await pencere.getByRole('button', { name: 'Teklifi kabul edildi yapın' }).click();
+      await expect(pencere).toHaveCount(0);
+      const baslik = page.getByRole('heading', { name: 'Bu fırsatı kazandınız mı?' });
+      await expect(baslik).toBeFocused();
+      // Pencere odağı sonradan geri vermez.
+      await page.waitForTimeout(700);
+      await expect(baslik).toBeFocused();
+
+      await page.getByRole('link', { name: 'Fırsata dönün' }).click();
+      await expect(page.getByText(/TKL-0001 numaralı teklifi kabul etti/)).toBeVisible();
+      expect(await anaDugmeSayisi(page)).toBe(1);
+      await yerlesimiDenetle(page);
+      await page.getByRole('button', { name: 'Kazanıldı yapın' }).click();
+      await expect(page).toHaveURL(/\/crm\/teklifler\/TKL-0001#firsat-sorusu$/);
+      await expect(baslik).toBeFocused();
+      await expect(baslik).toBeInViewport();
+
+      await page.goBack();
+      await page.getByRole('button', { name: 'Fırsatın tutarını seçin' }).click();
+      await expect(baslik).toBeFocused();
+      await yerlesimiDenetle(page);
+      await page.getByRole('button', { name: 'Fırsatı kazanıldı yapın' }).click();
+      await expect(page.locator('[data-parca="firsat-sonucu"]')).toBeFocused();
+      await expect(page.locator('[data-parca="firsat-sonucu"]')).toBeInViewport({ ratio: 1 });
+      await expect(page.locator('[data-parca="firsat-sonucu"]')).toHaveText(
+        /Fırsatın tutarı değişmedi/,
+      );
+    });
+  });
+}
+
 test.describe('CRM 320 piksel: seçenekli teklif', () => {
   test('ortak paket seçenekli teklif hazırlar, müşteri tek paket seçip onaylar', async ({
     page,

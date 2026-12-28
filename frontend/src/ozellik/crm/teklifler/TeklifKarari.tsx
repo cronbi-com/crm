@@ -11,6 +11,7 @@ import { paraMetni } from '../ortak/model';
 import type { Teklif } from '../sorgular';
 import { PaketSecimi, teklifPaketleri, tutarCumlesi } from './Paketler';
 import karar from './TeklifKarari.module.css';
+import { soruyaOdaklan } from './firsatSorusu';
 import type { TeklifModeli } from './useTeklif';
 
 const EN_UZUN_GEREKCE = 500;
@@ -44,6 +45,8 @@ export function KararOnayi({ teklif, model }: { teklif: Teklif; model: TeklifMod
     <ListePenceresi
       acik={bekleyen !== null}
       kapat={bekliyor ? () => undefined : kararVazgec}
+      // Pencere kapanınca odağı açan düğmeye verir. Kabulden sonra odak tutar sorusunda kalır.
+      kapaninca={model.simdiKabulEdildi ? soruyaOdaklan : undefined}
       baslik={kabul ? t('crm:teklif.karar.kabulSorusu') : t('crm:teklif.karar.redSorusu')}
       genislik="32rem"
       alt={

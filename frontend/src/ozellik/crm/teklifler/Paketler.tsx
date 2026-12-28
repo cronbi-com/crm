@@ -184,23 +184,16 @@ export function fiyatEngeli(hesap: TeklifOnizleme): boolean {
   return fiyatsizUrunler(hesap).length + iskontoylaBiten(hesap).length > 0;
 }
 
-/**
- * Fiyatı 0 olan ürün için uyarı ve yapılacak adımlar.
- * Tek toplamlı teklifte ürün bilerek ücretsiz olabilir, o teklif gönderilir. Paketli teklif gönderilmez.
- */
-export function FiyatsizUyarisi({
-  hesap,
-  kayit,
-}: {
-  hesap: TeklifOnizleme;
-  /** Teklifin yeri: kaydedilmemiş form, düzenlenen taslak ya da yalnız kopyalanabilen teklif. */
-  kayit: 'form' | 'taslak' | 'gonderildi';
-}) {
-  const { t } = useTranslation();
-  const { urunYonetebilir } = useIzinler();
-  const adlar = fiyatsizUrunler(hesap);
-  const iskontolular = iskontoylaBiten(hesap);
-  if (adlar.length + iskontolular.length === 0) return null;
+/** Teklifin yeri: kaydedilmemiş form, düzenlenen taslak ya da yalnız kopyalanabilen teklif. */
+type TeklifYeri = 'form' | 'taslak' | 'gonderildi';
+
+/** 0 TL engelini kaldıran işler. Uyarı ve kapalı düğmelerin nedeni aynı işleri aynı sözle yazar. */
+function engelAdimlari(
+  t: TFunction,
+  hesap: TeklifOnizleme,
+  kayit: TeklifYeri,
+  urunYonetebilir: boolean,
+): string[] {
   const sonAdim = {
     form: t('crm:teklif.fiyatsiz.formuAcin'),
     taslak: t('crm:teklif.fiyatsiz.duzenleyin'),
@@ -211,6 +204,54 @@ export function FiyatsizUyarisi({
     taslak: t('crm:teklif.fiyatsiz.iskonto.taslak'),
     gonderildi: t('crm:teklif.fiyatsiz.iskonto.gonderildi'),
   };
+  return [
+    ...(fiyatsizUrunler(hesap).length > 0
+      ? [
+          urunYonetebilir
+            ? t('crm:teklif.fiyatsiz.fiyatiYazin')
+            : t('crm:teklif.fiyatsiz.haberVerin'),
+          sonAdim[kayit],
+        ]
+      : []),
+    ...(iskontoylaBiten(hesap).length > 0 ? [iskontoAdimi[kayit]] : []),
+  ];
+}
+
+/** Kapalı düğmelerin kısa nedeni. İşi kullanıcının yetkisine ve engelin nedenine göre söyler. */
+export function useEngelMetinleri(hesap: TeklifOnizleme, kayit: TeklifYeri) {
+  const { t } = useTranslation();
+  const { urunYonetebilir } = useIzinler();
+  const fiyatYok = fiyatsizUrunler(hesap).length > 0;
+  const nedenler = [
+    ...(fiyatYok ? [t('crm:teklif.fiyatsiz.neden')] : []),
+    ...(iskontoylaBiten(hesap).length > 0 ? [t('crm:teklif.fiyatsiz.iskonto.neden')] : []),
+  ];
+  const isler = [...nedenler, ...engelAdimlari(t, hesap, kayit, urunYonetebilir)].join(' ');
+  return {
+    dugmeler:
+      kayit === 'gonderildi'
+        ? `${isler} ${t('crm:teklif.fiyatsiz.artikDuzenlenmez')}`
+        : `${isler} ${t('crm:teklif.fiyatsiz.dugmelerAcilir')}`,
+    durum: `${isler} ${t('crm:teklif.fiyatsiz.dugmeAcilir')}`,
+    /** Telefonun alt çubuğunda duran en kısa metin: ilk iş. */
+    cubuk: fiyatYok
+      ? urunYonetebilir
+        ? t('crm:teklif.fiyatsiz.cubuk.fiyatiYazin')
+        : t('crm:teklif.fiyatsiz.cubuk.haberVerin')
+      : t('crm:teklif.fiyatsiz.cubuk.iskonto'),
+  };
+}
+
+/**
+ * Fiyatı 0 olan ürün için uyarı ve yapılacak adımlar.
+ * Tek toplamlı teklifte ürün bilerek ücretsiz olabilir, o teklif gönderilir. Paketli teklif gönderilmez.
+ */
+export function FiyatsizUyarisi({ hesap, kayit }: { hesap: TeklifOnizleme; kayit: TeklifYeri }) {
+  const { t } = useTranslation();
+  const { urunYonetebilir } = useIzinler();
+  const adlar = fiyatsizUrunler(hesap);
+  const iskontolular = iskontoylaBiten(hesap);
+  if (adlar.length + iskontolular.length === 0) return null;
   return (
     <UyariKutusu>
       {adlar.map((urun) => (
@@ -227,17 +268,9 @@ export function FiyatsizUyarisi({
         {fiyatEngeli(hesap) ? t('crm:teklif.fiyatsiz.engel') : t('crm:teklif.fiyatsiz.serbest')}
       </p>
       <ol className={stiller.kosullar} aria-label={t('crm:teklif.fiyatsiz.adimlar')}>
-        {adlar.length > 0 ? (
-          <>
-            <li>
-              {urunYonetebilir
-                ? t('crm:teklif.fiyatsiz.fiyatiYazin')
-                : t('crm:teklif.fiyatsiz.haberVerin')}
-            </li>
-            <li>{sonAdim[kayit]}</li>
-          </>
-        ) : null}
-        {iskontolular.length > 0 ? <li>{iskontoAdimi[kayit]}</li> : null}
+        {engelAdimlari(t, hesap, kayit, urunYonetebilir).map((adim) => (
+          <li key={adim}>{adim}</li>
+        ))}
       </ol>
     </UyariKutusu>
   );
