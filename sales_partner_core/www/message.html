@@ -1,0 +1,21 @@
+{% extends "sales_partner_core/templates/sayfa.html" %}
+{% set ileti_basligi = sp_sayfa_metni((title or "") | striptags | e, "Bilgi") %}
+{#- Adreste tek kullanımlık anahtar olabilir. Tarayıcı adresi hiçbir isteğe yazmaz. -#}
+{% block ust %}<meta name="referrer" content="no-referrer">{% endblock %}
+{% block baslik %}{{ ileti_basligi }}{% endblock %}
+{% block stil %}{% include "sales_partner_core/templates/ileti_stili.css" %}{% endblock %}
+{% block icerik %}
+<h1>{{ ileti_basligi }}</h1>
+<div class="ileti">{{ sp_sayfa_metni(message) }}</div>
+{% if error_code %}<p class="soluk">Hata kodu: {{ error_code | e }}</p>{% endif %}
+{% if primary_action %}
+{% set bilgi = sp_sayfa_bilgisi() %}
+{% set kok = primary_action == "/" %}
+<a class="dugme" href="{{ (bilgi.giris if kok else primary_action) | e }}">{{ bilgi.donus_yazisi if kok and (primary_label or "Home") == "Home" else sp_sayfa_metni((primary_label or "Home") | striptags | e, bilgi.donus_yazisi) }}</a>
+{% endif %}
+{% endblock %}
+{% block betik %}
+<script>
+if (location.hash || location.href.includes('/desk')) localStorage.setItem('session_last_route', location.pathname);
+</script>
+{% endblock %}

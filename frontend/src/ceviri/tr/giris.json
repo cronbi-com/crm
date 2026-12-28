@@ -33,7 +33,45 @@
   },
   "cikisYapildi": {
     "baslik": "Çıkış yaptınız",
-    "metin": "Hesabınız bu cihazda kapandı. Yeniden girmek için bilgilerinizi yazın."
+    "metin": "Hesabınız bu cihazda kapandı. Yeniden girmek için bilgilerinizi yazın.",
+    "parolaSorulur": "Hesabınız bu tarayıcıda kapandı. Yeniden girerken parolanız sorulur.",
+    "kendiHesabi": "Sizin hesabınız bu tarayıcıda kapandı."
+  },
+  "yarimCikis": {
+    "baslik": "Çıkış tamamlanmadı",
+    "metin": "Hesabınız bu tarayıcıda açık kalmış olabilir. Başkası parola yazmadan girebilir. Çıkışı tamamlayın.",
+    "cikin": "Çıkışı tamamlayın",
+    "girin": "Açık hesapla girin"
+  },
+  "baskaHesap": {
+    "baslik": "Tarayıcıda başka bir hesap açık",
+    "metin": "Kendi hesabınızla girmek için önce o hesaptan çıkın.",
+    "cikin": "O hesaptan çıkın",
+    "girin": "O hesapla girin"
+  },
+  "acikHesap": {
+    "baslik": "Tarayıcıda bir hesap açık",
+    "metin": "Bu hesap sizin ya da başkasının olabilir. Hesaptan çıkarsanız sahibi yeniden parola yazar.",
+    "cikin": "Açık hesaptan çıkın",
+    "girin": "Açık hesapla girin"
+  },
+  "izinsizHesap": {
+    "baslik": "Bu hesabın izni yok",
+    "metin": "Girdiğiniz hesap bu sisteme kapalı. İzin için yöneticinize yazın. Başka hesapla girmek için önce bu hesaptan çıkın.",
+    "cikin": "Bu hesaptan çıkın"
+  },
+  "sunucudaAcik": {
+    "baslik": "Bu ekrandan çıktınız",
+    "metin": "Hesabınız bu tarayıcıda hâlâ açık olabilir. Başkası parola yazmadan girebilir. Bu cihazı başkası da kullanıyorsa şu adımları izleyin.",
+    "adim1": "Tarayıcınızın ayarlarını açın.",
+    "adim2": "Geçmişi silme bölümünü bulun.",
+    "adim3": "Adında “site verileri” geçen seçeneği seçin.",
+    "adim4": "Seçtiğiniz verileri silin.",
+    "sonrasi": "Sonra öteki sitelere de yeniden giriş yaparsınız. Bu adımları yapamazsanız yöneticinize yazın."
+  },
+  "tamamlama": {
+    "baglantiYok": "Çıkış tamamlanamadı. İnternet bağlantınızı kontrol edin. Sonra düğmeye yeniden basın.",
+    "sunucuHatasi": "Çıkış tamamlanamadı. Sistemde bir sorun var. Birkaç dakika bekleyin. Sonra düğmeye yeniden basın."
   },
   "acikOturum": {
     "baslik": "Oturumunuz açık",
@@ -41,7 +79,9 @@
     "rol": "Rolünüz {{rol}}.",
     "devamEdin": "Devam edin",
     "cikisYapin": "Çıkış yapın",
-    "cikisHatasi": "Çıkış yapılamadı. İnternet bağlantınızı kontrol edin. Sonra yeniden deneyin."
+    "cikisHatasi": "Çıkış yapılamadı. Hesabınız hâlâ açık. İnternet bağlantınızı kontrol edin. Sonra yeniden deneyin.",
+    "cikisSunucuHatasi": "Çıkış yapılamadı. Hesabınız hâlâ açık. Sistemde bir sorun var. Birkaç dakika bekleyin. Sonra yeniden deneyin.",
+    "cikisBelirsiz": "Sunucudan yanıt gelmedi. Hesabınız açık kalmış olabilir. Biraz bekleyin. Sonra yeniden çıkış yapın."
   },
   "keycloak": {
     "aciklama": "Giriş için kurumunuzun giriş sayfası açılır. Orada e-posta ve parolanızı yazın."

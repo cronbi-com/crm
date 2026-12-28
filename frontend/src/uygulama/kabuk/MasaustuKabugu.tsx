@@ -15,6 +15,7 @@ import { MenuSayaciRozeti } from './MenuSayaciRozeti';
 import stiller from './MasaustuKabugu.module.css';
 import { AiKatmani } from './AiKatmani';
 import { AramaGirisi } from './AramaGirisi';
+import { HesapBaglantisi } from './HesapBaglantisi';
 import { useAcikOgeyiGoster } from './useAcikOgeyiGoster';
 import { useKabukModeli } from './useKabukModeli';
 import { useMenuGruplari } from './useMenuGruplari';
@@ -104,7 +105,8 @@ export function MasaustuKabugu({ children }: { children: ReactNode }) {
             <MenuListesi ogeler={grup.ogeler} etkinYol={etkinYol} sayaclar={sayaclar} />
           </MenuGrubu>
         ))}
-        <div className={stiller.cikis}>
+        <div className={stiller.cikis} data-menu-alti>
+          <HesapBaglantisi />
           <CikisDugmesi block />
         </div>
       </nav>

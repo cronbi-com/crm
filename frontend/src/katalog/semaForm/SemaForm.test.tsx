@@ -54,6 +54,32 @@ function ciz(sema: JsonSema, baslangic?: FormVerisi) {
 }
 
 describe('SemaForm', () => {
+  it('kayıt sürerken düğme odağı korur, ikinci gönderim olmaz, sonuç düğmenin üstünde durur', async () => {
+    const kullanici = userEvent.setup();
+    const onGonder = vi.fn();
+    const form = (gonderiliyor: boolean) => (
+      <SemaForm
+        sema={{ type: 'object', properties: { ad: { type: 'string', title: 'Ad' } } }}
+        onGonder={onGonder}
+        gonderEtiketi="Kaydedin"
+        gonderiliyor={gonderiliyor}
+        sonuc={<p>Kaydedildi.</p>}
+      />
+    );
+    const { rerender } = render(form(false));
+    const dugme = screen.getByRole('button', { name: 'Kaydedin' });
+    await kullanici.click(dugme);
+    await waitFor(() => expect(onGonder).toHaveBeenCalledOnce());
+    rerender(form(true));
+    expect(dugme).toHaveFocus();
+    expect(dugme).toBeEnabled();
+    await kullanici.type(screen.getByRole('textbox', { name: 'Ad' }), 'x{Enter}');
+    await new Promise((coz) => setTimeout(coz, 50));
+    expect(onGonder).toHaveBeenCalledOnce();
+    const sonuc = screen.getByText('Kaydedildi.');
+    expect(sonuc.compareDocumentPosition(dugme) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
   it('her alan türünü onaylı kontrole eşler', () => {
     ciz(tumTurler);
     expect(screen.getByRole('textbox', { name: /^Ad/ })).toBeInTheDocument();

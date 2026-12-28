@@ -1794,7 +1794,7 @@
     "davetEpostasi": "Sunucu bu kişiye davet e-postası gönderir. Kişi şifresini o e-postadan belirler."
   },
   "kural": {
-    "aciklama": "CRM bu kuralları her sabah saat 09.00'da uygular. Haber yalnız ekibinize gider. Müşteriye ileti gitmez.",
+    "aciklama": "CRM bu kuralları her sabah uygular. Haber yalnız ekibinize gider. Müşteriye ileti gitmez.",
     "haftaSonu": "Cumartesi ve pazar günü yalnız görev hatırlatması çalışır.",
     "sonCalisma": "Son çalışma",
     "liste": "Otomatik kurallar",

@@ -59,7 +59,8 @@ for (const genislik of [ILK_GENISLIK, MASAUSTU]) {
 
 test('kuralları işletme sahibi ve operasyon açar, ortak göremez', async ({ page }) => {
   await ac(page, YOL, { rol: 'operasyon', genislik: MASAUSTU });
-  await expect(page.getByRole('link', { name: 'Otomatik kurallar' }).first()).toBeVisible();
+  // Kurallar “Ayarlar” sayfasından açılır. Menüde ayrı bağlantısı yoktur.
+  await expect(page.locator('h1')).toHaveText('Otomatik kurallar');
   await expect(page.getByRole('switch')).toHaveCount(7);
   await ac(page, YOL, { rol: 'ortak', genislik: ILK_GENISLIK });
   await expect(page.getByText('Bu bilgiyi göremezsiniz.')).toBeVisible();

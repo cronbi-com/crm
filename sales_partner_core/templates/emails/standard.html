@@ -1,0 +1,16 @@
+<!doctype html>
+{#- Frappe'nin kabının yerine geçer. İşaretlerin arasını `crm/eposta_kabugu.py` alır ve projenin kabuğuna koyar.
+    Kabuk çizilemezse e-posta bu sade hâliyle gider. Bu dosyada Frappe adı ve sınıfı kullanılmaz. #}
+<html lang="tr">
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<title>{{ sp_eposta_adi("")|trim }}</title>
+</head>
+<body style="margin:0;padding:24px;font-family:Roboto,Arial,Helvetica,sans-serif;font-size:16px;line-height:26px">
+	<p><strong>{{ sp_eposta_adi("")|trim }}</strong></p>
+	<div><!--sp-baslik-->{% if "<!--sp-konu:" not in (content or "") %}{{ header or "" }}{% endif %}<!--/sp-baslik--></div>
+	<div><!--sp-govde-->{{ content }}{{ print_html or "" }}<!--/sp-govde--></div>
+	<div>{{ footer or "" }}</div>
+</body>
+</html>

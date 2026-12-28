@@ -14,7 +14,7 @@ import re
 import frappe
 from werkzeug.wrappers import Response
 
-from sales_partner_core import kararlar, taslaklar
+from sales_partner_core import cikis, hesabim, kararlar, taslaklar
 from sales_partner_core.asistan import calisma, canli, gercek, geri_bildirim, kurallar
 from sales_partner_core.baglam import ApiHatasi, Baglam, ayni_anda_yazmaya_izin_ver, baglam_al
 from sales_partner_core.crm import ozet_yollari
@@ -144,6 +144,31 @@ def oturum_getir() -> Response:
     return json_yaniti(oturum_govdesi(b, csrf))
 
 
+def cikis_baslat() -> Response:
+    return json_yaniti(cikis.baslat(govde_oku()))
+
+
+def hesabim_getir() -> Response:
+    b = crm_baglami()
+    return json_yaniti(hesabim.hesap(b, proje_adi(b.proje)))
+
+
+def hesabim_guncelle() -> Response:
+    hesabim.guncelle(crm_baglami(), govde_oku())
+    return hesabim_getir()
+
+
+def parola_degistir() -> Response:
+    b = crm_baglami()
+    kapandi = hesabim.parola_degistir(b, govde_oku())
+    return json_yaniti({**hesabim.hesap(b, proje_adi(b.proje)), "diger_oturumlar_kapandi": kapandi})
+
+
+def diger_oturumlari_kapat() -> Response:
+    hesabim.digerlerini_kapat(crm_baglami().kullanici)
+    return bos_yanit(204)
+
+
 def oneriler_getir() -> Response:
     b = baglam_al()
     return json_yaniti({"oneriler": kurallar.oneriler(b) if kurallar.ornekten_mi(b) else gercek.oneriler(b)})
@@ -261,6 +286,13 @@ def karar_ver() -> Response:
 
 YOLLAR = [
     ("GET", r"oturum", oturum_getir),
+    # Belirteçle giren ekranın çıkışı. İkinci adım `cikis.tamamla` adresidir.
+    ("POST", r"oturum/cikis", cikis_baslat),
+    # Kişinin kendi hesabı. Her rol açar.
+    ("GET", r"hesabim", hesabim_getir),
+    ("PUT", r"hesabim", hesabim_guncelle),
+    ("POST", r"hesabim/parola", parola_degistir),
+    ("POST", r"hesabim/diger-oturumlar/kapat", diger_oturumlari_kapat),
     ("GET", r"asistan/oneriler", oneriler_getir),
     ("POST", r"asistan/sor", sor),
     ("POST", r"asistan/calismalar", calisma_baslat),

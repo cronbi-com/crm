@@ -16,7 +16,8 @@ import { ADRESLER, adresBul, type AdresTanimi } from '@/uygulama/adresler';
 const HAKEDIS = ['hakedis-aylar', 'hakedis-ay', 'hakedis-satir'] as const;
 const AG = ['ag', 'ag-ortak'] as const;
 const MUSTERI = ['musteriler', 'musteri'] as const;
-const GENEL = ['yardim', 'asistan', 'sohbet'] as const;
+/** `profil` “Hesabım” sayfasıdır. Her rol kendi adını, telefonunu ve parolasını orada değiştirir. */
+const GENEL = ['yardim', 'asistan', 'sohbet', 'profil'] as const;
 /** Satış takibi (CRM). Ortak kendi kayıtlarını, yönetim ekibi projenin kayıtlarını görür. */
 const CRM = [
   'crm-adaylar',
@@ -56,7 +57,7 @@ const CRM = [
   'crm-baglanti-ornek-onay',
 ] as const;
 
-/** Ortağın kendi işleri: kazancı, müşterileri, bağlantıları, ödemeleri, belgeleri ve profili. */
+/** Ortağın kendi işleri: kazancı, müşterileri, bağlantıları, ödemeleri ve belgeleri. */
 const ORTAK_EKRANLARI = [
   'dashboard',
   'bugun',
@@ -65,7 +66,6 @@ const ORTAK_EKRANLARI = [
   'baglantilar',
   'odemeler',
   'belgeler',
-  'profil',
   ...CRM,
   ...GENEL,
 ] as const;
@@ -186,7 +186,6 @@ const ORTAK_KAYDI_ISTEYENLER: ReadonlySet<string> = new Set([
   'baglantilar',
   'odemeler',
   'belgeler',
-  'profil',
 ]);
 
 /** Kullanıcı yalnız satış yapıyor mu? Ortak rolündedir ama hakediş ortağı kaydı yoktur. */

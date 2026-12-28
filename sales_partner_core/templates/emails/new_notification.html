@@ -1,0 +1,4 @@
+<!--sp-sablon-->
+<p>{{ body_content }}</p>
+{% if description %}<blockquote>{{ description | markdown }}</blockquote>{% endif %}
+{% if doc_link %}<p><a class="btn" href="{{ doc_link }}">Kaydı açın</a></p>{% endif %}

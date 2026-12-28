@@ -5,6 +5,7 @@ import {
   adresGorunurMu,
   gorunurAdresler,
   hakedisEkraniKapaliMi,
+  ortakKaydiGerekirMi,
   ROL_ADRESLERI,
   SISTEM_YONETICISI_ADRESLERI,
 } from './rolGezinmesi';
@@ -71,10 +72,16 @@ describe('rolGezinmesi', () => {
 
   it('keeps the partner-only pages away from staff', () => {
     for (const rol of ['sahip', 'muhasebe', 'operasyon'] as const) {
-      for (const kimlik of ['profil', 'baglantilar', 'belgeler', 'odemeler']) {
+      for (const kimlik of ['baglantilar', 'belgeler', 'odemeler']) {
         expect(adresGorunurMu(rol, kimlik), `${rol}: ${kimlik}`).toBe(false);
       }
     }
+  });
+
+  it.each(ROLLER)('%s "Hesabım" sayfasını açar, ortak kaydı olmasa da', (rol) => {
+    expect(adresGorunurMu(rol, 'profil')).toBe(true);
+    expect(adresGorunurMu(rol, 'profil', true)).toBe(true);
+    expect(ortakKaydiGerekirMi('profil')).toBe(false);
   });
 
   it('splits management work between accounting and operations', () => {
@@ -94,18 +101,11 @@ describe('rolGezinmesi', () => {
   });
 
   it('hakediş ve yönetim ekranları yalnız müşteri desteğine kapalıdır', () => {
-    for (const kimlik of [
-      'hakedis-ay',
-      'odemeler',
-      'ag',
-      'musteri',
-      'profil',
-      'yonetim-odemeler',
-    ]) {
+    for (const kimlik of ['hakedis-ay', 'odemeler', 'ag', 'musteri', 'yonetim-odemeler']) {
       expect(hakedisEkraniKapaliMi('destek', kimlik)).toBe(true);
       expect(hakedisEkraniKapaliMi('operasyon', kimlik)).toBe(false);
     }
-    for (const kimlik of ['bugun', 'dashboard', 'yonetim-ozet', 'crm-destek']) {
+    for (const kimlik of ['bugun', 'dashboard', 'yonetim-ozet', 'crm-destek', 'profil']) {
       expect(hakedisEkraniKapaliMi('destek', kimlik)).toBe(false);
     }
   });

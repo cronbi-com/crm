@@ -1,0 +1,268 @@
+{% extends "sales_partner_core/templates/sayfa.html" %}
+{#- Sınıf ve kimlik adları Frappe'nin giriş betiğinin aradığı adlardır. Adları değiştirmeyin. -#}
+{% macro kutu(tur, yazi="") %}<p class="{{ "uyari" if tur == "error" else "bilgi" }} login-{{ tur }}-banner hidden" role="{{ "alert" if tur == "error" else "status" }}"><span class="es-alert__title">{{ yazi }}</span></p>{% endmacro %}
+{% set GONDERILDI = "Bu adresle açılmış bir hesap varsa bağlantıyı gönderdik. E-posta gelmezse “Spam” klasörüne de bakın." %}
+{% macro alan(kimlik, etiket, tur, tamamla) %}
+<div class="alan form-group">
+<label for="{{ kimlik }}">{{ etiket }}</label>
+<input id="{{ kimlik }}" type="{{ tur }}" autocomplete="{{ tamamla }}" required{% if tur == "email" %} inputmode="email"{% endif %}{% if kimlik != "signup_fullname" %} autocapitalize="none" spellcheck="false"{% endif %} aria-describedby="{{ kimlik }}_hata">
+<p class="field-error" id="{{ kimlik }}_hata"></p>
+</div>
+{% endmacro %}
+
+{% block baslik %}Giriş yapın{% endblock %}
+{% block stil %}{% include "sales_partner_core/templates/giris_stili.css" %}{% endblock %}
+
+{% block icerik %}
+<noscript><p class="uyari">Bu sayfa JavaScript olmadan çalışmaz. Tarayıcınızın ayarlarından JavaScript'i açın.</p></noscript>
+
+<section class="for-login for-email-login">
+<div class="login-content page-card">
+<h1>Giriş yapın</h1>
+<form class="form-signin form-login" novalidate>
+<div class="page-card-body">
+{{ kutu("error") }}
+{% if not disable_user_pass_login or (ldap_settings and ldap_settings.enabled) %}
+{{ alan("login_email", kimlik_etiketi, "text", "username") }}
+{{ alan("login_password", "Parolanız", "password", "current-password") }}
+<label class="goster"><input id="parola_goster" type="checkbox"><span>Yazdığım parolayı göster</span></label>
+{% endif %}
+</div>
+<div class="page-card-actions">
+{% if not disable_user_pass_login %}
+<button class="dugme es-button btn-primary btn-login" data-variant="solid" type="submit">Giriş yapın</button>
+{% endif %}
+{% if ldap_settings and ldap_settings.enabled %}
+<button class="dugme{% if not disable_user_pass_login %} ikincil{% endif %} es-button btn-ldap-login" data-variant="solid" type="button">Şirket hesabınızla giriş yapın</button>
+{% endif %}
+{% if login_with_email_link %}
+<a class="dugme ikincil btn-login-option btn-login-with-email-link" href="#login-with-email-link">E-postayla giriş bağlantısı alın</a>
+{% endif %}
+{% for saglayici in provider_logins or [] %}
+<a class="dugme ikincil btn-login-option btn-{{ saglayici.name | e }}" href="{{ saglayici.auth_url | e }}">{% if saglayici.icon %}<span class="saglayici" aria-hidden="true">{{ saglayici.icon }}</span>{% endif %}<span>{{ saglayici.provider_name | e }} ile giriş yapın</span></a>
+{% endfor %}
+{% if not disable_user_pass_login %}
+<a class="yazi-bag" href="#forgot">Parolanızı mı unuttunuz?</a>
+{% endif %}
+{% if not disable_signup and not disable_user_pass_login %}
+<a class="yazi-bag" href="#signup">Hesabınız yok mu? Hesap açın</a>
+{% endif %}
+</div>
+</form>
+</div>
+</section>
+
+<section class="for-forgot">
+<div class="login-content page-card">
+<h1>Parolanızı yenileyin</h1>
+<p>E-posta adresinizi yazın. Size yeni parola için bir bağlantı göndeririz.</p>
+<form class="form-signin form-forgot hide" novalidate>
+<div class="page-card-body">
+<div class="bilgi login-success-banner hidden" role="status"><span class="es-alert__title"></span>{{ GONDERILDI }}</div>
+{{ kutu("error") }}
+{{ alan("forgot_email", "E-posta adresiniz", "email", "username") }}
+</div>
+<div class="page-card-actions">
+<button class="dugme es-button btn-primary btn-forgot" data-variant="solid" type="submit" disabled>Bağlantıyı gönderin</button>
+<a class="yazi-bag" href="#login">Giriş sayfasına dönün</a>
+</div>
+</form>
+</div>
+</section>
+
+{% if login_with_email_link %}
+<section class="for-login-with-email-link">
+<div class="login-content page-card">
+<h1>E-postayla giriş yapın</h1>
+<p>E-posta adresinizi yazın. Size giriş bağlantısı göndeririz. Parola yazmanız gerekmez.</p>
+<form class="form-signin form-login-with-email-link hide" novalidate>
+<div class="page-card-body">
+<div class="bilgi login-success-banner hidden" role="status"><span class="es-alert__title"></span>{{ GONDERILDI }}</div>
+{{ kutu("error") }}
+{{ alan("login_with_email_link_email", "E-posta adresiniz", "email", "username") }}
+</div>
+<div class="page-card-actions">
+<button class="dugme es-button btn-primary btn-login-with-email-link" data-variant="solid" type="submit">Giriş bağlantısı gönderin</button>
+<a class="yazi-bag" href="#login">Giriş sayfasına dönün</a>
+</div>
+</form>
+</div>
+</section>
+{% endif %}
+
+<section class="for-signup{% if disable_signup %} signup-disabled{% endif %}">
+<div class="login-content page-card">
+<h1>Hesap açın</h1>
+{% if disable_signup %}
+<p>Bu sitede hesap açma kapalı. Hesap için yöneticinize başvurun.</p>
+<a class="yazi-bag" href="#login">Giriş sayfasına dönün</a>
+{% elif ozel_kayit_formu %}
+{{ ozel_kayit_formu }}
+{% else %}
+<form class="form-signin form-signup hide" novalidate>
+<div class="page-card-body">
+{{ kutu("success") }}
+{{ kutu("error") }}
+{{ alan("signup_fullname", "Adınız ve soyadınız", "text", "name") }}
+{{ alan("signup_email", "E-posta adresiniz", "email", "username") }}
+</div>
+<div class="page-card-actions">
+<button class="dugme es-button btn-primary btn-signup" data-variant="solid" type="submit" disabled>Hesap açın</button>
+<a class="yazi-bag" href="#login">Hesabınız varsa giriş yapın</a>
+</div>
+</form>
+{% endif %}
+</div>
+</section>
+{% endblock %}
+
+{% block betik %}
+{% include "sales_partner_core/templates/frappe_betigi.html" %}
+<script>{% include "templates/includes/login/login.js" %}</script>
+<script>
+// Frappe'nin giriş betiği olduğu gibi çalışır. Burası yalnız metni, odağı ve hata yerini düzeltir.
+(() => {
+  const kaliplar = {{ sunucu_kaliplari | tojson }}.map(([kalip, bizim]) => [new RegExp('^(?:' + kalip + ')$', 's'), bizim]);
+  const YANLIS_PAROLA = {{ _("Invalid credentials, try again.") | tojson }};
+  const GENEL_HATA = {{ _("Oops! Something went wrong.") | tojson }};
+  const marka = document.title.slice(document.title.lastIndexOf('|'));
+  const kodAdimi = () => document.querySelector('.form-verify');
+
+  function cevir(ileti) {
+    const belge = new DOMParser().parseFromString(String(ileti ?? '').replace(/<br\s*\/?>/gi, '\n'), 'text/html');
+    return belge.body.textContent.split('\n').map((satir) => {
+      const sade = satir.trim().replace(/\s+/g, ' ');
+      for (const [kalip, bizim] of kaliplar) {
+        const bulunan = kalip.exec(sade);
+        if (bulunan) return bizim.replace(/\{(\d)\}/g, (_, sira) => bulunan.groups?.['g' + sira] ?? '');
+      }
+      return /frappe|erpnext/i.test(sade) ? GENEL_HATA : sade;
+    }).filter(Boolean).join(' ');
+  }
+
+  const gorunenBolum = () => [...document.querySelectorAll('section')].find((b) => b.offsetParent);
+  const anaDugme = (bolum) => bolum?.querySelector('.btn-primary');
+  for (const d of document.querySelectorAll('.btn-primary')) d.dataset.yazi = d.textContent;
+
+  // Frappe 15 iletiyi düğmenin üstüne yazar ve hata kutusunu bilmez. Kutuyu açan işlevler orada burada tanımlanır.
+  const frappe15 = !login.show_error_banner;
+  if (frappe15) {
+    // Frappe 16 düğmeyi adres yazılınca açar. Frappe 15'te düğme hep açıktır.
+    for (const d of document.querySelectorAll('.btn-primary')) d.disabled = false;
+    const ac = (tur) => (ileti) => {
+      const kutu = gorunenBolum()?.querySelector(`.login-${tur}-banner`);
+      kutu?.classList.remove('hidden');
+      if (kutu) kutu.querySelector('.es-alert__title').textContent = ileti;
+    };
+    login.show_error_banner = ac('error');
+    login.show_success_banner = ac('success');
+    login.hide_loading = () => { for (const d of document.querySelectorAll('.btn-primary')) d.textContent = d.dataset.yazi ?? d.textContent; };
+    const durumYaz = login.set_status;
+    login.set_status = (ileti, renk) => {
+      const d = anaDugme(gorunenBolum());
+      if (d) d.dataset.yazi ??= d.textContent;
+      if (renk === 'red') { login.hide_loading(); login.show_error_banner(ileti); return; }
+      for (const kutu of document.querySelectorAll('.login-error-banner')) kutu.classList.add('hidden');
+      durumYaz(ileti, renk);
+    };
+  }
+
+  const sar = (ad, yeni) => {
+    const asil = login[ad];
+    if (asil) login[ad] = (...girdiler) => yeni(asil, ...girdiler);
+  };
+  sar('show_error_banner', (asil, ileti) => asil(cevir(ileti)));
+  sar('show_success_banner', (asil, ileti) => asil(cevir(ileti)));
+  sar('set_invalid', (asil, ileti) => {
+    if (!kodAdimi()) return asil(cevir(ileti));
+    login.hide_loading();
+    login.show_error_banner(ileti === YANLIS_PAROLA ? 'Kod yanlış. Kodu yeniden yazın.' : ileti);
+    document.getElementById('login_token')?.focus();
+  });
+  sar('show_field_error', (asil, kimlik, ileti) => {
+    asil(kimlik, ileti);
+    const alan = document.getElementById(kimlik);
+    alan?.setAttribute('aria-invalid', 'true');
+    if (!document.activeElement?.matches('[aria-invalid=true]')) alan?.focus();
+  });
+  // Bağlantı istenen iki form aynı sonucu gösterir: aynı bilgi, aynı "Yeniden gönderin" düğmesi.
+  sar('set_status', (asil, ileti, renk) => {
+    asil(ileti, renk);
+    const bolum = gorunenBolum();
+    if (ileti !== {{ _("Sent") | tojson }} || !bolum) return;
+    const alan = bolum.querySelector('input[type=email]');
+    const adres = alan.value;
+    const d = anaDugme(bolum);
+    const kutu = bolum.querySelector('.login-success-banner');
+    setTimeout(() => {
+      alan.value = adres;
+      d.disabled = false;
+      d.textContent = 'Yeniden gönderin';
+      // Ekran okuyucu yalnız değişen yazıyı okur. İkinci istekte aynı yazı silinip yeniden yazılır.
+      const icerik = [...kutu.childNodes];
+      kutu.replaceChildren();
+      kutu.classList.remove('hidden');
+      setTimeout(() => kutu.append(...icerik), 150);
+    });
+    alan.addEventListener('input', () => { kutu.classList.add('hidden'); d.textContent = d.dataset.yazi; }, { once: true });
+  });
+  sar('route', (asil) => {
+    for (const kutu of document.querySelectorAll('.login-error-banner, .login-success-banner')) kutu.classList.add('hidden');
+    for (const d of document.querySelectorAll('.btn-primary')) d.textContent = d.dataset.yazi;
+    asil();
+    const baslik = [...document.querySelectorAll('section h1')].find((h) => h.offsetParent);
+    if (baslik) document.title = `${baslik.textContent} ${marka}`;
+  });
+  document.addEventListener('input', (olay) => olay.target.removeAttribute('aria-invalid'));
+
+  // Sunucunun iletisi ayrı pencerede değil, formun üstünde görünür.
+  frappe.msgprint = (ileti) => {
+    // Frappe 15 başarılı istekten sonra aynı bilgiyi bir de böyle gönderir. Sonuç zaten formun üstünde yazar.
+    if (frappe15 && location.hash === '#forgot') return;
+    const liste = Array.isArray(ileti) ? ileti : [ileti];
+    login.show_error_banner(liste.map((i) => {
+      try { return JSON.parse(i).message ?? i; } catch { return i?.message ?? i; }
+    }).join('<br>'));
+  };
+  frappe.freeze = frappe.unfreeze = () => {};
+
+  // Frappe'nin betiği yalnız 401, 417, 429 ve 500 yanıtını işler. Öteki hatalarda düğme takılı kalırdı.
+  $(document).ajaxError((_, yanit) => {
+    if ([401, 417, 429, 500].includes(yanit.status)) return;
+    if (yanit.responseJSON) return login.login_handlers[417](yanit);
+    login.hide_loading();
+    login.show_error_banner(yanit.status ? GENEL_HATA : 'Sunucuya ulaşamadık. İnternet bağlantınızı denetleyin, sonra yeniden deneyin.');
+  });
+
+  document.getElementById('parola_goster')?.addEventListener('change', (olay) => {
+    document.getElementById('login_password').type = olay.target.checked ? 'text' : 'password';
+  });
+
+  // İki adımlı girişin formunu Frappe'nin betiği kurar. Başlık, etiket ve hata kutusu burada eklenir.
+  for (const ad of ['continue_otp_app', 'continue_sms', 'continue_email']) {
+    const asil = window[ad];
+    if (!asil) continue;
+    window[ad] = (kuruldu, ileti) => {
+      asil(kuruldu, ileti ? cevir(ileti) : ileti);
+      const form = kodAdimi();
+      const alan = document.getElementById('login_token');
+      if (!form || !alan) return;
+      const ekle = (etiket, ozellik, yer) => { const oge = Object.assign(document.createElement(etiket), ozellik); yer.before(oge); return oge; };
+      ekle('h1', { textContent: 'Kodu yazın' }, form.firstElementChild);
+      const hata = ekle('p', { className: 'uyari login-error-banner hidden', innerHTML: '<span class="es-alert__title"></span>' }, alan);
+      hata.setAttribute('role', 'alert');
+      ekle('label', { htmlFor: 'login_token', textContent: 'Doğrulama kodu' }, alan);
+      alan.removeAttribute('placeholder');
+      alan.setAttribute('aria-describedby', 'otp_div');
+      form.noValidate = true;
+      form.querySelector('button').classList.add('dugme');
+      form.append(Object.assign(document.createElement('a'), { className: 'yazi-bag', href: location.pathname + location.search, textContent: 'Baştan giriş yapın' }));
+      alan.addEventListener('input', () => hata.classList.add('hidden'));
+      document.title = `Kodu yazın ${marka}`;
+      alan.focus();
+    };
+  }
+  login.route();
+})();
+</script>
+{% endblock %}

@@ -10,6 +10,8 @@ app_license = "Henüz seçilmedi"
 
 # Ön yüz `/panel` adresinde açılır. Alt adresleri tarayıcıdaki uygulama kendisi çözer.
 # Sayfayı `npm run build:frappe` üretir. Bu yolda nginx kuralı gerekmez.
+# E-postadaki kısa bağlantılar: `/baglanti/giris` gibi. Yalnız sabit listedeki işlevlere gider (`crm/kisa_yol.py`).
+page_renderer = ["sales_partner_core.crm.kisa_yol.KisaYol"]
 website_route_rules = [{"from_route": "/panel/<path:app_path>", "to_route": "panel"}]
 
 # Frappe CRM tablolarına eklenen alanlar, kod eşlemeleri ve eski kayıtların kodları her göçten sonra denetlenir.
@@ -20,6 +22,18 @@ after_migrate = ["sales_partner_core.crm.kurulum.calistir"]
 after_install = ["sales_partner_core.crm.kurulum.calistir"]
 # Frappe CRM ya da Helpdesk bu uygulamadan sonra kurulabilir. O zaman eksik alanlar aynı kurulumda eklenir.
 after_app_install = ["sales_partner_core.crm.kurulum.uygulama_kurulunca"]
+
+# E-posta şablonları ve giriş sayfaları projenin adını, logosunu ve Türkçe metnini bu işlevlerden okur.
+jinja = {
+    "methods": [
+        "sales_partner_core.crm.eposta_kabugu.sp_eposta_adi",
+        "sales_partner_core.crm.eposta_kabugu.sp_eposta_suresi",
+        "sales_partner_core.crm.eposta_kabugu.sp_eposta_girisi",
+        "sales_partner_core.crm.eposta_kabugu.sp_eylem_adi",
+        "sales_partner_core.crm.sayfa_kabugu.sp_sayfa_bilgisi",
+        "sales_partner_core.crm.sayfa_kabugu.sp_sayfa_metni",
+    ]
+}
 
 # Kullanıcı çıkınca o tarayıcıya anlık bildirim gitmez.
 on_logout = ["sales_partner_core.crm.anlik_bildirim.oturum_kapandi"]
@@ -93,6 +107,8 @@ _KOD_VE_SAHIP = {
     "before_insert": ["sales_partner_core.crm.kodlar.kod_ver", "sales_partner_core.crm.proje_izni.sahip_yaz"],
 }
 doc_events = {
+    # Siteden giden her sistem e-postası projenin logosunu ve bilgisini taşır. Frappe ve ERPNext adı e-postada yazmaz.
+    "Email Queue": {"before_insert": "sales_partner_core.crm.eposta_kabugu.kuyruga_girerken"},
     # Hesabı kapanan ya da silinen kullanıcının şirket posta kutusu kapanır ve şifreli parolası silinir.
     "User": {
         "on_update": "sales_partner_core.crm.posta_kutusu.kullanici_degisti",

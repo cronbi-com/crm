@@ -6,9 +6,13 @@ import { ORNEK_VERI_ETKIN } from '@/baglanti/api/ornekVeri';
 import { CRM_KIPI, UZAK_KIP } from '@/baglanti/kip';
 import {
   OTURUM_SORGU_ANAHTARI,
+  useCikisDurumu,
   useCikisYap,
+  useCikisYapildi,
   useGirisYap,
   useOturum,
+  useOturumPortu,
+  type CikisDurumu,
   type GirisBilgisi,
   type Oturum,
   type Rol,
@@ -20,7 +24,7 @@ import {
   guvenliDonusAdresi,
   oturumGorulduMu,
 } from '@/baglanti/oturum/donusAdresi';
-import { hataMetni, hedefAdresiSec } from './girisModeli';
+import { cikisHataMetni, hataMetni, hedefAdresiSec, tamamlamaHataMetni } from './girisModeli';
 
 /** Giriş başka bir sitenin sayfasında mı yapılıyor (Keycloak ya da Frappe)? Parola burada sorulmaz. */
 const KEYCLOAK_MODU: boolean = UZAK_KIP || import.meta.env.VITE_OTURUM_UYARLAYICI === 'keycloak';
@@ -53,6 +57,12 @@ export interface GirisModeli {
   cikisYapildi: boolean;
   cikiliyor: boolean;
   cikisHatasi: string | null;
+  /** Sunucudaki çıkışın sonucu. `tamam` dışındaki durumlarda sunucuda bir hesap açıktır. */
+  cikisDurumu: CikisDurumu | null;
+  cikisTamamlaniyor: boolean;
+  cikisiTamamla(): Promise<void>;
+  /** Yarım kalan çıkış neden tamamlanamadı? Hata yoksa `null`. */
+  tamamlamaHatasi: string | null;
   keycloakModu: boolean;
   gonder(bilgi: GirisBilgisi): Promise<void>;
   keycloakIleGir(): void;
@@ -74,6 +84,10 @@ export function useGirisModeli(): GirisModeli {
   const { oturum, yukleniyor, hata: oturumHatasi } = useOturum();
   const girisYap = useGirisYap();
   const cikis = useCikisYap();
+  const port = useOturumPortu();
+  const cikisDurumu = useCikisDurumu();
+  const [cikisTamamlaniyor, cikisTamamlaniyorAyarla] = useState(false);
+  const [tamamlamaHatasi, tamamlamaHatasiAyarla] = useState<unknown>(null);
   const arama = useRouterState({ select: (s) => s.location.search as Arama });
 
   // İlk çizimdeki durum saklanır. Keycloak dönüşünde adres hemen temizlenir.
@@ -84,7 +98,7 @@ export function useGirisModeli(): GirisModeli {
       (donusAdresiniOku() !== null && oturumGorulduMu()),
     keycloakDonusu: typeof arama.code === 'string' || typeof arama.error === 'string',
   }));
-  const [cikisYapildi, cikisYapildiAyarla] = useState(false);
+  const cikisYapildi = useCikisYapildi();
   const [ornek, ornekAyarla] = useState<OrnekVeri | null>(null);
 
   const hedefeGit = useCallback(() => {
@@ -104,7 +118,9 @@ export function useGirisModeli(): GirisModeli {
   const { reset: girisiSifirla } = girisYap;
   useEffect(() => {
     function sayfaGorundu(olay: PageTransitionEvent) {
-      if (olay.persisted) girisiSifirla();
+      if (!olay.persisted) return;
+      girisiSifirla();
+      cikisTamamlaniyorAyarla(false);
     }
     window.addEventListener('pageshow', sayfaGorundu);
     return () => window.removeEventListener('pageshow', sayfaGorundu);
@@ -133,7 +149,6 @@ export function useGirisModeli(): GirisModeli {
   }, [t]);
 
   async function gonder(bilgi: GirisBilgisi): Promise<void> {
-    cikisYapildiAyarla(false);
     try {
       await girisYap.mutateAsync(bilgi);
     } catch {
@@ -157,7 +172,19 @@ export function useGirisModeli(): GirisModeli {
       return;
     }
     girisYap.reset();
-    cikisYapildiAyarla(true);
+  }
+
+  async function cikisiTamamla(): Promise<void> {
+    if (cikisTamamlaniyor) return;
+    tamamlamaHatasiAyarla(null);
+    cikisTamamlaniyorAyarla(true);
+    try {
+      // Başarılıysa tarayıcı sayfadan ayrılır. Düğme o âna kadar beklemede kalır.
+      await port.cikisiTamamla?.();
+    } catch (h) {
+      tamamlamaHatasiAyarla(h);
+      cikisTamamlaniyorAyarla(false);
+    }
   }
 
   async function ornekKisiyleGir(kimlik: string): Promise<void> {
@@ -172,10 +199,14 @@ export function useGirisModeli(): GirisModeli {
     rolAdi: oturum ? rolAdi(oturum.aktifRol, t) : '',
     gonderiliyor: girisYap.isPending,
     hataMetni: hataMetni(girisYap.error ?? oturumHatasi, t),
-    oturumKapandi: baslangic.oturumKapandi && !oturum,
-    cikisYapildi,
+    oturumKapandi: baslangic.oturumKapandi && !oturum && !cikisDurumu && !cikisYapildi,
+    cikisYapildi: cikisYapildi && !cikisDurumu,
     cikiliyor: cikis.isPending,
-    cikisHatasi: cikis.error ? t('giris:acikOturum.cikisHatasi') : null,
+    cikisHatasi: cikisHataMetni(cikis.error, t),
+    cikisDurumu,
+    cikisTamamlaniyor,
+    cikisiTamamla,
+    tamamlamaHatasi: tamamlamaHataMetni(tamamlamaHatasi, t),
     keycloakModu: KEYCLOAK_MODU,
     gonder,
     keycloakIleGir,

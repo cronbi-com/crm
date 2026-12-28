@@ -17,12 +17,13 @@ import { OturumPortuSaglayici, type Oturum, type OturumPortu } from '@/baglanti/
 configure({ asyncUtilTimeout: 5000 });
 
 /** Testler için bellekte çalışan oturum portu. Ekran oturumu API'den okur. */
-function sahteOturumPortu(oturum: Oturum | null): OturumPortu {
+function sahteOturumPortu(oturum: Oturum | null, anaUygulamada = false): OturumPortu {
   return {
     mevcutOturum: () => Promise.resolve(oturum),
     girisYap: () => Promise.reject(new Error('Testte giriş yapılmaz.')),
     cikisYap: () => Promise.resolve(),
     csrfBelirteci: () => null,
+    hesapAnaUygulamada: anaUygulamada,
   };
 }
 
@@ -44,7 +45,10 @@ export function sarmalayiciKur(istemci: QueryClient = testSorguIstemcisi()) {
 }
 
 /** Bir parçayı yönlendirici, sorgu istemcisi ve sahte oturumla çizer. */
-export function yonlendiriciIleCiz(icerik: ReactNode, { yol = '/profil' }: { yol?: string } = {}) {
+export function yonlendiriciIleCiz(
+  icerik: ReactNode,
+  { yol = '/profil', anaUygulamada = false }: { yol?: string; anaUygulamada?: boolean } = {},
+) {
   const kok = createRootRoute({ component: () => <>{icerik}</> });
   const yonlendirici = createRouter({
     routeTree: kok,
@@ -53,7 +57,7 @@ export function yonlendiriciIleCiz(icerik: ReactNode, { yol = '/profil' }: { yol
   const istemci = testSorguIstemcisi();
   return render(
     <QueryClientProvider client={istemci}>
-      <OturumPortuSaglayici port={sahteOturumPortu(null)}>
+      <OturumPortuSaglayici port={sahteOturumPortu(null, anaUygulamada)}>
         <RouterProvider router={yonlendirici} />
       </OturumPortuSaglayici>
     </QueryClientProvider>,

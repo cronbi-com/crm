@@ -274,3 +274,49 @@ export async function kucukHedefleriBul(page: Page, enAz = 44): Promise<KucukHed
     return sonuc;
   }, enAz);
 }
+
+/**
+ * Sayfadaki bütün yazıyı iki kat büyütür.
+ * Yazı ölçüleri piksel tokenlarıdır. Kökün yazı boyutunu değiştirmek onları büyütmez, boş bir deneme olur.
+ * Dönen işlev yazıyı eski boyutuna getirir.
+ */
+export async function yaziyiIkiKatYap(page: Page): Promise<() => Promise<void>> {
+  await page.evaluate(() => {
+    const ogeler = Array.from(document.body.querySelectorAll<HTMLElement>('*'));
+    const olculer = ogeler.map((oge) => {
+      const s = getComputedStyle(oge);
+      return [parseFloat(s.fontSize), parseFloat(s.lineHeight)] as const;
+    });
+    ogeler.forEach((oge, i) => {
+      const [yazi, satir] = olculer[i] ?? [0, 0];
+      oge.style.setProperty('font-size', `${yazi * 2}px`, 'important');
+      if (satir) oge.style.setProperty('line-height', `${satir * 2}px`, 'important');
+    });
+  });
+  return () =>
+    page.evaluate(() => {
+      for (const oge of document.body.querySelectorAll<HTMLElement>('*')) {
+        oge.style.removeProperty('font-size');
+        oge.style.removeProperty('line-height');
+      }
+    });
+}
+
+/** Yazısı kendi kutusuna ya da ekrana sığmayan öğeler. */
+export async function kesilenYazilar(page: Page, kap = 'body'): Promise<string[]> {
+  return page.evaluate((secici) => {
+    const sonuc: string[] = [];
+    for (const oge of document.querySelectorAll<HTMLElement>(
+      `${secici} :is(button, a, p, h1, h2, li, dt, dd, label, strong)`,
+    )) {
+      const kutu = oge.getBoundingClientRect();
+      if (kutu.width <= 2 || kutu.height <= 2) continue;
+      const tasar =
+        oge.scrollWidth > oge.clientWidth + 1 && getComputedStyle(oge).display !== 'inline';
+      if (tasar || kutu.right > window.innerWidth + 1) {
+        sonuc.push(`${oge.tagName} ${oge.innerText.slice(0, 40)}`);
+      }
+    }
+    return sonuc;
+  }, kap);
+}

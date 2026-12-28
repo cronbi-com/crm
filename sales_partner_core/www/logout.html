@@ -1,0 +1,10 @@
+{% extends "sales_partner_core/templates/sayfa.html" %}
+{% block baslik %}Çıkış yapılıyor{% endblock %}
+{% block icerik %}
+<h1>Çıkış yapılıyor</h1>
+<p role="status">Oturumunuz kapanınca giriş sayfası açılır.</p>
+{% endblock %}
+{% block betik %}
+{% include "sales_partner_core/templates/frappe_betigi.html" %}
+<script>window.onload = () => frappe.logout();</script>
+{% endblock %}

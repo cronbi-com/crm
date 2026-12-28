@@ -28,7 +28,9 @@ export function AcikOturum({
         <p className={stiller.paragraf}>{t('giris:acikOturum.kisi', { ad })}</p>
         <p className={stiller.paragraf}>{t('giris:acikOturum.rol', { rol: rolAdi })}</p>
       </BilgiKutusu>
-      {cikisHatasi ? <UyariKutusu>{cikisHatasi}</UyariKutusu> : null}
+      <div aria-live="polite" className={stiller.sonuc}>
+        {cikisHatasi ? <UyariKutusu duyurulur={false}>{cikisHatasi}</UyariKutusu> : null}
+      </div>
       <div className={stiller.dugmeler}>
         <AnaDugme block onClick={devamEt}>
           {t('giris:acikOturum.devamEdin')}

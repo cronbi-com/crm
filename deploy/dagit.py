@@ -37,6 +37,14 @@ def kos(ad: str, komutlar: list[list[str]], klasor: Path, ortam: dict | None = N
     return {"ad": ad, "sure": time.monotonic() - bas, "hata": ""}
 
 
+# Bu kancalar bilerek tradehub_core'a eklenmez. O sitelerin sistem e-postaları kendi markasını taşır.
+YALNIZ_BURADA = {("Email Queue", "before_insert", "kuyruga_girerken")}
+
+
+# İstoç ve Thoptan'da sabah işi 06.00'da çalışır. Segika'da saat 09.00'dır. Ürün sahibinin kararı, 28 Aralık 2026.
+PAZAR_SAATI = {"0 9 * * *": "0 6 * * *"}
+
+
 def eksik_kancalar(kanca_dosyasi: Path, core: Path) -> list[str]:
     """CRM'in kayıt kancalarından tradehub_core'a eklenmemiş olanlar.
 
@@ -50,7 +58,7 @@ def eksik_kancalar(kanca_dosyasi: Path, core: Path) -> list[str]:
         for olay, yollar in kancalar.items():
             for yol in [yollar] if isinstance(yollar, str) else yollar:
                 ad = yol.rsplit(".", 1)[-1]
-                if f'("{tablo}", "{olay}", "{ad}")' not in liste:
+                if (tablo, olay, ad) not in YALNIZ_BURADA and f'("{tablo}", "{olay}", "{ad}")' not in liste:
                     eksik.add(f"{tablo} {olay} {ad}")
     # Proje sınırı ve ERPNext sınıfı da o dosyada elle yazılır. Eksik tablo öteki projenin kaydını açar.
     sinirli = re.search(r"for _sp_tablo in \(([^()]*)\):\s*_sp_kosul", liste)
@@ -64,10 +72,13 @@ def eksik_kancalar(kanca_dosyasi: Path, core: Path) -> list[str]:
         if f'override_whitelisted_methods["{uc}"]' not in liste:
             eksik.add(f"{uc} override_whitelisted_methods")
     for yol in kancalar_.get("on_logout", []):
-        if yol.split(".", 1)[1] not in liste:
+        # İşlev doğrudan ya da modülün açık olup olmadığına bakan `kanca.py` üzerinden bağlanır.
+        ad = yol.rsplit(".", 1)[-1]
+        if yol.split(".", 1)[1] not in liste and f'on_logout", []), f"{{_SP}}.{ad}"]' not in liste:
             eksik.add(f"on_logout {yol.rsplit('.', 1)[-1]}")
     # Zamanlanmış iş eklenmezse otomatik kurallar o sitede hiç çalışmaz ve kimse hata görmez.
     for cron, yollar in kancalar_.get("scheduler_events", {}).get("cron", {}).items():
+        cron = PAZAR_SAATI.get(cron, cron)
         for yol in yollar:
             ad = yol.rsplit(".", 1)[-1]
             satir = rf'scheduler_events\["cron"\]\.setdefault\("{re.escape(cron)}", \[\]\)\.append\(f?"[^"]*\.{re.escape(ad)}"\)'
@@ -116,7 +127,8 @@ def main() -> int:
         print("uvx bulunamadı. Önce uv aracını kurun.")
         return 1
 
-    if eksik := eksik_kancalar(KOK / "sales_partner_core" / "hooks.py", core):
+    eksik = eksik_kancalar(KOK / "sales_partner_core" / "hooks.py", core)
+    if eksik:
         print("Şu kancalar tradehub_core içindeki hooks.py ve kanca.py dosyalarında yok:", *eksik, sep="\n- ")
         return 1
     ruff = ruff_komutu(core)

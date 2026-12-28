@@ -25,6 +25,7 @@ import stiller from './TelefonKabugu.module.css';
 import { AltMenuAyari } from './AltMenuAyari';
 import { AiKatmani } from './AiKatmani';
 import { AramaGirisi } from './AramaGirisi';
+import { HesapBaglantisi } from './HesapBaglantisi';
 import { useKabukModeli } from './useKabukModeli';
 import { IntentSurfaceSlot, RunStripSlot } from './Yuvalar';
 
@@ -41,6 +42,17 @@ const olcuDegiskenleri = {
   '--kabuk-alt-sekme-normal': `${yerlesim.altSekmeYuksekligi}px`,
   '--kabuk-alt-sekme-kisa': `${yerlesim.altSekmeKisaYuksekligi}px`,
 } as CSSProperties;
+
+/** Alt çubuğun gerçek boyunu kabuğa yazar. Yüzen düğmeler ve sayfanın sonu çubuğun arkasında kalmaz. */
+function sekmeleriOlc(liste: HTMLUListElement | null) {
+  const kok = liste?.closest<HTMLElement>('[data-telefon-kabugu]');
+  if (!liste || !kok || typeof ResizeObserver === 'undefined') return;
+  const gozcu = new ResizeObserver(() =>
+    kok.style.setProperty('--sekme-olcusu', `${liste.offsetHeight}px`),
+  );
+  gozcu.observe(liste);
+  return () => gozcu.disconnect();
+}
 
 function BaglantiListesi({
   ogeler,
@@ -118,7 +130,7 @@ export function TelefonKabugu({ children }: { children: ReactNode }) {
   );
 
   return (
-    <div className={stiller.kok} style={olcuDegiskenleri}>
+    <div className={stiller.kok} style={olcuDegiskenleri} data-telefon-kabugu>
       <header className={stiller.ustCubuk} data-kabuk-cubugu="ust">
         <p className={stiller.ekranAdi}>{ekranAdi}</p>
         {rolAdi ? <p className={stiller.rol}>{rolAdi}</p> : null}
@@ -150,7 +162,11 @@ export function TelefonKabugu({ children }: { children: ReactNode }) {
         className={stiller.altSekmeler}
         data-kabuk-cubugu="alt"
       >
-        <ul className={stiller.sekmeListesi} data-eklemeli={hizliKayit || undefined}>
+        <ul
+          ref={sekmeleriOlc}
+          className={stiller.sekmeListesi}
+          data-eklemeli={hizliKayit || undefined}
+        >
           {gezinme.telefonSekmeleri.map((sekme, sira) => (
             <Fragment key={sekme.kimlik}>
               {hizliKayit && sira === 2 ? (
@@ -236,6 +252,11 @@ export function TelefonKabugu({ children }: { children: ReactNode }) {
           />
         ) : (
           <nav aria-label={t('ortak:kabuk.dahaFazlaBaslik')} className={stiller.cekmece}>
+            {/* Hesap ve çıkış yan yanadır. İkisi de kaydırmadan görünür. */}
+            <div className={stiller.hesap}>
+              <HesapBaglantisi tikla={kapat} />
+              <CikisDugmesi block />
+            </div>
             {rolAdi ? (
               <p className={stiller.cekmeceRolu}>
                 <span className={stiller.cekmeceRolEtiketi}>{t('ortak:kabuk.rol')}:</span> {rolAdi}
@@ -297,22 +318,20 @@ export function TelefonKabugu({ children }: { children: ReactNode }) {
                 />
               </section>
             ) : null}
-            <div className={stiller.cikis}>
-              {altMenu ? (
-                <div
-                  ref={(kap) => {
-                    if (!kap || !ayardanDonuldu.current) return;
-                    ayardanDonuldu.current = false;
-                    kap.querySelector('button')?.focus();
-                  }}
-                >
-                  <IkincilDugme block onClick={() => ayariAc(true)}>
-                    {t('ortak:altMenu.acin')}
-                  </IkincilDugme>
-                </div>
-              ) : null}
-              <CikisDugmesi block />
-            </div>
+            {altMenu ? (
+              <div
+                className={stiller.menuAyari}
+                ref={(kap) => {
+                  if (!kap || !ayardanDonuldu.current) return;
+                  ayardanDonuldu.current = false;
+                  kap.querySelector('button')?.focus();
+                }}
+              >
+                <IkincilDugme block onClick={() => ayariAc(true)}>
+                  {t('ortak:altMenu.acin')}
+                </IkincilDugme>
+              </div>
+            ) : null}
           </nav>
         )}
       </Drawer>

@@ -1,0 +1,91 @@
+Hesabim:
+  type: object
+  description: Kişinin kendi hesabı.
+  required: [ad, soyad, eposta, telefon, resim, rol, proje, proje_adi, ortak_kodu, parola_var]
+  properties:
+    ad:
+      type: string
+      description: Kişinin adı. Orta adı da içerir.
+    soyad:
+      type: string
+      description: Kişinin soyadı. Boş olabilir.
+    eposta:
+      type: string
+      description: Giriş için kullanılan iş e-postası.
+    telefon:
+      type: string
+      description: Ülke koduyla telefon numarası. Boş olabilir.
+    resim:
+      type: [string, 'null']
+      description: Profil resminin adresi. Resim yoksa boştur.
+    rol:
+      $ref: '../openapi.yaml#/components/schemas/Rol'
+    proje:
+      type: string
+      description: Çalışma alanının kodu.
+    proje_adi:
+      type: string
+      description: Çalışma alanının ekranda yazan adı.
+    ortak_kodu:
+      type: [string, 'null']
+      description: İş ortağının kodu. Kişi iş ortağı değilse boştur.
+    parola_var:
+      type: boolean
+      description: Hesabın bir parolası var mı? Yalnız başka bir hesapla giren kişinin parolası yoktur.
+HesabimGuncelleme:
+  type: object
+  description: Kişinin kendi hesabında değiştirebildiği alanlar.
+  required: [ad, soyad, telefon]
+  properties:
+    ad:
+      type: string
+      maxLength: 60
+      description: Kişinin adı.
+    soyad:
+      type: string
+      maxLength: 60
+      description: Kişinin soyadı.
+    telefon:
+      type: string
+      description: Telefon numarası. Boş metin numarayı siler.
+ParolaDegistirme:
+  type: object
+  description: Parola değiştirme isteği. Parola hiçbir yanıtta dönmez.
+  required: [mevcut, yeni]
+  properties:
+    mevcut:
+      type: string
+      description: Şu anki parola.
+    yeni:
+      type: string
+      minLength: 8
+      description: Yeni parola.
+ParolaSonucu:
+  description: Kişinin hesabı ve öteki oturumların sonucu.
+  allOf:
+    - $ref: '../openapi.yaml#/components/schemas/Hesabim'
+    - type: object
+      properties:
+        diger_oturumlar_kapandi:
+          type: boolean
+          description: Yanlışsa parola değişti ama öteki oturumlar açık kaldı.
+CikisIstegi:
+  type: object
+  description: Ekranın çıkışta bildirdiği belirteçler.
+  properties:
+    eski_yenilemeler:
+      type: array
+      items:
+        type: string
+      description: Ekranın yenileyip geride bıraktığı yenileme belirteçleri. Sunucu yalnız aynı kişinin aynı istemcideki belirteçlerini kapatır.
+CikisBileti:
+  type: object
+  description: Sunucudaki tarayıcı oturumunu kapatmak için verilen tek kullanımlık bilet.
+  required: [bilet]
+  properties:
+    bilet:
+      type: string
+      description: İki dakika geçerlidir ve bir kez kullanılır.
+    hesap:
+      type: string
+      description: Hesabın gizli işareti. Ekran, açık kalan hesabın aynı hesap olup olmadığını bununla anlar.

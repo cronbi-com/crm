@@ -5,5 +5,5 @@ export {
   type AnlikTarayici,
   type BildirimDestegi,
 } from './tarayici';
-export { cihaziBirak, useCihazEsitleme } from './esitleme';
+export { cihaziBirak, cihaziEsitle, useCihazEsitleme } from './esitleme';
 export { useCrmKoku } from './crmKoku';

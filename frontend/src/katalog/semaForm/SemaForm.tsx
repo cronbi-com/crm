@@ -3,7 +3,16 @@ import type { SelectProps, SwitchProps } from 'antd';
 import trTR from 'antd/es/date-picker/locale/tr_TR';
 import dayjs, { type Dayjs } from 'dayjs';
 import 'dayjs/locale/tr';
-import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactElement } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+  type ReactElement,
+  type ReactNode,
+} from 'react';
 import { useTranslation } from 'react-i18next';
 import { alanHatasi, antdKurallari, bosMu, type Ceviri } from './dogrulama';
 import { alanTuruBelirle, type AlanTuru } from './eslestirme';
@@ -64,6 +73,13 @@ export interface SemaFormOzellikleri {
   /** Gönder düğmesinin metni. Fiille biter, örneğin "Ayarları kaydedin". */
   gonderEtiketi: string;
   devreDisi?: boolean;
+  /**
+   * Kayıt sürüyor. Düğme bekleme gösterir ve ikinci gönderim olmaz. `devreDisi` gibi düğmeyi kapatmaz.
+   * Klavye odağı bu yüzden düğmede kalır.
+   */
+  gonderiliyor?: boolean;
+  /** Gönder düğmesinin hemen üstünde duran sonuç. `gonderYeri` "form" iken çizilir. */
+  sonuc?: ReactNode;
   /** Sayfada birden çok form varsa alan kimliklerini ayırır. Form öğesinin `id` değeri de budur. */
   formKimligi?: string;
   /**
@@ -517,6 +533,8 @@ export function SemaForm({
   onDegis,
   gonderEtiketi,
   devreDisi = false,
+  gonderiliyor = false,
+  sonuc,
   formKimligi,
   gonderYeri = 'form',
   gruplar,
@@ -537,6 +555,7 @@ export function SemaForm({
   // Formu hangi düğme gönderdi? Tarayıcı söyler. İkinci düğme formun dışında da durabilir.
   const ikinciMi = useRef(false);
   const gonder = (degerler: FormVerisi) => {
+    if (gonderiliyor) return;
     const temiz = bosDegerleriAt(degerler);
     const alici = ikinciMi.current && ikinciGonder ? ikinciGonder.onGonder : onGonder;
     ikinciMi.current = false;
@@ -610,8 +629,11 @@ export function SemaForm({
       </OneriBaglami.Provider>
       {gonderYeri === 'form' ? (
         <Form.Item className={stiller.gonderAlani}>
+          {sonuc}
           <EylemSatiri>
-            <AnaDugme htmlType="submit">{gonderEtiketi}</AnaDugme>
+            <AnaDugme htmlType="submit" loading={gonderiliyor}>
+              {gonderEtiketi}
+            </AnaDugme>
             {ikinciGonder ? (
               <IkincilDugme htmlType="submit" {...{ [IKINCI_GONDER_OZNITELIGI]: '' }}>
                 {ikinciGonder.etiket}

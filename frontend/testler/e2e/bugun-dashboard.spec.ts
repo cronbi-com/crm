@@ -526,7 +526,9 @@ test.describe('Gezinme sırası', () => {
       await expect(sekmeler).toHaveText(['Bugün', 'Adaylar', ...orta, 'Fırsatlar', 'Daha fazla']);
       await sekmeler.last().click();
       const liste = page.getByRole('dialog').getByRole('link');
-      await expect(liste.first()).toHaveText('Genel özet');
+      // En üstte kişinin kendi hesabı durur. Sayfaların listesi onun altında başlar.
+      await expect(liste.first()).toHaveText(/^Hesabım/);
+      await expect(liste.nth(1)).toHaveText('Genel özet');
       await page.keyboard.press('Escape');
       await sekmeler.nth(0).click();
       await expect(page).toHaveURL(/\/$/);

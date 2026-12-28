@@ -7,7 +7,7 @@ import { useSyncExternalStore, type ComponentType } from 'react';
  * Özellik `src/ozellik/<ad>/yuvalar.ts` dosyasında `yuvaKaydet()` çağırır.
  * Kabuk bu dosyaları açılışta yükler.
  */
-export type YuvaAdi = 'niyet-yuzeyi' | 'calisma-seridi' | 'karar-kuyrugu' | 'denetci';
+export type YuvaAdi = 'niyet-yuzeyi' | 'calisma-seridi' | 'karar-kuyrugu' | 'denetci' | 'cikis';
 
 const kayitlar = new Map<YuvaAdi, ComponentType>();
 const dinleyiciler = new Set<() => void>();

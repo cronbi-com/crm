@@ -15,18 +15,28 @@ export function useCihazEsitleme(tarayici: AnlikTarayici = gercekTarayici): void
   const kok = useCrmKoku();
   useEffect(() => {
     let birakildi = false;
-    async function esitle() {
-      if ((await tarayici.kod()) === null || birakildi) return;
-      const { data } = await api.GET('/crm/anlik-bildirim');
-      if (!data?.acik_anahtar || birakildi) return;
-      const bilgi = await tarayici.yenile(data.acik_anahtar, kok);
-      if (bilgi && !birakildi) await api.POST('/crm/anlik-bildirim/cihazlar', { body: bilgi });
-    }
-    esitle().catch(() => undefined);
+    void cihaziEsitle(kok, tarayici, () => birakildi);
     return () => {
       birakildi = true;
     };
   }, [kok, tarayici]);
+}
+
+/** Tek eşitleme. Kişi öteki cihazlardan çıkınca da çağrılır: sunucu o işte bütün cihazları siler. */
+export async function cihaziEsitle(
+  kok: string,
+  tarayici: AnlikTarayici = gercekTarayici,
+  birakildi: () => boolean = () => false,
+): Promise<void> {
+  try {
+    if ((await tarayici.kod()) === null || birakildi()) return;
+    const { data } = await api.GET('/crm/anlik-bildirim');
+    if (!data?.acik_anahtar || birakildi()) return;
+    const bilgi = await tarayici.yenile(data.acik_anahtar, kok);
+    if (bilgi && !birakildi()) await api.POST('/crm/anlik-bildirim/cihazlar', { body: bilgi });
+  } catch {
+    // Bildirim yan iştir. Hata ekrana yazılmaz, uygulama açılınca yeniden denenir.
+  }
 }
 
 /**

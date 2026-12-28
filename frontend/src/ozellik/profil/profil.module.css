@@ -69,10 +69,56 @@
   overflow-wrap: break-word;
 }
 
+/* Tek sütunlu form. Kutu çok uzamaz, göz satırı kolay izler. */
+.form {
+  max-inline-size: 32rem;
+}
+
+/* Form içindeki sonuç düğmenin hemen üstünde durur. */
+.form .durum,
+.semaForm .durum {
+  margin-block: 0 var(--sp-oge-arasi);
+}
+
+.form .durum:empty,
+.semaForm .durum:empty {
+  margin-block: 0;
+}
+
+/* Formdan sonra bölümün kendi boşluğu gelir. İki boşluk üst üste binmez. */
+.form .sonAlan {
+  margin-block-end: 0;
+}
+
+.dugme {
+  align-self: flex-start;
+}
+
+.cikis {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--sp-oge-arasi);
+}
+
+.dugmeler {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-bosluk-b3);
+}
+
 .durum {
   display: flex;
   flex-direction: column;
   gap: var(--sp-bosluk-b2);
+
+  /* Alt çubuk ve altındaki düğme kadar pay. Sonuç ve düğme birlikte görünür. */
+  scroll-margin-block: calc(var(--sp-dokunma-alani) * 3);
+}
+
+/* Sonuç yoksa alan boşluk bırakmaz. Ekran okuyucu alanı yine izler. */
+.durum:empty {
+  margin-block-start: calc(-1 * var(--sp-oge-arasi));
 }
 
 /* Tek başına duran bağlantı bir eylemdir. Dokunma alanı en az 44 pikseldir. */

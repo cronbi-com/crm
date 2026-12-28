@@ -1,17 +1,18 @@
 import { useTranslation } from 'react-i18next';
 import { AiBaslikSatiri } from '@/katalog/AiDugmesi';
 import { UCLU_EYLEMLER } from '@/katalog/ai';
-import { BilgiKutusu } from '@/katalog/BilgiKutusu';
 import { SemaForm, type FormVerisi, type JsonSema } from '@/katalog/semaForm';
-import { UyariKutusu } from '@/katalog/UyariKutusu';
 import { profilAi } from '../ai';
 import stiller from '../profil.module.css';
+import { IsSonucu } from './Bolum';
 
 export interface OrtakFormuOzellikleri {
+  turAdi: string;
   sema: JsonSema;
   baslangic: FormVerisi | undefined;
   kaydet: (alanlar: FormVerisi) => void;
   kaydediliyor: boolean;
+  sonucuSil: () => void;
   kaydedildi: boolean;
   kayitHatasi: string | null;
 }
@@ -21,10 +22,12 @@ export interface OrtakFormuOzellikleri {
  * Başlık satırının sağında bölümün AI düğmesi durur. Asistan alanları anlatır, formu doldurmaz.
  */
 export function OrtakFormu({
+  turAdi,
   sema,
   baslangic,
   kaydet,
   kaydediliyor,
+  sonucuSil,
   kaydedildi,
   kayitHatasi,
 }: OrtakFormuOzellikleri) {
@@ -36,21 +39,26 @@ export function OrtakFormu({
           {t('profil:form.baslik')}
         </h2>
       </AiBaslikSatiri>
+      <p className={stiller.metin}>{t('profil:cevap.tur', { tur: turAdi })}</p>
       <p className={stiller.metin}>{t('profil:form.aciklama')}</p>
-      <SemaForm
-        sema={sema}
-        baslangic={baslangic}
-        onGonder={kaydet}
-        gonderEtiketi={t('profil:form.kaydedin')}
-        devreDisi={kaydediliyor}
-        formKimligi="profil-ortak"
-      />
-      <div aria-live="polite" className={stiller.durum}>
-        {kaydediliyor ? <p className={stiller.metin}>{t('profil:form.kaydediliyor')}</p> : null}
-        {!kaydediliyor && kaydedildi ? (
-          <BilgiKutusu>{t('profil:form.kaydedildi')}</BilgiKutusu>
-        ) : null}
-        {!kaydediliyor && kayitHatasi ? <UyariKutusu>{kayitHatasi}</UyariKutusu> : null}
+      <div className={stiller.semaForm}>
+        <SemaForm
+          sema={sema}
+          baslangic={baslangic}
+          onGonder={kaydet}
+          onDegis={() => {
+            if (kaydedildi) sonucuSil();
+          }}
+          gonderEtiketi={t('profil:form.kaydedin')}
+          gonderiliyor={kaydediliyor}
+          formKimligi="profil-ortak"
+          sonuc={
+            <IsSonucu
+              hata={kaydediliyor ? null : kayitHatasi}
+              basari={kaydedildi ? t('profil:form.kaydedildi') : null}
+            />
+          }
+        />
       </div>
     </section>
   );

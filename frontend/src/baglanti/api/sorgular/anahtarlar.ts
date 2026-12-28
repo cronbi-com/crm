@@ -24,6 +24,7 @@ export const sorguAnahtari = {
   baglantilar: () => ['baglantilar'] as const,
   odemeler: () => ['odemeler'] as const,
   belgeler: () => ['belgeler'] as const,
+  hesabim: () => ['hesabim'] as const,
   profil: () => ['profil'] as const,
   yardimKisileri: () => ['yardim', 'kisiler'] as const,
   kararlar: () => ['yonetim', 'kararlar'] as const,

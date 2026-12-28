@@ -1,0 +1,67 @@
+{% extends "sales_partner_core/templates/sayfa.html" %}
+{% set baslik = "İzni kaldırın" if app else "Verdiğiniz izinler" %}
+{% block baslik %}{{ baslik }}{% endblock %}
+{% block stil %}
+.uygulamalar{list-style:none;margin:0 0 1rem;padding:0}
+.uygulamalar li{margin:0 0 1rem}
+.uygulamalar strong,.uygulamalar span{display:block;overflow-wrap:break-word}
+.dugme.tehlike{border-color:var(--hata);background:var(--hata)}
+.dugme.ikincil{margin-top:.75rem}
+{% endblock %}
+{% block icerik %}
+<h1>{{ baslik }}</h1>
+{% if app %}
+<p>Uygulama: <strong>{{ (app.app_name or "Adı yazılmamış uygulama") | e }}</strong></p>
+<p>İzni kaldırınca bu uygulama hesabınızı kullanamaz.</p>
+<p class="uyari" id="uyari" role="alert" tabindex="-1" hidden></p>
+<button class="dugme tehlike" id="kaldir" type="button" data-istemci="{{ app.client_id | e }}">İzni kaldırın</button>
+<a class="dugme ikincil" href="/third_party_apps">Vazgeçin</a>
+{% else %}
+{% if frappe.form_dict.durum == "kaldirildi" %}<p class="bilgi" role="status">İzni kaldırdık.</p>{% endif %}
+{% if apps %}
+<p>Bu uygulamalara hesabınızı kullanma izni verdiniz.</p>
+<ul class="uygulamalar">
+{% for uygulama in apps %}
+<li><strong id="uygulama-{{ loop.index }}">{{ (uygulama.app_name or "Adı yazılmamış uygulama") | e }}</strong>
+{% if uygulama.tarih %}<span class="soluk">İzin tarihi: {{ uygulama.tarih }}</span>{% endif %}
+<a class="yazi-bag" href="/third_party_apps?app={{ uygulama.name | urlencode }}" aria-describedby="uygulama-{{ loop.index }}">İzni kaldırın</a></li>
+{% endfor %}
+</ul>
+{% else %}
+<p>Bağlı uygulama yok. Hiçbir uygulamaya hesabınızı kullanma izni vermediniz.</p>
+{% endif %}
+<a class="yazi-bag" href="{{ sp_sayfa_bilgisi().profil if not sp_sayfa_bilgisi().uye else "/me" }}">Hesabınıza dönün</a>
+{% endif %}
+{% endblock %}
+{% block betik %}
+{% if app %}
+<script>
+(() => {
+  const dugme = document.getElementById('kaldir');
+  const uyari = document.getElementById('uyari');
+  dugme.addEventListener('click', async () => {
+    if (dugme.getAttribute('aria-disabled') === 'true') return;
+    dugme.setAttribute('aria-disabled', 'true');
+    dugme.textContent = 'Bekleyin…';
+    uyari.hidden = true;
+    let yazi = 'İzin kaldırılmadı. Sayfayı yenileyin, sonra yeniden deneyin.';
+    try {
+      const yanit = await fetch('/api/method/frappe.www.third_party_apps.delete_client', {
+        method: 'POST',
+        headers: { Accept: 'application/json', 'Content-Type': 'application/json', 'X-Frappe-CSRF-Token': {{ csrf | tojson }} },
+        body: JSON.stringify({ client_id: dugme.dataset.istemci }),
+      });
+      if (yanit.ok) return location.replace('/third_party_apps?durum=kaldirildi');
+    } catch {
+      yazi = 'Sunucuya ulaşamadık. İnternet bağlantınızı denetleyin, sonra yeniden deneyin.';
+    }
+    dugme.setAttribute('aria-disabled', 'false');
+    dugme.textContent = 'İzni kaldırın';
+    uyari.textContent = yazi;
+    uyari.hidden = false;
+    uyari.focus();
+  });
+})();
+</script>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,7 @@
+{% extends "sales_partner_core/templates/sayfa.html" %}
+{% block baslik %}Sayfa bulunamadı{% endblock %}
+{% block icerik %}
+<h1>Sayfa bulunamadı</h1>
+<p>Adres yanlış yazılmış ya da sayfa kaldırılmış olabilir.</p>
+<a class="dugme" href="{{ sp_sayfa_bilgisi().giris | e }}">{{ sp_sayfa_bilgisi().donus_yazisi }}</a>
+{% endblock %}

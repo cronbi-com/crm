@@ -15,7 +15,7 @@ import frappe
 from frappe.utils import now_datetime
 
 from sales_partner_core.baglam import ayni_anda_yazmaya_izin_ver
-from sales_partner_core.crm import bildirim_tercihi, eposta
+from sales_partner_core.crm import bildirim_tercihi, eposta, eposta_kabugu
 from sales_partner_core.crm.adres import on_yuz_adresi
 from sales_partner_core.crm.yetki import kullanicinin_projesi
 
@@ -91,7 +91,8 @@ def gonder(bildirimler: list[str]) -> str | None:
     anahtar = f"bildirim:{satirlar[0].name}"
     if frappe.db.exists(eposta.GONDERIM_TABLOSU, {"kullanici": alici, "anahtar": anahtar}):
         return None
-    konu, govde_html, duz_metin = icerik(satirlar, hesap_bilgisi.full_name or "", on_yuz_adresi(proje))
+    konu, govde = icerik(satirlar, hesap_bilgisi.full_name or "", on_yuz_adresi(proje))
+    govde_html, duz_metin = eposta_kabugu.sistem_epostasi(hesap_bilgisi.email, konu, govde)
     api_yolu = ayar.gonderim_yolu == "mailgun-api"
     kayit = frappe.get_doc(
         {
@@ -138,8 +139,8 @@ def gonder(bildirimler: list[str]) -> str | None:
     return kayit.name
 
 
-def icerik(satirlar: list, ad: str, kok: str) -> tuple[str, str, str]:
-    """E-postanın konusu, HTML gövdesi ve düz metni. Cümleler uygulamadaki bildirimin cümleleridir."""
+def icerik(satirlar: list, ad: str, kok: str) -> tuple[str, str]:
+    """E-postanın konusu ve gövdesi. Kabuğu ve düz metni `eposta_kabugu.sistem_epostasi` ekler. Cümleler uygulamadaki bildirimin cümleleridir."""
     gorunen, kalan = satirlar[:EN_COK_SATIR], len(satirlar) - EN_COK_SATIR
     # Konuda müşteri adı yazmaz. Konu, telefonun kilit ekranında başkasına görünebilir.
     konu = "Yeni bildiriminiz var" if len(satirlar) == 1 else f"{len(satirlar)} yeni bildiriminiz var"
@@ -159,5 +160,4 @@ def icerik(satirlar: list, ad: str, kok: str) -> tuple[str, str, str]:
     if fazlasi:
         parcalar.append(f"<p>{html.escape(fazlasi)}</p>")
     parcalar.append(f"<p>{html.escape(kapanis)}<br>{baglanti(tercih_adresi, 'Bildirimler sayfasını açın')}</p>")
-    duz = [selam, *(f"{s.cumle}\n{adres(s)}" for s in gorunen), *([fazlasi] if fazlasi else []), f"{kapanis}\n{tercih_adresi}"]
-    return konu, "".join(parcalar), "\n\n".join(duz) + "\n"
+    return konu, "".join(parcalar)

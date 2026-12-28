@@ -1,0 +1,17 @@
+{% extends "sales_partner_core/templates/sayfa.html" %}
+{#- Frappe 15 başlığı ve iletiyi `error_title` ile `error_message` adıyla verir. #}
+{% set hata_basligi = "Bağlantı geçerli değil" if baglanti_hatasi else sp_sayfa_metni((error_title or title or "") | striptags | e, "Sayfa açılamadı") %}
+{% block ust %}<meta name="referrer" content="no-referrer">{% endblock %}
+{% block baslik %}{{ hata_basligi }}{% endblock %}
+{% block stil %}{% include "sales_partner_core/templates/ileti_stili.css" %}{% endblock %}
+{% block icerik %}
+<h1>{{ hata_basligi }}</h1>
+<div class="ileti">{{ (baglanti_hatasi | e) if baglanti_hatasi else sp_sayfa_metni(error_message or message, "Sunucuda bir hata oldu. Biraz sonra yeniden deneyin.") }}</div>
+{% if not baglanti_hatasi %}<p class="soluk">Hata kodu: {{ http_status_code }}</p>{% endif %}
+<a class="dugme" href="{{ sp_sayfa_bilgisi().giris | e }}">{{ sp_sayfa_bilgisi().donus_yazisi }}</a>
+{#- Hata dökümünde kodun yolu ve veriler olabilir. Yalnız sistem yöneticisi görür. #}
+{% if sp_sayfa_bilgisi().yonetici %}
+{% if command %}<pre><code>{{ command | e }}</code></pre>{% endif %}
+{% if error %}<details><summary>Hatanın ayrıntısı</summary><pre><code>{{ error }}</code></pre></details>{% endif %}
+{% endif %}
+{% endblock %}

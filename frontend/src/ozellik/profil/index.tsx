@@ -1,71 +1,71 @@
-import type { ReactNode } from 'react';
+import { createElement, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { BilgiKutusu } from '@/katalog/BilgiKutusu';
 import { CevapBolumu } from '@/katalog/CevapBolumu';
 import { HataDurumu } from '@/katalog/HataDurumu';
 import { SayfaBasligi } from '@/katalog/SayfaBasligi';
 import { YukleniyorDurumu } from '@/katalog/YukleniyorDurumu';
+import { useYuva } from '@/uygulama/yuvalar';
+import { profilAi } from './ai';
+import { Bolum } from './parcalar/Bolum';
+import { CihazlarBolumu } from './parcalar/CihazlarBolumu';
 import { KisiBilgileri } from './parcalar/KisiBilgileri';
 import { rolAdi } from './parcalar/metinler';
-import { OrtakFormu } from './parcalar/OrtakFormu';
-import { VergiOzeti } from './parcalar/VergiOzeti';
+import { OrtakBolumu } from './parcalar/OrtakBolumu';
+import { ParolaBolumu } from './parcalar/ParolaBolumu';
 import stiller from './profil.module.css';
-import { useProfil } from './useProfil';
-import { profilAi } from './ai';
+import { useHesabim } from './useHesabim';
 
-/** Profil ekranı. Ortak türünün bilgilerini şemadan çizilen formda gösterir. */
+/**
+ * "Hesabım" sayfası. Her rol kendi bilgilerini, parolasını ve açık cihazlarını burada yönetir.
+ * İş ortağı ayrıca türünün bilgilerini ve vergi profilini görür.
+ */
 export default function ProfilSayfasi({ adresKimligi }: { adresKimligi: string }) {
   const { t } = useTranslation();
-  const model = useProfil();
-  // Koyu cevap bölümünün AI düğmesini katalog çizer. Kayıt kişinin profilidir.
-  const cevapAi = profilAi(t('profil:ai.ozet'));
+  const { hesap, hata, yenidenDene, anaUygulamada, kisi, parola, digerCihazlar } = useHesabim();
+  // "Çıkış yapın" düğmesi giriş özelliğinindir. Menüdekiyle aynı düğme yuvadan gelir.
+  const Cikis = useYuva('cikis');
+
+  // Bilgiler okunamasa da kişi hesabından çıkabilmelidir.
+  const cikisBolumu =
+    Cikis && !anaUygulamada ? (
+      <Bolum baslik={t('profil:cikis.baslik')}>
+        <p className={stiller.metin}>{t('profil:cikis.aciklama')}</p>
+        <div className={stiller.cikis}>{createElement(Cikis)}</div>
+      </Bolum>
+    ) : null;
 
   let icerik: ReactNode;
-  if (model.hata) {
-    icerik = (
-      <HataDurumu
-        baslik={t('profil:hata.baslik')}
-        aciklama={t('profil:hata.aciklama')}
-        tekrarDene={model.yenidenDene}
-      />
-    );
-  } else if (model.yukleniyor || !model.kullanici) {
-    icerik = <YukleniyorDurumu metin={t('profil:yukleniyor')} />;
-  } else if (model.kip === 'ortak' && model.ortak && model.sema && model.vergi) {
+  if (hesap) {
     icerik = (
       <>
-        <CevapBolumu ai={cevapAi}>
-          <p>{t('profil:cevap.giris', { ad: model.kullanici.ad })}</p>
-          <p>{t('profil:cevap.tur', { tur: model.ortak.turAdi })}</p>
+        <CevapBolumu ai={profilAi(t('profil:ai.ozet'))}>
+          <p>{t('profil:cevap.giris', { ad: `${hesap.ad} ${hesap.soyad}`.trim() })}</p>
+          <p>{t('profil:cevap.rol', { rol: rolAdi(hesap.rol, t) })}</p>
         </CevapBolumu>
-        <KisiBilgileri
-          kullanici={model.kullanici}
-          roller={model.roller}
-          ortakKodu={model.ortak.ortakKodu}
+        <KisiBilgileri hesap={hesap} kayit={kisi} saltOkunur={anaUygulamada} />
+        {hesap.ortak_kodu ? <OrtakBolumu /> : null}
+        {anaUygulamada ? null : (
+          <>
+            <ParolaBolumu hesap={hesap} kayit={parola} />
+            <CihazlarBolumu kapatma={digerCihazlar} />
+            {cikisBolumu}
+          </>
+        )}
+      </>
+    );
+  } else if (hata) {
+    icerik = (
+      <>
+        <HataDurumu
+          baslik={t('profil:hata.baslik')}
+          aciklama={t('profil:hata.aciklama')}
+          tekrarDene={yenidenDene}
         />
-        <OrtakFormu
-          sema={model.sema}
-          baslangic={model.baslangic}
-          kaydet={model.kaydet}
-          kaydediliyor={model.kaydediliyor}
-          kaydedildi={model.kaydedildi}
-          kayitHatasi={model.kayitHatasi}
-        />
-        <VergiOzeti vergi={model.vergi} />
+        {cikisBolumu}
       </>
     );
   } else {
-    const roller = model.roller.map((r) => rolAdi(r, t)).join(', ');
-    icerik = (
-      <>
-        <CevapBolumu ai={cevapAi}>
-          <p>{t('profil:cevap.giris', { ad: model.kullanici.ad })}</p>
-          <p>{t('profil:cevap.rol', { rol: roller })}</p>
-        </CevapBolumu>
-        <BilgiKutusu>{t('profil:yonetim.not')}</BilgiKutusu>
-        <KisiBilgileri kullanici={model.kullanici} roller={model.roller} ortakKodu={null} />
-      </>
-    );
+    icerik = <YukleniyorDurumu metin={t('profil:yukleniyor')} />;
   }
 
   return (

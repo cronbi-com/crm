@@ -1,0 +1,54 @@
+# Sistem e-postaları, giriş ve parola sayfası projenin markasını taşır. Frappe ya da ERPNext adı görünürse bu iş düşer.
+# Testler gerçek bir Frappe 16 sitesinde koşar. Sürümler `.github/ci/frappe-kur.sh` dosyasındadır.
+name: sistem-epostalari
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sistem-epostalari-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  frappe-16:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    services:
+      mariadb:
+        image: mariadb:11.8.9
+        env:
+          MARIADB_ROOT_PASSWORD: deneme
+        ports: ['3306:3306']
+        options: --health-cmd="healthcheck.sh --connect --innodb_initialized" --health-interval=5s --health-timeout=5s --health-retries=20
+      redis:
+        image: redis:7.4-alpine
+        ports: ['6379:6379']
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.14'
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+      - name: Araçları kurun
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -qq --no-install-recommends mariadb-client libmariadb-dev pkg-config
+          npm install --global yarn@1.22.22
+          pip install --quiet uv==0.13.9 frappe-bench==5.31.1
+      - name: Deneme sitesini kurun
+        run: .github/ci/frappe-kur.sh "$GITHUB_WORKSPACE" "$RUNNER_TEMP/bench"
+      - name: Testleri çalıştırın
+        run: |
+          cd "$RUNNER_TEMP/bench"
+          for ad in test_sistem_epostalari test_giris_sayfalari test_parola_sayfasi; do
+            bench --site deneme.localhost run-tests --skip-before-tests --module "sales_partner_core.crm.$ad"
+          done

@@ -1,0 +1,9 @@
+{#- Frappe'nin web betiği. Giriş ve çıkış istekleri bu betikle gider. Sayfaya yalnız betiğin aradığı bilgiler yazılır.
+    Betik açılışta dosya yükleme paketini de ister. Bu sayfalarda dosya yüklenmez, bu yüzden yerine boş betik verilir. -#}
+<script>
+window.frappe = { ready_events: [], ready(islev) { this.ready_events.push(islev); }, boot: { lang: "tr", sysdefaults: {}, apps_data: {}, assets_json: { "file_uploader.bundle.js": "data:text/javascript," } }, sys_defaults: {} };
+window.dev_server = 0;
+window.show_language_picker = false;
+</script>
+<!-- csrf_token -->
+{{ include_script("frappe-web.bundle.js") }}

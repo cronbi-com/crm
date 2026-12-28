@@ -69,6 +69,7 @@ export function modulOturumPortu(kaynak?: OturumKaynagi): ModulOturumPortu {
     },
     girisYap: girisYok,
     cikisYap: girisYok,
+    hesapAnaUygulamada: true,
     csrfBelirteci: () => csrf,
     kapat() {
       kapali = true;

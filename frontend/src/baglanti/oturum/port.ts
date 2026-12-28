@@ -43,11 +43,36 @@ export function projeAdi(oturum: Pick<Oturum, 'proje' | 'projeAdi'>): string {
 
 export type GirisBilgisi = { eposta: string; parola: string };
 
+/**
+ * - `tamam`: sunucudaki tarayıcı oturumu kapandı. Yeniden girerken parola sorulur.
+ * - `yarim`: sunucuda bir oturum hâlâ açık. Kişi çıkışı tamamlamalıdır.
+ * - `baska-hesap`: kişinin oturumu kapandı ama tarayıcıda başka bir hesap açık.
+ * - `acik-hesap`: tarayıcıda bir hesap açık. Kişinin kendi hesabı mı, başkasının mı bilinmiyor.
+ * - `izinsiz-hesap`: kişi girdi ama hesabının izni yok. Hesap sunucuda açık kaldı.
+ * - `sunucuda-acik`: ekran çıktı ama sunucu eski olduğu için oradaki oturum kapanmadı.
+ */
+export type CikisDurumu =
+  'tamam' | 'yarim' | 'baska-hesap' | 'acik-hesap' | 'izinsiz-hesap' | 'sunucuda-acik';
+
 export interface OturumPortu {
   /** Açık oturumu döndürür. Oturum yoksa `null` döndürür. */
   mevcutOturum(): Promise<Oturum | null>;
   girisYap(bilgi: GirisBilgisi): Promise<Oturum>;
   cikisYap(): Promise<void>;
+  /**
+   * Çıkıştan ve cihazdaki kişisel bilgiler silindikten sonra çağrılır. Uyarlayıcı burada sayfadan ayrılabilir.
+   * Ayrılırsa söz hiç tamamlanmaz. Böylece ekran, sunucu onaylamadan "çıktınız" demez.
+   */
+  cikistanSonra?(): Promise<void>;
+  /** Sunucuda başlatılan çıkışın sonucu. Bekleyen bir çıkış yoksa `null` döner. */
+  cikisDurumu?(): CikisDurumu | null;
+  /**
+   * Yarım kalan çıkışı tamamlar. Tarayıcı sayfadan ayrılır.
+   * Sunucuya ulaşılamazsa sayfada kalır ve hata verir. Kişi yeniden dener.
+   */
+  cikisiTamamla?(): Promise<void>;
+  /** Hesabı ana uygulama yönetir. O zaman parola, açık cihazlar ve çıkış burada gösterilmez. */
+  readonly hesapAnaUygulamada?: boolean;
   /** Değiştiren isteklerde gönderilecek CSRF belirtecini döndürür. */
   csrfBelirteci(): string | null;
 }
@@ -55,6 +80,8 @@ export interface OturumPortu {
 /** Uyarlayıcının kendi ürettiği hata kodları. Sunucu başka kodlar da gönderebilir. */
 export const OTURUM_HATA_KODLARI = {
   baglantiYok: 'oturum-baglanti-yok',
+  /** İstek gitti ama yanıt gelmedi. İşin yapılıp yapılmadığı bilinmez. */
+  sonucBelirsiz: 'oturum-sonuc-belirsiz',
   sunucuHatasi: 'oturum-sunucu-hatasi',
   gecersizYanit: 'oturum-gecersiz-yanit',
   hazirDegil: 'oturum-hazir-degil',

@@ -1,0 +1,13 @@
+{#- Bağlantı izni sorusu. Frappe bu parçayı ileti sayfasının içine koyar. -#}
+{% set izinler = {"all": "Hesabınızdaki bütün bilgiler", "openid": "Kimliğiniz", "Full Name": "Adınız ve soyadınız", "Email": "E-posta adresiniz", "User Image": "Profil fotoğrafınız", "Roles": "Hesabınızın rolleri"} %}
+{% if not error %}
+<p><strong>{{ (client_id or "") | e }}</strong> uygulaması hesabınızdaki şu bilgileri görmek istiyor:</p>
+<ul>{% for izin in details %}<li>{{ izinler.get(izin, izin) | e }}</li>{% endfor %}</ul>
+<form method="POST" action="{{ success_url | string | e }}">
+<input type="hidden" name="csrf_token" value="{{ csrf_token | e }}">
+<button class="dugme" type="submit">İzin verin</button>
+</form>
+<a class="dugme ikincil" href="{{ failure_url | string | e }}">İzin vermeyin</a>
+{% else %}
+<p>Uygulama hesabınıza bağlanamadı. Yeniden giriş yapın.</p>
+{% endif %}

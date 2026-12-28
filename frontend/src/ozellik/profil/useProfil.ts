@@ -37,6 +37,8 @@ export interface ProfilModeli {
   vergi: VergiOzeti | null;
   kaydet: (alanlar: FormVerisi) => void;
   kaydediliyor: boolean;
+  /** Alan değişince çağrılır. Yeni yazılan daha kaydedilmedi. */
+  kayitSonucunuSil: () => void;
   kaydedildi: boolean;
   /** Sunucunun Türkçe hata mesajı. Hata yoksa boştur. */
   kayitHatasi: string | null;
@@ -134,6 +136,7 @@ export function useProfil(): ProfilModeli {
     kaydet,
     kaydediliyor: kayit.isPending,
     kaydedildi: kayit.isSuccess,
+    kayitSonucunuSil: kayit.reset,
     kayitHatasi,
   };
 }

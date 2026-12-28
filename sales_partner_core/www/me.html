@@ -1,0 +1,11 @@
+{% extends "sales_partner_core/templates/sayfa.html" %}
+{#- CRM ekibinden olmayan kişinin hesap sayfası. Ekip bu sayfayı görmez, `me.py` onu projenin ekranına gönderir. -#}
+{% block baslik %}Hesabınız{% endblock %}
+{% block icerik %}
+<h1>Hesabınız</h1>
+<p>Bu adresle giriş yaptınız: <strong>{{ eposta | e }}</strong></p>
+{% if destek %}<a class="dugme" href="/helpdesk">Destek taleplerinizi açın</a>{% endif %}
+<a class="yazi-bag" href="/update-password">Parolanızı değiştirin</a>
+<a class="yazi-bag" href="/third_party_apps">Verdiğiniz izinleri görün</a>
+<a class="yazi-bag" href="/logout">Çıkış yapın</a>
+{% endblock %}

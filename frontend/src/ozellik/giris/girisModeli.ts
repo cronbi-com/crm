@@ -21,6 +21,27 @@ export function hedefAdresiSec(aramaDonusu: unknown, kaydedilen: string | null):
   return !secilen || secilen === '/' ? ACILIS_YOLU : secilen;
 }
 
+/** Yarım kalan çıkış neden tamamlanamadı? Kişi aynı ekranda kalır ve yeniden dener. */
+export function tamamlamaHataMetni(hata: unknown, t: TFunction): string | null {
+  if (!hata) return null;
+  return hata instanceof OturumHatasi && hata.kod === OTURUM_HATA_KODLARI.baglantiYok
+    ? t('giris:tamamlama.baglantiYok')
+    : t('giris:tamamlama.sunucuHatasi');
+}
+
+/** Çıkışın neden olmadığını anlatır. Yanıt gelmediyse hesabın açık olduğu kesin değildir. */
+export function cikisHataMetni(hata: unknown, t: TFunction): string | null {
+  if (!hata) return null;
+  switch (hata instanceof OturumHatasi ? hata.kod : null) {
+    case OTURUM_HATA_KODLARI.baglantiYok:
+      return t('giris:acikOturum.cikisHatasi');
+    case OTURUM_HATA_KODLARI.sonucBelirsiz:
+      return t('giris:acikOturum.cikisBelirsiz');
+    default:
+      return t('giris:acikOturum.cikisSunucuHatasi');
+  }
+}
+
 /**
  * Hatayı kullanıcının ne yapacağını söyleyen Türkçe metne çevirir.
  * Sunucunun ham iletisi gösterilmez. Hata yoksa `null` döner.
