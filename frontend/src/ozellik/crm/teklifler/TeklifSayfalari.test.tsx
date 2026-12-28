@@ -514,9 +514,12 @@ describe('seçenekli teklif', () => {
     fireEvent.click(within(pencere).getByRole('button', { name: 'Teklifi kabul edildi yapın' }));
     const bolum = await screen.findByRole('region', { name: 'Bu fırsatı kazandınız mı?' });
     expect(kayit('TKL-0001')).toMatchObject({ durum: 'kabul', secilen_paket: 2 });
+    // Kapanan pencerenin içeriği kapanış hareketi bitene kadar durur. Sayfada cümle tek olmalı.
     expect(
-      screen.getByText('Seçilen paket: Mağaza paketi (yıllık). Fiyatı 48.000 TL + KDV.'),
-    ).toBeInTheDocument();
+      screen
+        .getAllByText('Seçilen paket: Mağaza paketi (yıllık). Fiyatı 48.000 TL + KDV.')
+        .filter((oge) => !oge.closest('.ant-drawer')),
+    ).toHaveLength(1);
     fireEvent.click(within(bolum).getByRole('radio', { name: /Seçilen paketin fiyatı/ }));
     fireEvent.click(within(bolum).getByRole('button', { name: 'Fırsatı kazanıldı yapın' }));
     await waitFor(() =>

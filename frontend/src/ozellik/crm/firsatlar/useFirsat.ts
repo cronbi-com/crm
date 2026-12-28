@@ -63,11 +63,42 @@ export function eksikCumlesi(t: TFunction, eksik: Firsat['eksikler'][number]): s
   }
 }
 
-export function useFirsat(kod: string) {
+/**
+ * "Teklif" aşamasında üst kart son teklifi de çizer. Teklif sonradan gelirse kartın boyu değişir
+ * ve altındaki eylem düğmeleri yerinden oynar. Bu yüzden teklif fırsatla aynı anda istenir ve
+ * sayfa ilk açılışta ikisini birlikte bekler. Hata da bir cevaptır: kart çizilir, hata yerinde görünür.
+ */
+function useIlkCizim(
+  kod: string,
+  sorgu: ReturnType<typeof useFirsatSorgusu>,
+  teklifCizilir: boolean,
+) {
+  const gecerli = gecerliKodMu(kod);
+  const teklifler = useTekliflerSorgusu(gecerli && adresEtkinMi('crm-teklif') ? kod : '', {
+    kendiliginden: teklifCizilir,
+  });
+  // Çizilen sayfa iskelete dönmez. Aşama değişse de teklif yeniden istense de açık form korunur.
+  const [cizilenKod, setCizilenKod] = useState<string | null>(null);
+  const durum = sayfaDurumu(gecerli, sorgu);
+  if (durum !== 'hazir' || cizilenKod === kod) return { durum, teklifler };
+  // `isLoading` yalnız ilk istek yoldayken doğrudur. Kapalı sorguda ve hatada yanlıştır.
+  if (sorgu.data?.firsat.asama === 'teklif' && teklifler.isLoading) {
+    return { durum: 'yukleniyor' as const, teklifler };
+  }
+  setCizilenKod(kod);
+  return { durum, teklifler };
+}
+
+/**
+ * `teklifCizilir`: Ekran teklifi göstermiyorsa `false` verilir. O zaman teklif açılışta istenmez,
+ * yalnız fırsat kazanıldı yapılırken okunur.
+ */
+export function useFirsat(kod: string, { teklifCizilir = true }: { teklifCizilir?: boolean } = {}) {
   const { t } = useTranslation();
   const gezin = useNavigate();
   const gecerli = gecerliKodMu(kod);
   const sorgu = useFirsatSorgusu(gecerli ? kod : '');
+  const { durum, teklifler } = useIlkCizim(kod, sorgu, teklifCizilir);
   const guncelle = useFirsatGuncelle(kod);
   const gorevIslemi = useGorevIslemi();
   const notIslemi = useNotIslemi('firsat', kod);
@@ -87,7 +118,6 @@ export function useFirsat(kod: string) {
   // Kabul edilen teklifin tutarı fırsatın tutarından farklı olabilir. Önce tutar sorulur.
   const teklifSorulur =
     firsat?.acik === true && izin.yazabilir && adresEtkinMi('crm-teklif') && gecerli;
-  const teklifler = useTekliflerSorgusu(teklifSorulur ? kod : '');
   const [teklifOkunuyor, setTeklifOkunuyor] = useState(false);
   const kabulEdilen = (liste: readonly Teklif[] | undefined) =>
     liste?.find((teklif) => teklif.firsat_onerisi !== null)?.kod ?? null;
@@ -184,7 +214,7 @@ export function useFirsat(kod: string) {
   if (firsat?.asama === 'kazanildi' || firsat?.asama === 'kaybedildi') kapali = firsat.asama;
 
   return {
-    durum: sayfaDurumu(gecerli, sorgu),
+    durum,
     hataMesaji: hataMesaji(sorgu.error),
     tekrarDene: () => void sorgu.refetch(),
     firsat,

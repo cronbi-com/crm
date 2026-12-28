@@ -13,7 +13,8 @@ import { TeklifTutari } from './Paketler';
  */
 export function FirsatinTeklifi({ firsatKodu }: { firsatKodu: string }) {
   const { t } = useTranslation();
-  const sorgu = useTekliflerSorgusu(firsatKodu);
+  // Teklifi sayfa zaten istedi (`useFirsat`). Kart ikinci kez isterse düğmelerin yeri oynar.
+  const sorgu = useTekliflerSorgusu(firsatKodu, { hatadaYenidenIste: false });
   return (
     <div className={stiller.cumleler} data-bolum="firsatin-teklifi">
       <h3 className={stiller.kartAdi}>{t('crm:teklif.sonTeklif')}</h3>

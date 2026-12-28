@@ -15,6 +15,7 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { GOSTERGE_YOK_SORUNU, odakDegerlendir } from '../../src/tasarim/odak/degerlendir';
 import { kucukHedefleriBul, kucukMetinleriBul, yatayTasma } from '../yardimci';
+import { erkenEscapeDene } from './cekmeceYardimci';
 import { durulmayiBekle } from './hareketOlcer';
 import { KARANLIK_YUZEY_SINIRI, yuzeyleriOrnekle } from './temaYardimci';
 import { ac, axeDenetle, GENISLIKLER, type Genislik, type OrnekRol } from './yonetimYardimci';
@@ -478,6 +479,27 @@ test.describe('Yapay zekâ ayarı: klavye', () => {
     await expect(cekmece).toBeHidden();
     await expect(degistir).toBeFocused();
   });
+
+  for (const [ad, genislik, hareket] of [
+    ['320 × 480', KUCUK, 'bottom'],
+    ['masaüstü', MASAUSTU, 'right'],
+  ] as const) {
+    for (const azHareket of [false, true]) {
+      test(`${ad}: Escape açılış hareketi bitmeden basılırsa odak açan düğmeye döner${
+        azHareket ? ' (az hareket)' : ''
+      }`, async ({ page }) => {
+        await ekraniAc(page, { genislik });
+        if (azHareket) await page.emulateMedia({ reducedMotion: 'reduce' });
+        await hazirBekle(page);
+        await ayrintiyiAc(page, 'openai');
+        await erkenEscapeDene(
+          page,
+          page.getByRole('button', { name: 'Değeri değiştirin, “Eski anahtar”' }),
+          azHareket ? null : hareket,
+        );
+      });
+    }
+  }
 
   test('klavyeyle anahtarı siler, odak sonuç cümlesine gider', async ({ page, browserName }) => {
     await ekraniAc(page, { genislik: MASAUSTU });
