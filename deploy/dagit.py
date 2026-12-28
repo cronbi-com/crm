@@ -68,7 +68,9 @@ def eksik_kancalar(kanca_dosyasi: Path, core: Path) -> list[str]:
         if f'override_whitelisted_methods["{uc}"]' not in liste:
             eksik.add(f"{uc} override_whitelisted_methods")
     for yol in kancalar_.get("on_logout", []):
-        if yol.split(".", 1)[1] not in liste:
+        # İşlev doğrudan ya da modülün açık olup olmadığına bakan `kanca.py` üzerinden bağlanır.
+        ad = yol.rsplit(".", 1)[-1]
+        if yol.split(".", 1)[1] not in liste and f'on_logout", []), f"{{_SP}}.{ad}"]' not in liste:
             eksik.add(f"on_logout {yol.rsplit('.', 1)[-1]}")
     # Zamanlanmış iş eklenmezse otomatik kurallar o sitede hiç çalışmaz ve kimse hata görmez.
     for cron, yollar in kancalar_.get("scheduler_events", {}).get("cron", {}).items():
