@@ -3,7 +3,8 @@
 - Kişi her zaman oturumdan okunur. İstekte gelen e-posta ya da kişi okunmaz.
 - Yanıt kodu ve sohbet sitesinin tarayıcıda açılan adresini taşır. İç adres yanıta girmez.
 - Kod yalnız yanıtın gövdesinde döner. Kod adrese, günlüğe ve veritabanına yazılmaz.
-- Kod alınamazsa yanıt gövdesiz 404 olur ve nedeni taşımaz. Panel o zaman sohbeti gizler.
+- Sohbet sitesi kişiyi reddederse yanıt gövdesiz 404 olur ve nedeni taşımaz. Panel o zaman sohbeti kapatır.
+- Sohbet sitesine ulaşılamazsa yanıt gövdesiz 503 olur. Panel o zaman sohbeti açık tutar ve yeniden dener.
 - Ayar eksikse sistem yöneticisi 403 `ayar-eksik` alır. Öteki kişiler gövdesiz 404 alır.
 - `Administrator` hesabı 403 `site-yoneticisi` alır. Sohbet sitesi bu hesabı hiç içeri almaz, beklemek işe yaramaz.
 - İmza ve istek gövdesi `oturum.py` ile `imza.py` dosyalarındadır. O dosyalar Frappe'yi içe aktarmaz.
@@ -28,11 +29,17 @@ SURE = 10
 # Telefonunu ve bilgisayarını birlikte kullanan kişi 20 sınırına takılıyordu.
 ISTEK_SINIRI = 60
 SINIR_SURESI = 600
+# Bu durumlar kişinin iznini göstermez. 5xx yanıtları da böyledir.
+GECICI_DURUMLAR = (408, 429)
 KOD_DESENI = re.compile(r"[A-Za-z0-9_-]{43}")
 
 
 def sayac_adi(kisi: str) -> str:
     return frappe.cache.make_key(f"sp-sohbet-kod:{kisi}")
+
+
+class SohbetUlasilamadi(Exception):
+    """Sohbet sitesi geçici olarak kod veremedi. Kişinin izni bilinmez."""
 
 
 def _yanit(durum: int, govde: dict | None = None) -> Response:
@@ -75,7 +82,11 @@ def _siniri_denetle(kisi: str) -> None:
 
 
 def _kod_iste(ayar: dict, eposta: str, panel: str) -> str | None:
-    """Sohbet sitesinden kod ister. Kod alınamazsa `None` döner ve kayda yalnız hatanın türü yazılır."""
+    """Sohbet sitesinden kod ister. Site kişiyi reddederse `None` döner, geçici arızada `SohbetUlasilamadi` fırlatır.
+
+    Kayda yalnız hatanın türü yazılır.
+    """
+    gecici = True
     try:
         basliklar, govde = oturum.kod_istegi(
             ayar["sohbet_kaynagi"], ayar["imza_key"], eposta, panel, str(uuid.uuid4())
@@ -83,8 +94,10 @@ def _kod_iste(ayar: dict, eposta: str, panel: str) -> str | None:
         yanit = requests.post(
             ayar["istek_adresi"] + KOD_YOLU, data=govde, headers=basliklar, timeout=SURE, allow_redirects=False
         )
-        if oturum.yanit_karari(yanit.status_code) != oturum.KOD_VAR:
-            neden = f"durum {yanit.status_code}"
+        durum = yanit.status_code
+        if oturum.yanit_karari(durum) != oturum.KOD_VAR:
+            gecici = durum >= 500 or durum in GECICI_DURUMLAR
+            neden = f"durum {durum}"
         else:
             kod = yanit.json()["message"]["code"]
             if isinstance(kod, str) and KOD_DESENI.fullmatch(kod):
@@ -94,6 +107,8 @@ def _kod_iste(ayar: dict, eposta: str, panel: str) -> str | None:
         # Hatanın metni adres ya da başlık taşıyabilir. Yalnız türü yazılır.
         neden = type(hata).__name__
     frappe.logger("sp_sohbet").warning(f"Sohbet kodu alınamadı: {neden}")
+    if gecici:
+        raise SohbetUlasilamadi
     return None
 
 
@@ -109,7 +124,10 @@ def kod_ver() -> Response:
         return _yanit(404)
     _site_yoneticisini_reddet()
     _siniri_denetle(frappe.session.user)
-    kod = _kod_iste(ayar, eposta, panel)
+    try:
+        kod = _kod_iste(ayar, eposta, panel)
+    except SohbetUlasilamadi:
+        return _yanit(503)
     if not kod:
         return _yanit(404)
     # Sohbet sitesi yanıt verdi. Bekleyen bildirim varsa şimdi gönderilir.

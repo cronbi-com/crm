@@ -177,21 +177,32 @@ class TestKodUcu(FrappeTestCase):
             (durum, govde, _), cagri = self.iste(basliklar={"Origin": kaynak})
             self.assertEqual([durum, govde, cagri.call_count], [404, b"", 0])
 
-    def test_sohbet_sitesi_kod_vermezse_neden_yazilmaz(self):
-        kotu = [
-            SahteYanit(403, {"message": "gizli neden"}),
-            SahteYanit(302),
+    def test_sohbet_sitesi_reddederse_govdesiz_404_doner(self):
+        for durum_kodu in (302, 400, 401, 403, 404, 417):
+            (durum, govde, basliklar), _ = self.iste(SahteYanit(durum_kodu, {"message": "gizli neden"}))
+            self.assertEqual([durum_kodu, durum, govde, basliklar["Cache-Control"]], [durum_kodu, 404, b"", "no-store"])
+
+    def test_sohbet_sitesine_ulasilamazsa_govdesiz_503_doner(self):
+        """Panel 404'ü “izin yok” sayar ve sohbeti kapatır. Geçici arızada kişinin yarım yazısı silinmemeli."""
+        gecici = [
+            *(SahteYanit(durum, {"message": f"gizli neden {PANEL}"}) for durum in (408, 429, 500, 502, 503, 504)),
+            requests.ConnectionError(f"https://chat.ornek.test bağlantı yok {SIR}"),
+            requests.Timeout("https://chat.ornek.test süre doldu"),
             SahteYanit(200, {"message": {}}),
             SahteYanit(200, {"message": {"code": 7}}),
             SahteYanit(200, {"message": {"code": "kısa"}}),
             SahteYanit(200, ["liste"]),
             SahteYanit(200, ValueError("json değil")),
-            requests.ConnectionError(f"bağlantı yok {SIR}"),
-            requests.Timeout("süre doldu"),
         ]
-        for yanit in kotu:
+        for yanit in gecici:
             (durum, govde, basliklar), _ = self.iste(yanit)
-            self.assertEqual([durum, govde, basliklar["Cache-Control"]], [404, b"", "no-store"], repr(yanit))
+            self.assertEqual([durum, govde, basliklar["Cache-Control"]], [503, b"", "no-store"], repr(yanit))
+            self.assertNotIn("chat.ornek.test", str(basliklar))
+
+    def test_gecici_arizada_bekleyen_bildirim_gonderilmez(self):
+        with patch.object(gonderici, "bekleyen_varsa_gonder") as gonder:
+            self.iste(requests.Timeout("süre doldu"))
+        gonder.assert_not_called()
 
     def test_siniri_asan_kisi_bekler_oteki_kisi_beklemez(self):
         for _ in range(kod_ucu.ISTEK_SINIRI):
