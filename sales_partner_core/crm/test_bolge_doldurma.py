@@ -154,3 +154,31 @@ class TestBolgeDoldurma(SuzgecTesti):
         kayitlar = {(k["tablo"], k["ad"]) for k in self.oku("anahtar.json")["kayitlar"]}
         kodlar = {frappe.db.get_value(tablo, ad, "sp_kod") for tablo, ad in kayitlar}
         self.assertEqual(kodlar, {"KRM-5001"})
+
+    def telefonla_hazirla(self, telefon: str, **alanlar) -> None:
+        frappe.db.set_value("CRM Lead", self.aday, {**BOS, "phone": telefon, "mobile_no": "0555 123 45 67", **alanlar})
+
+    def test_alan_kodu_yalniz_ayri_komutla_ve_yalniz_bos_kayda_yazilir(self):
+        self.telefonla_hazirla("0312 555 12 34")
+        self.hazirla()
+        self.assertNotIn("Ankara", {g["sehir"] for g in self.oku("girdi.json") if g["adres"]})
+        deneme = bolge_doldurma.alan_kodundan(self.klasor, PROJE)
+        self.assertEqual((deneme["yazildi"], deneme["degisecek"], self.bolge("CRM Lead", self.aday)), (False, 1, [None, None, None]))
+
+        sonuc = bolge_doldurma.alan_kodundan(self.klasor, PROJE, yaz=1)
+        self.assertEqual(self.bolge("CRM Lead", self.aday), ["Ankara", None, None])
+        with open(sonuc["geri_alma_dosyasi"], encoding="utf-8") as dosya:
+            self.assertNotIn("555", dosya.read())
+        self.assertEqual(bolge_doldurma.alan_kodundan(self.klasor, PROJE, yaz=1)["degisecek"], 0)
+        bolge_doldurma.geri_al(sonuc["geri_alma_dosyasi"], PROJE, yaz=1)
+        self.assertEqual(self.bolge("CRM Lead", self.aday), [None, None, None])
+
+    def test_alan_kodu_dolu_kaydi_degistirmez_ama_uyusmayi_sayar(self):
+        for sehir, beklenen in (("Ankara", (1, 0)), ("İzmir", (0, 1))):
+            self.telefonla_hazirla("+90-3125551234", sp_sehir=sehir)
+            sonuc = bolge_doldurma.alan_kodundan(self.klasor, PROJE, yaz=1)
+            self.assertEqual((sonuc["uyusan"], sonuc["uyusmayan"], sonuc["degisecek"]), (*beklenen, 0))
+            self.assertEqual(self.bolge("CRM Lead", self.aday)[0], sehir)
+        # İlçesi ya da iş merkezi dolu kayıtta şehri kişi tamamlar.
+        self.telefonla_hazirla("+90-3125551234", sp_ilce="Fatih")
+        self.assertEqual(bolge_doldurma.alan_kodundan(self.klasor, PROJE, yaz=1)["degisecek"], 0)

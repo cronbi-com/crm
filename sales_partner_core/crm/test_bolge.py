@@ -57,6 +57,21 @@ class AdlarTesti(unittest.TestCase):
         self.assertIsNone(bolge.merkez_bul("Toptancılar Sitesi", "İstanbul"))
 
 
+class AlanKoduTesti(unittest.TestCase):
+    def test_sabit_hat_ili_soyler(self):
+        for telefon, il in (("0212 549 12 34", "İstanbul"), ("+90-2165491234", "İstanbul"), ("90 312 555 12 34", "Ankara"), ("0090 (232) 555 12 34", "İzmir")):
+            self.assertEqual(bolge.telefon_ili(telefon), il, telefon)
+
+    def test_oteki_numaralar_il_soylemez(self):
+        # Ülke kodu ya da baştaki sıfır yoksa numara yabancı olabilir. Örneğin 212 New York'un da kodudur.
+        numaralar = ("0555 123 45 67", "0850 123 45 67", "0800 123 45 67", "444 1 234", "+1 212 555 1234", "2125551234", "0392 123 45 67", "549 12 34", "0212 549 12 34 105", "", None)
+        for telefon in numaralar:
+            self.assertIsNone(bolge.telefon_ili(telefon), telefon)
+
+    def test_her_ilin_kodu_vardir(self):
+        self.assertEqual(set(bolge.alan_kodlari().values()), set(bolge.iller()))
+
+
 class DuzeltTesti(unittest.TestCase):
     def duzelt(self, sehir=None, ilce=None, merkez=None):
         return bolge.duzelt(sehir, ilce, merkez)

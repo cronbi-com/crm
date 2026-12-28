@@ -2564,7 +2564,23 @@ Araç yalnız boş alanı doldurur. Dolu alanı değiştirmez. Komutları sunucu
    ```
 
 5. Sayılar doğruysa aynı komuta `"yaz": 1` ekleyin. Araç eski değerleri önce `geri-al-….json` dosyasına yazar.
-6. İş bitince klasörü silin.
+6. Yazdığınızı geri almanız gerekirse şu komutu çalıştırın. Komut önce yalnız sayar. Yazmak için `"yaz": 1` ekleyin.
+
+   ```bash
+   bench --site <site> execute sales_partner_core.crm.bolge_doldurma.geri_al --kwargs '{"dosya": "<geri alma dosyası>", "proje": "<proje>"}'
+   ```
+
+7. İş bitince klasörü silin.
+
+Alan kodundan doldurma ayrı bir komuttur ve kendiliğinden çalışmaz. Komut bir tahmin yapar.
+Komut, bölgesi boş adayın şehrini sabit telefonunun alan kodundan bulur. İlçe ve iş merkezi bulmaz.
+Cep telefonu, 850, 800, 444 ve yabancı numaralar kullanılmaz. Önce adresten doldurmayı bitirin.
+
+```bash
+bench --site <site> execute sales_partner_core.crm.bolge_doldurma.alan_kodundan --kwargs '{"klasor": "<klasör>", "proje": "<proje>"}'
+```
+
+Bu komut da önce yalnız sayar. Yazmak için `"yaz": 1` ekleyin. Geri alma dosyası adresten yazılanlardan ayrıdır.
 
 - Modele yalnız sıra numarası, kurum adı, adres ve şehir gider. Adresin içindeki telefon ve e-posta silinir.
 - Metinde yazmayan değer kayda yazılmaz. Böyle değerler `sonuc.json` içindeki `belirsiz` listesindedir.

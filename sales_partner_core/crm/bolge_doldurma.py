@@ -163,15 +163,54 @@ def uygula(klasor: str, proje: str, yaz: int = 0) -> dict:
             for alan in yeni:
                 sayilar[alan] += 1
             degisenler.append({"tablo": tablo, "ad": ad, "eski": {a: simdiki[a] for a in yeni}, "yeni": yeni})
+    return _bitir(klasor, proje, degisenler, sayilar, yaz)
+
+
+def _bitir(klasor: str, proje: str, degisenler: list[dict], sayilar: dict, yaz: int) -> dict:
+    """`yaz` verildiyse önce geri alma dosyasını, sonra kayıtları yazar."""
     sayilar["yazildi"] = bool(yaz)
     if yaz and degisenler:
-        # Geri alma dosyası önce yazılır. Yazma yarıda kalırsa eski değerler elde olur.
+        # Yazma yarıda kalırsa eski değerler geri alma dosyasında olur.
+        os.makedirs(klasor, mode=0o700, exist_ok=True)
         yol = os.path.join(klasor, f"geri-al-{now_datetime():%Y%m%d-%H%M%S-%f}.json")
         _dosya_yaz(yol, {"site": frappe.local.site, "proje": proje, "degisenler": degisenler})
         for d in degisenler:
             _kayda_yaz(d["tablo"], d["ad"], d["yeni"])
         sayilar["geri_alma_dosyasi"] = yol
     return sayilar
+
+
+def alan_kodundan(klasor: str, proje: str, yaz: int = 0) -> dict:
+    """Bölgesi tamamen boş adayın şehrini sabit telefonunun alan kodundan bulur. `yaz` verilmezse yalnız sayar.
+
+    Bu bir tahmindir, bu yüzden ayrı komuttur. Adresten dolduran komutlar bu işlevi çağırmaz.
+    Telefon ekrana ve dosyaya yazılmaz. İlçe ve iş merkezi bulunmaz.
+    """
+    _proje_denetle(proje)
+    tablo = "CRM Lead"
+    projede = _projenin_kayitlari(tablo, proje)
+    sayilar = dict.fromkeys(("bakilan", "sabit_hatli", "degisecek", "uyusan", "uyusmayan", "iki_ilden"), 0)
+    degisenler = []
+    for s in frappe.get_all(tablo, fields=["name", "phone", "mobile_no", *BOLGE_ALANLARI], order_by="name", limit_page_length=0):
+        if s.name not in projede:
+            continue
+        sayilar["bakilan"] += 1
+        iller = {il for il in (bolge.telefon_ili(s.phone), bolge.telefon_ili(s.mobile_no)) if il}
+        if not iller:
+            continue
+        sayilar["sabit_hatli"] += 1
+        if s.sp_sehir:
+            sayilar["uyusan" if bolge.sehir_yaz(s.sp_sehir) in iller else "uyusmayan"] += 1
+            continue
+        if len(iller) > 1:
+            sayilar["iki_ilden"] += 1
+            continue
+        simdiki = _simdiki(tablo, s.name, kilitle=bool(yaz))
+        if not simdiki or any(simdiki.values()):
+            continue
+        sayilar["degisecek"] += 1
+        degisenler.append({"tablo": tablo, "ad": s.name, "eski": {"sehir": None}, "yeni": {"sehir": iller.pop()}})
+    return _bitir(klasor, proje, degisenler, sayilar, yaz)
 
 
 def _kayda_yaz(tablo: str, ad: str, degerler: dict) -> None:

@@ -52,6 +52,12 @@ def merkezler() -> list[dict]:
 
 
 @cache
+def alan_kodlari() -> dict[str, str]:
+    """Sabit hattın alan kodu -> il. Cep, 850, 800 ve 444 numaraları listede yoktur."""
+    return _oku("alan_kodlari.json")
+
+
+@cache
 def _il_dizini() -> dict[str, str]:
     return {**IL_KISALTMALARI, **{sade(il): il for il in iller()}}
 
@@ -79,6 +85,18 @@ def _merkez_dizini() -> dict[str, list[dict]]:
 def il_adi(metin) -> str | None:
     """İlin listedeki adı. Tanınmayan metin için `None` döner."""
     return _il_dizini().get(sade(metin))
+
+
+def telefon_ili(telefon) -> str | None:
+    """Sabit hattın ili. Numara 0 ya da 90 ile başlamıyorsa yabancı olabilir, bu yüzden `None` döner."""
+    metin = str(telefon or "").strip()
+    rakamlar = "".join(k for k in metin if k in "0123456789")
+    if rakamlar.startswith("00"):
+        metin, rakamlar = "+", rakamlar[2:]
+    for on, uzunluk in (("90", 12), ("0", 11)):
+        if rakamlar.startswith(on) and len(rakamlar) == uzunluk and not (on == "0" and metin.startswith("+")):
+            return alan_kodlari().get(rakamlar[len(on) :][:3])
+    return None
 
 
 def sehir_yaz(metin) -> str | None:
