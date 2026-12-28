@@ -150,6 +150,14 @@ paths:
     $ref: ./paths/hareketler.yaml#/hareketler
   /profil:
     $ref: ./paths/profil.yaml#/profil
+  /hesabim:
+    $ref: ./paths/hesabim.yaml#/hesabim
+  /hesabim/parola:
+    $ref: ./paths/hesabim.yaml#/hesabim_parola
+  /hesabim/diger-oturumlar/kapat:
+    $ref: ./paths/hesabim.yaml#/hesabim_diger_oturumlar
+  /oturum/cikis:
+    $ref: ./paths/oturum.yaml#/oturum_cikis
   /yardim/kisiler:
     $ref: ./paths/yardim.yaml#/kisiler
   /yonetim/kararlar:
@@ -837,6 +845,14 @@ components:
       $ref: ./schemas/profil.yaml#/OrtakProfili
     ProfilGuncelleme:
       $ref: ./schemas/profil.yaml#/ProfilGuncelleme
+    Hesabim:
+      $ref: ./schemas/hesabim.yaml#/Hesabim
+    HesabimGuncelleme:
+      $ref: ./schemas/hesabim.yaml#/HesabimGuncelleme
+    ParolaDegistirme:
+      $ref: ./schemas/hesabim.yaml#/ParolaDegistirme
+    CikisBileti:
+      $ref: ./schemas/hesabim.yaml#/CikisBileti
     YardimKisiRolu:
       $ref: ./schemas/yardim.yaml#/YardimKisiRolu
     YardimKisisi:

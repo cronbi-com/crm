@@ -1,0 +1,56 @@
+.kok {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-bosluk-b3);
+  min-block-size: var(--sp-dokunma-alani);
+  padding: var(--sp-bosluk-b2) var(--sp-bosluk-b3);
+  border-radius: var(--sp-yaricap-orta);
+  background-color: var(--sp-renk-yuzey-ikincil);
+  color: var(--sp-renk-metin);
+  text-decoration: none;
+  transition: background-color var(--sp-sure-kisa-kapanis) var(--sp-egri);
+}
+
+.kok:hover {
+  background-color: var(--sp-renk-zemin);
+  transition-duration: var(--sp-sure-kisa-acilis);
+}
+
+.simge {
+  display: inline-flex;
+  flex-shrink: 0;
+  font-size: var(--sp-yazi-buyuk);
+}
+
+.metin {
+  display: flex;
+  flex-direction: column;
+  min-inline-size: 0;
+}
+
+.etiket {
+  font-size: var(--sp-yazi-govde);
+  font-weight: var(--sp-agirlik-orta);
+  line-height: var(--sp-satir-baslik);
+}
+
+/* Uzun ad kesilmez, alt satıra iner. */
+.kisi {
+  font-size: var(--sp-yazi-taban);
+  line-height: var(--sp-satir-govde);
+  color: var(--sp-renk-metin-ikincil);
+  overflow-wrap: break-word;
+}
+
+.kok[aria-current='page'] {
+  background-color: var(--sp-renk-birincil);
+  color: var(--sp-renk-birincil-ustu-metin);
+}
+
+.kok[aria-current='page'] .kisi {
+  color: inherit;
+}
+
+.kok[aria-current='page'] .simge {
+  color: var(--sp-renk-birincil-ustu-isaret);
+}

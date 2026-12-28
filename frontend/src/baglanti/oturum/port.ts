@@ -43,11 +43,29 @@ export function projeAdi(oturum: Pick<Oturum, 'proje' | 'projeAdi'>): string {
 
 export type GirisBilgisi = { eposta: string; parola: string };
 
+/**
+ * - `tamam`: sunucudaki tarayıcı oturumu kapandı. Yeniden girerken parola sorulur.
+ * - `yarim`: sunucuda bir oturum hâlâ açık. Kişi çıkışı tamamlamalıdır.
+ * - `baska-hesap`: kişinin oturumu kapandı ama tarayıcıda başka bir hesap açık.
+ */
+export type CikisDurumu = 'tamam' | 'yarim' | 'baska-hesap';
+
 export interface OturumPortu {
   /** Açık oturumu döndürür. Oturum yoksa `null` döndürür. */
   mevcutOturum(): Promise<Oturum | null>;
   girisYap(bilgi: GirisBilgisi): Promise<Oturum>;
   cikisYap(): Promise<void>;
+  /**
+   * Çıkıştan ve cihazdaki kişisel bilgiler silindikten sonra çağrılır. Uyarlayıcı burada sayfadan ayrılabilir.
+   * Ayrılırsa söz hiç tamamlanmaz. Böylece ekran, sunucu onaylamadan "çıktınız" demez.
+   */
+  cikistanSonra?(): Promise<void>;
+  /** Sunucuda başlatılan çıkışın sonucu. Bekleyen bir çıkış yoksa `null` döner. */
+  cikisDurumu?(): CikisDurumu | null;
+  /** Yarım kalan çıkışı tamamlar. Tarayıcı sayfadan ayrılır. */
+  cikisiTamamla?(): void;
+  /** Hesabı ana uygulama yönetir. O zaman parola, açık cihazlar ve çıkış burada gösterilmez. */
+  readonly hesapAnaUygulamada?: boolean;
   /** Değiştiren isteklerde gönderilecek CSRF belirtecini döndürür. */
   csrfBelirteci(): string | null;
 }

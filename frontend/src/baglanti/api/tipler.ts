@@ -635,6 +635,92 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/hesabim': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Kişinin kendi hesabını getirir.
+     * @description Yalnız oturumdaki kişinin adını, iletişim bilgisini, rolünü ve çalışma alanını döner. Her rol açar.
+     */
+    get: operations['hesabimGetir'];
+    /**
+     * Kişinin adını ve telefonunu günceller.
+     * @description Yalnız ad, soyad ve telefon yazılır. Rol ve e-posta bu uçtan değişmez.
+     */
+    put: operations['hesabimGuncelle'];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/hesabim/parola': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Kişinin parolasını değiştirir.
+     * @description Şu anki parola sorulur. Parola değişince kişinin öteki cihazlardaki oturumları kapanır.
+     */
+    post: operations['hesabimParolaDegistir'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/hesabim/diger-oturumlar/kapat': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Kişiyi öteki cihazlardan çıkarır.
+     * @description Bu ekran dışındaki bütün oturumları kapatır. Gövde dönmez.
+     */
+    post: operations['hesabimDigerOturumlariKapat'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/oturum/cikis': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Belirteçle giren ekranın çıkışını başlatır.
+     * @description Ekranın erişim ve yenileme belirtecini iptal eder. Sonra bir çıkış bileti döner.
+     *     Ekran tarayıcıyı bu biletle `/api/method/sales_partner_core.cikis.tamamla` adresine götürür.
+     *     O adres sunucudaki tarayıcı oturumunu kapatır ve kişiyi ekranın giriş sayfasına döndürür.
+     */
+    post: operations['oturumCikisBaslat'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/yardim/kisiler': {
     parameters: {
       query?: never;
@@ -5836,6 +5922,49 @@ export interface components {
       alanlar: {
         [key: string]: unknown;
       };
+    };
+    /** @description Kişinin kendi hesabı. */
+    Hesabim: {
+      /** @description Kişinin adı. Orta adı da içerir. */
+      ad: string;
+      /** @description Kişinin soyadı. Boş olabilir. */
+      soyad: string;
+      /** @description Giriş için kullanılan iş e-postası. */
+      eposta: string;
+      /** @description Ülke koduyla telefon numarası. Boş olabilir. */
+      telefon: string;
+      /** @description Profil resminin adresi. Resim yoksa boştur. */
+      resim: string | null;
+      rol: components['schemas']['Rol'];
+      /** @description Çalışma alanının kodu. */
+      proje: string;
+      /** @description Çalışma alanının ekranda yazan adı. */
+      proje_adi: string;
+      /** @description İş ortağının kodu. Kişi iş ortağı değilse boştur. */
+      ortak_kodu: string | null;
+      /** @description Hesabın bir parolası var mı? Yalnız başka bir hesapla giren kişinin parolası yoktur. */
+      parola_var: boolean;
+    };
+    /** @description Kişinin kendi hesabında değiştirebildiği alanlar. */
+    HesabimGuncelleme: {
+      /** @description Kişinin adı. */
+      ad: string;
+      /** @description Kişinin soyadı. */
+      soyad: string;
+      /** @description Telefon numarası. Boş metin numarayı siler. */
+      telefon: string;
+    };
+    /** @description Parola değiştirme isteği. Parola hiçbir yanıtta dönmez. */
+    ParolaDegistirme: {
+      /** @description Şu anki parola. */
+      mevcut: string;
+      /** @description Yeni parola. */
+      yeni: string;
+    };
+    /** @description Sunucudaki tarayıcı oturumunu kapatmak için verilen tek kullanımlık bilet. */
+    CikisBileti: {
+      /** @description İki dakika geçerlidir ve bir kez kullanılır. */
+      bilet: string;
     };
     /**
      * @description Yardım ekranındaki iletişim konusu. Her konunun bir kişisi vardır.
@@ -12268,6 +12397,138 @@ export interface operations {
         };
         content: {
           'application/json': components['schemas']['Profil'];
+        };
+      };
+      400: components['responses']['GecersizIstek'];
+      401: components['responses']['Yetkisiz'];
+      403: components['responses']['Yasak'];
+      404: components['responses']['Bulunamadi'];
+    };
+  };
+  hesabimGetir: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Başarılı yanıt. */
+      200: {
+        headers: {
+          'X-Ornek-Veri': components['headers']['OrnekVeri'];
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['Hesabim'];
+        };
+      };
+      401: components['responses']['Yetkisiz'];
+      403: components['responses']['Yasak'];
+      404: components['responses']['Bulunamadi'];
+    };
+  };
+  hesabimGuncelle: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['HesabimGuncelleme'];
+      };
+    };
+    responses: {
+      /** @description Başarılı yanıt. */
+      200: {
+        headers: {
+          'X-Ornek-Veri': components['headers']['OrnekVeri'];
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['Hesabim'];
+        };
+      };
+      400: components['responses']['GecersizIstek'];
+      401: components['responses']['Yetkisiz'];
+      403: components['responses']['Yasak'];
+      404: components['responses']['Bulunamadi'];
+      409: components['responses']['Cakisma'];
+    };
+  };
+  hesabimParolaDegistir: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['ParolaDegistirme'];
+      };
+    };
+    responses: {
+      /** @description Başarılı yanıt. */
+      200: {
+        headers: {
+          'X-Ornek-Veri': components['headers']['OrnekVeri'];
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['Hesabim'];
+        };
+      };
+      400: components['responses']['GecersizIstek'];
+      401: components['responses']['Yetkisiz'];
+      403: components['responses']['Yasak'];
+      404: components['responses']['Bulunamadi'];
+      409: components['responses']['Cakisma'];
+      429: components['responses']['CokDeneme'];
+    };
+  };
+  hesabimDigerOturumlariKapat: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Öteki oturumlar kapandı. */
+      204: {
+        headers: {
+          'X-Ornek-Veri': components['headers']['OrnekVeri'];
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      401: components['responses']['Yetkisiz'];
+      403: components['responses']['Yasak'];
+      404: components['responses']['Bulunamadi'];
+    };
+  };
+  oturumCikisBaslat: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Başarılı yanıt. */
+      200: {
+        headers: {
+          'X-Ornek-Veri': components['headers']['OrnekVeri'];
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['CikisBileti'];
         };
       };
       400: components['responses']['GecersizIstek'];

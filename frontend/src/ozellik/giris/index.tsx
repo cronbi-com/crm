@@ -6,6 +6,7 @@ import { SayfaBasligi } from '@/katalog/SayfaBasligi';
 import { UyariKutusu } from '@/katalog/UyariKutusu';
 import { YukleniyorDurumu } from '@/katalog/YukleniyorDurumu';
 import stiller from './GirisSayfasi.module.css';
+import { AcikKalanHesap } from './parcalar/AcikKalanHesap';
 import { AcikOturum } from './parcalar/AcikOturum';
 import { GirisFormu } from './parcalar/GirisFormu';
 import { OrnekKisiler } from './parcalar/OrnekKisiler';
@@ -43,6 +44,11 @@ export default function GirisSayfasi({ adresKimligi }: { adresKimligi: string })
             {t('giris:oturumKapandi.metin')}
           </BilgiKutusu>
         ) : null}
+        {m.cikisDurumu === 'tamam' && !m.hataMetni ? (
+          <BilgiKutusu baslik={t('giris:cikisYapildi.baslik')}>
+            {t('giris:cikisYapildi.parolaSorulur')}
+          </BilgiKutusu>
+        ) : null}
         {m.cikisYapildi ? (
           <BilgiKutusu baslik={t('giris:cikisYapildi.baslik')}>
             {UZAK_KIP ? t('giris:frappe.cikisYapildi') : t('giris:cikisYapildi.metin')}
@@ -51,7 +57,16 @@ export default function GirisSayfasi({ adresKimligi }: { adresKimligi: string })
         {m.hataMetni ? (
           <UyariKutusu baslik={t('giris:hata.baslik')}>{m.hataMetni}</UyariKutusu>
         ) : null}
-        {m.keycloakModu ? (
+        {m.cikisDurumu === 'yarim' || m.cikisDurumu === 'baska-hesap' ? (
+          <AcikKalanHesap
+            durum={m.cikisDurumu}
+            cikisiTamamla={m.cikisiTamamla}
+            tamamlaniyor={m.cikisTamamlaniyor}
+            // Hesabın CRM izni yoksa o hesapla girmek aynı hatayı verir.
+            acikHesaplaGir={m.hataMetni ? null : m.keycloakIleGir}
+            giriliyor={m.gonderiliyor}
+          />
+        ) : m.keycloakModu ? (
           <>
             <p className={stiller.metin}>
               {UZAK_KIP ? t('giris:frappe.aciklama') : t('giris:keycloak.aciklama')}

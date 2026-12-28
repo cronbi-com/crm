@@ -146,6 +146,11 @@ Aynı işler `/api/method/sales_partner_core.api.<ad>` adreslerinden de çağrı
 | OpenAPI yolu | Frappe yöntemi | Durum kodu |
 |---|---|---|
 | `GET /oturum` | `sales_partner_core.api.oturum` | 200, 401 |
+| `POST /oturum/cikis` | yalnız REST yolu | 200, 400, 401 |
+| `GET /hesabim` | yalnız REST yolu | 200, 401, 403 |
+| `PUT /hesabim` | yalnız REST yolu | 200, 400, 409 |
+| `POST /hesabim/parola` | yalnız REST yolu | 200, 400, 409, 429 |
+| `POST /hesabim/diger-oturumlar/kapat` | yalnız REST yolu | 204, 401 |
 | `GET /asistan/oneriler` | yalnız REST yolu | 200 |
 | `POST /asistan/sor` | yalnız REST yolu | 200, 400 |
 | `POST /asistan/calismalar` | `sales_partner_core.api.calisma_baslat` | 202, 400 |
@@ -180,6 +185,20 @@ Giriş ve çıkış Frappe'nin kendi uçlarıdır: `POST /api/method/login` ve `
 Veri değiştiren isteklerde CSRF belirteci gerekir. Belirteç `GET /api/v1/oturum` yanıtındaki `csrf_belirteci` alanıdır. Ön yüz belirteci `X-Frappe-CSRF-Token` başlığıyla gönderir. Belirteç yoksa Frappe 400 döner. Bu hata gövdesi Frappe'nin kendi biçimindedir.
 
 Ön yüzün Vite sunucusu `/api` isteklerini `http://127.0.0.1:8510` adresine iletir. Sitenin adını nginx sabit gönderir. Bu yüzden `Host` başlığını değiştirmek gerekmez. Oturum çerezi `sid` ön yüzün adresinde kalır.
+
+## Çıkış
+
+Ekran sunucudan ayrı bir alan adındaysa giriş Frappe OAuth ile yapılır. Kişi parolasını sunucunun giriş sayfasında yazar. O sayfa tarayıcıda bir oturum çerezi (`sid`) açar. Çıkış, ekranın belirteçlerini ve bu çerezin oturumunu birlikte kapatır.
+
+1. Ekran `POST /oturum/cikis` isteğini gönderir. Sunucu erişim ve yenileme belirtecini iptal eder. Sonra tek kullanımlık bir bilet döner. Bilet iki dakika geçerlidir.
+2. Ekran tarayıcıyı `/api/method/sales_partner_core.cikis.tamamla` adresine götürür. Sunucu bileti harcar ve yalnız bu tarayıcının oturumunu kapatır.
+3. Sunucu kişiyi ekranın `/giris` sayfasına döndürür. Dönüş adresi OAuth istemcisinin “Redirect URIs” alanında yazan adresin aynısı olmalıdır.
+
+Tarayıcıda başka bir hesap açıksa sunucu o hesabı kendiliğinden kapatmaz. Ekran durumu söyler ve kişiye sorar. Geçerli bileti olmayan istek hiçbir oturumu kapatmaz.
+
+Ekran yeni, sunucu eski olabilir. O zaman ekran yalnız belirteci iptal eder. Bu yüzden önce sunucuyu, sonra ekranı yayımlayın.
+
+Sunucu testleri `sales_partner_core/test_cikis_http.py` dosyasındadır. Tarayıcı testi `frontend/testler/e2e/gercek-cikis.spec.ts` dosyasındadır. Tarayıcı testi şu ortam değişkenlerini ister: `SP_GERCEK_EKRAN`, `SP_GERCEK_SUNUCU`, `SP_GERCEK_KISI`, `SP_GERCEK_BASKA_KISI`, `SP_GERCEK_PAROLA` ve `SP_GERCEK_ISTEMCI`. Değişken verilmezse test atlanır.
 
 ## Çalışma nasıl yürür
 

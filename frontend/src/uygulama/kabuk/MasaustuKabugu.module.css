@@ -54,9 +54,25 @@
     var(--sp-renk-vurgu-dolgu);
 }
 
+/* Menü uzunsa kayar. "Hesabım" ve "Çıkış yapın" kaymaz, menünün altında hep görünür. */
 .cikis {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-bosluk-b2);
   margin-block-start: auto;
   padding-block-start: var(--sp-bosluk-b4);
+}
+
+/* Alçak ekranda ve büyük yazıda bu bölüm menüyü örtmesin diye listenin sonunda durur. */
+@media (min-height: 36rem) {
+  .cikis {
+    position: sticky;
+    inset-block-end: calc(-1 * var(--sp-bosluk-b5));
+    z-index: 1;
+    margin-block-end: calc(-1 * var(--sp-bosluk-b5));
+    padding-block-end: var(--sp-bosluk-b5);
+    background: var(--sp-renk-yuzey);
+  }
 }
 
 .menuIkonu {

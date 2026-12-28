@@ -17,7 +17,11 @@ export function useAcikOgeyiGoster(ogeSayisi: number) {
     const ogeAlani = acik.getBoundingClientRect();
     // Menünün alt kenarı ekranın dışına taşabilir. Bu yüzden görünen alan ekranla sınırlanır.
     const ust = Math.max(kutuAlani.top, 0);
-    const alt = Math.min(kutuAlani.bottom, window.innerHeight);
+    // Menünün altındaki sabit bölüm öğenin üstünü örter. O yükseklik görünen alandan çıkar.
+    const sabit = kutu.querySelector<HTMLElement>('[data-menu-alti]');
+    if (sabit?.contains(acik)) return;
+    const ortulen = sabit && getComputedStyle(sabit).position === 'sticky' ? sabit.offsetHeight : 0;
+    const alt = Math.min(kutuAlani.bottom, window.innerHeight) - ortulen;
     if (ogeAlani.top < ust) {
       kutu.scrollTop -= ust - ogeAlani.top + PAY;
     } else if (ogeAlani.bottom > alt) {

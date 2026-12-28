@@ -49,8 +49,8 @@
     },
     "bilgi": {
       "soru": "Bilgilerim yanlış. Ne yapmalıyım?",
-      "cevap": "Bilgilerinizi “Profilim” sayfasında kontrol edin. Bir bilgi yanlışsa operasyon ekibine yazın.",
-      "baglanti": "Profilim sayfasını açın"
+      "cevap": "Bilgilerinizi “Hesabım” sayfasında kontrol edin. Adınızı ve telefonunuzu kendiniz düzeltebilirsiniz. Başka bir bilgi yanlışsa operasyon ekibine yazın.",
+      "baglanti": "Hesabım sayfasını açın"
     },
     "stopaj": {
       "soru": "Stopaj nedir?",

@@ -1,10 +1,11 @@
 import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
-import { createContext, useContext, type ReactNode } from 'react';
+import { createContext, useContext, useSyncExternalStore, type ReactNode } from 'react';
 import { sahaSil } from '@/baglanti/saha/depo';
 import { cihaziBirak } from '../anlikBildirim/esitleme';
 import {
   OTURUM_HATA_KODLARI,
   OturumHatasi,
+  type CikisDurumu,
   type GirisBilgisi,
   type Oturum,
   type OturumPortu,
@@ -97,6 +98,17 @@ export function useGirisYap() {
   });
 }
 
+function depoyuDinle(haberVer: () => void): () => void {
+  window.addEventListener('storage', haberVer);
+  return () => window.removeEventListener('storage', haberVer);
+}
+
+/** Sunucuda başlatılan çıkışın sonucu. Başka sekme çıkışı bitirince kendiliğinden değişir. */
+export function useCikisDurumu(): CikisDurumu | null {
+  const port = useOturumPortu();
+  return useSyncExternalStore(depoyuDinle, () => port.cikisDurumu?.() ?? null);
+}
+
 export function useCikisYap() {
   const port = useOturumPortu();
   const istemci = useQueryClient();
@@ -105,10 +117,11 @@ export function useCikisYap() {
       // Oturum kapanınca bu istek gidemez. Bu yüzden cihaz çıkıştan önce bırakılır.
       await cihaziBirak();
       await port.cikisYap();
+      // Hızlı kayıtta yazılan müşteri bilgisi ortak cihazda kalmaz. Sayfadan ayrılmadan önce silinir.
+      await Promise.resolve(sahaSil()).catch(() => undefined);
+      await port.cikistanSonra?.();
     },
     onSuccess: () => {
-      // Hızlı kayıtta yazılan müşteri bilgisi ortak cihazda kalmaz.
-      void sahaSil();
       istemci.removeQueries({ predicate: baskaSorguMu });
       istemci.setQueryData<Oturum | null>(OTURUM_SORGU_ANAHTARI, null);
     },

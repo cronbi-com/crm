@@ -1,8 +1,8 @@
 {
   "rotalar": {
     "profil": {
-      "baslik": "Profilim",
-      "soru": "Bilgilerim doğru mu?"
+      "baslik": "Hesabım",
+      "soru": "Adımı, telefonumu ve parolamı nereden değiştiririm?"
     }
   },
   "yukleniyor": "Bilgileriniz yükleniyor.",
@@ -18,10 +18,22 @@
   "kisi": {
     "baslik": "Kişi bilgileriniz",
     "ad": "Adınız",
-    "eposta": "E-posta adresiniz",
+    "soyad": "Soyadınız",
+    "adSoyad": "Adınız ve soyadınız",
+    "telefon": "Telefonunuz",
+    "telefonYok": "Yazılmamış",
+    "eposta": "İş e-postanız",
+    "rol": "Rolünüz",
+    "calismaAlani": "Çalışma alanınız",
     "ortakKodu": "Ortak kodunuz",
-    "roller": "Rolünüz",
-    "aciklama": "Bu bilgileri yönetim ekibi değiştirir. Bir yanlışlık görürseniz ekibe yazın."
+    "adGerekli": "Adınızı yazın.",
+    "kaydedin": "Adınızı ve telefonunuzu kaydedin",
+    "kaydedildi": "Adınız ve telefonunuz kaydedildi.",
+    "rolKimden": "Rolünüzü işletme sahibi değiştirir. Değişmesi gerekiyorsa işletme sahibine yazın.",
+    "rolSahipten": "Kişilerin rolünü siz “Kullanıcılar” sayfasında değiştirirsiniz.",
+    "epostaKimden": "E-posta adresinizi sistem yöneticisi değiştirir. Bu adresle giriş yaparsınız.",
+    "kullanicilaraGidin": "Kullanıcılar sayfasını açın",
+    "anaUygulamada": "Bu bilgileri ve parolanızı ana uygulamadaki hesap sayfanızdan değiştirirsiniz."
   },
   "form": {
     "baslik": "Türünüzün bilgileri",
@@ -46,11 +58,39 @@
     },
     "belgelereGidin": "Belgelerinize gidin"
   },
-  "yonetim": {
-    "not": "Ortak bilgileri yalnız satış ortaklarında görünür."
-  },
   "ai": {
-    "ozet": "Profilinizin özeti",
+    "ozet": "Hesabınızın özeti",
     "vergi": "{{ad}} vergi profili"
+  },
+  "hesap": {
+    "genelHata": "İşlem tamamlanamadı. Biraz sonra yeniden deneyin.",
+    "kisiBelirsiz": "Bağlantı koptu. Bilgileriniz kaydedilmemiş olabilir. İnternetinizi kontrol edin. Sonra yeniden kaydedin."
+  },
+  "parola": {
+    "baslik": "Parolanız",
+    "aciklama": "Parolanız değişince diğer cihazlardaki oturumlarınız kapanır. Bu ekran açık kalır.",
+    "yok": "Bu hesabın parolası yok. Bu yüzden burada parola değiştirilmez.",
+    "degistirin": "Parolanızı değiştirin",
+    "mevcut": "Şu anki parolanız",
+    "yeni": "Yeni parolanız",
+    "kural": "En az {{sayi}} karakter yazın. Başka yerde kullandığınız parolayı yazmayın.",
+    "mevcutGerekli": "Şu anki parolanızı yazın.",
+    "yeniGerekli": "Yeni parolanızı yazın.",
+    "kisa": "Yeni parola en az {{sayi}} karakter olmalı.",
+    "kaydedin": "Yeni parolayı kaydedin",
+    "vazgecin": "Vazgeçin",
+    "degisti": "Parolanız değişti. Diğer cihazlardaki oturumlarınız kapandı.",
+    "belirsiz": "Bağlantı koptu. Parolanız değişmiş olabilir. Yeniden girerken önce yeni parolanızı deneyin."
+  },
+  "cihazlar": {
+    "baslik": "Diğer cihazlarınız",
+    "aciklama": "Hesabınız başka bir telefonda ya da bilgisayarda açık kalmış olabilir. Hepsini buradan kapatabilirsiniz. Bu ekran açık kalır.",
+    "cikin": "Diğer cihazlardan çıkın",
+    "cikildi": "Diğer cihazlardaki oturumlarınız kapandı. Bu ekran açık.",
+    "belirsiz": "Bağlantı koptu. Diğer cihazlar açık kalmış olabilir. İnternetinizi kontrol edin. Sonra yeniden deneyin."
+  },
+  "cikis": {
+    "baslik": "Çıkış",
+    "aciklama": "İşiniz bitince bu cihazdaki hesabınızı kapatın. Yeniden girerken parolanız sorulur."
   }
 }

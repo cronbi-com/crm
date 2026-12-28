@@ -1,8 +1,14 @@
-import { ApiHatasi } from '../../api/istemci';
+import { API_KOKU, ApiHatasi } from '../../api/istemci';
 import { frappeAyari } from '../../frappe/ayar';
-import { BelirtecAgHatasi, belirteciIptalEt, koduTakasEt } from '../../frappe/belirtec';
+import {
+  BelirtecAgHatasi,
+  belirteciIptalEt,
+  belirteciSil,
+  koduTakasEt,
+} from '../../frappe/belirtec';
 import { profil } from '../../frappe/istemci';
 import { oturumuYayinla } from '../../frappe/oturumBilgisi';
+import { salesPartnerGetirici } from '../../frappe/salesPartner';
 import {
   donusAdresiniAl,
   donusAdresiniKaydet,
@@ -11,8 +17,15 @@ import {
   oturumGorulduIsaretle,
 } from '../donusAdresi';
 import { GIRIS_HATA_KODLARI } from '../girisHatalari';
-import { OTURUM_HATA_KODLARI, OturumHatasi, type Oturum, type OturumPortu } from '../port';
-import { tarayiciKonumu, type KonumPortu } from './ortak';
+import {
+  OTURUM_HATA_KODLARI,
+  OturumHatasi,
+  type CikisDurumu,
+  type Oturum,
+  type OturumPortu,
+} from '../port';
+import { cikisIzi } from './cikisIzi';
+import { sunucuHatasi, tarayiciKonumu, type KonumPortu } from './ortak';
 import { kodOzeti, rastgeleMetin } from './pkce';
 
 /**
@@ -23,6 +36,8 @@ import { kodOzeti, rastgeleMetin } from './pkce';
  * Akış Authorization Code + PKCE akışıdır. İstemci açıktır, gizli anahtarı yoktur.
  */
 const ISTEK_ANAHTARI = 'sp-frappe-istek';
+/** Çıkış isteği bu sürede bitmezse kişi beklemez, yeniden dener. */
+const CIKIS_SURESI_MS = 15_000;
 
 type Bekleyen = { durum: string; dogrulayici: string; donus: string };
 
@@ -81,10 +96,93 @@ const frappeProfili: OturumOkuyucu = async () => profiliCevir(await profil());
 export function frappeOAuthUyarlayicisi(
   konum: KonumPortu = tarayiciKonumu,
   oturumOku: OturumOkuyucu = frappeProfili,
+  /** Sunucuda Sales Partner Core varsa çıkış sunucudaki tarayıcı oturumunu da kapatır. */
+  sunucudanCik = false,
 ): OturumPortu {
   const { adres, istemciKimligi } = frappeAyari();
   const donusAdresi = () => `${new URL(konum.adres()).origin}${GIRIS_YOLU}`;
   let donusHatasi: unknown = null;
+  /** Çıkan kişinin e-postası. Öteki sekmeler aynı kişiyse onlar da çıkar. */
+  let kisi: string | null = null;
+  let bilet: string | null = null;
+  /** Sayfa çıkış adresine gidiyor. O sırada giriş ekranı çizilmez. */
+  let ayriliyor = false;
+  let cikisDurumu: CikisDurumu | null = null;
+  const kanal =
+    sunucudanCik && typeof BroadcastChannel !== 'undefined'
+      ? new BroadcastChannel('sp-cikis')
+      : null;
+
+  /** Çıkışın ikinci adımı. Tarayıcı çerezi yalnız üst düzey bir gezinmede gönderir. */
+  function sunucuyaGit(): void {
+    ayriliyor = true;
+    cikisIzi.koy();
+    // Geri tuşu bu sayfayı bellekten açarsa önceki kişinin ekranı görünmesin.
+    window.addEventListener('pageshow', (olay) => {
+      if (olay.persisted) window.location.reload();
+    });
+    const hedef = new URL(`${adres}/api/method/sales_partner_core.cikis.tamamla`);
+    hedef.search = new URLSearchParams({
+      istemci: istemciKimligi,
+      donus: donusAdresi(),
+      ...(bilet ? { bilet } : {}),
+    }).toString();
+    bilet = null;
+    konum.git(hedef.href);
+  }
+
+  /** Sunucudan dönen sonucu okur. Kişinin başlatmadığı bir çıkışın sonucu yok sayılır. */
+  function cikisDonusunuOku(): void {
+    const simdi = new URL(konum.adres());
+    if (simdi.pathname !== GIRIS_YOLU) return;
+    const sonuc = simdi.searchParams.get('cikis');
+    // Bilet adreste kalmaz.
+    if (sonuc) konum.adresiDegistir(GIRIS_YOLU);
+    if (!cikisIzi.varMi()) return;
+    if (sonuc === 'tamam') {
+      cikisIzi.sil();
+      cikisDurumu = 'tamam';
+      return;
+    }
+    if (sonuc === 'baska-hesap') cikisDurumu = sonuc;
+    bilet = new URLSearchParams(simdi.hash.slice(1)).get('bilet');
+    if (cikisIzi.onayiAl() && bilet) sunucuyaGit();
+  }
+
+  if (sunucudanCik) cikisDonusunuOku();
+  kanal?.addEventListener('message', (olay: MessageEvent<unknown>) => {
+    if (!kisi || olay.data !== kisi) return;
+    kisi = null;
+    oturumuYayinla(null);
+    void belirteciIptalEt().then(() => konum.git(GIRIS_YOLU));
+  });
+
+  /** Belirteçleri iptal ettirir ve bileti alır. Sunucuya ulaşılamazsa hiçbir şey silinmez. */
+  async function sunucudaBaslat(): Promise<void> {
+    let yanit: Response;
+    try {
+      yanit = await salesPartnerGetirici(
+        new Request(`${window.location.origin}${API_KOKU}/oturum/cikis`, {
+          method: 'POST',
+          signal: AbortSignal.timeout(CIKIS_SURESI_MS),
+        }),
+      );
+    } catch (h) {
+      // Belirteç önceden ölmüşse sunucu oturumu yine açık olabilir. Çıkış o oturum için sürer.
+      if (!(h instanceof ApiHatasi && h.durum === 401)) throw baglantiYok();
+      yanit = new Response(null, { status: 401 });
+    }
+    // Sunucu daha eski olabilir. O zaman yalnız belirteç iptal edilir ve ekran bunu olduğu gibi yazar.
+    if (yanit.status === 404) return belirteciIptalEt();
+    if (yanit.status !== 401) {
+      const govde: unknown = await yanit.json().catch(() => null);
+      const gelen = (govde as { bilet?: unknown } | null)?.bilet;
+      if (!yanit.ok || typeof gelen !== 'string') throw sunucuHatasi(yanit.status);
+      bilet = gelen;
+    }
+    belirteciSil();
+    ayriliyor = true;
+  }
 
   async function donusuTamamla(): Promise<void> {
     const simdi = new URL(konum.adres());
@@ -106,6 +204,7 @@ export function frappeOAuthUyarlayicisi(
 
   return {
     async mevcutOturum() {
+      if (ayriliyor) return new Promise<Oturum | null>(() => undefined);
       if (donusHatasi) throw donusHatasi;
       try {
         await donusuTamamla();
@@ -130,6 +229,8 @@ export function frappeOAuthUyarlayicisi(
       oturumuYayinla(oturum);
       if (!oturum) {
         await belirteciIptalEt();
+        // Sunucuda izni olmayan bir hesap açık. Kişi ondan çıkamazsa kendi hesabıyla da giremez.
+        if (sunucudanCik) cikisDurumu = 'baska-hesap';
         donusHatasi = hata(
           GIRIS_HATA_KODLARI.hesapYok,
           'Bu hesabın CRM izni yok. Yöneticinize yazın.',
@@ -138,6 +239,9 @@ export function frappeOAuthUyarlayicisi(
         throw donusHatasi;
       }
       oturumGorulduIsaretle();
+      kisi = oturum.kullanici.eposta;
+      cikisIzi.sil();
+      cikisDurumu = null;
       return oturum;
     },
 
@@ -173,8 +277,26 @@ export function frappeOAuthUyarlayicisi(
 
     async cikisYap() {
       donusHatasi = null;
+      if (sunucudanCik) await sunucudaBaslat();
+      else await belirteciIptalEt();
       oturumuYayinla(null);
-      await belirteciIptalEt();
+      kanal?.postMessage(kisi);
+      kisi = null;
+    },
+
+    async cikistanSonra() {
+      if (!ayriliyor) return;
+      sunucuyaGit();
+      await new Promise<void>(() => undefined);
+    },
+
+    // İz durduğu sürece çıkışın bittiği bilinmez. Başka sekme bitirirse iz silinir.
+    cikisDurumu: () => cikisDurumu ?? (sunucudanCik && cikisIzi.varMi() ? 'yarim' : null),
+
+    cikisiTamamla() {
+      // Bilet yoksa sunucu önce yeni bilet verir. Onay saklanır, kişi ikinci kez basmaz.
+      if (!bilet) cikisIzi.onayla();
+      sunucuyaGit();
     },
 
     // İstekler çerez taşımaz. Bu yüzden CSRF belirteci gerekmez.

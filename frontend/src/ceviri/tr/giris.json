@@ -33,7 +33,20 @@
   },
   "cikisYapildi": {
     "baslik": "Çıkış yaptınız",
-    "metin": "Hesabınız bu cihazda kapandı. Yeniden girmek için bilgilerinizi yazın."
+    "metin": "Hesabınız bu cihazda kapandı. Yeniden girmek için bilgilerinizi yazın.",
+    "parolaSorulur": "Hesabınız bu tarayıcıda kapandı. Yeniden girerken parolanız sorulur."
+  },
+  "yarimCikis": {
+    "baslik": "Çıkış tamamlanmadı",
+    "metin": "Hesabınız bu tarayıcıda açık kalmış olabilir. Başkası parola yazmadan girebilir. Çıkışı tamamlayın.",
+    "cikin": "Çıkışı tamamlayın",
+    "girin": "Açık hesapla girin"
+  },
+  "baskaHesap": {
+    "baslik": "Tarayıcıda başka bir hesap açık",
+    "metin": "Başka bir hesap bu tarayıcıda açık kaldı. Kendi hesabınızla girmek için önce o hesaptan çıkın.",
+    "cikin": "O hesaptan çıkın",
+    "girin": "O hesapla girin"
   },
   "acikOturum": {
     "baslik": "Oturumunuz açık",
@@ -41,7 +54,7 @@
     "rol": "Rolünüz {{rol}}.",
     "devamEdin": "Devam edin",
     "cikisYapin": "Çıkış yapın",
-    "cikisHatasi": "Çıkış yapılamadı. İnternet bağlantınızı kontrol edin. Sonra yeniden deneyin."
+    "cikisHatasi": "Çıkış yapılamadı. Hesabınız hâlâ açık. İnternet bağlantınızı kontrol edin. Sonra yeniden deneyin."
   },
   "keycloak": {
     "aciklama": "Giriş için kurumunuzun giriş sayfası açılır. Orada e-posta ve parolanızı yazın."

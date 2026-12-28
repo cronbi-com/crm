@@ -12,3 +12,8 @@
   line-height: var(--sp-satir-govde);
   color: var(--sp-renk-metin);
 }
+
+/* Alt çubuk ve altındaki düğme kadar pay. Uyarı ve düğme birlikte görünür. */
+.cikisUyarisi {
+  scroll-margin-block: calc(var(--sp-dokunma-alani) * 3);
+}

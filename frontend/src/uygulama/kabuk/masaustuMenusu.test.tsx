@@ -118,3 +118,16 @@ describe('üst çubuktaki ay seçimi', () => {
     );
   });
 });
+
+it('"Hesabım" girişi kişinin adıyla çıkış düğmesinin yanındadır ve sahip sayfayı açar', async () => {
+  const yonlendirici = ac('/crm/raporlar');
+  const menu = await screen.findByRole('navigation', { name: 'Ana menü' });
+  const hesabim = await within(menu).findByRole('link', { name: /^Hesabım/ });
+  expect(hesabim).toHaveAccessibleName(`Hesabım ${ornekOturum('sahip').kullanici.ad}`);
+  expect(hesabim.parentElement).toContainElement(
+    within(menu).getByRole('button', { name: 'Çıkış yapın' }),
+  );
+  await act(() => yonlendirici.navigate({ to: '/profil' }));
+  expect(await screen.findByRole('heading', { level: 1, name: 'Hesabım' })).toBeInTheDocument();
+  expect(hesabim).toHaveAttribute('aria-current', 'page');
+});

@@ -1,0 +1,108 @@
+hesabim:
+  get:
+    operationId: hesabimGetir
+    tags: [profil]
+    summary: Kişinin kendi hesabını getirir.
+    description: Yalnız oturumdaki kişinin adını, iletişim bilgisini, rolünü ve çalışma alanını döner. Her rol açar.
+    responses:
+      '200':
+        description: Başarılı yanıt.
+        headers:
+          X-Ornek-Veri:
+            $ref: '../openapi.yaml#/components/headers/OrnekVeri'
+        content:
+          application/json:
+            schema:
+              $ref: '../openapi.yaml#/components/schemas/Hesabim'
+      '401':
+        $ref: '../openapi.yaml#/components/responses/Yetkisiz'
+      '403':
+        $ref: '../openapi.yaml#/components/responses/Yasak'
+      '404':
+        $ref: '../openapi.yaml#/components/responses/Bulunamadi'
+  put:
+    operationId: hesabimGuncelle
+    tags: [profil]
+    summary: Kişinin adını ve telefonunu günceller.
+    description: Yalnız ad, soyad ve telefon yazılır. Rol ve e-posta bu uçtan değişmez.
+    security: [{ frappeOturumu: [], csrfBelirteci: [] }]
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: '../openapi.yaml#/components/schemas/HesabimGuncelleme'
+    responses:
+      '200':
+        description: Başarılı yanıt.
+        headers:
+          X-Ornek-Veri:
+            $ref: '../openapi.yaml#/components/headers/OrnekVeri'
+        content:
+          application/json:
+            schema:
+              $ref: '../openapi.yaml#/components/schemas/Hesabim'
+      '400':
+        $ref: '../openapi.yaml#/components/responses/GecersizIstek'
+      '401':
+        $ref: '../openapi.yaml#/components/responses/Yetkisiz'
+      '403':
+        $ref: '../openapi.yaml#/components/responses/Yasak'
+      '404':
+        $ref: '../openapi.yaml#/components/responses/Bulunamadi'
+      '409':
+        $ref: '../openapi.yaml#/components/responses/Cakisma'
+hesabim_parola:
+  post:
+    operationId: hesabimParolaDegistir
+    tags: [profil]
+    summary: Kişinin parolasını değiştirir.
+    description: Şu anki parola sorulur. Parola değişince kişinin öteki cihazlardaki oturumları kapanır.
+    security: [{ frappeOturumu: [], csrfBelirteci: [] }]
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: '../openapi.yaml#/components/schemas/ParolaDegistirme'
+    responses:
+      '200':
+        description: Başarılı yanıt.
+        headers:
+          X-Ornek-Veri:
+            $ref: '../openapi.yaml#/components/headers/OrnekVeri'
+        content:
+          application/json:
+            schema:
+              $ref: '../openapi.yaml#/components/schemas/Hesabim'
+      '400':
+        $ref: '../openapi.yaml#/components/responses/GecersizIstek'
+      '401':
+        $ref: '../openapi.yaml#/components/responses/Yetkisiz'
+      '403':
+        $ref: '../openapi.yaml#/components/responses/Yasak'
+      '404':
+        $ref: '../openapi.yaml#/components/responses/Bulunamadi'
+      '409':
+        $ref: '../openapi.yaml#/components/responses/Cakisma'
+      '429':
+        $ref: '../openapi.yaml#/components/responses/CokDeneme'
+hesabim_diger_oturumlar:
+  post:
+    operationId: hesabimDigerOturumlariKapat
+    tags: [profil]
+    summary: Kişiyi öteki cihazlardan çıkarır.
+    description: Bu ekran dışındaki bütün oturumları kapatır. Gövde dönmez.
+    security: [{ frappeOturumu: [], csrfBelirteci: [] }]
+    responses:
+      '204':
+        description: Öteki oturumlar kapandı.
+        headers:
+          X-Ornek-Veri:
+            $ref: '../openapi.yaml#/components/headers/OrnekVeri'
+      '401':
+        $ref: '../openapi.yaml#/components/responses/Yetkisiz'
+      '403':
+        $ref: '../openapi.yaml#/components/responses/Yasak'
+      '404':
+        $ref: '../openapi.yaml#/components/responses/Bulunamadi'

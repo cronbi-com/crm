@@ -1,5 +1,6 @@
 /**
- * Kabul cümlesi: Ortak bilgilerini türünün şemasından çizilen formda görür ve kaydeder.
+ * Kabul cümlesi: Her rol hesabını menüden açar, adını, telefonunu ve parolasını değiştirir.
+ * Ortak bilgilerini türünün şemasından çizilen formda görür ve kaydeder.
  * Hata mesajları Türkçedir. Vergi profilinin özetini görür.
  * Şemaya yeni alan eklenince form kod değişmeden o alanı gösterir.
  */
@@ -29,7 +30,7 @@ async function ac(page: Page, rol: string, genislik: { width: number; height: nu
   await page.setViewportSize({ width: genislik.width, height: genislik.height });
   await page.addInitScript((r) => localStorage.setItem('sp-ornek-rol', r), rol);
   await page.goto('/profil');
-  await expect(page.getByRole('heading', { level: 1, name: 'Profilim' })).toBeVisible({
+  await expect(page.getByRole('heading', { level: 1, name: 'Hesabım' })).toBeVisible({
     timeout: BASLIK_BEKLEME,
   });
 }
@@ -97,7 +98,7 @@ for (const genislik of GENISLIKLER) {
     await ac(page, 'ortak', genislik);
     await expect(koyuBolum(page)).toHaveCount(1);
     await expect(koyuBolum(page)).toContainText('Siz Seda Özdemir olarak giriş yaptınız.');
-    await expect(koyuBolum(page)).toContainText('Ortak türünüz Çözüm ortağı.');
+    await expect(page.getByText('Ortak türünüz Çözüm ortağı.')).toBeVisible();
 
     await expect(page.getByRole('heading', { level: 2, name: 'Kişi bilgileriniz' })).toBeVisible();
     await expect(page.getByText('seda.ozdemir.istoc@localhost.test')).toBeVisible();
@@ -190,16 +191,98 @@ for (const genislik of [DAR, MASAUSTU]) {
     ['sahip', 'Murat Bey', 'Sahip'],
     ['muhasebe', 'Elif Aksoy', 'Muhasebe'],
     ['operasyon', 'Kerem Polat', 'Operasyon'],
+    ['destek', 'Derya Acar', 'Müşteri desteği'],
   ] as const) {
     test(`${rol} ${genislik.ad} genişlikte kendi bilgilerini görür`, async ({ page }) => {
       await ac(page, rol, genislik);
       await expect(koyuBolum(page)).toContainText(`Siz ${ad} olarak giriş yaptınız.`);
       await expect(koyuBolum(page)).toContainText(`Rolünüz ${rolAdi}.`);
-      await expect(
-        page.getByText('Ortak bilgileri yalnız satış ortaklarında görünür.'),
-      ).toBeVisible();
+      await expect(page.getByRole('textbox', { name: 'Adınız', exact: true })).toBeVisible();
+      await expect(page.getByText(/E-posta adresinizi sistem yöneticisi değiştirir/)).toBeVisible();
       await expect(page.getByRole('button', { name: KAYDET })).toHaveCount(0);
       await olcumler(page);
     });
   }
 }
+
+test('telefonda "Hesabım" girişi "Daha fazla" sayfasının başındadır', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 480 });
+  await page.addInitScript(() => localStorage.setItem('sp-ornek-rol', 'sahip'));
+  await page.goto('/');
+  await page.getByRole('button', { name: /^Daha fazla/ }).click();
+  const hesabim = page.getByRole('link', { name: 'Hesabım Murat Bey' });
+  await expect(hesabim).toBeInViewport({ ratio: 1 });
+  await hesabim.click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Hesabım' })).toBeVisible();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+});
+
+test('masaüstünde "Hesabım" ve "Çıkış yapın" uzun menüde de kaydırmadan görünür', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.addInitScript(() => localStorage.setItem('sp-ornek-rol', 'sahip'));
+  await page.goto('/yonetim/karlilik');
+  const menu = page.getByRole('navigation', { name: 'Ana menü' });
+  // Örnek veri şeridi yalnız geliştirmededir ve menüyü aşağı iter. Şerit kadar kaydırılır.
+  await expect(menu.getByRole('button', { name: 'Çıkış yapın' })).toBeVisible();
+  await menu.evaluate((oge) => window.scrollBy(0, oge.getBoundingClientRect().top));
+  await expect(menu.getByRole('link', { name: 'Hesabım Murat Bey' })).toBeInViewport({ ratio: 1 });
+  await expect(menu.getByRole('button', { name: 'Çıkış yapın' })).toBeInViewport({ ratio: 1 });
+  // Açık sayfanın bağlantısı bu bölümün altında kalmaz.
+  const acik = menu.locator('a[aria-current="page"]');
+  const alt = await acik.evaluate((oge) => {
+    const kutu = oge.getBoundingClientRect();
+    return document.elementFromPoint(kutu.x + 20, kutu.bottom - 6)?.closest('a') === oge;
+  });
+  expect(alt).toBe(true);
+});
+
+for (const genislik of [DAR, MASAUSTU]) {
+  test(`parola formu ${genislik.ad} genişlikte klavyeyle açılır ve kaydeder`, async ({ page }) => {
+    await ac(page, 'sahip', genislik);
+    const ac_ = page.getByRole('button', { name: 'Parolanızı değiştirin' });
+    await ac_.focus();
+    await page.keyboard.press('Enter');
+    await expect(page.getByLabel('Şu anki parolanız')).toBeFocused();
+    await page.keyboard.type('ornek-parola');
+    await page.getByLabel('Yeni parolanız').fill('uzun-yeni-parola');
+    await olcumler(page);
+    await axe(page);
+    await page.getByLabel('Yeni parolanız').press('Enter');
+    await expect(page.getByText(/^Parolanız değişti/)).toBeVisible();
+    await expect(ac_).toBeVisible();
+  });
+}
+
+test('telefonda parola hatası alt çubuğun arkasında kalmaz ve vazgeçince silinir', async ({
+  page,
+}) => {
+  await ac(page, 'sahip', DAR);
+  await page.setViewportSize({ width: 320, height: 640 });
+  await page.getByRole('button', { name: 'Parolanızı değiştirin' }).click();
+  await page.getByLabel('Şu anki parolanız').fill('yanlis-parola');
+  await page.getByLabel('Yeni parolanız').fill('uzun-yeni-parola');
+  await page.getByRole('button', { name: 'Yeni parolayı kaydedin' }).click();
+  const hata = page.getByText(/Şu anki parolanız yanlış/);
+  await expect(hata).toBeVisible();
+  await expect
+    .poll(() =>
+      hata.evaluate((oge) => {
+        const kutu = oge.getBoundingClientRect();
+        const bul = (y: number) => document.elementFromPoint(kutu.x + 10, y);
+        return oge.contains(bul(kutu.top + 4)) && oge.contains(bul(kutu.bottom - 4));
+      }),
+    )
+    .toBe(true);
+  await page.getByRole('button', { name: 'Vazgeçin' }).click();
+  await page.getByRole('button', { name: 'Parolanızı değiştirin' }).click();
+  await expect(hata).toHaveCount(0);
+});
+
+test('yazı yüzde 200 büyüyünce sayfa yana taşmaz', async ({ page }) => {
+  await ac(page, 'sahip');
+  await page.addStyleTag({ content: 'html { font-size: 200% !important; }' });
+  await page.getByRole('button', { name: 'Parolanızı değiştirin' }).click();
+  expect(await yatayTasma(page)).toBeNull();
+});

@@ -256,7 +256,6 @@ export function gezinmeModeli(
     ...gorunur([
       oge('crm-baglantilar', t('ortak:gezinme.crmBaglantilar'), ay),
       oge('yardim', t('ortak:gezinme.yardim'), ay),
-      oge('profil', t('ortak:gezinme.profil'), ay),
     ]),
   ];
 
