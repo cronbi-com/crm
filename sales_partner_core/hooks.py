@@ -21,6 +21,16 @@ after_install = ["sales_partner_core.crm.kurulum.calistir"]
 # Frappe CRM ya da Helpdesk bu uygulamadan sonra kurulabilir. O zaman eksik alanlar aynı kurulumda eklenir.
 after_app_install = ["sales_partner_core.crm.kurulum.uygulama_kurulunca"]
 
+# E-posta şablonları ve giriş sayfaları projenin adını, logosunu ve Türkçe metnini bu işlevlerden okur.
+jinja = {
+    "methods": [
+        "sales_partner_core.crm.eposta_kabugu.sp_eposta_adi",
+        "sales_partner_core.crm.eposta_kabugu.sp_eposta_suresi",
+        "sales_partner_core.crm.sayfa_kabugu.sp_sayfa_bilgisi",
+        "sales_partner_core.crm.sayfa_kabugu.sp_sayfa_metni",
+    ]
+}
+
 # Kullanıcı çıkınca o tarayıcıya anlık bildirim gitmez.
 on_logout = ["sales_partner_core.crm.anlik_bildirim.oturum_kapandi"]
 
@@ -93,6 +103,8 @@ _KOD_VE_SAHIP = {
     "before_insert": ["sales_partner_core.crm.kodlar.kod_ver", "sales_partner_core.crm.proje_izni.sahip_yaz"],
 }
 doc_events = {
+    # Siteden giden her sistem e-postası projenin logosunu ve bilgisini taşır. Frappe ve ERPNext adı e-postada yazmaz.
+    "Email Queue": {"before_insert": "sales_partner_core.crm.eposta_kabugu.kuyruga_girerken"},
     # Hesabı kapanan ya da silinen kullanıcının şirket posta kutusu kapanır ve şifreli parolası silinir.
     "User": {
         "on_update": "sales_partner_core.crm.posta_kutusu.kullanici_degisti",

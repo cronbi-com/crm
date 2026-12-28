@@ -37,6 +37,10 @@ def kos(ad: str, komutlar: list[list[str]], klasor: Path, ortam: dict | None = N
     return {"ad": ad, "sure": time.monotonic() - bas, "hata": ""}
 
 
+# Bu kancalar bilerek tradehub_core'a eklenmez. O sitelerin sistem e-postaları kendi markasını taşır.
+YALNIZ_BURADA = {("Email Queue", "before_insert", "kuyruga_girerken")}
+
+
 def eksik_kancalar(kanca_dosyasi: Path, core: Path) -> list[str]:
     """CRM'in kayıt kancalarından tradehub_core'a eklenmemiş olanlar.
 
@@ -50,7 +54,7 @@ def eksik_kancalar(kanca_dosyasi: Path, core: Path) -> list[str]:
         for olay, yollar in kancalar.items():
             for yol in [yollar] if isinstance(yollar, str) else yollar:
                 ad = yol.rsplit(".", 1)[-1]
-                if f'("{tablo}", "{olay}", "{ad}")' not in liste:
+                if (tablo, olay, ad) not in YALNIZ_BURADA and f'("{tablo}", "{olay}", "{ad}")' not in liste:
                     eksik.add(f"{tablo} {olay} {ad}")
     # Proje sınırı ve ERPNext sınıfı da o dosyada elle yazılır. Eksik tablo öteki projenin kaydını açar.
     sinirli = re.search(r"for _sp_tablo in \(([^()]*)\):\s*_sp_kosul", liste)

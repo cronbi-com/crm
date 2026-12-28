@@ -371,6 +371,13 @@ def dugme(g: dict) -> tuple[str, str]:
     return kitle.get("ana_dugme") or v.get("ana_dugme", ANA_DUGME), kitle.get("dugme_adresi") or v["kayit_adresi"]
 
 
+def dugme_stili(r: dict, kose: int = 5) -> str:
+    return (
+        f"display:inline-block;{r['yazi']};background-color:{r['yesil']};color:#ffffff;{f'border-radius:{kose}px;' if kose else ''}"
+        "padding:13px 26px;font-size:16px;line-height:22px;font-weight:bold;text-decoration:none"
+    )
+
+
 def dugme_html(g: dict) -> str:
     r, bicim = renkler(g), tasarim(g)
     y, adres = yazilar(g), dugme(g)[1]
@@ -379,9 +386,7 @@ def dugme_html(g: dict) -> str:
     ikinci = bicim.get("ikinci_baglanti")
     ana = satir(
         r,
-        f'<a href="{adres}"{isaret(anahtar)} style="display:inline-block;{r["yazi"]};background-color:{r["yesil"]};'
-        f"color:#ffffff;{f'border-radius:{kose}px;' if kose else ''}padding:13px 26px;font-size:16px;line-height:22px;font-weight:bold;"
-        f'text-decoration:none">{kacis(yazi)}</a>',
+        f'<a href="{adres}"{isaret(anahtar)} style="{dugme_stili(r, kose)}">{kacis(yazi)}</a>',
         f"font-size:16px;line-height:22px;padding:12px 24px {'12px' if ikinci else '20px'}",
     )
     if not ikinci:
@@ -493,21 +498,28 @@ def kunye(v: dict) -> str:
     return ", ".join([v["iletisim"].get("unvan") or v.get("marka", "Segika"), *v["iletisim"]["adres"]])
 
 
-def alt_html(g: dict) -> str:
+def iletisim_html(g: dict) -> str:
+    """Projenin sitesi, sosyal hesapları, adresi, telefonu ve e-postası. Sistem e-postaları da bu satırları kullanır."""
     v, r = girdinin_verisi(g), renkler(g)
     iletisim = v["iletisim"]
     kucuk = f"font-size:16px;line-height:25px;color:{r['soluk']}"
-    sayi_var = any(k.get("sayi_cumlesi") for k in secilen_kartlar(g))
     site_yazi = v["site_adresi"].replace("https://", "")
     telefon = f"{bag(iletisim['telefon_baglantisi'], iletisim['telefon'], r['bag'])} &nbsp; " if iletisim.get("telefon") else ""
     eposta_bagi = f"mailto:{iletisim['eposta']}"
+    return satir(
+        r,
+        bag(f"{v['site_adresi']}/", site_yazi, r["bag"]) + "".join(f" &nbsp; {bag(s['adres'], s['ad'], r['bag'])}" for s in v["sosyal"]),
+        f"{kucuk};padding:20px 24px 8px;border-top:1px solid {r['cizgi']}",
+    ) + satir(r, f"{kacis(kunye(v))}<br>{telefon}{bag(eposta_bagi, iletisim['eposta'], r['bag'])}", f"{kucuk};padding:0 24px 8px")
+
+
+def alt_html(g: dict) -> str:
+    v, r = girdinin_verisi(g), renkler(g)
+    kucuk = f"font-size:16px;line-height:25px;color:{r['soluk']}"
+    sayi_var = any(k.get("sayi_cumlesi") for k in secilen_kartlar(g))
+    eposta_bagi = f"mailto:{v['iletisim']['eposta']}"
     return (
-        satir(
-            r,
-            bag(f"{v['site_adresi']}/", site_yazi, r["bag"]) + "".join(f" &nbsp; {bag(s['adres'], s['ad'], r['bag'])}" for s in v["sosyal"]),
-            f"{kucuk};padding:20px 24px 8px;border-top:1px solid {r['cizgi']}",
-        )
-        + satir(r, f"{kacis(kunye(v))}<br>{telefon}{bag(eposta_bagi, iletisim['eposta'], r['bag'])}", f"{kucuk};padding:0 24px 8px")
+        iletisim_html(g)
         + (satir(r, kacis(v.get("olcek_kaynagi", "")), f"{kucuk};padding:0 24px 8px") if sayi_var else "")
         + satir(r, f"Bu e-postaları almak istemiyorsanız {bag(eposta_bagi, 'bize yazın', r['bag'])}.", f"{kucuk};padding:0 24px 24px")
     )
@@ -533,17 +545,21 @@ def kisa_ic(g: dict) -> str:
     )
 
 
+def tablo(r: dict, ic: str) -> str:
+    return (
+        f'<table role="presentation" width="600" align="center" cellpadding="0" cellspacing="0" border="0" '
+        f'bgcolor="{r["yuzey"]}" style="width:100%;max-width:600px;margin:0 auto;border-collapse:separate;'
+        f'border-spacing:0;background-color:{r["yuzey"]}">{ic}</table>'
+    )
+
+
 def eposta_tablosu(g: dict) -> str:
     """E-postanın gövdesi: tek tablo. Frappe e-postayı gönderirken bu tabloyu kendi kabına koyar."""
     r, ic = renkler(g), kisa_ic(g) if g.get("kisa") else sablon_ici(g)
     if g.get("duzenleme") is not True:
         # İşaretleri yalnız düzenleme ekranı kullanır. Müşteriye giden e-postada kalmaz.
         ic = METIN_ISARETI.sub("", ic)
-    return (
-        f'<table role="presentation" width="600" align="center" cellpadding="0" cellspacing="0" border="0" '
-        f'bgcolor="{r["yuzey"]}" style="width:100%;max-width:600px;margin:0 auto;border-collapse:separate;'
-        f'border-spacing:0;background-color:{r["yuzey"]}">{ic}</table>'
-    )
+    return tablo(r, ic)
 
 
 def sablon_ici(g: dict) -> str:

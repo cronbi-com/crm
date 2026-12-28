@@ -41,6 +41,15 @@ class DagitTesti(unittest.TestCase):
             (core / "tradehub_core" / "hooks.py").write_text('("CRM Lead", "before_insert", "kod_ver"),')
             self.assertEqual(dagit.eksik_kancalar(kanca, core), ["CRM Lead validate koru"])
 
+    def test_yalniz_burada_kalan_kanca_yayini_durdurmaz(self):
+        with tempfile.TemporaryDirectory() as k:
+            core = Path(k)
+            (core / "tradehub_core").mkdir()
+            (core / "tradehub_core" / "hooks.py").write_text("")
+            kanca = core / "kanca.py"
+            kanca.write_text('doc_events = {"Email Queue": {"before_insert": "a.crm.eposta_kabugu.kuyruga_girerken", "validate": "a.baska"}}')
+            self.assertEqual(dagit.eksik_kancalar(kanca, core), ["Email Queue validate baska"])
+
     def test_eklenmemis_proje_siniri_ve_sinif_yayini_durdurur(self):
         with tempfile.TemporaryDirectory() as k:
             core = Path(k)

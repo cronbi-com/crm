@@ -1573,6 +1573,65 @@ Yerel kurulum gerçek e-posta göndermez:
 - Gerçek kurulumda her projenin gönderim hesabını yönetici Frappe ekranından açar. SMTP parolası depoya yazılmaz.
 - Yönetici hesabın "Sales Partner projesi" alanına projeyi yazar. Alan boşsa hesap sitenin varsayılan projesine aittir.
 
+### Sistem e-postaları, giriş ve parola sayfası
+
+Sistem e-postasını Frappe ya da başka bir uygulama gönderir. Davet, parola, giriş kodu ve bildirim e-postaları böyledir.
+Bu e-postalar projenin logosunu ve iletişim bilgisini taşır. Frappe ve ERPNext adı e-postada yazmaz.
+
+İşi iki parça yapar:
+
+- `templates/emails/` klasöründeki dosyalar, Frappe'nin aynı adlı şablonlarının yerine geçer. Türkçe metinler bu dosyalardadır.
+- `crm/eposta_kabugu.py` dosyası, kuyruğa giren her e-postayı projenin kabuğuna koyar. Frappe'ye eklenen yeni şablon da bu kabukla gider.
+
+Kabuk şu e-postalarda metni değiştirmez:
+
+- Teklif ve tanıtım e-postaları olduğu gibi gider. Bu e-postaların kendi logosu vardır.
+- Başka bir uygulamanın tam HTML tasarımı da olduğu gibi gider.
+- Bir kişinin yazdığı konu ve metin değişmez. Yalnız logo ve iletişim bilgisi eklenir.
+- Çeviri yalnız sistemden geldiği kesin olan e-postada çalışır. Kararı `sistemden_mi` işlevi verir.
+
+Kabuk çizilirken hata olursa özgün e-posta gider. Hata “Error Log” kaydına yazılır.
+
+Sitede birden çok proje varsa logo şu sırayla seçilir:
+
+1. E-postanın bağlı olduğu kaydın projesi
+2. Gönderen kişinin projesi
+3. Alıcının projesi
+4. Sitenin varsayılan projesi
+
+Projenin hazır metni yoksa logo yerine projenin adı yazar. Projenin adı da yoksa o satır e-postada yer almaz.
+
+#### Yeni bir İngilizce cümle görürseniz
+
+1. Cümle bir Frappe şablonundan geliyorsa `templates/emails/` klasörüne aynı adla Türkçe dosya ekleyin.
+2. Cümle kodun içinden geliyorsa `crm/eposta_kabugu.py` dosyasındaki `CUMLELER` listesine ekleyin. Yalnız o e-postada geçen uzun bir cümleyi `IMZA_CUMLELERI` listesine de ekleyin.
+3. `test_sistem_epostalari` testini çalıştırın. Test, kurulu uygulamaların bütün e-posta şablonlarını dener.
+
+#### Giriş ve ileti sayfaları
+
+`www/` klasöründeki sayfalar Frappe'nin aynı adresteki sayfalarının yerine geçer. Sayfalar giriş, parola, çıkış, ileti, hata, 404 ve kare kod sayfalarıdır.
+Ortak görünüm `templates/sayfa.html` dosyasındadır. Logo, renk ve Türkçe metin `crm/sayfa_kabugu.py` dosyasından gelir.
+
+- Girişi Frappe'nin kendi betiği yapar. İki adımlı giriş, parola yenileme ve dönüş adresinin denetimi değişmez.
+- Betiğe yeni bir cümle eklenirse `test_giris_sayfalari` testi düşer. Cümleyi `GIRIS_METINLERI` listesine ekleyin.
+- Sunucunun yeni bir iletisi İngilizce görünürse `SAYFA_CUMLELERI` listesine ekleyin.
+- Yönetici masaüstü (`/desk`) değişmez.
+
+#### Parola sayfası
+
+Davet ve parola e-postasındaki düğme `/update-password` sayfasını açar. Sayfa `www/update-password.html` dosyasındadır.
+Parolayı Frappe'nin kendi `update_password` ucu kaydeder. Parolanın gücüne ve bağlantının süresine de o uç bakar.
+
+- Bağlantının süresini Frappe'deki “System Settings” kaydı belirler. Alanın adı `reset_password_link_expiry_duration` olur. E-posta bu süreyi yazar.
+- Parola anahtarı adreste `#` işaretinden sonra durur. Tarayıcı bu bölümü sunucuya göndermez. Anahtar bu yüzden sunucu günlüğüne yazılmaz.
+- Parola değişince kişinin öteki cihazlardaki oturumları kapanır.
+- Kişi parolasını kaydedince “Girişe geçin” düğmesini görür. Düğme `sp_on_yuz_adresi` ayarındaki sitenin giriş sayfasını açar.
+
+E-postanın düz metninde sunucunun adresi yerine `<ekran adresi>/gecis#...` yazar. Ekran bu adresten sunucunun sayfasına geçer.
+Önce ekranı, sonra sunucuyu yayınlayın. Ekran eski kalırsa düz metindeki bağlantı çalışmaz. HTML'deki düğme yine çalışır.
+
+`tradehub_core` bu kancayı ve şablonları kullanmaz. O sitelerin sistem e-postaları kendi markasını taşır.
+
 ### Destek talepleri
 
 Destek uçları `crm/destek.py` dosyasındadır. Uçlar `/crm/destek` altındadır. Talep iki konuyu kapsar: satış öncesi soru ve satış sonrası teknik destek.

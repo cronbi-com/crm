@@ -1,0 +1,6 @@
+<!--sp-konu:Bugünkü etkinlikleriniz-->
+<h1>Bugünkü etkinlikleriniz</h1>
+{% for e in events %}
+<p><strong>{{ e.starts_on }}:</strong> {{ e.subject }}{% if e.description %}<br>{{ e.description }}{% endif %}</p>
+{% endfor %}
+<p class="text-muted">Bu özet, hatırlatması açık olan takvim etkinlikleri için gönderilir.</p>

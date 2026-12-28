@@ -564,8 +564,9 @@ class TestKullanicilar(YonetimTesti):
         self.assertEqual(frappe.db.count("Email Queue Recipient", {"recipient": adres}), once + 1)
         kuyruk = frappe.db.get_value("Email Queue Recipient", {"recipient": adres}, "parent")
         ileti = frappe.db.get_value("Email Queue", kuyruk, "message")
-        # E-posta Frappe'nin kendi şifre belirleme sayfasına götürür. Şifreyi bu uygulama istemez ve saklamaz.
-        self.assertIn("update-password?key=", ileti.replace("=\n", ""))
+        # E-posta parola sayfasına götürür. Şifreyi Frappe'nin ucu kaydeder, bu uygulama saklamaz.
+        # Anahtar `#` işaretinden sonradır (`crm/eposta_kabugu.py`). tradehub_core içindeki kopyada `?` işaretinden sonradır.
+        self.assertRegex(ileti.replace("=\r\n", "").replace("=\n", ""), r"update-password(\?proje=\w+)?[?#]key=")
         self.assertTrue(frappe.db.get_value("User", adres, "reset_password_key"))
 
     def test_rolu_degistirir_hesabi_kapatir_ve_acar_eski_surumu_ve_uygunsuz_rolu_reddeder(self):

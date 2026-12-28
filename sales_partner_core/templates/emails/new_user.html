@@ -1,0 +1,9 @@
+{%- set kime = email or user -%}
+<!--sp-konu:[marka] hesabınız açıldı. Parolanızı belirleyin.-->
+<h1>Parolanızı belirleyin</h1>
+<p>Merhaba{% if first_name and first_name != "user" %} {{ first_name | e }}{% endif %},</p>
+<p>Hesabınız açıldı. Hesabınıza girmek için önce bir parola belirleyin.</p>
+<p><a class="btn" href="{{ link }}">Parolanızı belirleyin</a></p>
+{% if sp_eposta_suresi() %}<p>Bu bağlantı {{ sp_eposta_suresi() }} geçerlidir. Süre dolarsa açılan sayfadan yeni bağlantı isteyebilirsiniz.</p>{% endif %}
+<p>Giriş yaparken şu e-posta adresini kullanın: <strong>{{ kime | e }}</strong></p>
+<p class="text-muted">Bu hesabı beklemiyorsanız bir şey yapmanız gerekmez. Bu e-postayı silebilirsiniz.</p>

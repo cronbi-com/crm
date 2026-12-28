@@ -1,0 +1,17 @@
+{% extends "sales_partner_core/templates/sayfa.html" %}
+{% set ileti_basligi = sp_sayfa_metni((title or "") | striptags | e, "Bilgi") %}
+{% block baslik %}{{ ileti_basligi }}{% endblock %}
+{% block stil %}{% include "sales_partner_core/templates/ileti_stili.css" %}{% endblock %}
+{% block icerik %}
+<h1>{{ ileti_basligi }}</h1>
+<div class="ileti">{{ sp_sayfa_metni(message) }}</div>
+{% if error_code %}<p class="soluk">Hata kodu: {{ error_code | e }}</p>{% endif %}
+{% if primary_action %}
+<a class="dugme" href="{{ (sp_sayfa_bilgisi().giris if primary_action == "/" else primary_action) | e }}">{{ sp_sayfa_metni((primary_label or "Home") | striptags | e, "Giriş sayfasına dönün") }}</a>
+{% endif %}
+{% endblock %}
+{% block betik %}
+<script>
+if (location.hash || location.href.includes('/desk')) localStorage.setItem('session_last_route', location.pathname);
+</script>
+{% endblock %}

@@ -1,0 +1,14 @@
+{% extends "sales_partner_core/templates/sayfa.html" %}
+{% block baslik %}Giriş doğrulamasını kurun{% endblock %}
+{% block stil %}{% include "sales_partner_core/templates/ileti_stili.css" %}{% endblock %}
+{% block icerik %}
+<h1>Giriş doğrulamasını kurun</h1>
+<p>Merhaba{% if qr_code_user.first_name %} {{ qr_code_user.first_name | striptags | e }}{% endif %},</p>
+<ol>
+<li>Telefonunuzda bir doğrulama uygulaması açın. Örneğin: Google Authenticator.</li>
+<li>Uygulamayla aşağıdaki kare kodu okutun. Uygulama size bir kod gösterir.</li>
+<li>Giriş sayfasına dönün ve o kodu yazın.</li>
+</ol>
+<div class="kare-kod"><img src="data:image/svg+xml;base64,{{ qrcode_svg }}" alt="Doğrulama uygulamasıyla okutacağınız kare kod"></div>
+<p class="soluk">Bu kare kodu kimseye göstermeyin.</p>
+{% endblock %}

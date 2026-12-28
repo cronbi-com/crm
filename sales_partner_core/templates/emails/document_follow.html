@@ -1,0 +1,17 @@
+<!--sp-konu:İzlediğiniz kayıtlar değişti-->
+<h1>İzlediğiniz kayıtlar değişti</h1>
+{% for doc in docinfo %}
+<h2><a href="{{ doc.reference_url }}">{{ doc.reference_docname }}</a></h2>
+<ul>
+	{% for data in timeline if data.doctype == doc.reference_doctype and data.doc_name == doc.reference_docname %}
+	<li>
+		{{ data.data.time }}:
+		{% if data.type == "comment" %}{{ data.data.by }} yorum yazdı: “{{ data.data.comment }}”
+		{% elif data.type == "row added" %}{{ data.by }} satır ekledi: {{ data.data.to }}
+		{% elif data.type == "field changed" %}{{ data.by }} “{{ data.data.field }}” alanını değiştirdi. Eski değer: “{{ data.data.from }}”. Yeni değer: “{{ data.data.to }}”.
+		{% elif data.type == "row changed" %}{{ data.by }} {{ data.data.row }}. satırdaki “{{ data.data.field }}” alanını değiştirdi. Eski değer: “{{ data.data.from }}”. Yeni değer: “{{ data.data.to }}”.
+		{% endif %}
+	</li>
+	{% endfor %}
+</ul>
+{% endfor %}

@@ -82,6 +82,19 @@ def backend_adresi(proje: str | None = None) -> str:
     return kok if kok == kendi or _backende_ulasiyor(kok) else kendi
 
 
+def sakli_backend_adresi(proje: str | None = None) -> str:
+    """`backend_adresi` ile aynı iştir, ama ağ isteği yapmaz. E-posta kuyruğu gibi beklememesi gereken işler kullanır.
+
+    Saklı yanıt yoksa ekranın ayrı bir adreste olduğu varsayılır. Bu yolda yalnız düz metindeki bağlantının biçimi değişir.
+    """
+    kok = _kok(on_yuz_adresi(proje))
+    anahtar = f"sp_backend_adresi:{kok}"
+    sakli = frappe.cache().get_value(anahtar, expires=True)
+    if sakli is None:
+        sakli = frappe.cache().get_value(f"{anahtar}:son")
+    return kok if sakli else _kok(frappe.utils.get_url())
+
+
 def acik_sayfa_adresi(yol: str, proje: str | None = None) -> str:
     """Müşterinin açacağı sayfanın tam adresi. Sayfayı backend çizer.
 

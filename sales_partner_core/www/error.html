@@ -1,0 +1,12 @@
+{% extends "sales_partner_core/templates/sayfa.html" %}
+{% set hata_basligi = sp_sayfa_metni((title or "") | striptags | e, "Sayfa açılamadı") %}
+{% block baslik %}{{ hata_basligi }}{% endblock %}
+{% block stil %}{% include "sales_partner_core/templates/ileti_stili.css" %}{% endblock %}
+{% block icerik %}
+<h1>{{ hata_basligi }}</h1>
+<div class="ileti">{{ sp_sayfa_metni(message, "Sunucuda bir hata oldu. Biraz sonra yeniden deneyin.") }}</div>
+<p class="soluk">Hata kodu: {{ http_status_code }}</p>
+<a class="dugme" href="{{ sp_sayfa_bilgisi().giris | e }}">Giriş sayfasına dönün</a>
+{% if command %}<pre><code>{{ command | e }}</code></pre>{% endif %}
+{% if error %}<details><summary>Hatanın ayrıntısı</summary><pre><code>{{ error }}</code></pre></details>{% endif %}
+{% endblock %}

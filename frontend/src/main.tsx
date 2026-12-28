@@ -3,13 +3,23 @@ import { createRoot } from 'react-dom/client';
 import '@/tasarim/temel.css';
 import '@/uygulama/i18n';
 import { csrfAyarla, getiriciAyarla } from '@/baglanti/api/istemci';
+import { frappeAyari } from '@/baglanti/frappe/ayar';
 import { CRM_KIPI, SALES_PARTNER_KIPI, UZAK_KIP } from '@/baglanti/kip';
 import { oturumPortu } from '@/baglanti/oturum';
 import { getiriciOlustur } from '@/modul/getirici';
 import { odakModunuBaslat } from '@/tasarim/odak';
+import { gecisHedefi } from '@/uygulama/gecis';
 import { Saglayicilar } from '@/uygulama/Saglayicilar';
 
 async function baslat(): Promise<void> {
+  // E-postadaki bağlantı sunucunun sayfasını açar. Uygulama bu durumda hiç başlamaz.
+  const hedef = UZAK_KIP
+    ? gecisHedefi(location.pathname, location.hash, frappeAyari().adres)
+    : null;
+  if (hedef) {
+    location.replace(hedef);
+    return;
+  }
   odakModunuBaslat();
   // API istemcisi CSRF belirtecini oturum bağlantı noktasından alır.
   csrfAyarla(() => oturumPortu.csrfBelirteci());
