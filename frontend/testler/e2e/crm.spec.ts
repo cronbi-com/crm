@@ -166,7 +166,7 @@ test.describe('CRM 320 piksel: adaylar', () => {
     expect(await anaDugmeSayisi(page)).toBe(1);
   });
 
-  test('not alanı müşterinin yoluyla birlikte gelir ve aşağı kaymaz', async ({ page }) => {
+  test('not alanı müşterinin yoluyla aynı karede gelir', async ({ page }) => {
     // Yol sonradan gelirse not alanı yaklaşık 394 piksel iner. Kullanıcı o anda yanlış yere basar.
     await page.addInitScript(() => {
       const bak = () => {

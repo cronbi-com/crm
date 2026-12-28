@@ -71,7 +71,7 @@ function useIlkCizim(kod: string, sorgu: ReturnType<typeof useAdaySorgusu>, yaza
   const durum = sayfaDurumu(gecerli, sorgu);
   const acilir = durum === 'hazir' && cizilenKod !== kod;
   const bekler = acilir && !CRM_KIPI && (ilkCevapYolda(izinler) || ilkCevapYolda(katalog));
-  // Hiç cevap vermeyen istek sayfayı kapalı tutmaz. Süre dolunca aday açılır ve not yazılır.
+  // Hiç cevap vermeyen istek sayfayı kapalı tutmaz. Süre dolunca aday listesiz açılır.
   useEffect(() => {
     if (!bekler) return;
     const sinir = setTimeout(() => setCizilenKod(kod), ILK_CIZIM_SINIRI);
