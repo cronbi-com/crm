@@ -142,6 +142,26 @@ for (const ekran of [IPHONE4, MASAUSTU]) {
         await expect(pencere).toBeHidden();
         await expect(dugme).toBeFocused();
         await expect(eposta).toHaveValue('aday02@ornek.test');
+        expect(await istekSayisi(page)).toBe(1);
+      });
+
+      test('düzenlenen aday hatadan sonra öteki kayıtla birleşir', async ({ page }) => {
+        await ac(page, '/crm/adaylar/ADY-0001', { rol: 'ortak', genislik: ekran });
+        await page.getByRole('button', { name: 'Adayı düzenleyin' }).click();
+        const cekmece = page.getByRole('dialog', { name: 'Adayı düzenleyin' });
+        await cekmece.getByRole('textbox', { name: 'E-posta' }).fill('aday02@ornek.test');
+        await cekmece.getByRole('button', { name: 'Bilgileri kaydedin' }).click();
+        const dugme = cekmece.getByRole('button', { name: /Bu kayıtla birleştirin/ });
+        await dugme.click();
+        const pencere = page.getByRole('dialog', { name: 'Kalacak bilgileri seçin' });
+        const onayla = pencere.getByRole('button', { name: 'Kayıtları birleştirin' });
+        await page.evaluate(() => {
+          window.birlestirmeKopuk = true;
+        });
+        await onayla.click();
+        await expect(pencere.getByRole('alert')).toBeInViewport();
+        await page.keyboard.press('Escape');
+        await expect(dugme).toBeFocused();
 
         await page.evaluate(() => {
           window.birlestirmeKopuk = false;
