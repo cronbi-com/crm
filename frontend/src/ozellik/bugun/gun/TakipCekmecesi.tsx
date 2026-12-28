@@ -8,6 +8,7 @@ import { AnaDugme } from '@/katalog/AnaDugme';
 import { HataDurumu } from '@/katalog/HataDurumu';
 import { jsonSemaMi, SemaForm } from '@/katalog/semaForm';
 import { YukleniyorDurumu } from '@/katalog/YukleniyorDurumu';
+import { useKapanincaKaldir } from '@/katalog/useKapanincaKaldir';
 import { useYerlesim } from '@/uygulama/hooks/useYerlesim';
 import stiller from './bugun.module.css';
 import type { GunIslemi } from './useGunIslemi';
@@ -51,20 +52,21 @@ export function TakipCekmecesi({ takip }: { takip: GunIslemi['takip'] }) {
     }
   }
 
+  const yasam = useKapanincaKaldir(acik, (acildi) => {
+    if (!acildi) setHata(null);
+  });
+
   return (
     <Drawer
       open={acik}
       onClose={bekliyor ? undefined : takip.kapat}
-      afterOpenChange={(acildi) => {
-        if (!acildi) setHata(null);
-      }}
       placement={genis ? 'right' : 'bottom'}
       size={genis ? 'min(100vw, 30rem)' : 'auto'}
       title={t('bugun:takip.baslik')}
       closable={{ 'aria-label': t('bugun:takip.kapat') }}
       keyboard={!bekliyor}
       mask={{ closable: !bekliyor }}
-      destroyOnHidden
+      {...yasam}
       classNames={{ close: stiller.cekmeceKapat }}
       styles={genis ? undefined : altSayfaStilleri('icerik')}
       footer={

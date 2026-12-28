@@ -24,7 +24,8 @@ export function Teklifler({
   sonTeklifUstte?: boolean;
 }) {
   const { t } = useTranslation();
-  const sorgu = useTekliflerSorgusu(firsatKodu);
+  // Son teklif üst karttaysa hatayı üst kart gösterir. Bu bölüm teklifi yeniden isterse kart oynar.
+  const sorgu = useTekliflerSorgusu(firsatKodu, { hatadaYenidenIste: !sonTeklifUstte });
   const izin = useFirsatIzinleri();
   // Üst kart yüklenmeyi ve hatayı zaten gösterir.
   if (sonTeklifUstte && (sorgu.data?.length ?? 0) < 2) return null;

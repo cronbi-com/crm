@@ -120,6 +120,8 @@ for (const [ad, genislik, yol] of [
         if (oge.closest('[data-kabuk-cubugu], .ant-drawer, .ant-modal, .ant-select-dropdown')) {
           return null;
         }
+        // "Ana içeriğe geçin" bağlantısı çubukların üstüne çizilir. Kendi testi aşağıdadır.
+        if (oge.matches('a[href="#ana-icerik"]')) return null;
         const kutu = oge.getBoundingClientRect();
         if (kutu.width === 0 || kutu.height === 0) return null;
         const golge = getComputedStyle(oge).boxShadow;
@@ -160,6 +162,43 @@ for (const [ad, genislik, yol] of [
     }
     expect(olculen, 'içerikte durak ölçülmeli').toBeGreaterThan(20);
     expect(ortulenler, 'hiçbir odaklı öğe çubuğun altında kalmaz').toEqual([]);
+  });
+}
+
+for (const [ad, genislik] of [
+  ['320 × 480', IPHONE4],
+  ['masaüstü', MASAUSTU],
+] as const) {
+  test(`${ad}: "Ana içeriğe geçin" bağlantısı ve odak çizgisi çubukların üstünde görünür`, async ({
+    page,
+    browserName,
+  }) => {
+    // Bağlantı sayfanın en üstünde açılır ve üst çubukla çakışabilir. Çubuk onu örtmemelidir.
+    await ac(page, '/crm/adaylar', { rol: 'ortak', genislik });
+    await durulmayiBekle(page);
+    await page.keyboard.press(browserName === 'webkit' ? 'Alt+Tab' : 'Tab');
+    const baglanti = page.getByRole('link', { name: 'Ana içeriğe geçin' });
+    await expect(baglanti).toBeFocused();
+    await expect(baglanti).toBeInViewport({ ratio: 1 });
+    const ortulen = await baglanti.evaluate((oge) => {
+      const k = oge.getBoundingClientRect();
+      return [
+        [k.left + 1, k.top + 1],
+        [k.right - 1, k.top + 1],
+        [k.left + 1, k.bottom - 1],
+        [k.right - 1, k.bottom - 1],
+        [k.left + k.width / 2, k.top + k.height / 2],
+      ].filter(([x, y]) => document.elementFromPoint(x, y) !== oge).length;
+    });
+    expect(ortulen, 'bağlantının hiçbir köşesi örtülmez').toBe(0);
+    const olcum = (await odagiOlc(page)) as OdakOlcumu;
+    expect(olcum, 'bağlantının odak çizgisi vardır').not.toBeNull();
+    const pay = await serittekiRenkPayi(
+      page,
+      { x: olcum.sol, y: olcum.alt, width: olcum.genislik, height: olcum.kalinlik },
+      olcum.cizgi,
+    );
+    expect(pay, 'çizgi çubuğun üstüne boyanır').toBeGreaterThan(0.9);
   });
 }
 

@@ -2,6 +2,7 @@ import { Drawer, Input, Modal } from 'antd';
 import { Fragment, useId, useRef, useState, type KeyboardEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { altSayfaStilleri } from '@/katalog/altSayfa';
+import { useKapanincaKaldir } from '@/katalog/useKapanincaKaldir';
 import { CaretDownIcon, CheckIcon, MagnifyingGlassIcon } from '@/tasarim/simge';
 import { useYerlesim } from '@/uygulama/hooks/useYerlesim';
 import { ulkeAra } from './ulkeArama';
@@ -133,6 +134,8 @@ export function UlkeSecici({
       if (acildi && hemenYazilirMi()) icerik.current?.querySelector('input')?.focus();
     },
   };
+  // Yalnız çekmecede kullanılır. Pencere `ortak` ayarlarıyla kalır.
+  const yasam = useKapanincaKaldir(acik && telefonda, ortak.afterOpenChange);
   const liste = (
     <div ref={icerik}>
       <UlkeListesi
@@ -162,6 +165,7 @@ export function UlkeSecici({
       {telefonda ? (
         <Drawer
           {...ortak}
+          {...yasam}
           onClose={() => setAcik(false)}
           placement="bottom"
           size="auto"

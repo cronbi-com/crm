@@ -24,6 +24,7 @@ import { AnaDugme } from '@/katalog/AnaDugme';
 import { BilgiKutusu } from '@/katalog/BilgiKutusu';
 import { IkincilDugme } from '@/katalog/IkincilDugme';
 import { MarkaliSecim } from '@/katalog/MarkaliSecim';
+import { useKapanincaKaldir } from '@/katalog/useKapanincaKaldir';
 import { useYerlesim } from '@/uygulama/hooks/useYerlesim';
 import ortak from '../ortak/crm.module.css';
 import { GizliAlan, type GizliAlanBaglantisi } from './GizliAlan';
@@ -66,6 +67,7 @@ interface CekmeceOzellikleri {
 function Cekmece({ acik, kapat, baslik, children }: CekmeceOzellikleri) {
   const { t } = useTranslation();
   const genis = useYerlesim() === 'masaustu';
+  const yasam = useKapanincaKaldir(acik);
   const [mesgul, setMesgul] = useState(false);
   const kapanisIsleri = useRef(new Set<() => void>());
   const sonKapat = useRef(kapat);
@@ -96,7 +98,7 @@ function Cekmece({ acik, kapat, baslik, children }: CekmeceOzellikleri) {
       closable={{ 'aria-label': t('yapay-zeka:form.kapat') }}
       keyboard={!mesgul}
       mask={{ closable: !mesgul }}
-      destroyOnHidden
+      {...yasam}
       classNames={{ close: ortak.cekmeceKapat }}
       styles={genis ? undefined : altSayfaStilleri('icerik')}
     >

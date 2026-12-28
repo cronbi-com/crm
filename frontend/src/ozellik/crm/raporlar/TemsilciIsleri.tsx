@@ -4,6 +4,7 @@ import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { altSayfaStilleri } from '@/katalog/altSayfa';
 import { HataDurumu } from '@/katalog/HataDurumu';
+import { useKapanincaKaldir } from '@/katalog/useKapanincaKaldir';
 import { IkincilDugme } from '@/katalog/IkincilDugme';
 import { VeriGorunumu } from '@/katalog/VeriGorunumu';
 import type { VeriModeli } from '@/katalog/VeriGorunumu/model';
@@ -26,6 +27,7 @@ const BUGUNKU: ReadonlySet<TemsilciOlcutu> = new Set(['geciken-gorev', 'aranmami
 function KayitPenceresi({ model }: { model: TemsilciPenceresiModeli }) {
   const { t } = useTranslation();
   const genis = useYerlesim() === 'masaustu';
+  const yasam = useKapanincaKaldir(model.acik);
   return (
     <Drawer
       open={model.acik}
@@ -34,7 +36,7 @@ function KayitPenceresi({ model }: { model: TemsilciPenceresiModeli }) {
       size={genis ? 'min(100vw, 30rem)' : 'auto'}
       title={model.baslik}
       closable={{ 'aria-label': t('crm:islem.kapat') }}
-      destroyOnHidden
+      {...yasam}
       classNames={{ close: ortak.cekmeceKapat }}
       styles={genis ? undefined : altSayfaStilleri('icerik')}
     >

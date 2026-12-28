@@ -55,6 +55,15 @@ export async function ac(
   await expect(page.locator('h1')).toHaveCount(1, { timeout: BASLIK_BEKLEME });
 }
 
+/**
+ * Sayfanın yeniden yüklenip çizilmesini bekler: `page.goto` ya da `page.reload` sonrasında çağrılır.
+ * Yeniden yüklenen sayfa bütün modülleri baştan ister. Yavaş makinede ilk çizim 5 saniyeyi aşar.
+ * Yalnız ilk çizim beklenir. Ardından gelen denetimlerin süresi ve ölçütü değişmez.
+ */
+export async function yenidenCizilmeyiBekle(page: Page): Promise<void> {
+  await expect(page.locator('h1')).toHaveCount(1, { timeout: BASLIK_BEKLEME });
+}
+
 /** Taşma, küçük metin ve küçük dokunma hedefi olmamalı. */
 export async function yerlesimiDenetle(page: Page): Promise<void> {
   expect(await yatayTasma(page), 'sayfada yatay taşma olmamalı').toBeNull();

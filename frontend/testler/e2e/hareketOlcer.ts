@@ -39,12 +39,16 @@ export interface Kare {
   t: number;
   /** Bu kareden önce gelen tıklama sayısı. */
   tik: number;
+  /** O tıklamanın gerçek anı. Yavaş makinede ilk kare tıklamadan çok sonra çizilebilir. */
+  tikAni: number;
   adres: string;
   basliklar: string[];
   anaDugmeler: number;
   eylemKutusu: Kutu | null;
   /** Bölgede süren ve sonu olan animasyon sayısı. */
   animasyon: number;
+  /** Süren animasyonların en uzunu, gecikmesiyle birlikte, milisaniye. Makinenin hızından etkilenmez. */
+  animasyonBoyu: number;
   /** Hareket eden özellikler. Örnek: "opacity", "transform", "clipPath". */
   ozellikler: string[];
   /** Hareket eden bir üst öğenin kırptığı metin sayısı. */
@@ -61,7 +65,7 @@ export interface Kare {
 
 declare global {
   interface Window {
-    __hareketOlcer?: { durdur: () => Kare[] };
+    __hareketOlcer?: { kareler: readonly Kare[]; durdur: () => Kare[] };
   }
 }
 
@@ -71,9 +75,11 @@ export async function olcumuBaslat(page: Page, ayar: OlcerAyari): Promise<void> 
     const kareler: Kare[] = [];
     const bas = performance.now();
     let tik = 0;
+    let tikAni = 0;
     let suruyor = true;
     const tikDinle = () => {
       tik += 1;
+      tikAni = yuvarla(performance.now() - bas);
     };
     // Fare tıklaması ve klavye seçimi aynı sayaca yazılır.
     document.addEventListener('click', tikDinle, true);
@@ -161,11 +167,13 @@ export async function olcumuBaslat(page: Page, ayar: OlcerAyari): Promise<void> 
       const kare: Kare = {
         t: yuvarla(performance.now() - bas),
         tik,
+        tikAni,
         adres: location.pathname + location.search,
         basliklar: [],
         anaDugmeler: 0,
         eylemKutusu: null,
         animasyon: 0,
+        animasyonBoyu: 0,
         ozellikler: [],
         kirpilanMetin: 0,
         kirpilanOrnek: null,
@@ -214,6 +222,7 @@ export async function olcumuBaslat(page: Page, ayar: OlcerAyari): Promise<void> 
         // Süresi sıfır olan animasyon hareket değildir. Az hareket tercihinde süreler sıfırdır.
         if (Number(zamanlama.duration) === 0) continue;
         kare.animasyon += 1;
+        kare.animasyonBoyu = Math.max(kare.animasyonBoyu, Number(zamanlama.endTime));
         const adlar = new Set<string>();
         for (const anahtarKare of etki.getKeyframes()) {
           for (const ad of Object.keys(anahtarKare)) {
@@ -265,6 +274,7 @@ export async function olcumuBaslat(page: Page, ayar: OlcerAyari): Promise<void> 
     requestAnimationFrame(dongu);
 
     window.__hareketOlcer = {
+      kareler,
       durdur() {
         suruyor = false;
         document.removeEventListener('click', tikDinle, true);
@@ -272,6 +282,35 @@ export async function olcumuBaslat(page: Page, ayar: OlcerAyari): Promise<void> 
       },
     };
   }, ayar);
+}
+
+/**
+ * Son tıklamadan sonra en az `enAz` kare çizilmesini bekler.
+ * Grafik kartı olmayan CI makinesinde WebKit bir kareyi 200 milisaniyeden uzun sürede çizebilir.
+ * Yalnız süre beklenirse iki tıklama arasına hiç kare düşmez ve ölçülecek bir şey kalmaz.
+ */
+export async function kareBekle(page: Page, tik: number, enAz = 1): Promise<void> {
+  await page.waitForFunction(
+    ([istenenTik, adet]) =>
+      (window.__hareketOlcer?.kareler ?? []).filter((k) => k.tik >= istenenTik).length >= adet,
+    [tik, enAz] as const,
+    { timeout: 15_000 },
+  );
+}
+
+/**
+ * Bir karenin süreye eklediği en çok pay, milisaniye. Üç kare boyudur.
+ * Makine takılınca iki kare arası uzar. Takılma hareketin süresi değildir.
+ */
+const KARE_PAYI = 50;
+
+/** Kare zamanlarından geçen süreyi hesaplar. Takılan karelerin fazlası sayılmaz. */
+function takilmasizSure(zamanlar: readonly number[]): number {
+  let sure = 0;
+  for (let i = 1; i < zamanlar.length; i += 1) {
+    sure += Math.min(zamanlar[i] - zamanlar[i - 1], KARE_PAYI);
+  }
+  return Math.round(sure);
 }
 
 /** Ölçeri durdurur ve kareleri döndürür. */
@@ -301,7 +340,10 @@ export interface OlcumOzeti {
   eylemSapmasi: number;
   /** Bölge yüksekliğinin son tıklamadan sonra aldığı farklı değer sayısı. */
   bolgeYukseklikAdimi: number;
-  /** Son tıklamadan son hareketli kareye kadar geçen süre, milisaniye. */
+  /**
+   * Son tıklamadan son hareketli kareye kadar geçen süre, milisaniye. Takılan kareler kırpılır.
+   * Bir animasyonun kendi boyu daha uzunsa o yazılır: yavaş makine uzun animasyonu gizleyemez.
+   */
   durulmaSuresi: number;
   /** Bölgenin üst kenarının tıklamalardan sonraki en büyük kayması, piksel. Sayfa kaymamalıdır. */
   bolgeKaymasi: number;
@@ -361,15 +403,18 @@ export function ozetle(kareler: readonly Kare[]): OlcumOzeti {
     bolgeYukseklikAdimi: yukseklikler.size,
     durulmaSuresi:
       hareketli.length > 0 && sonTiktan.length > 0
-        ? Math.round((hareketli.at(-1) as Kare).t - sonTiktan[0].t)
+        ? Math.max(
+            takilmasizSure(
+              sonTiktan.slice(0, sonTiktan.indexOf(hareketli.at(-1) as Kare) + 1).map((k) => k.t),
+            ),
+            ...hareketli.map((k) => Math.round(k.animasyonBoyu)),
+          )
         : 0,
     bolgeKaymasi: Math.round(kayma * 10) / 10,
     iskeletKaresi: sonra.filter((k) => k.iskelet).length,
     erkenIskeletKaresi: sonra.filter((kare) => {
       if (!kare.iskelet) return false;
-      // Karenin tıklamasından beri geçen süre. Her tıklamanın ilk karesi tıklama anıdır.
-      const tikBasi = kareler.find((k) => k.tik === kare.tik)?.t ?? kare.t;
-      return kare.t - tikBasi < ISKELET_GECIKMESI - ISKELET_PAYI;
+      return kare.t - kare.tikAni < ISKELET_GECIKMESI - ISKELET_PAYI;
     }).length,
     bosKare: sonra.filter((k) => k.basliklar.length === 0).length,
   };

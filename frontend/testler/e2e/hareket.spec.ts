@@ -14,6 +14,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import {
   durulmayiBekle,
+  kareBekle,
   olcumuBaslat,
   olcumuBitir,
   ozetle,
@@ -107,7 +108,13 @@ async function bolunmusuAc(page: Page, ekran: BolunmusEkran): Promise<void> {
   await durulmayiBekle(page);
 }
 
-/** Liste öğelerine hızlıca tıklar ve kareleri döndürür. Tıklamalar arası 70 milisaniyedir. */
+/** Tıklamadan sonra ölçülecek en az kare sayısı. */
+const EN_AZ_KARE = 21;
+
+/**
+ * Liste öğelerine hızlıca tıklar ve kareleri döndürür. Tıklamalar arası 70 milisaniyedir.
+ * Yavaş makinede her tıklamanın en az bir karesi beklenir.
+ */
 async function hizliTikla(
   page: Page,
   ekran: BolunmusEkran,
@@ -120,11 +127,13 @@ async function hizliTikla(
   ];
   await olcumuBaslat(page, ekran.olcer);
   await page.waitForTimeout(80);
-  for (const no of sira) {
+  for (const [i, no] of sira.entries()) {
     await page.mouse.click(noktalar[no].x, noktalar[no].y);
     await page.waitForTimeout(70);
+    await kareBekle(page, i + 1);
   }
   await page.waitForTimeout(900);
+  await kareBekle(page, sira.length, EN_AZ_KARE);
   return olcumuBitir(page);
 }
 
@@ -211,6 +220,7 @@ for (const ekran of [KARARLAR, FIRSATLAR]) {
       await hedef.focus();
       await page.keyboard.press('Enter');
       await page.waitForTimeout(600);
+      await kareBekle(page, 1, EN_AZ_KARE);
       const kareler = await olcumuBitir(page);
       const ilk = tikSonrasiIlkKareler(kareler)[0];
       expect(ilk, 'Enter bir seçim yapar').toBeTruthy();
@@ -256,6 +266,7 @@ test.describe('Hareket, masaüstü: katman ve açılan bölüm', () => {
     // Pencere hareket bitmeden erişilebilirlik ağacındadır.
     await expect(page.getByRole('dialog')).toBeAttached({ timeout: 1000 });
     await page.waitForTimeout(700);
+    await kareBekle(page, 1, EN_AZ_KARE);
     const kareler = await olcumuBitir(page);
     const ozet = ozetle(kareler);
     expect(ozet.kirpilanKare, 'pencere açılırken yazı kırpılmaz').toBe(0);
@@ -443,6 +454,7 @@ async function paneliOlc(page: Page): Promise<{
     gizli: boolean;
     t: number;
     /** antd'nin hareket sınıfı ve satır içi yüksekliği duruyor mu? Hareket bitince ikisi de kalkar. */
+    hareketBoyu: number;
     hareketSuruyor: boolean;
   }[];
 }> {
@@ -464,6 +476,13 @@ async function paneliOlc(page: Page): Promise<{
         saydamlik: stil ? parseFloat(stil.opacity) : 0,
         gizli: !icerik || stil?.display === 'none',
         t: Math.round(performance.now() - bas),
+        hareketBoyu: Math.max(
+          0,
+          ...(icerik?.getAnimations({ subtree: true }) ?? [])
+            .filter((a) => a.playState === 'running')
+            .map((a) => Number(a.effect?.getComputedTiming().endTime ?? 0))
+            .filter(Number.isFinite),
+        ),
         hareketSuruyor:
           Boolean(icerik?.className.includes('motion-collapse')) ||
           Boolean(icerik?.style.height) ||
@@ -473,6 +492,27 @@ async function paneliOlc(page: Page): Promise<{
     const dugme = oge.querySelector('[aria-expanded]');
     return { genisleme: dugme?.getAttribute('aria-expanded') ?? null, kareler };
   });
+}
+
+/** Boşta geçen bir karenin süreye eklediği en çok pay, milisaniye. Saniyede 60 kare hızında 17'dir. */
+const BOS_KARE_PAYI = 20;
+
+/**
+ * Tıklamadan verilen kareye kadar geçen süre: hareketin kendi boyu ile hareketsiz bekleyişin toplamı.
+ * Yavaş makinede kareler uzar. Uzayan kare hareketin süresi değildir, bu yüzden sayılmaz.
+ * Hareket bitince antd'nin süre sınırını bekleyen panel yine yakalanır: o bekleyiş karelerle sayılır.
+ */
+function kareyeKadar(
+  kareler: readonly { t: number; hareketBoyu: number }[],
+  kare: { t: number } | undefined,
+): number {
+  if (!kare) return Infinity;
+  const yol = kareler.filter((k) => k.t <= kare.t);
+  const bekleyis = yol.reduce((toplam, k, i) => {
+    if (k.hareketBoyu > 0) return toplam;
+    return toplam + Math.min(k.t - (yol[i - 1]?.t ?? 0), BOS_KARE_PAYI);
+  }, 0);
+  return Math.round(bekleyis + Math.max(...yol.map((k) => k.hareketBoyu)));
 }
 
 test.describe('Hareket, 320 piksel', () => {
@@ -502,7 +542,10 @@ test.describe('Hareket, 320 piksel', () => {
     // Hareket token süresinde biter: sınıf ve satır içi yükseklik o zaman kalkar.
     const acilisBitisi = acilis.kareler.find((k) => !k.gizli && !k.hareketSuruyor);
     expect(acilisBitisi, 'açılış biter').toBeTruthy();
-    expect(acilisBitisi?.t ?? 999, 'açılış token süresinde biter').toBeLessThanOrEqual(320);
+    expect(
+      kareyeKadar(acilis.kareler, acilisBitisi),
+      'açılış token süresinde biter',
+    ).toBeLessThanOrEqual(320);
 
     const kapanis = await paneliOlc(page);
     expect(kapanis.genisleme).toBe('false');
@@ -515,7 +558,9 @@ test.describe('Hareket, 320 piksel', () => {
     }
     const gizlenme = kapanis.kareler.find((k) => k.gizli || k.boy <= PAY);
     expect(gizlenme, 'panel kapanır').toBeTruthy();
-    expect(gizlenme?.t ?? 999, 'yer kısa sürede kapanır').toBeLessThanOrEqual(350);
+    expect(kareyeKadar(kapanis.kareler, gizlenme), 'yer kısa sürede kapanır').toBeLessThanOrEqual(
+      350,
+    );
   });
 
   /*
