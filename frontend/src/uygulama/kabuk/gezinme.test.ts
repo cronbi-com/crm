@@ -176,7 +176,6 @@ describe('gezinme modeli', () => {
       'musteriler',
       'odemeler',
       'belgeler',
-      'profil',
       'crm-raporlar',
       'crm-kullanicilar',
       'crm-urunler',
@@ -205,10 +204,12 @@ describe('gezinme modeli', () => {
     expect(model.dahaFazla.some((o) => o.kimlik.startsWith('yonetim'))).toBe(false);
   });
 
-  it('daha fazla listesinde yardım, profil ve asistan vardır', () => {
+  it('daha fazla listesinde yardım ve asistan vardır, hesap girişi ayrıdır', () => {
     const model = gezinmeModeli('ortak', t, '2026-11');
     const kimlikler = model.dahaFazla.map((o) => o.kimlik);
-    expect(kimlikler).toEqual(expect.arrayContaining(['yardim', 'profil', 'asistan']));
+    expect(kimlikler).toEqual(expect.arrayContaining(['yardim', 'asistan']));
+    // "Hesabım" listede değil, çıkış düğmesinin yanında kendi bağlantısıyla durur.
+    expect(kimlikler).not.toContain('profil');
     expect(kimlikler).not.toContain('bugun');
   });
 
@@ -244,7 +245,7 @@ describe('gezinme modeli', () => {
     const kimlikler = [...model.masaustuAna, ...model.dahaFazla, ...model.genel].map(
       (o) => o.kimlik,
     );
-    for (const kimlik of ['baglantilar', 'odemeler', 'belgeler', 'profil']) {
+    for (const kimlik of ['baglantilar', 'odemeler', 'belgeler']) {
       expect(kimlikler).not.toContain(kimlik);
     }
     expect(model.yonetim.map((o) => o.kimlik)).not.toContain('yonetim-turler');
@@ -263,7 +264,6 @@ describe('gezinme modeli', () => {
     expect(model.dahaFazla[0]?.kimlik).toBe('dashboard');
     expect(model.dahaFazla.map((o) => o.kimlik)).not.toContain('hakedis-aylar');
     expect(model.dahaFazla.map((o) => o.kimlik)).toContain('crm-gorevler');
-    expect(model.genel.map((o) => o.kimlik)).not.toContain('profil');
     expect(yalnizSatisMi('ortak', null)).toBe(true);
     expect(yalnizSatisMi('ortak', 'segika-01')).toBe(false);
     expect(yalnizSatisMi('sahip', null)).toBe(false);

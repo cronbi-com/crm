@@ -15,7 +15,7 @@ const FRAPPE_TABANI = '/api/method/sales_partner_core.rest.yonlendir?yol=';
  */
 function uyarlayiciSec(): OturumPortu {
   if (SALES_PARTNER_KIPI) {
-    return frappeOAuthUyarlayicisi(undefined, salesPartnerOturumu);
+    return frappeOAuthUyarlayicisi(undefined, salesPartnerOturumu, true);
   }
   if (CRM_KIPI) return frappeOAuthUyarlayicisi();
   const secim: unknown = import.meta.env.VITE_OTURUM_UYARLAYICI;

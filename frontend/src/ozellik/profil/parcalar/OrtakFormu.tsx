@@ -8,6 +8,7 @@ import { profilAi } from '../ai';
 import stiller from '../profil.module.css';
 
 export interface OrtakFormuOzellikleri {
+  turAdi: string;
   sema: JsonSema;
   baslangic: FormVerisi | undefined;
   kaydet: (alanlar: FormVerisi) => void;
@@ -21,6 +22,7 @@ export interface OrtakFormuOzellikleri {
  * Başlık satırının sağında bölümün AI düğmesi durur. Asistan alanları anlatır, formu doldurmaz.
  */
 export function OrtakFormu({
+  turAdi,
   sema,
   baslangic,
   kaydet,
@@ -36,6 +38,7 @@ export function OrtakFormu({
           {t('profil:form.baslik')}
         </h2>
       </AiBaslikSatiri>
+      <p className={stiller.metin}>{t('profil:cevap.tur', { tur: turAdi })}</p>
       <p className={stiller.metin}>{t('profil:form.aciklama')}</p>
       <SemaForm
         sema={sema}

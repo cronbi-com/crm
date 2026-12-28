@@ -147,3 +147,45 @@ describe('CikisDugmesi', () => {
     await waitFor(() => expect(p.cikisYap).toHaveBeenCalled());
   });
 });
+
+describe('sunucudaki çıkışın sonucu', () => {
+  const portlu = (durum: 'tamam' | 'yarim' | 'baska-hesap') => ({
+    ...port(null),
+    cikisDurumu: () => durum,
+    cikisiTamamla: vi.fn(),
+  });
+
+  it('çıkış bitince parolanın sorulacağını söyler', async () => {
+    giristeCiz(<GirisSayfasi adresKimligi="giris" />, { port: portlu('tamam') });
+    expect(await screen.findByText(/Yeniden girerken parolanız sorulur/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Giriş yapın' })).toBeInTheDocument();
+  });
+
+  it.each([
+    ['yarim', 'Çıkış tamamlanmadı', 'Çıkışı tamamlayın', 'Açık hesapla girin'],
+    ['baska-hesap', 'Tarayıcıda başka bir hesap açık', 'O hesaptan çıkın', 'O hesapla girin'],
+  ] as const)('%s: kişi seçmeden kimse içeri alınmaz', async (durum, baslik, cikin, girin) => {
+    const kullanici = userEvent.setup();
+    const p = portlu(durum);
+    giristeCiz(<GirisSayfasi adresKimligi="giris" />, { port: p });
+    expect(await screen.findByText(baslik)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Giriş yapın' })).toBeNull();
+    expect(screen.queryByText('Çıkış yaptınız')).toBeNull();
+    expect(screen.getByRole('button', { name: girin })).toBeInTheDocument();
+    expect(p.girisYap).not.toHaveBeenCalled();
+    await kullanici.click(screen.getByRole('button', { name: cikin }));
+    expect(p.cikisiTamamla).toHaveBeenCalledOnce();
+  });
+
+  it('çıkış olmazsa hesabın açık kaldığını söyler', async () => {
+    const kullanici = userEvent.setup();
+    const p = {
+      ...port(ayse),
+      cikisYap: vi.fn(() => Promise.reject(new OturumHatasi('oturum-baglanti-yok', 'x'))),
+    };
+    giristeCiz(<CikisDugmesi />, { port: p });
+    await kullanici.click(await screen.findByRole('button', { name: 'Çıkış yapın' }));
+    expect(await screen.findByText(/Çıkış yapılamadı. Hesabınız hâlâ açık/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Çıkış yapın' })).toBeEnabled();
+  });
+});

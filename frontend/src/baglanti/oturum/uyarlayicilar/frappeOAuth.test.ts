@@ -90,3 +90,168 @@ describe('Frappe OAuth girişi', () => {
     expect(istekler).toEqual([]);
   });
 });
+
+describe('Frappe OAuth çıkışı', () => {
+  const EKRAN = 'https://ekran.ornek.test/giris';
+  const TAMAMLA = `${FRAPPE}/api/method/sales_partner_core.cikis.tamamla`;
+  const MURAT = {
+    kullanici: { ad: 'Murat', eposta: 'm@ornek.test' },
+    roller: ['sahip' as const],
+    aktifRol: 'sahip' as const,
+    ortakKodu: null,
+    proje: 'segika',
+  };
+  const cikisli = async () =>
+    (await import('./frappeOAuth')).frappeOAuthUyarlayicisi(
+      konum,
+      () => Promise.resolve(MURAT),
+      true,
+    );
+  const belirtecKoy = () =>
+    sessionStorage.setItem(
+      'sp-frappe-belirtec',
+      JSON.stringify({ erisim: 'e', yenileme: 'y', bitis: Date.now() + 3_600_000 }),
+    );
+  const belirtec = () => sessionStorage.getItem('sp-frappe-belirtec');
+  const yanitla = (yanit: () => Response | Promise<Response>) =>
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() => Promise.resolve().then(yanit)),
+    );
+
+  beforeEach(() => {
+    localStorage.clear();
+    belirtecKoy();
+  });
+
+  it('sunucudan bilet alır, belirteci siler ve tarayıcıyı çıkış adresine götürür', async () => {
+    yanitla(() => json({ bilet: 'b1' }));
+    const port = await cikisli();
+    await port.cikisYap();
+    expect(belirtec()).toBeNull();
+    // Cihazdaki kişisel bilgi silinene kadar sayfadan ayrılmaz.
+    expect(gidilen).toBeNull();
+    void port.cikistanSonra?.();
+    const adres = new URL(String(gidilen));
+    expect(`${adres.origin}${adres.pathname}`).toBe(TAMAMLA);
+    expect(Object.fromEntries(adres.searchParams)).toEqual({
+      istemci: 'istemci',
+      donus: EKRAN,
+      bilet: 'b1',
+    });
+  });
+
+  it.each([
+    ['internet yoksa', () => Promise.reject(new TypeError('ağ yok')), 'oturum-baglanti-yok'],
+    ['sunucu hata verirse', () => json({}, 502), 'oturum-sunucu-hatasi'],
+  ])('%s çıkmış saymaz, belirteç kalır ve kişi yeniden dener', async (_, yanit, kod) => {
+    yanitla(yanit);
+    const port = await cikisli();
+    await expect(port.cikisYap()).rejects.toMatchObject({ kod });
+    expect(belirtec()).not.toBeNull();
+    expect(gidilen).toBeNull();
+    yanitla(() => json({ bilet: 'b2' }));
+    await port.cikisYap();
+    void port.cikistanSonra?.();
+    expect(gidilen).toContain('bilet=b2');
+  });
+
+  it('belirteç önceden ölmüşse yine sunucuya gider', async () => {
+    yanitla(() => json({}, 401));
+    const port = await cikisli();
+    await port.cikisYap();
+    void port.cikistanSonra?.();
+    expect(gidilen).toContain(TAMAMLA);
+    expect(gidilen).not.toContain('bilet=');
+  });
+
+  it('eski sunucuda çıkış ucu yoksa belirteci iptal eder ve sayfada kalır', async () => {
+    const gidenler: string[] = [];
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((adres: RequestInfo | URL) => {
+        gidenler.push(String(adres));
+        return Promise.resolve(json({}, String(adres).includes('oauth2') ? 200 : 404));
+      }),
+    );
+    const port = await cikisli();
+    await port.cikisYap();
+    await port.cikistanSonra?.();
+    expect(gidenler.at(-1)).toContain('revoke_token');
+    expect([belirtec(), gidilen]).toEqual([null, null]);
+  });
+
+  async function dondur(ek: string) {
+    simdi = `${EKRAN}${ek}`;
+    return cikisli();
+  }
+
+  it('tamamlanan çıkışı bir kez bildirir ve adresi temizler', async () => {
+    localStorage.setItem('sp-cikis-suruyor', '1');
+    const port = await dondur('?cikis=tamam');
+    expect(port.cikisDurumu?.()).toBe('tamam');
+    expect(simdi).toBe(EKRAN);
+    expect((await cikisli()).cikisDurumu?.()).toBeNull();
+  });
+
+  it('kişinin başlatmadığı çıkış dönüşünü yok sayar', async () => {
+    for (const ek of ['?cikis=tamam', '?cikis=yarim#bilet=x', '?cikis=baska-hesap#bilet=x']) {
+      const port = await dondur(ek);
+      expect([port.cikisDurumu?.(), simdi, gidilen]).toEqual([null, EKRAN, null]);
+    }
+  });
+
+  it('çıkış yarıda kalmışsa başka sayfadan gelen kişiye de söyler, giriş yapınca unutur', async () => {
+    localStorage.setItem('sp-cikis-suruyor', '1');
+    simdi = 'https://ekran.ornek.test/crm';
+    const port = await cikisli();
+    expect(port.cikisDurumu?.()).toBe('yarim');
+    await port.mevcutOturum();
+    expect(port.cikisDurumu?.()).toBeNull();
+  });
+
+  it('izni olmayan hesap açık kalırsa kişi o hesaptan çıkabilir', async () => {
+    const port = (await import('./frappeOAuth')).frappeOAuthUyarlayicisi(
+      konum,
+      () => Promise.resolve(null),
+      true,
+    );
+    await expect(port.mevcutOturum()).rejects.toThrow('CRM izni yok');
+    expect(port.cikisDurumu?.()).toBe('baska-hesap');
+  });
+
+  it('başka hesap açıksa onu ancak kişi isterse kapatır', async () => {
+    localStorage.setItem('sp-cikis-suruyor', '1');
+    const port = await dondur('?cikis=baska-hesap#bilet=yeni');
+    expect([port.cikisDurumu?.(), simdi, gidilen]).toEqual(['baska-hesap', EKRAN, null]);
+    port.cikisiTamamla?.();
+    expect(gidilen).toContain('bilet=yeni');
+  });
+
+  it('yarım kalan çıkış sayfa yenilense de unutulmaz ve onaydan sonra kendiliğinden biter', async () => {
+    localStorage.setItem('sp-cikis-suruyor', '1');
+    simdi = EKRAN;
+    const port = await cikisli();
+    expect(port.cikisDurumu?.()).toBe('yarim');
+    port.cikisiTamamla?.();
+    expect(gidilen).not.toContain('bilet=');
+    // Sunucu açık hesap için yeni bilet verdi. Kişi zaten onayladı, ikinci kez sorulmaz.
+    gidilen = null;
+    await dondur('?cikis=yarim#bilet=yeni');
+    expect(gidilen).toContain('bilet=yeni');
+  });
+
+  it('öteki sekmedeki aynı kişiyi de çıkarır, başka kişiye dokunmaz', async () => {
+    yanitla(() => json({ bilet: 'b1' }));
+    const port = await cikisli();
+    await port.mevcutOturum();
+    const kanal = new BroadcastChannel('sp-cikis');
+    kanal.postMessage('baska@ornek.test');
+    await new Promise((coz) => setTimeout(coz, 30));
+    expect(belirtec()).not.toBeNull();
+    kanal.postMessage('m@ornek.test');
+    await vi.waitFor(() => expect(belirtec()).toBeNull());
+    await vi.waitFor(() => expect(gidilen).toBe('/giris'));
+    kanal.close();
+  });
+});

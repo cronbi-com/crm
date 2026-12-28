@@ -1,4 +1,12 @@
-export type { GirisBilgisi, Oturum, OturumHataKodu, OturumPortu, Proje, Rol } from './port';
+export type {
+  CikisDurumu,
+  GirisBilgisi,
+  Oturum,
+  OturumHataKodu,
+  OturumPortu,
+  Proje,
+  Rol,
+} from './port';
 export {
   OTURUM_HATA_KODLARI,
   OturumHatasi,
@@ -16,6 +24,7 @@ export {
   OTURUM_SORGU_ANAHTARI,
   OturumPortuSaglayici,
   oturumuBastanOku,
+  useCikisDurumu,
   useCikisYap,
   useGirisYap,
   useOturum,

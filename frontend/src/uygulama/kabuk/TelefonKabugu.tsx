@@ -25,6 +25,7 @@ import stiller from './TelefonKabugu.module.css';
 import { AltMenuAyari } from './AltMenuAyari';
 import { AiKatmani } from './AiKatmani';
 import { AramaGirisi } from './AramaGirisi';
+import { HesapBaglantisi } from './HesapBaglantisi';
 import { useKabukModeli } from './useKabukModeli';
 import { IntentSurfaceSlot, RunStripSlot } from './Yuvalar';
 
@@ -236,6 +237,7 @@ export function TelefonKabugu({ children }: { children: ReactNode }) {
           />
         ) : (
           <nav aria-label={t('ortak:kabuk.dahaFazlaBaslik')} className={stiller.cekmece}>
+            <HesapBaglantisi tikla={kapat} />
             {rolAdi ? (
               <p className={stiller.cekmeceRolu}>
                 <span className={stiller.cekmeceRolEtiketi}>{t('ortak:kabuk.rol')}:</span> {rolAdi}
