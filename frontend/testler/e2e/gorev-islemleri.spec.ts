@@ -3,6 +3,7 @@
  * Müşteriyi satırdan arar. Yeni görevi ve takip görevini sayfadan çıkmadan ekler.
  */
 import { expect, test, type Locator, type Page } from '@playwright/test';
+import { acilirdanSec } from '../hareketYardimci';
 import {
   ac,
   anaDugmeSayisi,
@@ -25,7 +26,7 @@ async function gunSec(page: Page, pencere: Locator) {
   // Dar telefonda da ilk gün sütunu ve ay değiştirme düğmesi ekranın içindedir.
   await expect(takvim.locator('.ant-picker-cell').first()).toBeInViewport({ ratio: 1 });
   await expect(takvim.locator('.ant-picker-header-prev-btn')).toBeInViewport({ ratio: 1 });
-  await takvim.locator('.ant-picker-cell-in-view').last().click();
+  await acilirdanSec(takvim.locator('.ant-picker-cell-in-view').last());
   await expect(alan).not.toHaveValue('');
 }
 
@@ -84,7 +85,7 @@ for (const genislik of [ILK_GENISLIK, MASAUSTU]) {
     await page.getByRole('button', { name: 'Yeni görev ekleyin' }).click();
     const pencere = page.getByRole('dialog', { name: 'Yeni görev' });
     await pencere.getByRole('combobox', { name: 'Görev hangi kayda bağlı?' }).fill('Mehmet');
-    await page.getByText('Mehmet Öztürk (Aday)').click();
+    await acilirdanSec(page.getByText('Mehmet Öztürk (Aday)'));
     await pencere.getByRole('textbox', { name: /^Görev(?!in)/ }).fill('Numune gönderin.');
     await gunSec(page, pencere);
     await page.screenshot({ path: bilgi.outputPath(`yeni-${genislik.ad}.png`) });

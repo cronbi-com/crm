@@ -1,4 +1,5 @@
 import { expect, test, type BrowserContext, type Page } from '@playwright/test';
+import { acilirdanSec } from '../hareketYardimci';
 import { BASLIK_BEKLEME, yatayTasma } from '../yardimci';
 import { cek, dugme, kartFotografi, saklananFotograflar, soru } from './kartYardimci';
 
@@ -80,7 +81,7 @@ test('internet yokken toplu devir hata verir, kapanır ve sonradan kendiliğinde
   await dugme(page, 'Devredin').click();
   const pencere = page.getByRole('dialog', { name: 'Adayları devredin' });
   await pencere.getByRole('combobox', { name: 'Yeni temsilci' }).click();
-  await page.locator('.ant-select-item-option').nth(1).click();
+  await acilirdanSec(page.locator('.ant-select-item-option').nth(1));
   const giden = yazmalar(page, '/crm/toplu-islemler');
   await context.setOffline(true);
   await pencere.getByRole('button', { name: '1 adayı devredin' }).click();
@@ -138,7 +139,11 @@ test('açık duran sekme kapanınca öteki sekmenin beş kartı durur', async ({
   const { bir, iki } = await ikiSekme(context);
   await bir.getByRole('textbox', { name: /Telefon numarası/ }).pressSequentially('5550102030');
   await iki.reload();
-  await expect(iki.getByRole('textbox', { name: /Telefon numarası/ })).toHaveValue('555 010 20 30');
+  // Yenilenen sayfa bütün dosyaları yeniden ister. Yavaş makinede ilk çizim 5 saniyeyi aşar.
+  await expect(iki.getByRole('textbox', { name: /Telefon numarası/ })).toHaveValue(
+    '555 010 20 30',
+    { timeout: BASLIK_BEKLEME },
+  );
   // 2. İkinci sekmede beş kart çekilir.
   await kartlar(iki, 5);
   await expect.poll(() => cihazdakiKartlar(iki)).toBe(5);

@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { BASLIK_BEKLEME } from './yardimci';
 
 /**
  * Yatay iPhone'da çentik ekranın yan kenarındadır. Sayfanın yazısı çentiğin altında kalmaz.
@@ -19,7 +20,9 @@ for (const yol of ['/', '/sohbet'])
       insets: { left: PAY, leftMax: PAY, right: PAY, rightMax: PAY },
     });
     await sayfa.goto(yol);
-    await expect(sayfa.locator('main :is(h1, h2, h3, button)').first()).toBeVisible();
+    await expect(sayfa.locator('main :is(h1, h2, h3, button)').first()).toBeVisible({
+      timeout: BASLIK_BEKLEME,
+    });
 
     const disaTasan = await sayfa.evaluate((pay) => {
       const yazilar: string[] = [];

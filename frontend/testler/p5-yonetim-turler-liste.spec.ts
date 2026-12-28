@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Locator, type Page } from '@playwright/test';
+import { hareketBitsin } from './hareketYardimci';
 import { GENISLIKLER } from './genislikler';
 import { kucukHedefleriBul, kucukMetinleriBul, yatayTasma } from './yardimci';
 
@@ -20,6 +21,7 @@ async function rolSec(page: Page, rol: string) {
 }
 
 async function agirIhlaller(page: Page, kapsam?: string) {
+  await hareketBitsin(page);
   let tarayici = new AxeBuilder({ page: page as unknown as AxeSayfasi }).withTags(ETIKETLER);
   if (kapsam) tarayici = tarayici.include(kapsam);
   const sonuc = await tarayici.analyze();

@@ -3,7 +3,15 @@
  * Teklif aşamasında teklif üst karttadır. Yeni teklifte müşteri ve toplam kaydetmeden önce görünür.
  */
 import { expect, test, type Page } from '@playwright/test';
-import { ac, anaDugmeSayisi, axeDenetle, sonaIn, yerlesimiDenetle } from './yonetimYardimci';
+import { acilirdanSec } from '../hareketYardimci';
+import {
+  ac,
+  anaDugmeSayisi,
+  axeDenetle,
+  menuSonunaIn,
+  sonaIn,
+  yerlesimiDenetle,
+} from './yonetimYardimci';
 
 test.describe('CRM 320 piksel: gönderimin sonucu', () => {
   test('ulaşmayan e-postanın nedeni ve sonraki adımı yazar, yeniden gönderilir', async ({
@@ -15,7 +23,7 @@ test.describe('CRM 320 piksel: gönderimin sonucu', () => {
     await page.getByRole('combobox', { name: /^Kurum/ }).fill('Deneme Ltd');
     await page.getByRole('textbox', { name: /E-posta/ }).fill('ulasmayan@ornek.test');
     await page.getByRole('combobox', { name: /Aday nereden geldi/ }).click();
-    await page.locator('.ant-select-item-option:visible').first().click();
+    await acilirdanSec(page.locator('.ant-select-item-option:visible').first());
     await page.getByRole('button', { name: 'Adayı kaydedin' }).click();
     await expect(page).toHaveURL(/\/crm\/adaylar\/ADY-\d+$/);
     await page.getByRole('button', { name: 'E-posta hazırlayın' }).click();
@@ -118,7 +126,7 @@ test.describe('CRM 320 piksel: teklif kararı ve teklif aşaması', () => {
     await ac(page, '/crm/firsatlar/FRS-0001/teklif', { rol: 'ortak' });
     await expect(page.locator('header').getByText(/Müşteri .+\. Fırsat .+\./)).toBeVisible();
     await page.getByRole('combobox', { name: 'Ürün' }).click();
-    await page.locator('.ant-select-item-option').first().click();
+    await acilirdanSec(page.locator('.ant-select-item-option').first());
     for (const [width, height] of [
       [320, 640],
       [320, 480],
@@ -135,6 +143,7 @@ test.describe('CRM 320 piksel: teklif kararı ve teklif aşaması', () => {
     const y = async (secici: ReturnType<Page['locator']>) => (await secici.boundingBox())?.y ?? 0;
     const dugme = page.getByRole('button', { name: 'Teklifi kaydedin' });
     expect(await y(page.locator('[data-parca="teklif-toplami"]'))).toBeLessThan(await y(dugme));
+    await menuSonunaIn(page);
     await axeDenetle(page);
   });
 });

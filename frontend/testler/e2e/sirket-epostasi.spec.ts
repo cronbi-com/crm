@@ -4,6 +4,7 @@
  */
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
+import { hareketBitsin } from '../hareketYardimci';
 import { GENISLIKLER } from '../genislikler';
 import { BASLIK_BEKLEME, kucukHedefleriBul, kucukMetinleriBul, yatayTasma } from '../yardimci';
 
@@ -29,6 +30,7 @@ async function denetle(page: Page) {
   expect(await yatayTasma(page), 'sayfada yatay taşma olmamalı').toBeNull();
   expect(await kucukMetinleriBul(page), '14 pikselden küçük metin olmamalı').toEqual([]);
   expect(await kucukHedefleriBul(page), '44 pikselden küçük hedef olmamalı').toEqual([]);
+  await hareketBitsin(page);
   const { violations } = await new AxeBuilder({ page: page as unknown as AxeSayfasi }).analyze();
   expect(violations.filter((v) => v.impact === 'serious' || v.impact === 'critical')).toEqual([]);
 }

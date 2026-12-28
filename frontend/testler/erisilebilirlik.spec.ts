@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
+import { hareketBitsin } from './hareketYardimci';
 import { GENISLIKLER } from './genislikler';
 import { BASLIK_BEKLEME, SINANACAK_ADRESLER, kucukHedefleriBul } from './yardimci';
 
@@ -42,6 +43,7 @@ for (const adres of SINANACAK_ADRESLER) {
             ),
         );
 
+        await hareketBitsin(page);
         const sonuc = await new AxeBuilder({ page: page as unknown as AxeSayfasi })
           .withTags(ETIKETLER)
           .exclude(KOD_CALISTIRMAYAN_CERCEVE)

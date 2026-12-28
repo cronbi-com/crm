@@ -14,6 +14,7 @@ import path from 'node:path';
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 import postcss, { type Rule } from 'postcss';
+import { hareketBitsin } from '../hareketYardimci';
 import { seciciListesiniAyir } from '../../src/modul/derleme/stilKapsami';
 import {
   evSahibiniBaslat,
@@ -148,6 +149,7 @@ test.describe('Modül ev sahibinin temasını izler', () => {
       ).toBe(EV_SAHIBI_KARANLIK_MENU);
 
       await goruntuAl(page, `modul-aday-listesi-karanlik-${genislik.ad}`, bilgi.project.name);
+      await hareketBitsin(page);
       const sonuc = await new AxeBuilder({ page: page as never })
         .include(MODUL)
         .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
