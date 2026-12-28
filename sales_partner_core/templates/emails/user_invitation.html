@@ -2,5 +2,5 @@
 <h1>Sizi davet ettiler</h1>
 <p>{% if invited_by %}Daveti gönderen: {{ invited_by | e }}. {% endif %}Katılmak için düğmeye basın.</p>
 <p><a class="btn" href="{{ invite_link }}">Daveti kabul edin</a></p>
-{% if expiry_days %}<p>Bu davet {{ expiry_days }} gün geçerlidir.</p>{% endif %}
+{% if expiry_days %}<p>Bu davet {{ expiry_days }} gün geçerlidir. Süre dolarsa sizi davet eden kişiden yeni davet isteyin.</p>{% endif %}
 <p class="text-muted">Bu daveti beklemiyorsanız bir şey yapmanız gerekmez. Bu e-postayı silebilirsiniz.</p>

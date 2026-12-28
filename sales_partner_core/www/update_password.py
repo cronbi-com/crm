@@ -22,16 +22,21 @@ def get_context(context):
             "nonce": nonce,
         }
     )
+    kurallar = (
+        f"default-src 'none'; script-src 'nonce-{nonce}'; style-src 'unsafe-inline'; img-src data:; connect-src 'self'; "
+        "base-uri 'none'; form-action 'none'"
+    )
+    if not hasattr(frappe.local, "response_headers"):
+        # Frappe 15 sayfaya yanıt başlığı yazdırmaz. Kural sayfanın içinde durur. `frame-ancestors` orada çalışmaz.
+        context.kurallar = kurallar
+        return context
     # Adreste parola anahtarı olabilir. Sayfa saklanmaz, başka siteye adresini söylemez, başka sitenin içinde açılmaz.
     frappe.local.response_headers.update(
         {
             "Cache-Control": "no-store",
             "Referrer-Policy": "no-referrer",
             "X-Robots-Tag": "noindex",
-            "Content-Security-Policy": (
-                f"default-src 'none'; script-src 'nonce-{nonce}'; style-src 'unsafe-inline'; img-src data:; connect-src 'self'; "
-                "base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
-            ),
+            "Content-Security-Policy": f"{kurallar}; frame-ancestors 'none'",
         }
     )
     return context

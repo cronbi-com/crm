@@ -17,7 +17,7 @@ from frappe.tests.utils import FrappeTestCase
 from frappe.utils import set_request
 from frappe.website.serve import get_response
 
-from sales_partner_core.crm.test_sistem_epostalari import kopya_mi
+from sales_partner_core.crm.test_sistem_epostalari import kopya_mi, projeyi_hazirla
 
 YASAK = re.compile(r"frappe|erpnext|helpdesk|great doers|mogem", re.I)
 INGILIZCE = re.compile(
@@ -45,6 +45,7 @@ def gorunen(html: str) -> str:
 class GirisSayfasi(FrappeTestCase):
     def setUp(self):
         super().setUp()
+        projeyi_hazirla(self)
         self.addCleanup(frappe.set_user, "Administrator")
         frappe.set_user("Guest")
         self.temizle()
@@ -216,9 +217,118 @@ class TestOrtakSayfalar(GirisSayfasi):
                 set_request(method="GET", path="/hata")
                 frappe.local.form_dict = frappe._dict()
                 with patch("frappe.utils.response.is_traceback_allowed", return_value=False):
-                    yanit = ErrorPage(http_status_code=kod, title=baslik, message=ileti).render()
+                    hata = frappe.ValidationError()
+                    hata.http_status_code, hata.title, hata.message = kod, baslik, ileti
+                    sayfa = ErrorPage(http_status_code=kod, exception=hata)
+                    yanit = sayfa.render()
                 self.assertEqual(yanit.status_code, kod)
                 self.denetle(yanit.get_data(as_text=True))
+
+    def test_hata_dokumunu_yalniz_sistem_yoneticisi_gorur(self):
+        from frappe.website.page_renderers.error_page import ErrorPage
+
+        def hata_sayfasi() -> str:
+            set_request(method="GET", path="/hata")
+            frappe.local.form_dict = frappe._dict()
+            hata = RuntimeError("gizli-ayrinti <b>x</b>")
+            hata.command = "gizli-komut <b>x</b>"
+            try:
+                raise hata
+            except RuntimeError as e:
+                return ErrorPage(exception=e, http_status_code=500).render().get_data(as_text=True)
+
+        if not frappe.db.exists("User", "ekip@ornek.test"):
+            frappe.get_doc(
+                {"doctype": "User", "email": "ekip@ornek.test", "first_name": "Ekip", "send_welcome_email": 0, "roles": [{"role": "Sales User"}]}
+            ).insert(ignore_permissions=True)
+        with patch("frappe.www.error.is_traceback_allowed", return_value=True):
+            for kisi in ("Guest", "ekip@ornek.test"):
+                with self.subTest(kisi=kisi):
+                    frappe.set_user(kisi)
+                    html = hata_sayfasi()
+                    self.assertNotIn("gizli-", html)
+                    self.assertNotIn("Traceback", html)
+                    self.denetle(html)
+            frappe.set_user("Administrator")
+            html = hata_sayfasi()
+        self.assertIn("Traceback", html)
+        self.assertNotIn("<b>x</b>", html)
+
+    def uye_ac(self) -> str:
+        if not frappe.db.exists("User", "uye@ornek.test"):
+            frappe.get_doc({"doctype": "User", "email": "uye@ornek.test", "first_name": "Üye", "send_welcome_email": 0, "user_type": "Website User"}).insert(ignore_permissions=True)
+        return "uye@ornek.test"
+
+    def test_uye_crm_girisine_gonderilmez(self):
+        frappe.set_user(self.uye_ac())
+        html = self.sayfa("/me")
+        self.assertIn("uye@ornek.test", self.denetle(html))
+        for yol in ("/portal", "/third_party_apps"):
+            set_request(method="GET", path=yol)
+            self.assertEqual(get_response().headers["Location"], "/me")
+        for html in (self.sayfa("/yok-boyle-sayfa", kod=404), self.ileti_sayfasi("Bilgi", "Merhaba", primary_action="/")):
+            self.assertNotIn("/giris", html)
+            self.assertRegex(html, r'href="/me"[^>]*>Hesabınıza dönün')
+        parola = self.sayfa("/update-password", durum="tamam")
+        self.assertNotIn("/giris", parola)
+
+    def test_frappenin_hesap_sayfalari_projenin_ekranina_gider(self):
+        from sales_partner_core.crm.sayfa_kabugu import sp_sayfa_bilgisi
+
+        for kisi in ("Guest", "Administrator"):
+            frappe.set_user(kisi)
+            ekran = sp_sayfa_bilgisi()["giris"].removesuffix("/giris")
+            for yol in ("/me", "/profile", "/third_party_apps", "/portal"):
+                with self.subTest(kisi=kisi, yol=yol):
+                    set_request(method="GET", path=yol)
+                    frappe.local.form_dict = frappe._dict()
+                    yanit = get_response()
+                    self.assertIn(yanit.status_code, (301, 302))
+                    self.assertEqual(yanit.headers["Location"], f"{ekran}/profil")
+
+    def test_abonelikten_cikma_sonucu(self):
+        from frappe.email.queue import return_unsubscribed_page
+
+        for dil in ("tr", "en"):
+            frappe.local.lang = dil
+            return_unsubscribed_page("ayse@ornek.test", "User", "KAYIT-7")
+            set_request(method="GET", path="/message")
+            frappe.local.form_dict = frappe._dict()
+            yazi = self.denetle(get_response("message").get_data(as_text=True))
+            self.temizle()
+            self.assertIn("artık e-posta göndermeyeceğiz", yazi)
+
+    def test_odak_her_sayfada_cevrelemeden_gorunur(self):
+        for yol in ("/login", "/update-password", "/logout"):
+            html = self.sayfa(yol)
+            stil = "".join(re.findall(r"<style>(.*?)</style>", html, re.S))
+            self.assertIn("data-klavye", html.split("</head>")[0], yol)
+            # Odağı gizleyen kural, yalnız göstergesi olan genel kuralla birlikte durabilir.
+            self.assertRegex(stil, r"html:not\(\[data-klavye=kapali\]\) :focus-visible\{")
+            for secici, govde in re.findall(r"([^{}]*:focus[^{}]*)\{([^}]*)\}", stil.split("@media (forced-colors")[0]):
+                self.assertNotRegex(govde, r"outline:(?!0)|box-shadow:0 0 0", secici)
+
+    def test_baglanti_gonderildi_metni_iki_akista_aynidir(self):
+        self.ayar("System Settings", login_with_email_link=1)
+        kutular = re.findall(r'login-success-banner[^>]*>(.*?)</(?:div|p)>', self.sayfa(), re.S)
+        metinler = {" ".join(re.sub(r"<[^>]+>", " ", k).split()) for k in kutular if "Spam" in k}
+        self.assertEqual(len([k for k in kutular if "Spam" in k]), 2)
+        self.assertEqual(len(metinler), 1)
+
+    def test_yetki_onayinda_istemcinin_adi_urun_adi_olabilir(self):
+        govde = frappe.render_template(
+            "templates/includes/oauth_confirmation.html",
+            {"client_id": "Frappe Helpdesk", "success_url": "/onay", "failure_url": "/ret", "details": ["all"], "csrf_token": "abc"},
+        )
+        html = self.ileti_sayfasi(frappe._("Confirm Access"), govde, primary_action=None)
+        for parca in ("Frappe Helpdesk", 'name="csrf_token"', 'action="/onay"', "İzin verin"):
+            self.assertIn(parca, html)
+
+    def test_iletideki_adres_ve_kisi_yazisi_kalir(self):
+        self.assertIn("helpdesk@firma.com", gorunen(self.ileti_sayfasi("Bilgi", "Sorularınız için helpdesk@firma.com adresine yazın.")))
+        self.assertIn("ERPNext geçişi", gorunen(self.ileti_sayfasi("Randevu", "ERPNext geçişi için randevunuz alındı.")))
+        yazi = self.denetle(self.ileti_sayfasi("Frappe", "<p>Please login to Frappe</p>"))
+        self.assertIn("Bu işlem şu an yapılamıyor", yazi)
 
     def test_yetki_onayi(self):
         govde = frappe.render_template(

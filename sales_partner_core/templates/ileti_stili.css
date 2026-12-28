@@ -1,5 +1,5 @@
 .ileti{margin:0 0 1rem;overflow-wrap:break-word}
 .ileti ul{margin:0 0 1rem;padding-left:1.25rem}
-.dugme.ikincil{margin-top:.75rem;background:var(--yuzey);color:var(--ana)}
+.dugme.ikincil{margin-top:.75rem}
 pre{max-width:100%;overflow:auto;padding:1rem;border-radius:.5rem;background:var(--yuzey);font-size:1rem}
 .kare-kod svg,.kare-kod img{display:block;width:100%;max-width:16rem;height:auto;margin:0 0 1rem;background:#fff}

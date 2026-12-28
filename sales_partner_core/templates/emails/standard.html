@@ -9,7 +9,7 @@
 </head>
 <body style="margin:0;padding:24px;font-family:Roboto,Arial,Helvetica,sans-serif;font-size:16px;line-height:26px">
 	<p><strong>{{ sp_eposta_adi("")|trim }}</strong></p>
-	<div><!--sp-baslik-->{{ header or "" }}<!--/sp-baslik--></div>
+	<div><!--sp-baslik-->{% if "<!--sp-konu:" not in (content or "") %}{{ header or "" }}{% endif %}<!--/sp-baslik--></div>
 	<div><!--sp-govde-->{{ content }}{{ print_html or "" }}<!--/sp-govde--></div>
 	<div>{{ footer or "" }}</div>
 </body>

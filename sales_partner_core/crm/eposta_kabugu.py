@@ -14,10 +14,12 @@ Projesi ya da hazır metni olmayan sitede logo yerine projenin adı yazar. Ad da
 
 import re
 from contextlib import suppress
+from email.headerregistry import Address
 from email.parser import Parser
 from email.policy import SMTP
 from email.utils import parseaddr
 from functools import lru_cache
+from html import unescape
 from urllib.parse import unquote, urlsplit
 
 import frappe
@@ -40,6 +42,7 @@ YONTEM_YOLU, KISA_YONTEM_YOLU = "/api/method/frappe.", "/islem/"
 ACILMA = "<!--email_open_check-->"
 ACILMA_METNI = "<!--email_open_check_text-->"
 AYRILMA = "<!--unsubscribe_url-->"
+ALICILAR = "<!--cc_message-->"
 # Frappe masaüstündeki kaydın adresi, CRM'de kendi ekranını açar: tablo ve ekranın adresi.
 KAYIT_TURLERI = {
     "crm-lead": ("CRM Lead", "adaylar"),
@@ -60,6 +63,9 @@ SABLON_ISARETI = "<!--sp-sablon-->"
 YABANCI_ADRES = re.compile(r"//(?:[\w-]+\.)*(?:frappe\.io|frappeframework\.com|erpnext\.com|frappecloud\.com)\b|/assets/(?:frappe|erpnext)/", re.I)
 _MARKA = r"(?:Frappe(?: Framework| CRM| Helpdesk| Desk| HR| Cloud)?|ERPNext|Helpdesk)"
 IMZA_KALIBI = re.compile(rf"(?:Sent via|Powered by|Built on)\s+{_MARKA}\.?|Thanks,?\s+Team Frappe|Team Frappe", re.I)
+# Gönderenin adında geçen ürün adı.
+GONDEREN_URUNU = re.compile(r"\b(?:frappe|erpnext|great doers)\b", re.I)
+SABIT_YAZI = re.compile(r"white-space:\s*pre", re.I)
 KAYIT_TURU = r"(?:(?:CRM|HD|SP) )?\S+"
 BLOKLAR = ("p", "h1", "h2", "h3", "h4", "div", "td", "th", "li", "blockquote", "pre")
 
@@ -70,9 +76,12 @@ CUMLELER = {
     # Konular ve başlıklar
     "Welcome to {}": "[marka] hesabınız açıldı",
     "Complete Registration": "Hesabınız açıldı",
+    "Enter this code to complete your login:": "Girişi tamamlamak için bu kodu giriş sayfasına yazın:",
     "Password Reset": "Parolanızı yenileyin",
     "Login To {}": "Giriş bağlantınız",
     "Login Verification Code from {}": "[marka] doğrulama kodunuz",
+    # Aynı konunun Frappe 15 çevirisi
+    "{} adresinden Giriş Doğrulama Kodu": "[marka] doğrulama kodunuz",
     "One Time Password (OTP) Registration Code from {}": "Giriş doğrulamasını kurun",
     "OTP Secret Reset - {}": "Giriş doğrulamanız sıfırlandı",
     "Administrator Logged In": "Yönetici hesabına giriş yapıldı",
@@ -167,6 +176,9 @@ CUMLELER = {
 # Bu cümleler yalnız Frappe'nin ve öteki uygulamaların hazır e-postalarında geçer. Bir tanesi varsa e-posta sistemden gelmiştir.
 # "Message" ya da "Hello," gibi kısa cümleler kanıt sayılmaz, çünkü onları kişi de yazar.
 IMZA_CUMLELERI = {
+    "Login Verification Code from {}",
+    "{} adresinden Giriş Doğrulama Kodu",
+    "This link is valid for {} minutes.",
     "Security Alert: Your password has been changed.",
     "Your password has been changed and you might have been logged out of all systems. Please contact the Administrator for further assistance.",
     "Security Alert: Your account is being impersonated",
@@ -276,8 +288,10 @@ def kuyruga_girerken(doc, method=None) -> None:
     if not doc.message:
         return
     ozgun = doc.message
+    kisi = None
     try:
-        doc.message = iletiyi_duzenle(ozgun, bool(doc.communication), lambda: marka_bul(doc))
+        kisi = kisinin_yazisi(doc)
+        doc.message = iletiyi_duzenle(ozgun, kisi, lambda: marka_bul(doc), alici_cumlesi(doc))
         return
     except Exception:  # noqa: BLE001 - kabuk çizilemezse davet ve giriş kodu yine gitmelidir
         doc.message = ozgun
@@ -285,7 +299,24 @@ def kuyruga_girerken(doc, method=None) -> None:
         with suppress(Exception):
             frappe.log_error(title="E-posta kabuğu çizilemedi", message=frappe.get_traceback())
     with suppress(Exception):
-        doc.message = konuyu_duzelt(ozgun, bool(doc.communication), doc)
+        doc.message = konuyu_duzelt(ozgun, kisi, doc)
+
+
+def kisinin_yazisi(doc) -> str | None:
+    """Kişinin yazdığı HTML. E-posta bir yazışmaya bağlı değilse `None` döner. Bültenin tamamı kişinindir."""
+    if doc.get("reference_doctype") == "Newsletter":
+        return iletiyi_coz(doc.message)[1].get_content()
+    return (frappe.db.get_value("Communication", doc.communication, "content") or "") if doc.communication else None
+
+
+def alici_cumlesi(doc) -> str:
+    """Alıcıların alt bilgideki listesi. Frappe bu cümleyi yalnız İngilizce yazar, bu yüzden cümle burada kurulur."""
+    if doc.get("expose_recipients") != "footer":
+        return ""
+    bilgi = [a.strip() for a in (doc.get("show_as_cc") or "").split(",") if a.strip()]
+    gizli = gizli_alicilar(doc)
+    kime = [r.recipient for r in doc.recipients if r.recipient not in bilgi and r.recipient not in gizli]
+    return f"Bu e-postayı alanlar: {', '.join([*kime, *bilgi])}"
 
 
 def iletiyi_coz(ham: str) -> tuple:
@@ -295,28 +326,34 @@ def iletiyi_coz(ham: str) -> tuple:
     return ileti, *(next((p for p in bolumler if p.get_content_type() == tur), None) for tur in ("text/html", "text/plain"))
 
 
-def iletiyi_duzenle(ham: str, kisi_yazdi: bool, markayi_bul) -> str:
+def iletiyi_duzenle(ham: str, kisi: str | None, markayi_bul, alicilar: str = "") -> str:
     """Hazır iletinin konusunu, HTML gövdesini ve düz metnini projenin kabuğuyla yeniden yazar.
 
     Kendi tasarımını taşıyan ileti olduğu gibi döner. Kişinin yazdığı e-postanın konusu ve metni değişmez.
+    `kisi` kişinin yazdığı HTML'dir. Yazı bir hazır şablonun içindeyse yalnız şablonun kendi metni düzenlenir.
     """
     ileti, html_bolumu, metin_bolumu = iletiyi_coz(ham)
     if html_bolumu is None or "sp_gonderim" in str(ileti[KENDI_BASLIGI] or ""):
         return ham
     html = html_bolumu.get_content()
+    kisi_yazdi = kisi is not None and not sablon_metni_mi(html, kisi)
     parca = ayikla(html, kisi_yazdi)
     if parca is None:
         return ham
     marka = markayi_bul()
     eski_konu = str(ileti["Subject"] or "")
+    parca["kisi"] = kisi or ""
     parca["sistem"] = not kisi_yazdi and (parca["sistem"] or sistemden_mi(eski_konu, parca["govde"]))
     if kisi_yazdi:
         konu = eski_konu
     elif parca["konu"]:
         konu = adli(parca["konu"], marka["ad"])
     else:
-        konu = cevir(eski_konu, marka["ad"]) if parca["sistem"] else eski_konu
-    yeni_html, yeni_metin = kabuga_koy(marka, konu, parca, kisi_yazdi, ayrilma=AYRILMA in html, acilma=ACILMA in html)
+        # Yazışmanın konusunu kişi yazar. Yalnız şablonun verdiği konu onun yerine geçer.
+        konu = cevir(eski_konu, marka["ad"]) if parca["sistem"] and kisi is None else eski_konu
+    if not kisi_yazdi:
+        gondereni_duzelt(ileti, marka["ad"], parca["sistem"])
+    yeni_html, yeni_metin = kabuga_koy(marka, konu, parca, kisi_yazdi, ayrilma=AYRILMA in html, acilma=ACILMA in html, alicilar=alicilar if ALICILAR in html else "")
     if metin_bolumu is not None:
         if ACILMA_METNI in metin_bolumu.get_content():
             yeni_metin += f"\n{ACILMA_METNI}\n"
@@ -327,18 +364,52 @@ def iletiyi_duzenle(ham: str, kisi_yazdi: bool, markayi_bul) -> str:
     return ileti.as_string()
 
 
+def gondereni_duzelt(ileti, ad: str | None, sistem: bool) -> None:
+    """Sistem e-postasında gönderen projedir. Öteki e-postada yalnız ürün adı taşıyan gönderen adı değişir. Adres aynı kalır."""
+    kimden = str(ileti["From"] or "")
+    for baslik in ("From", "Reply-To"):
+        adresler = getattr(ileti[baslik], "addresses", ())
+        # Yanıt adresinin adı, gönderenin eski adı ya da ürün adıysa değişir.
+        yeni = [
+            Address(ad or "", addr_spec=a.addr_spec)
+            if a.addr_spec and (GONDEREN_URUNU.search(a.display_name) or (sistem and (baslik == "From" or str(a) == kimden)))
+            else a
+            for a in adresler
+        ]
+        if yeni != list(adresler):
+            del ileti[baslik]
+            ileti[baslik] = yeni
+
+
+def sablon_metni_mi(html: str, kisi: str) -> bool:
+    """Kişinin yazısı dışında hazır şablon metni var mı? Kişi eski bir e-postayı alıntıladıysa o metin sayılmaz."""
+    if any(isaret in html and isaret not in kisi for isaret in (SABLON_ISARETI, "<!--sp-konu:")):
+        return True
+    return sistemden_mi("", html, cumleler(kisi))
+
+
+def cumleler(html: str) -> set[str]:
+    """Metindeki parçalar ve paragraflar, boşlukları sadeleşmiş olarak."""
+    belge = BeautifulSoup(html, "html.parser")
+    bloklar = [*belge.find_all(BLOKLAR), belge]
+    return {_sade(y) for y in [*belge.find_all(string=True), *(b.get_text(" ") for b in bloklar if not b.find(BLOKLAR))]} - {""}
+
+
 def konuyu_yaz(ileti, konu: str) -> None:
     del ileti["Subject"]
     ileti["Subject"] = konu
 
 
-def konuyu_duzelt(ham: str, kisi_yazdi: bool, doc) -> str:
+def konuyu_duzelt(ham: str, kisi: str | None, doc) -> str:
     """Kabuk çizilemediğinde yalnız şablonun kendi konusunu yazar. Şablon konu vermediyse ileti değişmez."""
     ileti, html_bolumu, _ = iletiyi_coz(ham)
-    konu = sablonun_konusu(html_bolumu.get_content()) if html_bolumu is not None and not kisi_yazdi else ""
+    html = html_bolumu.get_content() if html_bolumu is not None else ""
+    konu = sablonun_konusu(html) if kisi is None or sablon_metni_mi(html, kisi) else ""
     if not konu:
         return ham
-    konuyu_yaz(ileti, adli(konu, marka_bul(doc)["ad"]))
+    ad = marka_bul(doc)["ad"]
+    konuyu_yaz(ileti, adli(konu, ad))
+    gondereni_duzelt(ileti, ad, True)
     return ileti.as_string()
 
 
@@ -347,11 +418,9 @@ def sablonun_konusu(html: str) -> str:
     return sablon.t(BeautifulSoup(konu[1], "html.parser").get_text()) if konu else ""
 
 
-def sistemden_mi(konu: str, govde: str) -> bool:
+def sistemden_mi(konu: str, govde: str, haric: set[str] = frozenset()) -> bool:
     """E-postada yalnız hazır e-postalarda geçen bir cümle var mı?"""
-    belge = BeautifulSoup(govde, "html.parser")
-    yazilar = {konu, *belge.find_all(string=True), *(b.get_text(" ") for b in [*belge.find_all(BLOKLAR), belge] if not b.find(BLOKLAR))}
-    sade = {_sade(y) for y in yazilar}
+    sade = {_sade(konu), *cumleler(govde)} - haric
     return any(k.fullmatch(y) for k in imza_kaliplari() for y in sade)
 
 
@@ -393,13 +462,15 @@ def ayikla(html: str, kisi_yazdi: bool = False) -> dict | None:
 # --- Kabuk ---------------------------------------------------------------------------
 
 
-def kabuga_koy(marka: dict, konu: str, parca: dict, kisi_yazdi: bool = False, ayrilma: bool = False, acilma: bool = False) -> tuple[str, str]:
+def kabuga_koy(
+    marka: dict, konu: str, parca: dict, kisi_yazdi: bool = False, ayrilma: bool = False, acilma: bool = False, alicilar: str = ""
+) -> tuple[str, str]:
     """Gövdeyi projenin kabuğuna koyar. Tam HTML belgesini ve düz metni döner."""
     g = {"proje": marka["proje"], "kisa": True}
     r = sablon.renkler(g)
     adresler = Adresler(marka["ekran"] if "ekran" in marka else marka["proje"])
     sistem = parca.get("sistem", False)
-    ic = govdeyi_duzenle(parca["baslik"] + parca["govde"], r, marka["ad"], adresler, kisi_yazdi, sistem)
+    ic = govdeyi_duzenle(parca["baslik"] + parca["govde"], r, marka["ad"], adresler, kisi_yazdi, sistem, parca.get("kisi", ""))
     alt = govdeyi_duzenle(parca["alt"], r, marka["ad"], adresler, kisi_yazdi, False) if parca["alt"].strip() else None
     ust = sablon.logo_html(g) if marka["proje"] else sablon.kacis(marka["ad"] or "")
     kucuk = f"font-size:16px;line-height:25px;color:{r['soluk']}"
@@ -411,6 +482,8 @@ def kabuga_koy(marka: dict, konu: str, parca: dict, kisi_yazdi: bool = False, ay
         sablon.satir(r, alt.decode_contents(), f"{kucuk};padding:0 24px 12px") if alt else "",
         sablon.iletisim_html(g) if marka["proje"] else "",
     ]
+    if alicilar:
+        satirlar.append(sablon.satir(r, sablon.kacis(alicilar), f"{kucuk};padding:0 24px 8px"))
     if ayrilma:
         bag = f'\n<a href="{AYRILMA}"\n style="color:{r["bag"]};text-decoration:underline">aboneliğinizi kapatın</a>'
         satirlar.append(sablon.satir(r, f"Bu e-postaları almak istemiyorsanız {bag}.", f"{kucuk};padding:0 24px 8px"))
@@ -422,6 +495,8 @@ def kabuga_koy(marka: dict, konu: str, parca: dict, kisi_yazdi: bool = False, ay
         f"{sablon.tablo(r, ''.join(satirlar))}{chr(10) + ACILMA + chr(10) if acilma else ''}</body></html>"
     )
     son = [duz_metin(ic, adresler), duz_metin(alt, adresler) if alt else "", "--\n" + iletisim_metni(marka) if iletisim_metni(marka) else ""]
+    if alicilar:
+        son.append(alicilar)
     if ayrilma:
         # Adres kendi satırındadır. Frappe gönderirken yerine kişinin kendi bağlantısını yazar.
         son.append(f"Bu e-postaları almak istemiyorsanız aboneliğinizi kapatın:\n{AYRILMA}")
@@ -554,7 +629,8 @@ class Adresler:
         for kok, site in zip(self.gizliler, self.siteler, strict=True):
             if site in yazi:
                 yazi = re.sub(rf"{re.escape(kok)}[^\s<>\"']*", lambda m: self.metin(m[0]), yazi)
-                yazi = yazi.replace(site, urlsplit(self.ekran).netloc)
+                # E-posta adresinin alan adı değişmez. Değişirse yazı yanlış kişiye gider.
+                yazi = re.sub(rf"(?<![@\w.-]){re.escape(site)}", lambda _: urlsplit(self.ekran).netloc, yazi)
         return yazi
 
 
@@ -582,7 +658,7 @@ def _boyut(deger: str) -> str:
     return deger if piksel >= 16 else "16px"
 
 
-def govdeyi_duzenle(html: str, r: dict, marka: str | None, adresler: Adresler, kisi_yazdi: bool, sistem: bool) -> BeautifulSoup:
+def govdeyi_duzenle(html: str, r: dict, marka: str | None, adresler: Adresler, kisi_yazdi: bool, sistem: bool, kisi: str = "") -> BeautifulSoup:
     """Gövdeyi projenin yazı düzenine çevirir. Kişinin yazdığı e-postada metne ve biçime dokunulmaz."""
     belge = BeautifulSoup(html, "html.parser")
     for yorum in belge.find_all(string=lambda s: isinstance(s, Comment)):
@@ -596,9 +672,10 @@ def govdeyi_duzenle(html: str, r: dict, marka: str | None, adresler: Adresler, k
     if sistem:
         # Frappe'nin logosu ve kendi sitesine giden bağlantısı. Başkasının metnindeki bağlantı silinmez.
         for oge in belge.find_all(["a", "img"]):
-            if not oge.decomposed and YABANCI_ADRES.search(oge.get("href") or oge.get("src") or ""):
+            adres = "" if oge.decomposed or _alintida(oge) else oge.get("href") or oge.get("src") or ""
+            if YABANCI_ADRES.search(adres) and adres not in unescape(kisi):
                 oge.decompose()
-        cumleleri_cevir(belge, marka)
+        cumleleri_cevir(belge, marka, haric=cumleler(kisi))
     for yazi in belge.find_all(string=True):
         if any(site in yazi for site in adresler.siteler):
             icinde = yazi.find_parent("a")
@@ -613,22 +690,22 @@ def govdeyi_duzenle(html: str, r: dict, marka: str | None, adresler: Adresler, k
     return belge
 
 
-def cumleleri_cevir(belge: BeautifulSoup, marka: str | None, tablo: str = "eposta") -> None:
-    """Hazır cümleleri çevirir. Alıntı kutusundaki yazı kişinindir ve değişmez."""
+def cumleleri_cevir(belge: BeautifulSoup, marka: str | None, tablo: str = "eposta", haric: set[str] = frozenset()) -> None:
+    """Hazır cümleleri çevirir. Alıntı kutusundaki yazı, rapor hücresi ve `haric` cümleleri değişmez."""
     # Bazı e-postalarda hiç paragraf yoktur. O zaman gövdenin kendisi bir bloktur.
     for blok in [*reversed(belge.find_all(BLOKLAR)), belge]:
         # İçinde bağlantı ya da başka blok olan öğe parça parça çevrilir.
-        if blok.find(["a", "form", "table", "img", *BLOKLAR]) or _alintida(blok):
+        if blok.find(["a", "form", "table", "img", *BLOKLAR]) or _veri_mi(blok):
             continue
         eski = _sade(blok.get_text(" "))
         yeni = cevir(eski, marka, tablo)
-        if yeni != eski:
+        if yeni != eski and eski not in haric:
             blok.clear()
             blok.append(NavigableString(yeni))
     for yazi in belge.find_all(string=True):
         sade = _sade(yazi)
         yeni = cevir(sade, marka, tablo)
-        if sade and yeni != sade and not _alintida(yazi):
+        if sade and yeni != sade and sade not in haric and not _veri_mi(yazi):
             # Yandaki sözcüğe yapışmasın diye metnin kenar boşlukları korunur.
             bas, son = str(yazi)[:1].isspace(), str(yazi)[-1:].isspace()
             yazi.replace_with(NavigableString(f"{' ' if bas else ''}{yeni}{' ' if son else ''}"))
@@ -636,6 +713,12 @@ def cumleleri_cevir(belge: BeautifulSoup, marka: str | None, tablo: str = "epost
 
 def _alintida(oge) -> bool:
     return getattr(oge, "name", None) == "blockquote" or oge.find_parent("blockquote") is not None
+
+
+def _veri_mi(oge) -> bool:
+    """Alıntı ya da rapor tablosunun gövde hücresi mi? Oradaki yazı kaydın ya da kişinindir."""
+    hucre = oge if getattr(oge, "name", None) == "td" else oge.find_parent("td")
+    return _alintida(oge) or (hucre is not None and hucre.find_parent("table", class_="table") is not None)
 
 
 def _bicimle(oge, r: dict) -> None:
@@ -699,7 +782,8 @@ def duz_metin(belge: BeautifulSoup, adresler: Adresler) -> str:
     def gez(oge) -> None:
         for alt in oge.children:
             if isinstance(alt, NavigableString):
-                parcalar.append(re.sub(r"\s+", " ", str(alt)))
+                sabit = alt.find_parent("pre") or alt.find_parent(style=SABIT_YAZI)
+                parcalar.append(str(alt) if sabit else re.sub(r"\s+", " ", str(alt)))
             elif alt.name == "br":
                 parcalar.append("\n")
             elif alt.name == "a":
@@ -713,6 +797,8 @@ def duz_metin(belge: BeautifulSoup, adresler: Adresler) -> str:
             elif alt.name in (*BLOKLAR, "table", "tr", "ul", "ol"):
                 hucre = alt.name in ("td", "th")
                 parcalar.append(" " if hucre else "\n\n" if alt.name not in ("tr", "li") else "\n")
+                if alt.name == "li":
+                    parcalar.append(f"{len(alt.find_previous_siblings('li')) + 1}. " if alt.parent.name == "ol" else "- ")
                 gez(alt)
                 parcalar.append(" " if hucre else "\n\n" if alt.name not in ("tr", "li") else "\n")
             else:
@@ -720,4 +806,6 @@ def duz_metin(belge: BeautifulSoup, adresler: Adresler) -> str:
 
     gez(belge)
     yazi = "\n".join(" ".join(s.split()) for s in "".join(parcalar).split("\n"))
+    # Maddenin içindeki paragraf işaretin yanında başlar.
+    yazi = re.sub(r"^(-|\d+\.)\n+(?=\S)", r"\1 ", yazi, flags=re.M)
     return re.sub(r"\n{3,}", "\n\n", yazi).strip()

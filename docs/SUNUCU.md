@@ -192,13 +192,22 @@ Ekran sunucudan ayrı bir alan adındaysa giriş Frappe OAuth ile yapılır. Ki�
 
 1. Ekran `POST /oturum/cikis` isteğini gönderir. Sunucu erişim ve yenileme belirtecini iptal eder. Sonra tek kullanımlık bir bilet döner. Bilet iki dakika geçerlidir.
 2. Ekran tarayıcıyı `/api/method/sales_partner_core.cikis.tamamla` adresine götürür. Sunucu bileti harcar ve yalnız bu tarayıcının oturumunu kapatır.
-3. Sunucu kişiyi ekranın `/giris` sayfasına döndürür. Dönüş adresi OAuth istemcisinin “Redirect URIs” alanında yazan adresin aynısı olmalıdır.
+3. Sunucu kişiyi ekranın `/giris` sayfasına döndürür.
 
-Tarayıcıda başka bir hesap açıksa sunucu o hesabı kendiliğinden kapatmaz. Ekran durumu söyler ve kişiye sorar. Geçerli bileti olmayan istek hiçbir oturumu kapatmaz.
+Dönüş adresi iki yerde birebir aynı yazılmalıdır:
 
-Ekran yeni, sunucu eski olabilir. O zaman ekran yalnız belirteci iptal eder. Bu yüzden önce sunucuyu, sonra ekranı yayımlayın.
+- `sp_on_yuz_adresi` site ayarı ekranın adresini tutar. Örneğin `https://ekran.ornek.test` yazılır. Sunucu sonuna `/giris` ekler.
+- OAuth istemcisinin “Redirect URIs” alanı tam adresi tutar. Örneğin `https://ekran.ornek.test/giris` yazılır.
 
-Sunucu testleri `sales_partner_core/test_cikis_http.py` dosyasındadır. Tarayıcı testi `frontend/testler/e2e/gercek-cikis.spec.ts` dosyasındadır. Tarayıcı testi şu ortam değişkenlerini ister: `SP_GERCEK_EKRAN`, `SP_GERCEK_SUNUCU`, `SP_GERCEK_KISI`, `SP_GERCEK_BASKA_KISI`, `SP_GERCEK_PAROLA` ve `SP_GERCEK_ISTEMCI`. Değişken verilmezse test atlanır.
+Biri eksikse sunucu 400 döner ve hiçbir oturumu kapatmaz.
+
+Tarayıcıda başka bir hesap açıksa sunucu o hesabı kendiliğinden kapatmaz. Ekran durumu söyler ve kişiye sorar. Sunucu her hesap için gizli bir işaret döner. İşaret kişinin kim olduğunu söylemez. Ekran işaretleri karşılaştırır. Açık hesap değiştiyse ekran yeniden sorar. Geçerli bileti olmayan istek hiçbir oturumu kapatmaz.
+
+Ekran belirteci yeniledikçe eski yenileme belirteçleri geride kalır. Ekran bunları `eski_yenilemeler` alanında bildirir. Sunucu yalnız aynı kişinin aynı istemcideki belirteçlerini kapatır.
+
+Ekran yeni, sunucu eski olabilir. O zaman ekran yalnız belirteci iptal eder. Kişiye sunucudaki oturumun açık kalabileceğini söyler. Bu yüzden önce sunucuyu, sonra ekranı yayımlayın.
+
+Sunucu testleri `sales_partner_core/test_cikis_http.py` dosyasındadır. Tarayıcı testi `frontend/testler/e2e/gercek-cikis.spec.ts` dosyasındadır. Tarayıcı testi şu ortam değişkenlerini ister: `SP_GERCEK_EKRAN`, `SP_GERCEK_SUNUCU`, `SP_GERCEK_KISI`, `SP_GERCEK_BASKA_KISI`, `SP_GERCEK_PAROLA` ve `SP_GERCEK_ISTEMCI`. Değişken verilmezse test atlanır. `SP_GERCEK_IZINSIZ_KISI` isteğe bağlıdır. İzni olmayan hesabı dener.
 
 ## Çalışma nasıl yürür
 
@@ -1607,7 +1616,10 @@ Kabuk şu e-postalarda metni değiştirmez:
 - Teklif ve tanıtım e-postaları olduğu gibi gider. Bu e-postaların kendi logosu vardır.
 - Başka bir uygulamanın tam HTML tasarımı da olduğu gibi gider.
 - Bir kişinin yazdığı konu ve metin değişmez. Yalnız logo ve iletişim bilgisi eklenir.
+- Alıntıdaki yazı, bağlantı ve resim değişmez. Rapor tablosunun hücreleri ve bültenin biçimi de değişmez.
 - Çeviri yalnız sistemden geldiği kesin olan e-postada çalışır. Kararı `sistemden_mi` işlevi verir.
+
+Sistem e-postasında gönderenin adı projenin adıdır. Gönderenin adresi değişmez. Kişinin yazdığı e-postada gönderenin adı da değişmez.
 
 Kabuk çizilirken hata olursa özgün e-posta gider. Hata “Error Log” kaydına yazılır.
 
@@ -1626,6 +1638,9 @@ Projenin hazır metni yoksa logo yerine projenin adı yazar. Projenin adı da yo
 2. Cümle kodun içinden geliyorsa `crm/eposta_kabugu.py` dosyasındaki `CUMLELER` listesine ekleyin. Yalnız o e-postada geçen uzun bir cümleyi `IMZA_CUMLELERI` listesine de ekleyin.
 3. `test_sistem_epostalari` testini çalıştırın. Test, kurulu uygulamaların bütün e-posta şablonlarını dener.
 
+Bu testler her PR'da ve `main` dalına her gönderimde kendiliğinden çalışır. İş `.github/workflows/sistem-epostalari.yml` dosyasındadır.
+İş, Frappe 16 sitesini `.github/ci/frappe-kur.sh` ile kurar. Frappe'yi yükseltince o dosyadaki sürümleri de yükseltin.
+
 #### Giriş ve ileti sayfaları
 
 `www/` klasöründeki sayfalar Frappe'nin aynı adresteki sayfalarının yerine geçer. Sayfalar giriş, parola, çıkış, ileti, hata, 404 ve kare kod sayfalarıdır.
@@ -1634,6 +1649,8 @@ Ortak görünüm `templates/sayfa.html` dosyasındadır. Logo, renk ve Türkçe 
 - Girişi Frappe'nin kendi betiği yapar. İki adımlı giriş, parola yenileme ve dönüş adresinin denetimi değişmez.
 - Betiğe yeni bir cümle eklenirse `test_giris_sayfalari` testi düşer. Cümleyi `GIRIS_METINLERI` listesine ekleyin.
 - Sunucunun yeni bir iletisi İngilizce görünürse `SAYFA_CUMLELERI` listesine ekleyin.
+- Hatanın teknik ayrıntısını yalnız “System Manager” rolü olan kişi görür.
+- `/me`, `/portal` ve `/third_party_apps` adresleri ekipteki kişiyi CRM'deki “Hesabım” sayfasına götürür. Ekip dışındaki kişi kısa bir hesap sayfası görür.
 - Yönetici masaüstü (`/desk`) değişmez.
 
 #### Parola sayfası
@@ -1645,6 +1662,7 @@ Parolayı Frappe'nin kendi `update_password` ucu kaydeder. Parolanın gücüne v
 - Parola anahtarı adreste `#` işaretinden sonra durur. Tarayıcı bu bölümü sunucuya göndermez. Anahtar bu yüzden sunucu günlüğüne yazılmaz.
 - Parola değişince kişinin öteki cihazlardaki oturumları kapanır.
 - Kişi parolasını kaydedince “Girişe geçin” düğmesini görür. Düğme `sp_on_yuz_adresi` ayarındaki sitenin giriş sayfasını açar.
+- Ekip dışındaki kişi “Devam edin” düğmesini görür. Düğme kişinin istediği sayfayı açar. Başka siteye giden adres kullanılmaz.
 
 E-postanın düz metninde sunucunun adresi yerine `<ekran adresi>/gecis#...` yazar. Ekran bu adresten sunucunun sayfasına geçer.
 Önce ekranı, sonra sunucuyu yayınlayın. Ekran eski kalırsa düz metindeki bağlantı çalışmaz. HTML'deki düğme yine çalışır.

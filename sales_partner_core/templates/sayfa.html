@@ -9,6 +9,15 @@
 {% block ust %}{% endblock %}
 <title>{% block baslik %}{% endblock %}{% if sayfa.marka %} | {{ sayfa.marka | e }}{% endif %}</title>
 <link rel="icon" href="{{ sayfa.simge }}">
+<script{% if nonce %} nonce="{{ nonce }}"{% endif %}>
+// Görünür odağı yalnız Tab açar, dokunma ve fare kapatır (`frontend/src/tasarim/odak/odakModu.ts` ile aynı kural).
+(() => {
+  const kok = document.documentElement;
+  kok.setAttribute('data-klavye', 'kapali');
+  addEventListener('keydown', (olay) => { if (olay.key === 'Tab') kok.setAttribute('data-klavye', 'acik'); }, true);
+  for (const ad of ['pointerdown', 'touchstart']) addEventListener(ad, () => kok.setAttribute('data-klavye', 'kapali'), { capture: true, passive: true });
+})();
+</script>
 <style>
 :root{--zemin:{{ sayfa.renk.zemin }};--yuzey:{{ sayfa.renk.yuzey }};--murekkep:{{ sayfa.renk.murekkep }};--soluk:{{ sayfa.renk.soluk }};--ana:{{ sayfa.renk.yesil }};--sinir:#7d899c;--bilgi-zemin:{{ sayfa.renk.nane }};--hata-zemin:#fdecea;--hata:#7a1c14}
 *{box-sizing:border-box}
@@ -18,7 +27,6 @@ main{max-width:30rem;margin:0 auto;padding:1.5rem max(1rem,env(safe-area-inset-r
 .logo{margin:0 0 2rem;font-size:1.25rem;font-weight:700}
 .logo svg{max-width:100%}
 h1{margin:0 0 .5rem;font-size:1.5rem;line-height:1.25}
-h1:focus,.uyari:focus{outline:0}
 p{margin:0 0 1rem}
 .soluk{color:var(--soluk)}
 .uyari{padding:.75rem 1rem;border-radius:.5rem;background:var(--hata-zemin);color:var(--hata);font-weight:500}
@@ -34,13 +42,18 @@ input[aria-invalid=true]{border-color:var(--hata)}
 .dugme:hover{text-decoration:underline}
 .yardim{margin:2rem 0 0;color:var(--soluk)}
 a{color:inherit}
-.yardim a{white-space:nowrap}
+.yardim a{display:inline-flex;align-items:center;min-height:2.75rem;white-space:nowrap}
+.dugme.ikincil{background:var(--yuzey);color:var(--ana)}
+#suresi-dolmus{margin:0 0 .5rem}
+.bilgi{padding:.75rem 1rem;margin:0 0 1rem;border-radius:.5rem;background:var(--bilgi-zemin);color:var(--murekkep);font-weight:500}
+.yazi-bag{display:flex;align-items:center;width:fit-content;min-height:2.75rem;padding:0;border:0;background:none;color:var(--ana);font:inherit;font-weight:700;text-align:left;text-decoration:underline;cursor:pointer}
 :focus{outline:0}
-a:focus-visible,.dugme:focus-visible,.goster:focus-within:has(:focus-visible) span{text-decoration:underline;text-decoration-thickness:3px;text-underline-offset:4px}
 .logo a{display:inline-block}
-.logo a:focus-visible{box-shadow:0 4px 0 var(--ana)}
-input:not([type=checkbox]):focus-visible{border-radius:.5rem .5rem 0 0;box-shadow:inset 0 -3px 0 var(--ana)}
-@media (forced-colors:active){a:focus-visible,input:focus-visible,.dugme:focus-visible{outline:2px solid CanvasText}}
+html:not([data-klavye=kapali]) :focus-visible{text-decoration:underline;text-decoration-thickness:3px;text-underline-offset:4px}
+html:not([data-klavye=kapali]) .goster:has(:focus-visible) span{text-decoration:underline;text-decoration-thickness:3px;text-underline-offset:4px}
+html:not([data-klavye=kapali]) .logo a:focus-visible{box-shadow:0 4px 0 var(--ana)}
+html:not([data-klavye=kapali]) :is(input:not([type=checkbox]),select,textarea,pre,.uyari,.bilgi):focus-visible{border-radius:.5rem .5rem 0 0;box-shadow:inset 0 -3px 0 var(--ana);text-decoration:none}
+@media (forced-colors:active){html:not([data-klavye=kapali]) :focus-visible{outline:2px solid CanvasText}}
 {% block stil %}{% endblock %}
 </style>
 </head>

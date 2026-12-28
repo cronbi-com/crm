@@ -34,6 +34,8 @@ INGILIZCE = re.compile(
 PARCALAR = {"standard", "auth_email", "email_footer", "email_header", "macros", "print_link", "newsletter"}
 # Depo ve üretim e-postaları. CRM kullanıcısına gitmezler. Çevirileri ERPNext'indir. Marka onlarda da aranır.
 YALNIZ_MARKA = {"reorder_item", "daily_project_summary"}
+# İçinde sisteme özgü bir cümle olmayan şablonlar. Kişinin yazısından ayrılamazlar, bu yüzden gönderen adı hesabın adı kalır.
+AYRILAMAYAN = {*YALNIZ_MARKA, "appointment_confirmed", "confirm_appointment", "notification", "energy_points_summary"}
 # Frappe'nin kendi kabına benzeyen ama uygulamanın tanımadığı bir kap.
 YABANCI_KAP = """<!DOCTYPE html><html><head><title>Welcome to Frappe</title></head><body>
 <table class="body-table"><tr><td class="email-masthead"><a href="https://frappe.io">
@@ -96,6 +98,15 @@ def kopya_mi() -> bool:
     return __name__.startswith("tradehub_core.")
 
 
+def projeyi_hazirla(test) -> None:
+    """Boş sitede de çalışsın diye örnek projeyi açar ve varsayılan yapar. Test bitince site eski hâline döner."""
+    if not frappe.db.exists("SP Proje", "segika"):
+        frappe.get_doc({"doctype": "SP Proje", "kod": "segika", "ad": "Segika"}).insert(ignore_permissions=True)
+    onceki = frappe.conf.get("sp_varsayilan_proje")
+    test.addCleanup(lambda: frappe.conf.update({"sp_varsayilan_proje": onceki}))
+    frappe.conf["sp_varsayilan_proje"] = "segika"
+
+
 @unittest.skipIf(kopya_mi(), "Bu kural yalnız Sales Partner Core uygulamasının kurulu olduğu sitede geçerlidir.")
 class SistemEpostasi(unittest.TestCase):
     def setUp(self):
@@ -103,9 +114,10 @@ class SistemEpostasi(unittest.TestCase):
         self.addCleanup(frappe.db.rollback)
         self.addCleanup(setattr, frappe.local, "lang", frappe.local.lang)
         frappe.local.lang = "tr"
-        onceki = {a: frappe.conf.get(a) for a in ("sp_on_yuz_adresi", "sp_varsayilan_proje")}
-        self.addCleanup(lambda: frappe.conf.update(onceki))
-        frappe.conf.update({"sp_on_yuz_adresi": EKRAN, "sp_varsayilan_proje": "segika"})
+        onceki = frappe.conf.get("sp_on_yuz_adresi")
+        self.addCleanup(lambda: frappe.conf.update({"sp_on_yuz_adresi": onceki}))
+        frappe.conf["sp_on_yuz_adresi"] = EKRAN
+        projeyi_hazirla(self)
         yama = patch.object(adres, "_backende_ulasiyor", return_value=False)
         yama.start()
         self.addCleanup(yama.stop)
@@ -140,11 +152,11 @@ class SistemEpostasi(unittest.TestCase):
     def coz(self, ham: str) -> dict:
         ileti = email.message_from_string(ham, policy=policy.default)
         bolum = {p.get_content_type(): p.get_content() for p in ileti.walk() if not p.is_multipart()}
-        return {"konu": ileti["Subject"], "html": bolum["text/html"], "metin": bolum["text/plain"]}
+        return {"konu": ileti["Subject"], "html": bolum["text/html"], "metin": bolum["text/plain"], "kimden": str(ileti["From"]), "yanit": str(ileti["Reply-To"] or "")}
 
     def denetle(self, e: dict, ingilizce: bool = True, logo: int = 1) -> None:
         site = frappe.utils.get_url().split("//")[1].split(":")[0]
-        for yer, yazi in (("konu", e["konu"]), ("html", gorunen(e["html"])), ("metin", e["metin"])):
+        for yer, yazi in (("konu", e["konu"]), ("html", gorunen(e["html"])), ("metin", e["metin"]), ("kimden", e["kimden"]), ("yanıt", e["yanit"])):
             self.assertNotRegex(yazi, YASAK, yer)
             self.assertNotIn(site, yazi, yer)
             if ingilizce:
@@ -246,6 +258,19 @@ class TestGirisEpostalari(SistemEpostasi):
             self.assertEqual(e["konu"], "Segika doğrulama kodunuz")
             self.assertRegex(e["metin"], r"\b\d{6}\b")
 
+    def test_sure_dolunca_ne_yapilacagi_yazar(self):
+        girdiler = {
+            "user_invitation": ({"invite_link": "https://a.test/x", "expiry_days": 3}, "Süre dolarsa sizi davet eden kişiden yeni davet isteyin."),
+            "login_with_email_link": ({"link": "https://a.test/x", "minutes": 10}, "Süre dolarsa giriş sayfasından yeni bağlantı isteyin."),
+            "verification_code": ({"code": "123456", "minutes": 5}, "Süre dolarsa baştan giriş yapın. Size yeni kod göndeririz."),
+        }
+        for ad, (girdi, cumle) in girdiler.items():
+            with self.subTest(sablon=ad):
+                frappe.sendmail(recipients=[ALICI], subject="Örnek konu", template=ad, args=girdi)
+                e = self.son()
+                self.assertIn(cumle, gorunen(e["html"]))
+                self.assertIn(cumle, e["metin"])
+
     def test_parola_degisti_uyarisi(self):
         frappe.local.lang = "en"
         frappe.sendmail(
@@ -287,6 +312,23 @@ class TestButunSablonlar(SistemEpostasi):
                     frappe.local.lang = dil
                     frappe.db.delete("Email Queue")
                     frappe.sendmail(recipients=[ALICI], subject="Örnek konu", template=ad, args=sahte_girdi(ad), with_container=True)
+                    e = self.son()
+                    self.denetle(e, ingilizce=ad not in YALNIZ_MARKA)
+                    if ad not in AYRILAMAYAN:
+                        self.assertEqual(e["kimden"], "Segika <sistem@ornek.test>")
+
+    def test_yazismaya_bagli_sablon_da_sistem_epostasidir(self):
+        self.kullanici_ac()
+        kayit = frappe.get_doc(
+            {"doctype": "Communication", "communication_type": "Communication", "communication_medium": "Email", "subject": "x", "content": "<p>Kişinin yazısı</p>", "recipients": ALICI}
+        ).insert(ignore_permissions=True)
+        # ERPNext randevu e-postasını hiçbir zaman yazışmaya bağlamaz.
+        for uygulama, ad in ((u, a) for u, a in eposta_sablonlari() if a not in ("appointment_confirmed", "confirm_appointment")):
+            for dil in ("tr", "en"):
+                with self.subTest(uygulama=uygulama, sablon=ad, dil=dil):
+                    frappe.local.lang = dil
+                    frappe.db.delete("Email Queue")
+                    frappe.sendmail(recipients=[ALICI], subject="Örnek konu", template=ad, args=sahte_girdi(ad), with_container=True, communication=kayit.name)
                     self.denetle(self.son(), ingilizce=ad not in YALNIZ_MARKA)
 
     def test_frappenin_butun_kaplari_projenin_kabina_doner(self):
@@ -343,7 +385,9 @@ class TestGenelEposta(SistemEpostasi):
                     self.assertIn("Müşteriyi arayın", e["metin"])
 
     def test_crm_kaydinin_baglantisi_kendi_ekranini_acar(self):
-        ad, kod = frappe.db.get_value("CRM Lead", {"sp_kod": ("is", "set")}, ["name", "sp_kod"])
+        aday = frappe.get_doc({"doctype": "CRM Lead", "first_name": "Örnek", "status": "New"}).insert(ignore_permissions=True)
+        ad, kod = aday.name, aday.sp_kod
+        self.assertTrue(kod)
         frappe.sendmail(recipients=[ALICI], subject="Yeni aday", message=f'<p><a href="{frappe.utils.get_url_to_form("CRM Lead", ad)}">Kaydı açın</a></p>')
         e = self.son()
         self.assertIn(f'href="{EKRAN}/crm/adaylar/{kod}"', e["html"])
@@ -400,6 +444,71 @@ class TestGenelEposta(SistemEpostasi):
 class TestBaskasininMetni(SistemEpostasi):
     """Kişinin ya da başka bir uygulamanın yazdığı metin, konu ve tasarım değişmez."""
 
+    def test_yorumdaki_baglanti_ve_resim_kalir(self):
+        yorum = '<p>Şuna bakın: <a href="https://docs.frappe.io/crm">Frappe belgesi</a> <img src="https://frappe.io/ekran.png" alt="ekran"></p>'
+        frappe.sendmail(recipients=[ALICI], subject="New Notification", template="new_notification", args={"body_content": "Yeni yorum", "description": yorum, "doc_link": None})
+        e = self.son()
+        self.assertIn('href="https://docs.frappe.io/crm"', e["html"])
+        self.assertIn('src="https://frappe.io/ekran.png"', e["html"])
+        self.assertIn("Frappe belgesi", e["metin"])
+
+    def test_gonderen_adi(self):
+        kisi = "Ayşe Örnek <ayse@ornek.test>"
+        frappe.sendmail(recipients=[ALICI], subject="New Notification", template="new_notification", args={"body_content": "Yeni görev"}, sender="Frappe <sistem@ornek.test>")
+        self.assertEqual(self.son()["kimden"], "Segika <sistem@ornek.test>")
+        from sales_partner_core.crm.eposta_kabugu import gondereni_duzelt
+
+        ileti = email.message_from_string("From: Ali <ali@ornek.test>\nReply-To: ERPNext <yanit@ornek.test>\n\nx", policy=policy.default)
+        gondereni_duzelt(ileti, "Segika", False)
+        self.assertEqual((ileti["From"], ileti["Reply-To"]), ("Ali <ali@ornek.test>", "Segika <yanit@ornek.test>"))
+        e = self.communication_epostasi("Merhaba", "<p>Merhaba</p>", sender=kisi, reply_to=kisi)
+        self.assertIn("Ayşe Örnek", e["kimden"])
+        self.assertIn("ayse@ornek.test", e["yanit"])
+        frappe.sendmail(recipients=[ALICI], subject="Haftalık", message="<p>Merhaba</p>", sender="Ekip Postası <sistem@ornek.test>")
+        self.assertNotIn("Segika", self.son()["kimden"])
+
+    def test_sablona_konan_kisi_metni_korunur(self):
+        self.kullanici_ac()
+        kayit = frappe.get_doc(
+            {"doctype": "Communication", "communication_type": "Communication", "communication_medium": "Email", "subject": "x", "recipients": ALICI,
+             "content": '<p>Hello,</p><p><a href="https://docs.frappe.io/x">Good morning</a></p>'}
+        ).insert(ignore_permissions=True)
+        govde = f"{kayit.content}<p>Please visit the customer portal to reply to this message</p>"
+        frappe.sendmail(recipients=[ALICI], subject="Re: Hello", message=govde, communication=kayit.name)
+        e = self.son()
+        self.assertEqual(e["konu"], "Re: Hello")
+        for parca in ("Hello,", "Good morning", "Yanıt yazmak için talebi açın."):
+            self.assertIn(parca, e["metin"])
+        self.assertIn('href="https://docs.frappe.io/x"', e["html"])
+
+    def test_eposta_adresinin_alan_adi_degismez(self):
+        alan = frappe.utils.get_url().split("//")[1].split(":")[0]
+        frappe.sendmail(recipients=[ALICI], subject="Bilgi", message=f"<p>Bize destek@{alan} adresinden yazın.</p>")
+        self.assertIn(f"destek@{alan}", gorunen(self.son()["html"]))
+
+    def test_rapor_hucresi_cevrilmez(self):
+        frappe.sendmail(
+            recipients=[ALICI], subject="Rapor",
+            message='<p>This report was generated on 1</p><table class="table"><tr><th>Message</th></tr><tr><td>Message</td></tr><tr><td><div>Good morning</div></td></tr></table>',
+        )
+        e = self.son()
+        self.assertIn("Good morning", e["metin"])
+        self.assertRegex(e["html"], r"<td[^>]*>Message</td>")
+
+    def test_liste_ve_sabit_yazi_duz_metinde_kalir(self):
+        e = self.communication_epostasi("Liste", "<ul><li>Bir</li><li><p>İki</p></li></ul><ol><li>Üç</li><li>Dört</li></ol><pre>satır 1\nsatır 2</pre>")
+        for satir in ("- Bir", "- İki", "1. Üç", "2. Dört", "satır 1", "satır 2"):
+            self.assertIn(satir, e["metin"].splitlines())
+
+    def test_bultenin_bicimi_degismez(self):
+        govde = '<p style="font-size:13px;color:#c00">Kampanya</p>'
+        from sales_partner_core.crm import eposta_kabugu
+
+        ham, _ = self.kancadan_gecir(f"<html><body><!--sp-govde-->{govde}<!--/sp-govde--></body></html>", "Kampanya")
+        kayit = frappe.get_doc({"doctype": "Email Queue", "message": ham, "reference_doctype": "Newsletter", "recipients": [{"recipient": ALICI}]})
+        eposta_kabugu.kuyruga_girerken(kayit)
+        self.assertIn(govde, self.coz(kayit.message)["html"])
+
     def communication_epostasi(self, konu: str, icerik: str, **ek) -> dict:
         self.kullanici_ac()
         kayit = frappe.get_doc(
@@ -446,6 +555,8 @@ class TestBaskasininMetni(SistemEpostasi):
         tasarim = '<html><body><table class="kampanya" style="width:700px"><tr><td style="font-size:12px">Hello,</td></tr></table></body></html>'
         once, sonra = self.kancadan_gecir(tasarim, "Welcome to Segika", "Hello,")
         self.assertEqual(once, sonra)
+        if "raw_html" not in inspect.signature(frappe.sendmail).parameters:
+            return  # Frappe 15 tam tasarımı ayrı bir seçenekle almaz.
         frappe.sendmail(recipients=[ALICI], subject="Kampanya", message=tasarim, raw_html=True)
         self.assertNotIn('data-bolum="logo"', self.son()["html"])
 
@@ -513,6 +624,17 @@ class TestTasima(SistemEpostasi):
         for govde in (html, metin):
             self.assertRegex(govde, r"https?://[^\s\"]+/api/method/frappe\.email\.queue\.unsubscribe\?[^\s\"]+_signature=")
             self.assertNotIn("<!--", govde)
+
+    def test_alici_listesi_alt_bilgide_turkcedir(self):
+        ileti = self.gonderilen(
+            recipients=[ALICI, "ikinci@ornek.test"], cc=["bilgi@ornek.test"], expose_recipients="footer", reference_doctype="User", reference_name=ALICI, add_unsubscribe_link=1, unsubscribe_message="Unsubscribe"
+        )
+        for tur in ("html", "plain"):
+            yazi = " ".join(next(p for p in ileti.walk() if p.get_content_type() == f"text/{tur}").get_content().split())
+            liste = re.search(r"Bu e-postayı alanlar: ([^<]*?ornek\.test)(?=<| Bu)", yazi)[1]
+            # Frappe 15 alıcıları sırasız tutar.
+            self.assertEqual(set(liste.split(", ")), {ALICI, "ikinci@ornek.test", "bilgi@ornek.test"})
+            self.assertNotIn("sent to", yazi)
 
     def test_cok_alici_ve_bilgi_alicisi(self):
         ileti = self.gonderilen(recipients=[ALICI, "ikinci@ornek.test"], cc=["bilgi@ornek.test"], expose_recipients="header")
