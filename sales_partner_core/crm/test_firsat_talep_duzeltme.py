@@ -280,7 +280,9 @@ class TestTalep(DuzeltmeTesti):
         self.assertEqual([t["kisi_kodu"], t["kurum_kodu"]], ["KSI-0003", "KRM-0002"])
 
     def test_cozum_olayi_yeni_bagli_kayda_yazilir(self):
-        say = lambda: frappe.db.count("SP CRM Hareket", {"tur": "destek", "ek": "cozuldu", "belge_adi": self.ad("CRM Deal", "FRS-0003")})  # noqa: E731
+        def say():
+            return frappe.db.count("SP CRM Hareket", {"tur": "destek", "ek": "cozuldu", "belge_adi": self.ad("CRM Deal", "FRS-0003")})
+
         once = say()
         durum, yanit = self.duzelt("destek/talepler", TALEP, {"firsat_kodu": "FRS-0003"}, durum="cozuldu")
         self.assertEqual([durum, yanit["talep"]["durum"]], [200, "cozuldu"])
