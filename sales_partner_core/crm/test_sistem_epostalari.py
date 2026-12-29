@@ -19,7 +19,7 @@ from bs4 import BeautifulSoup, Comment
 from jinja2 import meta
 
 from sales_partner_core.crm import adres, eposta_sablonu
-from sales_partner_core.crm.test_eposta_resimleri import resimleri_denetle
+from sales_partner_core.crm.test_eposta_resimleri import ek_resimleri_denetle, resimleri_denetle
 
 EKRAN = "https://crm.ornek.test"
 ALICI = "ayse.davet@ornek.test"
@@ -155,7 +155,7 @@ class SistemEpostasi(unittest.TestCase):
     def coz(self, ham: str) -> dict:
         ileti = email.message_from_string(ham, policy=policy.default)
         bolum = {p.get_content_type(): p.get_content() for p in ileti.walk() if not p.is_multipart()}
-        return {"konu": ileti["Subject"], "html": bolum["text/html"], "metin": bolum["text/plain"], "kimden": str(ileti["From"]), "yanit": str(ileti["Reply-To"] or "")}
+        return {"ileti": ileti, "konu": ileti["Subject"], "html": bolum["text/html"], "metin": bolum["text/plain"], "kimden": str(ileti["From"]), "yanit": str(ileti["Reply-To"] or "")}
 
     def denetle(self, e: dict, ingilizce: bool = True, logo: int = 1, resimler: bool = True) -> None:
         site = frappe.utils.get_url().split("//")[1].split(":")[0]
@@ -167,7 +167,8 @@ class SistemEpostasi(unittest.TestCase):
         self.assertNotRegex(e["html"], r"(?i)(alt|title)=\"[^\"]*(frappe|erpnext)|frappe\.io|frappeframework|/assets/(frappe|erpnext)/")
         self.assertEqual(e["html"].count('data-bolum="logo"'), logo)
         if resimler:
-            resimleri_denetle(self, e["html"], logo)
+            resimleri_denetle(self, e["html"], logo, e["ileti"])
+            self.assertNotRegex(e["metin"], "data:image|cid:")
 
     def kancadan_gecir(self, html: str, konu: str = "Örnek konu", metin: str = "Sent via ERPNext", baslik: dict | None = None) -> tuple:
         """Hazır bir iletiyi kuyruğa yazar. Kaydın önceki ve sonraki iletisini döner."""
@@ -454,11 +455,17 @@ class TestGenelEposta(SistemEpostasi):
         self.assertEqual(e["konu"], "Segika hesabınız açıldı. Parolanızı belirleyin.")
         self.assertIn("Segika", gorunen(e["html"]))
 
-    def test_teklif_ve_tanitim_epostasi_degismez(self):
-        """O e-postalar kendi logosunu taşır. Kanca onları olduğu gibi bırakır."""
+    def test_teklif_ve_tanitim_epostasinda_yalniz_logo_ek_parca_olur(self):
+        """O e-postalar kendi logosunu taşır. Kanca konuyu, metni ve tasarımı değiştirmez."""
         html = f'<html><body>{eposta_sablonu.logo_html({"proje": "segika", "kisa": True})}<p>Teklifiniz hazır.</p></body></html>'
         once, sonra = self.kancadan_gecir(html, "Teklif", "Teklifiniz hazır.", {"X-Mailgun-Variables": '{"sp_gonderim": "EPG-1"}'})
-        self.assertEqual(sonra, once)
+        once, sonra = (email.message_from_string(ham, policy=policy.default) for ham in (once, sonra))
+        html_once, html_sonra = (ileti.get_body(("html",)).get_content() for ileti in (once, sonra))
+        resimleri_denetle(self, html_sonra, ileti=sonra)
+        kaynaksiz = [re.sub(r'src="(data|cid):[^"]+"', "", html).strip() for html in (html_once, html_sonra)]
+        self.assertEqual(kaynaksiz[0], kaynaksiz[1])
+        self.assertEqual(sonra.get_body(("plain",)).get_content(), once.get_body(("plain",)).get_content())
+        self.assertEqual([sonra[b] for b in ("Subject", "To", "X-Mailgun-Variables")], [once[b] for b in ("Subject", "To", "X-Mailgun-Variables")])
 
 
 class TestBaskasininMetni(SistemEpostasi):
@@ -471,7 +478,7 @@ class TestBaskasininMetni(SistemEpostasi):
         self.assertIn('href="https://docs.frappe.io/crm"', e["html"])
         self.assertNotIn("ekran.png", e["html"])
         self.assertRegex(e["html"], r"Frappe belgesi</a>\s+ekran")
-        resimleri_denetle(self, e["html"])
+        resimleri_denetle(self, e["html"], ileti=e["ileti"])
         self.assertIn("Frappe belgesi", e["metin"])
 
     def test_gonderen_adi(self):
@@ -627,17 +634,19 @@ class TestTasima(SistemEpostasi):
     def test_ek_ve_takvim_daveti(self):
         takvim = "BEGIN:VCALENDAR\r\nEND:VCALENDAR\r\n"
         ileti = self.gonderilen(attachments=[{"fname": "teklif.txt", "fcontent": b"EK-7"}, {"fname": "davet.ics", "fcontent": takvim.encode()}])
-        ekler = {p.get_filename(): p for p in ileti.walk() if p.get_filename()}
+        # Logo ek gibi görünmez. Onun yeri HTML'in yanıdır ("inline").
+        ekler = {p.get_filename(): p for p in ileti.walk() if p.get_content_disposition() == "attachment"}
         self.assertEqual(set(ekler), {"teklif.txt", "davet.ics"})
         self.assertIn(b"EK-7", ekler["teklif.txt"].get_payload(decode=True))
         self.assertIn(b"BEGIN:VCALENDAR", ekler["davet.ics"].get_payload(decode=True))
         self.assertIn("Segika", ileti.get_body(("plain",)).get_content())
 
     def test_govdedeki_resim(self):
-        ileti = self.gonderilen(message='<p>Resim</p><img embed="resim.png">', inline_images=[{"filename": "resim.png", "filecontent": b"\x89PNG-7"}])
+        ileti = self.gonderilen(message='<p>Resim</p><img embed="resim.png">', inline_images=[{"filename": "resim.png", "filecontent": b"\x89PNG\r\n\x1a\n-7"}])
         resimler = [p for p in ileti.walk() if p.get_content_maintype() == "image"]
-        self.assertEqual(len(resimler), 1)
-        self.assertIn(f'cid:{resimler[0]["Content-ID"].strip("<>")}', next(p for p in ileti.walk() if p.get_content_type() == "text/html").get_content())
+        # Logo ve gövdedeki resim. İkisi de HTML'in yanındadır.
+        self.assertEqual(len(resimler), 2)
+        ek_resimleri_denetle(self, ileti, next(p for p in ileti.walk() if p.get_content_type() == "text/html").get_content())
 
     def test_abonelik_baglantisi_iki_govdede_de_calisir(self):
         ileti = self.gonderilen(reference_doctype="User", reference_name=ALICI, add_unsubscribe_link=1, unsubscribe_message="Unsubscribe", unsubscribe_method="/api/method/frappe.email.queue.unsubscribe")
@@ -647,8 +656,7 @@ class TestTasima(SistemEpostasi):
         for govde in (html, metin):
             adresler.add(re.search(r"https?://[^\s\"/]+/baglanti/ayril\?[^\s\"]+_signature=\w+", govde.replace("&amp;", "&"))[0])
             self.assertNotIn("api/method", govde)
-            # Yalnız logonun Outlook koşulu kalır.
-            self.assertNotIn("<!--", re.sub(r"<!--\[if !mso\]><!-->|<!--<!\[endif\]-->", "", govde))
+            self.assertNotIn("<!--", govde)
         self.assertEqual(len(adresler), 1)
         self.abonelik_kapanir(adresler.pop())
 

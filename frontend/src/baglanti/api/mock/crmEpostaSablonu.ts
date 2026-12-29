@@ -340,16 +340,14 @@ const dugmeHtml = (y: Yazilar) =>
   );
 
 /**
- * Logo. PNG resmi e-postanın içindedir, dışarıdan resim istenmez.
- * SOGo, Gmail, Outlook ve Yahoo gömülü SVG'yi siler. Bu yüzden e-postaya SVG konmaz.
- * Gmail ve eski Outlook gömülü PNG'yi de göstermez. O zaman altındaki yazı logonun yerine geçer.
- * Resme `width` ve `height` yazılmaz. Yazılırsa resim görünmeyince yerinde boş çerçeve kalır.
+ * Logo. Önizleme bu HTML'i gösterir, bu yüzden resim HTML'in içindedir. E-posta giderken sunucu resmi ek parça yapar.
+ * Resim görünmezse yerinde marka adı (`alt`) yazar.
+ * Windows'taki Outlook CSS ölçüsüne bakmaz. `width` ve `height` yazılmazsa logoyu iki kat büyük gösterir.
  */
 const logoHtml = () =>
-  `<div data-bolum="logo" style="height:${LOGO.boy}px;overflow:hidden">` +
-  `<a href="${SITE_ADRESI}/" style="display:block;text-decoration:none">` +
-  `<!--[if !mso]><!--><img src="data:image/png;base64,${LOGO.resim}" alt="" style="display:block;max-width:${LOGO.en}px;max-height:${LOGO.boy}px;border:0"><!--<![endif]-->` +
-  `<span style="display:block;${YAZI};font-size:28px;line-height:${LOGO.boy}px;font-weight:bold;white-space:nowrap">${LOGO.yazi.map((p) => `<span style="color:${p.renk}">${kacis(p.metin)}</span>`).join('')}</span></a></div>`;
+  `<div data-bolum="logo"><a href="${SITE_ADRESI}/" style="display:block;text-decoration:none">` +
+  `<img src="data:image/png;base64,${LOGO.resim}" width="${LOGO.en}" height="${LOGO.boy}" alt="Segika" ` +
+  `style="display:block;border:0;${YAZI};font-size:28px;line-height:${LOGO.boy}px;font-weight:bold;white-space:nowrap;color:${LOGO.yazi[0].renk}"></a></div>`;
 
 type ImzaAlani = keyof typeof IMZA_IPUCLARI;
 

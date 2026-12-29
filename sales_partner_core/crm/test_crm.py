@@ -11,6 +11,7 @@ Testler işlevleri oturumdaki kullanıcıyla çağırır. Böylece Frappe'nin iz
 Her test kendi yazdığını geri alır.
 """
 
+import email
 import hashlib
 import hmac
 import io
@@ -18,6 +19,7 @@ import json
 import os
 import re
 import time
+from email import policy
 from unittest.mock import MagicMock, patch
 
 import frappe
@@ -1536,6 +1538,8 @@ class TestEpostaGonderimi(EpostaTesti):
         self.assertEqual(kuyruk.message_id, kayit.mesaj_kimligi)
         self.assertIn("Reply-To: seda.ozdemir.istoc@localhost.test", kuyruk.message)
         self.assertIn("X-Mailgun-Variables", kuyruk.message)
+        ileti = email.message_from_string(kuyruk.message, policy=policy.default)
+        resimleri_denetle(self, ileti.get_body(("html",)).get_content(), ileti=ileti)
         alicilar = frappe.get_all("Email Queue Recipient", filters={"parent": kuyruk.name}, pluck="recipient")
         self.assertEqual(alicilar, ["aday01@ornek.test"])
         iletisim = frappe.get_doc("Communication", kuyruk.communication)
@@ -1693,6 +1697,11 @@ class TestEpostaGonderimi(EpostaTesti):
         self.assertEqual(veri["h:Reply-To"], "seda.ozdemir.istoc@localhost.test")
         self.assertEqual(veri["v:sp_gonderim"], sonuc["kod"])
         self.assertTrue(veri["html"].startswith("<!doctype html>"))
+        # Logo Mailgun'a ayrı dosya olarak gider. HTML'deki adres dosyanın adıdır.
+        self.assertNotIn("data:image", veri["html"])
+        (tur, (ad, icerik, icerik_turu)) = cagri.kwargs["files"][-1]
+        self.assertEqual([tur, icerik[:4], icerik_turu], ["inline", b"\x89PNG", "image/png"])
+        self.assertEqual(re.findall(r'src="([^"]+)"', veri["html"]), [f"cid:{ad}"])
         ek_adi, ek_icerigi, ek_turu = cagri.kwargs["files"][0][1]
         self.assertEqual([ek_adi, ek_icerigi[:5], ek_turu], ["Teklif-TKL-0001.pdf", b"%PDF-", "application/pdf"])
         ek = pdf_bilgisi(ek_icerigi)
@@ -1900,7 +1909,7 @@ class TestEpostaMetniVeTaslagi(EpostaTesti):
         # Eski ekranın form alanları da aynı sınırı taşır.
         self.hata(400, eposta.onizle, tanitim("ADY-0001", konu="x" * 121))
 
-    def test_logo_epostanin_icindedir_disaridan_resim_istenmez(self):
+    def test_onizlemede_logo_gorunur_disaridan_resim_istenmez(self):
         html = eposta.onizle(self.b, tanitim("ADY-0001"))["html"]
         resimleri_denetle(self, html)
 

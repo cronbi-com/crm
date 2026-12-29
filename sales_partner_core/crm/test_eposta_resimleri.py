@@ -1,39 +1,41 @@
 """Hiçbir e-posta dışarıdan resim yüklemez. Yüklerse alıcı "resimler görünmüyor" uyarısı görür.
 
-E-postada yalnız logo resmi bulunur. Logo PNG'dir ve base64 olarak e-postanın içindedir.
-SVG kullanılmaz, çünkü SOGo, Gmail, Outlook ve Yahoo gömülü SVG'yi siler.
+E-postada yalnız logo resmi bulunur. Logo PNG'dir ve e-postanın ek parçasıdır (CID).
+HTML'in içine yazılan resim (`data:`) yalnız önizlemede durur. Outlook ona uyarı verir, Gmail ve SOGo onu göstermez.
 Bu dosya CRM'in kendi şablonlarını dener. Sistem e-postalarını `test_sistem_epostalari` aynı işlevle dener.
 
 Çalıştırma: `bench --site <site> run-tests --module sales_partner_core.crm.test_eposta_resimleri`
 """
 
 import base64
+import email
 import json
 import os
 import re
 import unittest
+from email import policy
 
 from bs4 import BeautifulSoup
 
-from sales_partner_core.crm import eposta, eposta_kabugu, eposta_sablonu
+from sales_partner_core.crm import eposta, eposta_kabugu, eposta_resmi, eposta_sablonu
 
-GOMULU = r'\ssrc="data:image/png;base64,[A-Za-z0-9+/=]+"'
+ONIZLEME_RESMI = r'\ssrc="data:image/png;base64,[A-Za-z0-9+/=]+"'
+EK_RESIM = r'\ssrc="cid:[0-9a-f]+\.png"'
 YASAK = {
-    "dışarıdan resim": rf"<img(?![^>]*{GOMULU})",
     "svg": r"<svg",
     "background": r"\sbackground\s*=",
     "css url()": r"url\s*\(",
     "@import": r"@import",
     "link": r"<link\b",
     "başka kaynak": r"<(?:image|picture|source|video|audio|iframe|object|embed|use)\b|\ssrcset\s*=",
-    "ek resim": r"cid:",
     "okundu resmi": r"email_open_check",
 }
 PROJELER = ("segika", "thoptan", "istoc")
 
 
-def resimleri_denetle(test: unittest.TestCase, html: str, logo: int = 1) -> None:
-    """E-postada yalnız `logo` kadar gömülü logo vardır. Resim görünmezse yerinde marka adı kalır."""
+def resimleri_denetle(test: unittest.TestCase, html: str, logo: int = 1, ileti=None) -> None:
+    """E-postada yalnız `logo` kadar logo vardır. `ileti` verilirse HTML gönderilen iletinindir, verilmezse önizlemenindir."""
+    test.assertNotRegex(html, rf"<img(?![^>]*{EK_RESIM if ileti else ONIZLEME_RESMI})", "başka resim")
     for ad, desen in YASAK.items():
         test.assertNotRegex(html, re.compile(desen, re.I), ad)
     belge = BeautifulSoup(html, "html.parser")
@@ -42,15 +44,28 @@ def resimleri_denetle(test: unittest.TestCase, html: str, logo: int = 1) -> None
     test.assertEqual(len(kutular), logo)
     for kutu in kutular:
         resim = kutu.find("img")
-        # Ekran okuyucu resmi atlar ve marka adını bir kez okur.
-        test.assertEqual(resim["alt"], "")
-        # Sabit ölçü yazılırsa resim görünmeyince yerinde boş çerçeve kalır.
-        test.assertFalse(resim.has_attr("width") or resim.has_attr("height"))
-        test.assertNotRegex(resim["style"], r"(?<!max-)(?:width|height)\s*:")
-        test.assertTrue(base64.b64decode(resim["src"].split(",", 1)[1]).startswith(b"\x89PNG\r\n\x1a\n"))
-        test.assertRegex(kutu["style"], r"height:\d+px;overflow:hidden")
-        resim.decompose()
-        test.assertRegex(kutu.get_text(strip=True), r"(?i)^(segika\.|thoptan|istoc)$")
+        # Resim görünmezse yerinde marka adı yazar. Ad ikinci kez yazılmaz.
+        test.assertRegex(resim["alt"], r"^(Segika|Thoptan|iStoc)$")
+        test.assertEqual(kutu.get_text(strip=True), "")
+        # Windows'taki Outlook ölçüyü bu iki alandan okur.
+        test.assertTrue(int(resim["width"]) and int(resim["height"]))
+    if ileti:
+        ek_resimleri_denetle(test, ileti, html)
+
+
+def ek_resimleri_denetle(test: unittest.TestCase, ileti, html: str) -> None:
+    """HTML'deki her `cid:` adresinin PNG parçası iletidedir. Sahipsiz resim yoktur, çünkü o ek gibi görünür."""
+    resimler = {}
+    for kap in (p for p in ileti.walk() if p.get_content_type() == "multipart/related"):
+        for parca in kap.iter_parts():
+            if parca.get_content_maintype() == "image":
+                test.assertEqual(parca.get_content_disposition(), "inline")
+                resimler[parca["Content-ID"].strip("<>")] = parca.get_content()
+    test.assertEqual(set(re.findall(r'src="cid:([^"]+)"', html)), set(resimler))
+    test.assertEqual(sum(p.get_content_maintype() == "image" for p in ileti.walk()), len(resimler))
+    for veri in resimler.values():
+        test.assertTrue(veri.startswith(b"\x89PNG\r\n\x1a\n"))
+        test.assertLess(len(veri), 40_000)
 
 
 class TestEpostaResimleri(unittest.TestCase):
@@ -99,6 +114,25 @@ class TestEpostaResimleri(unittest.TestCase):
                 html, _ = eposta_kabugu.kabuga_koy({"proje": "segika", "ad": "Segika"}, "Konu", parca, False)
                 resimleri_denetle(self, html)
                 self.assertIn(beklenen, html)
+
+    def test_iletideki_resim_ek_parca_olur(self):
+        logo = eposta_sablonu.logo_html({"proje": "segika", "kisa": True})
+        ham = email.message.EmailMessage(policy=policy.SMTP)
+        ham["Subject"] = "Şğü"
+        ham.set_content("Merhaba ![Segika](data:image/png;base64,AAAA) çğı")
+        # Aynı resim iki yerde geçerse bir kez eklenir. Çözülemeyen resim e-postayı durdurmaz.
+        ham.add_alternative(f'<p>çğı</p>{logo}{logo}<img src="data:image/png;base64,A">', subtype="html")
+        ham.add_attachment(b'<img src="data:image/png;base64,AAAA">', "text", "html", filename="ek.html")
+        self.assertTrue(eposta_resmi.resimleri_ekle(ham, eposta_kabugu.icerik_yaz))
+        ileti = email.message_from_string(ham.as_string(), policy=policy.default)
+        html = ileti.get_body(("html",)).get_content()
+        self.assertIn("<p>çğı</p>", html)
+        self.assertEqual(html.count('src="cid:'), 2)
+        ek_resimleri_denetle(self, ileti, html)
+        self.assertEqual(ileti.get_body(("plain",)).get_content().strip(), "Merhaba Segika çğı")
+        ekler = [p for p in ileti.walk() if p.get_content_disposition() == "attachment"]
+        self.assertIn(b"data:image/png", ekler[0].get_payload(decode=True))
+        self.assertFalse(eposta_resmi.resimleri_ekle(ileti, eposta_kabugu.icerik_yaz))
 
     def test_web_sayfasinda_logo_svg_cizimidir(self):
         """Tarayıcı SVG'yi gösterir. SVG her ekranda keskindir."""

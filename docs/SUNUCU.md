@@ -1459,10 +1459,13 @@ CC, BCC ve dosya eki üç e-posta türünde de vardır. Kurallar `crm/eposta_ekl
 - Mailgun HTTP yolunda dosyayı arka plan işi okur. Dosya bu arada silindiyse e-posta gitmez ve gönderim "hata" olur.
 - CC ya da BCC adresinin teslim hatası müşterinin sonucunu değiştirmez.
 
-Logo e-postanın içine SVG olarak gömülür. Dışarıdan resim yüklenmez.
+Logo e-postaya PNG resmi olarak girer. Resim, e-postanın gizli bir ek parçasıdır. Bu yönteme CID denir. Dışarıdan resim yüklenmez.
 
-- SVG göstermeyen posta programında logo renkli yazı olarak görünür. Gmail ve Outlook böyledir.
-- Çizim ve yazı projenin `eposta.json` dosyasındaki `logo` alanındadır.
+- Şablon resmi HTML'in içine yazar, çünkü ekrandaki önizleme CID resmini gösteremez.
+- E-posta giderken `crm/eposta_resmi.py` resmi ek parçaya çevirir. Frappe kuyruğu ve Mailgun yolu aynı işlevi kullanır.
+- HTML'in içinde kalan resme Outlook uyarı verir. Gmail ve SOGo o resmi göstermez.
+- Resim görünmezse yerinde marka adı yazar.
+- Resim ve çizim projenin `eposta.json` dosyasındaki `logo` alanındadır. Web sayfaları çizimi kullanır.
 
 Projenin tasarımı projenin `eposta.json` dosyasındadır. `renk` ve `tasarim` alanları bu dosyada durur.
 

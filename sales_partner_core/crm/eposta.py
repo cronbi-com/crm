@@ -54,6 +54,7 @@ from sales_partner_core.crm import eposta_sablonu as sablon
 from sales_partner_core.crm import teklif_belgesi as belge_sablonu
 from sales_partner_core.crm import aday_durumu, denetim, durum_gruplari, eposta_ekleri, eposta_sonucu, posta_sunucusu, randevu
 from sales_partner_core.crm.depo import Depo, zaman_metni  # noqa: F401 - `destek.py` zamanı buradan okur
+from sales_partner_core.crm.eposta_resmi import resimleri_ayir
 from sales_partner_core.crm.kayitlar import hareket_yaz, musteriye_kurum_adi, nesne, surum_eski
 from sales_partner_core.crm.sabitler import HAZIR_METIN_PROJELERI, TABLOLAR
 from sales_partner_core.crm.sema import AYAR_BOLUMLERI, form_semasi, semayla_dogrula
@@ -1291,7 +1292,7 @@ def gonder(b: Baglam, govde, anahtar: str | None = None) -> dict:
             "sent_or_received": "Sent",
             "subject": onizleme["konu"],
             # Frappe bu alandaki gömülü resmi her e-postada yeni bir dosyaya çevirir. Kayıtta logo yerine marka adı kalır.
-            "content": sablon.LOGO_RESMI.sub("", sablon.eposta_tablosu(hazir["girdi"])),
+            "content": sablon.LOGO_RESMI.sub(r"\1", sablon.eposta_tablosu(hazir["girdi"])),
             "text_content": onizleme["duz_metin"],
             "sender": gonderen_adresi,
             "sender_full_name": gonderen_adi,
@@ -1434,6 +1435,9 @@ def mailgun_ile_gonder(gonderim: str) -> None:
 
         dosyalar.extend(mailgun_dosyalari(kayit.iletisim_kaydi))
     dosyalar += [("attachment", ek) for ek in ekler]
+    html, resimler = resimleri_ayir(kayit.html or "")
+    # Mailgun bu dosyayı e-postanın ek parçası yapar. HTML'deki `cid:` adresi dosyanın adıdır.
+    dosyalar += [("inline", (ad, veri, f"image/{ad.rsplit('.', 1)[1]}")) for ad, veri in resimler.items()]
     kopyalar = {ad: ", ".join(a for a in liste if a.lower() not in istemeyen) for ad, liste in (("cc", cc), ("bcc", bcc))}
     try:
         yanit = _mailgun_cagir(
@@ -1445,7 +1449,7 @@ def mailgun_ile_gonder(gonderim: str) -> None:
                 "to": kayit.alici_adresi,
                 **{ad: deger for ad, deger in kopyalar.items() if deger},
                 "subject": kayit.konu,
-                "html": kayit.html,
+                "html": html,
                 "text": kayit.duz_metin,
                 "h:Reply-To": kayit.yanit_adresi,
                 "v:sp_gonderim": kayit.name,

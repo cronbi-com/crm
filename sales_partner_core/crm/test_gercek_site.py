@@ -8,6 +8,7 @@ Her test yazdığını geri alır.
 """
 
 import email
+import re
 from email import policy
 from unittest.mock import patch
 
@@ -19,6 +20,7 @@ from sales_partner_core.crm import eposta, eposta_sablonu, kurulum, sema, teklif
 from sales_partner_core.crm.depo import Depo
 from sales_partner_core.crm.teklif import teklif_bul
 from sales_partner_core.crm.test_crm import ORTAK, SAHIP, CrmTesti
+from sales_partner_core.crm.test_eposta_resimleri import resimleri_denetle
 from sales_partner_core.crm.yetki import crm_baglami
 from sales_partner_core.crm.yollar import ORNEK_VERI_AYARI as CRM_ORNEK
 from sales_partner_core.hakedis.yollar import ORNEK_VERI_AYARI as HAKEDIS_ORNEK
@@ -219,7 +221,10 @@ class TestIstocTanitimTasarimi(GercekSiteTesti):
         ileti = email.message_from_string(frappe.db.get_value("Email Queue", kuyruk, "message"), policy=policy.default)
         # E-posta standardı satırı CRLF ile bitirir. Karşılaştırma satır sonuna bakmaz.
         html = ileti.get_body(("html",)).get_content().replace("\r\n", "\n")
-        self.assertEqual(html.strip(), onizleme["html"].strip())
+        # Tek fark logonun adresidir. Önizleme resmi HTML'in içinde, e-posta ek parçada taşır.
+        resimleri_denetle(self, html, ileti=ileti)
+        gelen, gorulen = (re.sub(r'src="(cid:|data:image/)[^"]+"', "", yazi.strip()) for yazi in (html, onizleme["html"]))
+        self.assertEqual(gelen, gorulen)
         self.assertNotIn("Sent via", ileti.as_string())
 
     def test_musteri_ic_kodu_gormez(self):

@@ -29,6 +29,7 @@ from frappe.utils.password import encrypt
 from sales_partner_core.crm import eposta_sablonu as sablon
 from sales_partner_core.crm.adres import ON_YUZ_AYARI, on_yuz_adresi, sakli_backend_adresi
 from sales_partner_core.crm.eposta import hazir_metin_var, metin_projesi
+from sales_partner_core.crm.eposta_resmi import resimleri_ekle
 from sales_partner_core.crm.kisa_yol import AYRILMA_YOLU, kisalt
 from sales_partner_core.crm.proje_izni import cok_projeli_mi, profil_projesi
 from sales_partner_core.crm.yetki import kullanicinin_projesi
@@ -314,6 +315,18 @@ def kuyruga_girerken(doc, method=None) -> None:
     """`Email Queue` kaydı yazılmadan önce çalışır. Hiçbir hata e-postayı durdurmaz: o zaman özgün ileti gider."""
     if not doc.message:
         return
+    kabugu_koy(doc)
+    try:
+        ileti = iletiyi_coz(doc.message)[0]
+        if resimleri_ekle(ileti, icerik_yaz):
+            doc.message = ileti.as_string()
+    except Exception:  # noqa: BLE001 - resim eklenemezse e-posta yine gitmelidir
+        with suppress(Exception):
+            frappe.log_error(title="E-posta resmi eklenemedi", message=frappe.get_traceback())
+
+
+def kabugu_koy(doc) -> None:
+    """İletiyi projenin kabuğuyla yeniden yazar."""
     ozgun = doc.message
     kisi = None
     try:

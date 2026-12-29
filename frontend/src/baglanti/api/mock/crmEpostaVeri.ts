@@ -26,7 +26,7 @@ export interface EpostaTaslagi {
 
 export const EN_COK_KART = 3;
 export const SITE_ADRESI = 'https://www.segika.com';
-/** Segika logosu. `resim` iki kat büyük PNG resminin base64 yazısıdır. Resmi göstermeyen e-posta programında `yazi` görünür. */
+/** Segika logosu. `resim` iki kat büyük PNG resminin base64 yazısıdır. Resim görünmezse marka adı `yazi` rengiyle yazılır. */
 export const LOGO = {
   en: 140,
   boy: 40,
