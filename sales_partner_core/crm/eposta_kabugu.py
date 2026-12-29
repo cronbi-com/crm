@@ -517,6 +517,9 @@ def kabuga_koy(
     sistem = parca.get("sistem", False)
     ic = govdeyi_duzenle(parca["baslik"] + parca["govde"], r, marka["ad"], adresler, kisi_yazdi, sistem, parca.get("kisi", ""))
     alt = govdeyi_duzenle(parca["alt"], r, marka["ad"], adresler, kisi_yazdi, False) if parca["alt"].strip() else None
+    if not kisi_yazdi:
+        # Kişinin kendi yazdığı e-postadaki resim kişinindir, yerinde kalır.
+        resmi_yaziya_cevir(ic)
     if alt:
         resmi_yaziya_cevir(alt)
     ust = sablon.logo_html(g) if marka["proje"] else sablon.kacis(marka["ad"] or "")
@@ -740,12 +743,16 @@ def govdeyi_duzenle(html: str, r: dict, marka: str | None, adresler: Adresler, k
 
 
 def resmi_yaziya_cevir(belge: BeautifulSoup) -> None:
-    """Hesabın alt yazısındaki resmin yerine açıklamasını yazar. Resim dışarıdan yüklenseydi alıcı uyarı görürdü."""
+    """Dışarıdan yüklenen resmin yerine açıklamasını yazar. Resim yüklenseydi alıcı uyarı görürdü.
+
+    E-postanın kendi içindeki resim (`data:`) ve ek olarak giden resim (`cid:`, `embed`) kalır.
+    """
     for oge in belge.find_all(["img", "image", "picture", "source", "video", "audio", "iframe", "object", "embed"]):
-        if not oge.decomposed:
+        icinde = str(oge.get("src") or "").startswith(("cid:", "data:image/png;base64,")) or oge.has_attr("embed")
+        if not oge.decomposed and not icinde:
             oge.replace_with(oge.get("alt") or oge.get_text(" ", strip=True))
     for oge in belge.find_all(True):
-        for ad in ("background", "src", "srcset", "poster"):
+        for ad in ("background", "srcset", "poster") if oge.name == "img" else ("background", "src", "srcset", "poster"):
             del oge[ad]
         if "url(" in (oge.get("style") or ""):
             oge["style"] = ";".join(p for p in oge["style"].split(";") if "url(" not in p)

@@ -78,6 +78,15 @@ class TestEpostaResimleri(unittest.TestCase):
                 self.assertIn("İyi günler Örnek imza", html)
                 self.assertNotIn("imza.png", metin)
 
+    def test_kisinin_kendi_resmi_ve_ek_resim_kalir(self):
+        govde = '<p>Bakın <img src="https://ornek.test/a.png" alt="ekran"><img src="cid:7"></p>'
+        for kisi_yazdi in (True, False):
+            with self.subTest(kisi_yazdi=kisi_yazdi):
+                parca = {"baslik": "", "govde": govde, "alt": "", "sistem": not kisi_yazdi}
+                html, _ = eposta_kabugu.kabuga_koy({"proje": "segika", "ad": "Segika"}, "Konu", parca, kisi_yazdi)
+                self.assertEqual("https://ornek.test/a.png" in html, kisi_yazdi)
+                self.assertIn('src="cid:7"', html)
+
     def test_web_sayfasinda_logo_svg_cizimidir(self):
         """Tarayıcı SVG'yi gösterir. SVG her ekranda keskindir."""
         html = eposta_sablonu.logo_html({"proje": "segika", "kisa": True}, sayfa=True)

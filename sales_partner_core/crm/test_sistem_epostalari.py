@@ -464,12 +464,14 @@ class TestGenelEposta(SistemEpostasi):
 class TestBaskasininMetni(SistemEpostasi):
     """Kişinin ya da başka bir uygulamanın yazdığı metin, konu ve tasarım değişmez."""
 
-    def test_yorumdaki_baglanti_ve_resim_kalir(self):
+    def test_yorumdaki_baglanti_kalir_resmin_yerine_aciklamasi_gelir(self):
         yorum = '<p>Şuna bakın: <a href="https://docs.frappe.io/crm">Frappe belgesi</a> <img src="https://frappe.io/ekran.png" alt="ekran"></p>'
         frappe.sendmail(recipients=[ALICI], subject="New Notification", template="new_notification", args={"body_content": "Yeni yorum", "description": yorum, "doc_link": None})
         e = self.son()
         self.assertIn('href="https://docs.frappe.io/crm"', e["html"])
-        self.assertIn('src="https://frappe.io/ekran.png"', e["html"])
+        self.assertNotIn("ekran.png", e["html"])
+        self.assertRegex(e["html"], r"Frappe belgesi</a>\s+ekran")
+        resimleri_denetle(self, e["html"])
         self.assertIn("Frappe belgesi", e["metin"])
 
     def test_gonderen_adi(self):
