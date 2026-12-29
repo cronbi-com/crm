@@ -5450,6 +5450,99 @@ export interface components {
        */
       aciklama: string;
     };
+    /**
+     * @description Bir hakediş satırının ödeme planı. Plan satırın kendi kural sürümünden gelir.
+     * @example {
+     *       "olay": "musteri_odemesi",
+     *       "kosul": "iade_yoksa",
+     *       "kural_surumu": 2,
+     *       "taksitler": [
+     *         {
+     *           "sira": 1,
+     *           "oran": 0.7,
+     *           "gun": 14,
+     *           "ilk_tutar": 700,
+     *           "tutar": 700,
+     *           "vade": "2026-11-19",
+     *           "geri_alinan": 0,
+     *           "odeme_tarihi": "2026-12-02",
+     *           "durum": "odenebilir",
+     *           "aciklama": "Ödeme günü geldi. İşletme sahibinin onayı bekleniyor.",
+     *           "talep_no": "OT-2026-11-0001"
+     *         },
+     *         {
+     *           "sira": 2,
+     *           "oran": 0.3,
+     *           "gun": 60,
+     *           "ilk_tutar": 300,
+     *           "tutar": 300,
+     *           "vade": "2027-01-04",
+     *           "geri_alinan": 0,
+     *           "odeme_tarihi": "2027-01-04",
+     *           "durum": "vade_bekliyor",
+     *           "aciklama": "Ödeme günü bekleniyor.",
+     *           "talep_no": "OT-2026-11-0002"
+     *         }
+     *       ]
+     *     }
+     */
+    OdemePlani: {
+      olay: components['schemas']['OdemeOlayi'];
+      kosul: components['schemas']['OdemeKosulu'];
+      /** @description Planın geldiği kural sürümü. */
+      kural_surumu: number | null;
+      /** @description Taksitler, ödeme sırasıyla. */
+      taksitler: components['schemas']['Taksit'][];
+    };
+    /** @description Planın tek taksiti. Bütün tutarları sunucu hesaplar. */
+    Taksit: {
+      /** @description Taksitin sırası. */
+      sira: number;
+      oran: components['schemas']['Oran'];
+      /** @description Olaydan sonraki kaçıncı gün. */
+      gun: number;
+      /** @description Taksitin iadeden önceki tutarı. */
+      ilk_tutar: number;
+      /** @description Taksitin güncel tutarı. Kuruş farkı son taksittedir. Onaylanan taksitin tutarı değişmez. */
+      tutar: number;
+      /** @description Olaydan sayılan gün. Tutar o gün kesinleşmediyse ödeme daha sonra yapılır. */
+      vade: components['schemas']['Tarih'];
+      /** @description Onaylanan taksitin iade yüzünden geri alınacak kısmı. Yoksa 0 olur. */
+      geri_alinan: number;
+      /** @description Taksitin ödeme talebindeki gün. Talep yoksa boştur. */
+      odeme_tarihi: components['schemas']['Tarih'] | null;
+      durum: components['schemas']['TaksitDurumu'];
+      /**
+       * @description Durumu anlatan yalın cümle. Ekran bu cümleyi olduğu gibi gösterir.
+       * @example Ay kapanmadı. Tutar kesinleşince ödenir.
+       */
+      aciklama: string;
+      /** @description Taksitin ödeme talebinin numarası. Talep yoksa boştur. */
+      talep_no: string | null;
+    };
+    /**
+     * @description Taksitin durumu.
+     *     - `tutar_bekliyor`: ay kapanmadı ve tutar kesinleşmedi. Vade geçse de ödeme önerilmez.
+     *     - `talep_bekliyor`: tutar kesinleşti. Ayın ödeme talepleri henüz açılmadı.
+     *     - `vade_bekliyor`: ödeme günü gelmedi.
+     *     - `odenebilir`: ödeme günü geldi. İşletme sahibinin onayı bekleniyor.
+     *     - `onaylandi`: işletme sahibi ödemeyi onayladı.
+     *     - `odendi`: taksit ödendi.
+     *     - `sonraya_kaldi`: tutar asgari ödeme tutarının altında. Sonraki ödemeye eklenir.
+     *     - `mahsup`: taksit eksi bakiyeye sayıldı. Ayrıca ödeme yapılmaz.
+     *     - `iptal`: müşteri parasını geri aldı.
+     * @enum {string}
+     */
+    TaksitDurumu:
+      | 'tutar_bekliyor'
+      | 'talep_bekliyor'
+      | 'vade_bekliyor'
+      | 'odenebilir'
+      | 'onaylandi'
+      | 'odendi'
+      | 'sonraya_kaldi'
+      | 'mahsup'
+      | 'iptal';
     /** @description Tek bir hakediş satırı. Tutarlar sunucuda hesaplanır. */
     HakedisSatiri: {
       /**
@@ -5487,6 +5580,8 @@ export interface components {
       kural_surumu: number;
       /** @description Hesap izi. Adımlar sırasıyla gelir. */
       iz: components['schemas']['IzAdimi'][];
+      /** @description Satırın taksitleri. Satırın kural sürümünde ödeme takvimi yoksa boştur. O zaman hakediş sonraki ayın son günü ödenir. Geri alma satırında da boştur. */
+      odeme_plani: components['schemas']['OdemePlani'] | null;
     };
     /** @description Bir ayın hakediş satırları. */
     HakedisAyi: {
@@ -6009,7 +6104,10 @@ export interface components {
       baglanti_sayisi: number;
       adimlar: components['schemas']['HuniAdimi'][];
     };
-    /** @description Bir ortağa bir ay için açılan ödeme talebi. */
+    /**
+     * @description Bir ortağa açılan ödeme talebi. Taksitli ödemede ortak aynı ay için birden çok talep alabilir.
+     *     Aynı ayın aynı gün ödenecek taksitleri tek talepte toplanır.
+     */
     OdemeTalebi: {
       /**
        * @description Talebin numarası.
@@ -6034,6 +6132,11 @@ export interface components {
        * @enum {string}
        */
       belge_durumu: 'bekleniyor' | 'geldi' | 'gerekmiyor';
+      plan_turu: components['schemas']['OdemePlanTuru'];
+      /** @description Talebin içindeki taksitler. Ay toplamı talebinde boştur. */
+      taksitler: components['schemas']['TalepTaksiti'][];
+      /** @description Talepten düşülen eksi bakiye. `tutar` bu düşüşten sonraki tutardır. Düşüş yoksa 0 olur. */
+      dusulen: number;
       /**
        * @description Tutarın vergi dökümü. Bütün tutarları sunucu hesaplar.
        *     Nakit ödemede gelir. Bordro ve ücretsiz kullanımda boştur.
@@ -6064,6 +6167,23 @@ export interface components {
       /** @description O günün ödemelerinin hakediş toplamı. KDV ve stopaj dahil değildir. */
       toplam: components['schemas']['Tutar'];
     };
+    /** @description Ödeme talebinin içindeki tek taksit. */
+    TalepTaksiti: {
+      /**
+       * @description Hakediş satırının kimliği.
+       * @example HS-000004
+       */
+      satir_id: string;
+      /** @description Taksitin satırdaki sırası. */
+      sira: number;
+      /** @description Taksitin tutarı. Eksi bakiye bu tutardan düşülmemiştir. */
+      tutar: number;
+    };
+    /**
+     * @description `taksit` ödeme takviminden gelen taksitlerdir. `ay_toplami` ayın toplamıdır ve sonraki ayın son günü ödenir.
+     * @enum {string}
+     */
+    OdemePlanTuru: 'taksit' | 'ay_toplami';
     /**
      * @description Bekleyen ve yapılan ödemelerin özeti. Bütün sayıları sunucu hesaplar.
      *     Özet, çağıranın görebildiği bütün ödemeleri kapsar. İstenen listeye ve sayfaya bağlı değildir.
@@ -6093,6 +6213,11 @@ export interface components {
      *     Bekleyen listede ödeme günü yakın olan önce gelir. Yapılan listede yeni ödeme önce gelir.
      */
     OdemeTalebiListesi: {
+      /**
+       * @description İadeden doğan ve henüz düşülmeyen eksi bakiye. Artı sayı olarak gelir. Sonraki ödemeden düşülür.
+       *     Yönetim ekibi görebildiği ortakların toplamını alır.
+       */
+      devreden_bakiye?: number;
       durum_ozeti?: components['schemas']['OdemeDurumOzeti'];
       /**
        * @description Gelen sayfadaki satırların ödeme günleri. Sıra satırların sırasıyla aynıdır.
@@ -6558,8 +6683,8 @@ export interface components {
       odeme_bicimi: components['schemas']['OdemeBicimi'];
       alan_semasi: components['schemas']['JsonSemasi'];
       gecerli_kural_seti: components['schemas']['KuralSetiOzeti'];
-      /** @description Türün varsayılan vergi profili kodu. */
-      vergi_profili: string;
+      /** @description Türün varsayılan vergi profili kodu. Muhasebe henüz karar vermediyse boştur. */
+      vergi_profili: string | null;
       gorunurluk_politikasi: components['schemas']['GorunurlukPolitikasi'];
       /** @description Bu türdeki ortak sayısı. */
       ortak_sayisi: number;
@@ -6612,6 +6737,65 @@ export interface components {
       /** @description Sürümün yalın Türkçe anlatımı. */
       aciklama: string;
     };
+    /** @description Sürümde yapılan tek iş. Kim, ne zaman ve hangi değeri değiştirdi sorularını yanıtlar. */
+    KuralIzi: {
+      /**
+       * @description İşin yapıldığı gün ve saat.
+       * @example 2026-11-18T09:00:00
+       */
+      zaman: string;
+      /** @description İşi yapan kişinin adı. Kurulum komutu taslak açarsa "Kurulum" yazar. */
+      kisi: string | null;
+      /**
+       * @description Yapılan iş.
+       * @enum {string}
+       */
+      islem: 'taslak_acildi' | 'kaydedildi' | 'yayinlandi';
+      /** @description Değişen değerler. Taslak yeni açıldıysa boştur. */
+      degisiklikler: components['schemas']['KuralDegisikligi'][];
+    };
+    /** @description Tek bir değerin eski ve yeni hali. */
+    KuralDegisikligi: {
+      /** @description `yururluk_tarihi`, `durum`, `blok_sirasi` ya da blok türü. Aynı türden ikinci bloğun alanı `kosullu-kural#2` biçimindedir. */
+      alan: string;
+      /** @description Alanın ekranda görünen adı. */
+      ad: string;
+      /** @description Eski değerin okunur metni. Değer yoksa boştur. */
+      eski: string | null;
+      /** @description Yeni değerin okunur metni. Değer kaldırıldıysa boştur. */
+      yeni: string | null;
+      /** @description Eski değerin kendisi. Blokta ayar nesnesidir. Değer yoksa boştur. */
+      eski_deger: unknown;
+      /** @description Yeni değerin kendisi. Blokta ayar nesnesidir. Değer yoksa boştur. */
+      yeni_deger: unknown;
+    };
+    /**
+     * @description `odeme-takvimi` bloğunun ayarları. Sunucu ayarı her kayıtta denetler.
+     *     Oranların toplamı tam 1 olmalı. Günler artmalı. Kural bozulursa 400 `takvim-gecersiz` döner.
+     *     Sunucu eski iki taksitli ayarı da okur ve yanıtta hep bu biçimi verir.
+     */
+    OdemeTakvimiAyari: {
+      olay: components['schemas']['OdemeOlayi'];
+      kosul: components['schemas']['OdemeKosulu'];
+      taksitler: {
+        /** @description Taksitin payı. 0,7 değeri %70 demektir. En çok dört ondalık basamak alır. */
+        oran: number;
+        /** @description Olaydan sonraki kaçıncı gün. Her gün önceki taksitin gününden büyüktür. */
+        gun: number;
+      }[];
+      /** @description Bu tutarın altındaki ödeme sonraki ödemeye eklenir. Sınır yoksa boştur. */
+      asgari_tutar: number | null;
+    };
+    /**
+     * @description Gün sayımını başlatan olay. `musteri_odemesi` müşterinin ödeme günüdür. `ay_kapanisi` hakediş ayının son günüdür.
+     * @enum {string}
+     */
+    OdemeOlayi: 'musteri_odemesi' | 'ay_kapanisi';
+    /**
+     * @description Ödemenin koşulu. `iade_yoksa` şunu söyler. Müşteri parasını geri alırsa taksit azalır ya da iptal olur.
+     * @enum {string}
+     */
+    OdemeKosulu: 'iade_yoksa';
     /** @description Bir kural sürümü ve sıralı blokları. */
     KuralSeti: components['schemas']['KuralSetiOzeti'] & {
       /** @description Sürüm taslaksa ve kullanıcı değiştirebiliyorsa doğrudur. */
@@ -6626,6 +6810,13 @@ export interface components {
       bloklar: components['schemas']['KuralBlogu'][];
       /** @description Bu sürümdeki kota bloğunun seviye tabloları. Kota yoksa boştur. */
       kademeler?: components['schemas']['KademeTablosu'][];
+      /** @description Sürümün ödeme takvimi. `bloklar` içindeki `odeme-takvimi` ayarının aynısıdır. Blok yoksa boştur. O zaman hakediş sonraki ayın son günü ödenir. */
+      odeme_takvimi: components['schemas']['OdemeTakvimiAyari'] | null;
+      /**
+       * @description Sürümün değişiklik izi. Yeni kayıt önce gelir.
+       *     Bu alan eklenmeden önce kaydedilen sürümlerde liste boştur.
+       */
+      gecmis: components['schemas']['KuralIzi'][];
     };
     /** @description Kural setindeki tek blok ve ayarları. */
     KuralBlogu: {
@@ -11952,6 +12143,13 @@ export interface components {
       vergi_cumlesi: string;
       /** @description Oturumdaki kişinin bu talepte yapabileceği işler. Boş liste, kişinin bu talepte iş yapamayacağını söyler. */
       secenekler: components['schemas']['TalepIslemi'][];
+      plan_turu: components['schemas']['OdemePlanTuru'];
+      /** @description Talebin içindeki taksitler. Ay toplamı talebinde boştur. */
+      taksitler: components['schemas']['TalepTaksiti'][];
+      /** @description Talepten düşülen eksi bakiye. `tutar` bu düşüşten sonraki tutardır. Düşüş yoksa 0 olur. */
+      dusulen: number;
+      /** @description Talep şimdi onaylanabiliyorsa doğrudur. Taksit ödeme gününden önce onaylanmaz. Ay toplamı talebinde hep doğrudur. */
+      vadesi_geldi: boolean;
     };
     /** @description Bir ayın ödeme talepleri ve özeti. */
     YonetimOdemeTalebiListesi: {
@@ -11968,6 +12166,27 @@ export interface components {
       bekleyen_toplam: components['schemas']['Tutar'];
       /** @description Oturumdaki kişi talepleri toplu onaylayabiliyorsa doğrudur. */
       toplu_onay_yapabilir: boolean;
+      /** @description Ödeme günü gelmeyen taksit talepleri, ödeme günü sırasıyla. Bu talepler `odeme_talepleri` listesinde ve sayılarda yoktur. Süzgeçler bu listeye uygulanmaz. */
+      planlanan_talepler: components['schemas']['YonetimOdemeTalebi'][];
+      /** @description Planlanan taleplerin hakediş toplamı. KDV ve stopaj dahil değildir. */
+      planlanan_toplam: number;
+      /** @description Başka aylarda onay bekleyen talepler. Eski ay önce gelir. */
+      diger_aylar: {
+        ay: components['schemas']['AyKodu'];
+        /** @description Ayda onay bekleyen talep sayısı. */
+        talep_sayisi: number;
+        /** @description Bu taleplerin hakediş toplamı. KDV ve stopaj dahil değildir. */
+        toplam: number;
+      }[];
+      /** @description İadeden doğan eksi bakiyesi olan ortaklar. Bakiye sonraki ödemeden düşülür. */
+      devreden_bakiyeler: {
+        /** @description Ortağın kodu. */
+        ortak_kodu: string;
+        /** @description Ortağın adı. */
+        ortak_adi: string;
+        /** @description Eksi bakiye. Artı sayı olarak gelir. */
+        tutar: number;
+      }[];
     };
     /** @description Ödeme taleplerini toplu onaylama isteği. */
     TopluOnayIstegi: {

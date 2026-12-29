@@ -73,6 +73,7 @@ function satir(
     hakedis: 100,
     kural_surumu: 1,
     iz: [],
+    odeme_plani: null,
     ...ek,
   };
 }

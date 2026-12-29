@@ -157,6 +157,8 @@ describe('useTurSayfasi', () => {
           duzenleyebilir: true,
           son_senaryo_no: null,
           yayin_engeli: null,
+          gecmis: [],
+          odeme_takvimi: null,
         };
         return HttpResponse.json(yeni, { status: 201 });
       }),

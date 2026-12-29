@@ -215,7 +215,9 @@ class BlokAnlatimlari(UcTesti):
         )
         self.assertEqual(
             km.blok_ozeti_yaz("odeme-takvimi", {"ilk_odeme_orani": 1, "ilk_odeme_gunu": 10, "asgari_tutar": 500.5}),
-            "Hakedişin tamamı 10. gün ödenir. 500,50 ₺ altındaki hakediş sonraki aya kalır.",
+            "Müşterinin ödemesinden sonraki 10. gün hakedişin tamamı ödenir. Tutar ay kapanınca kesinleşir. "
+            "Vade erken gelirse taksit, tutar kesinleşince ödenir. İade olursa taksit azalır ya da iptal olur. "
+            "500,50 ₺ altındaki ödeme sonraki ödemeye eklenir.",
         )
 
     def test_tam_sayi_ondaliksiz_yazilir(self):

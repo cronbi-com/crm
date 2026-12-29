@@ -48,6 +48,8 @@ function kuralSeti(degisen: Partial<KuralSeti> = {}): KuralSeti {
     duzenleyebilir: true,
     son_senaryo_no: null,
     yayin_engeli: 'Önce senaryoyu çalıştırın.',
+    gecmis: [],
+    odeme_takvimi: null,
     ...degisen,
   };
 }

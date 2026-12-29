@@ -12,7 +12,7 @@ from __future__ import annotations
 
 from functools import cached_property
 
-from . import motor, ozetler, sayi
+from . import motor, odeme_plani, ozetler, sayi
 from .depo import Depo
 
 # Hakedişi gören yönetim ekibi. Müşteri desteği bu listede yoktur: hakediş uçlarına hiç giremez.
@@ -43,7 +43,8 @@ class Gorunum:
 
     @cached_property
     def kural_setleri(self) -> list:
-        return list(self.depo.kural_setleri(self.proje))
+        """Kural setleri, bugünkü durumlarıyla. Günü gelen onaylı sürüm yürürlükte görünür. Kayıt değişmez."""
+        return motor.guncel_durumlar(self.depo.kural_setleri(self.proje), self.bugun)
 
     @cached_property
     def vergi_profilleri(self) -> list:
@@ -60,6 +61,11 @@ class Gorunum:
     @cached_property
     def odemeler(self) -> list:
         return list(self.depo.odemeler(self.proje))
+
+    @property
+    def net_odemeler(self) -> list:
+        """Müşteri ödemeleri, kısmi iade düşülmüş hâliyle. Ciro toplamları bu listeyi kullanır."""
+        return self.hesap.odemeler
 
     @cached_property
     def hesap(self) -> motor.Hesap:
@@ -94,8 +100,18 @@ class Gorunum:
         return list(self.depo.oduller(self.proje))
 
     @cached_property
-    def odeme_talepleri(self) -> list:
+    def butun_talepler(self) -> list:
+        """Ödeme talepleri, tutarı sıfıra inenlerle birlikte. Yalnız ödeme planı okur."""
         return list(self.depo.odeme_talepleri(self.proje))
+
+    @cached_property
+    def odeme_talepleri(self) -> list:
+        """Ödenecek ya da ödenmiş talepler. İadeyle sıfıra inen talep görünmez."""
+        return [t for t in self.butun_talepler if t["tutar"] > 0]
+
+    @cached_property
+    def odeme_plani(self) -> odeme_plani.OdemePlani:
+        return odeme_plani.OdemePlani(self)
 
     # -- özetler ---------------------------------------------------------------
 

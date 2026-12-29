@@ -49,7 +49,7 @@ def _hakedis_toplamlari(g: Gorunum, b) -> dict:
 
 def _odeme_toplamlari(g: Gorunum) -> dict:
     toplam: dict = {}
-    for o in g.odemeler:
+    for o in g.net_odemeler:
         if not o.get("iade"):
             toplam[o["musteri_kodu"]] = toplam.get(o["musteri_kodu"], 0) + o["tutar"]
     return toplam
@@ -255,7 +255,7 @@ def ortak_odemelerini_getir(depo, b, kod):
         raise kayit_yok()
     profil = vergi.profil_bul(g.vergi_profilleri, g.ortaklar[kod].get("vergi_profili_kodu"))
     talepler = [{**t, "dokum": vergi.vergi_dokumu(t, profil)} for t in gorunen_talepler(g, b) if t["ortak_kodu"] == kod]
-    return 200, {"odeme_talepleri": talepler}
+    return 200, {"odeme_talepleri": talepler, "devreden_bakiye": g.odeme_plani.devreden(kod)}
 
 
 # ---------------------------------------------------------------------------

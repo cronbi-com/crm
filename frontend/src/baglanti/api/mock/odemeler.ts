@@ -154,7 +154,7 @@ function listeSayfasi(
   talepler: Talep[],
   liste: OdemeListesi,
   sayfa: number,
-): Omit<Sema<'OdemeTalebiListesi'>, 'ozet' | 'durum_ozeti'> {
+): Omit<Sema<'OdemeTalebiListesi'>, 'ozet' | 'durum_ozeti' | 'devreden_bakiye'> {
   const hepsi =
     liste === 'bekleyen'
       ? talepler.filter((t) => t.durum !== 'odendi').sort(bekleyenSirasi)
@@ -200,7 +200,12 @@ export const odemelerIsleyicileri: HttpHandler[] = [
       return hata(400, 'sayfa-gecersiz', 'Sayfa 1 ya da daha büyük bir tam sayı olmalı.');
     }
     const talepler = gorunenTalepler(b);
-    const ortak = { ozet: odemeOzeti(talepler), durum_ozeti: odemeDurumOzeti(b, talepler) };
+    const ortak = {
+      ozet: odemeOzeti(talepler),
+      durum_ozeti: odemeDurumOzeti(b, talepler),
+      // Örnek veride iade yüzünden devreden eksi bakiye yoktur.
+      devreden_bakiye: 0,
+    };
     if (liste === null) {
       return yanit({
         ...ortak,

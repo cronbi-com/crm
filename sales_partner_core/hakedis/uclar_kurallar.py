@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import copy
 
+from . import kural_gecmisi, motor, taksit
 from . import kural_metni as km
 from . import senaryo as sn
 from .gorunum import Gorunum
@@ -29,6 +30,11 @@ SENARYO_BELGESI = "SP HK Senaryo"
 # ---------------------------------------------------------------------------
 
 
+def _kural_setleri(depo, b) -> list:
+    """Projenin kural setleri, bugünkü durumlarıyla. Günü gelen onaylı sürüm yürürlükte görünür."""
+    return motor.guncel_durumlar(depo.kural_setleri(b.proje), depo.bugun())
+
+
 def _tur_bul(turler, kod):
     for t in turler:
         if t["kod"] == kod:
@@ -38,7 +44,7 @@ def _tur_bul(turler, kod):
 
 def _kural_al(depo, b, tur, surum) -> dict:
     """Projenin kural sürümünü bulur. Sürüm yoksa ya da tür projenin göremediği bir türse 404 verir."""
-    kural = km.kural_bul(depo.kural_setleri(b.proje), tur, km.surum_oku(surum))
+    kural = km.kural_bul(_kural_setleri(depo, b), tur, km.surum_oku(surum))
     if not kural or not _tur_bul(depo.turler(b.proje), kural["tur"]):
         raise kayit_yok()
     return kural
@@ -59,6 +65,7 @@ def _kural_gorunumu(depo, b, kural: dict) -> dict:
         sema = km.blok_semasi(katalog, blok["tur"], adlar)
         if sema is not None:
             blok["ayar_semasi"] = copy.deepcopy(sema)
+        blok["ayarlar"] = copy.deepcopy(km.ayar_bicimi(blok))
     return {
         "tur": kural["tur"],
         "surum": kural["surum"],
@@ -71,6 +78,9 @@ def _kural_gorunumu(depo, b, kural: dict) -> dict:
         "kademeler": km.kademe_tablolari(bloklar, tur.get("katkilar") if tur else None),
         "duzenleyebilir": b.rol == "sahip" and kural["durum"] == "taslak",
         "yayin_engeli": km.yayin_engeli(kural, b.rol, depo.bugun(), depo.senaryolar(b.proje)),
+        "odeme_takvimi": copy.deepcopy(taksit.kuralin_takvimi(kural)),
+        # Yeni iz önce gelir. Bu alan eklenmeden önce kaydedilen sürümün izi boştur.
+        "gecmis": list(reversed(copy.deepcopy(kural.get("gecmis") or []))),
     }
 
 
@@ -107,7 +117,7 @@ def _tur_tamamla(tur: dict, kural_setleri, ortaklar) -> dict:
 
 
 def _tur_ayrintisi(depo, b, tur: dict) -> dict:
-    kural_setleri = depo.kural_setleri(b.proje)
+    kural_setleri = _kural_setleri(depo, b)
     return {
         "duzenleyebilir": b.rol == "sahip",
         "tur": _tur_tamamla(tur, kural_setleri, depo.ortaklar(b.proje)),
@@ -117,7 +127,7 @@ def _tur_ayrintisi(depo, b, tur: dict) -> dict:
 
 def turleri_getir(depo, b, govde=None):
     personel_sart(b)
-    kural_setleri = depo.kural_setleri(b.proje)
+    kural_setleri = _kural_setleri(depo, b)
     ortaklar = depo.ortaklar(b.proje)
     return 200, {
         "duzenleyebilir": b.rol == "sahip",
@@ -155,9 +165,9 @@ def tur_ekle(depo, b, govde=None):
     # Tür onu ekleyen projeye aittir. Öteki proje türü görmez ve türün taslağını almaz.
     # Bu, ön yüzün örnek API'sinden bilerek ayrılan bir karardır. Örnek API türü bütün projelere ekler.
     depo.tur_ekle(tur, b.proje)
-    depo.kural_seti_yaz(
-        {**ilk_surum, "proje": b.proje, "degisiklikler": ["İlk sürüm."], "bloklar": [], "son_senaryo_no": None}
-    )
+    ilk_kayit = {**ilk_surum, "proje": b.proje, "degisiklikler": ["İlk sürüm."], "bloklar": [], "son_senaryo_no": None}
+    kural_gecmisi.ekle(ilk_kayit, b, depo.simdi(), "taslak_acildi", [])
+    depo.kural_seti_yaz(ilk_kayit)
     depo.denetim_yaz(b, "tur.ekle", TUR_BELGESI, kod, f"{istek['ad']} türü eklendi.", {"kod": kod})
     return 201, _tur_ayrintisi(depo, b, tur)
 
@@ -215,7 +225,7 @@ def kural_taslagi_kaydet(depo, b, tur, surum, govde=None, taslak_denetle=None):
             ),
         )
     _tohumlari_sakla(depo, b.proje)
-    yururlukte = km.yururlukteki_kural(depo.kural_setleri(b.proje), kural["tur"])
+    yururlukte = km.yururlukteki_kural(_kural_setleri(depo, b), kural["tur"])
     tur_kaydi = _tur_bul(turler, kural["tur"])
     yeni = copy.deepcopy(kural)
     yeni["yururluk_tarihi"] = istek["yururluk_tarihi"]
@@ -224,6 +234,9 @@ def kural_taslagi_kaydet(depo, b, tur, surum, govde=None, taslak_denetle=None):
     yeni["degisiklikler"] = km.degisiklikleri_yaz(
         yururlukte["bloklar"] if yururlukte else None, istek["bloklar"], km.blok_adlari(katalog)
     )
+    degisenler = kural_gecmisi.farklar(kural, yeni)
+    if degisenler:
+        kural_gecmisi.ekle(yeni, b, depo.simdi(), "kaydedildi", degisenler)
     depo.kural_seti_yaz(yeni)
     depo.denetim_yaz(
         b,
@@ -231,7 +244,7 @@ def kural_taslagi_kaydet(depo, b, tur, surum, govde=None, taslak_denetle=None):
         KURAL_BELGESI,
         _kural_belgesi(b, yeni),
         f"{yeni['tur']} türünün sürüm {yeni['surum']} taslağı kaydedildi.",
-        {"yururluk_tarihi": yeni["yururluk_tarihi"], "bloklar": [blok["tur"] for blok in yeni["bloklar"]]},
+        {"yururluk_tarihi": yeni["yururluk_tarihi"], "bloklar": [blok["tur"] for blok in yeni["bloklar"]], "degisiklikler": degisenler},
     )
     if callable(onayla):
         onayla()
@@ -242,7 +255,7 @@ def kural_taslagi_ac(depo, b, tur, surum, govde=None):
     """Sürümün kopyasından yeni taslak açar. Türün açık taslağı varsa 409 verir."""
     sahip_sart(b)
     kaynak = _kural_al(depo, b, tur, surum)
-    turun = [k for k in depo.kural_setleri(b.proje) if k["tur"] == kaynak["tur"]]
+    turun = [k for k in _kural_setleri(depo, b) if k["tur"] == kaynak["tur"]]
     if any(k["durum"] == "taslak" for k in turun):
         raise Hata(409, "taslak-var", "Bu türün açık bir taslağı var. Önce o taslağı bitirin.")
     _tohumlari_sakla(depo, b.proje)
@@ -257,6 +270,7 @@ def kural_taslagi_ac(depo, b, tur, surum, govde=None):
         "bloklar": copy.deepcopy(kaynak["bloklar"]),
         "son_senaryo_no": None,
     }
+    kural_gecmisi.ekle(yeni, b, depo.simdi(), "taslak_acildi", [])
     depo.kural_seti_yaz(yeni)
     depo.denetim_yaz(
         b,
@@ -280,7 +294,11 @@ def kural_surumunu_yayinla(depo, b, tur, surum, govde=None):
         raise Hata(409, "yayin-engeli", engel)
     _tohumlari_sakla(depo, b.proje)
     # Yürürlük tarihi her zaman bugünden sonradır. Sürüm o güne kadar onaylı kalır.
-    yeni = {**copy.deepcopy(kural), "durum": "onayli"}
+    # Yürürlük günü gelince durum okurken "yururlukte" hesaplanır: `motor.guncel_durumlar`.
+    zaman = depo.simdi()
+    yeni = {**copy.deepcopy(kural), "durum": "onayli", "yayin_zamani": zaman}
+    degisenler = kural_gecmisi.farklar(kural, yeni)
+    kural_gecmisi.ekle(yeni, b, zaman, "yayinlandi", degisenler)
     depo.kural_seti_yaz(yeni)
     depo.denetim_yaz(
         b,
@@ -288,7 +306,7 @@ def kural_surumunu_yayinla(depo, b, tur, surum, govde=None):
         KURAL_BELGESI,
         _kural_belgesi(b, yeni),
         f"{yeni['tur']} türünün sürüm {yeni['surum']} taslağı yayınlandı.",
-        {"yururluk_tarihi": yeni["yururluk_tarihi"], "son_senaryo_no": yeni.get("son_senaryo_no")},
+        {"yururluk_tarihi": yeni["yururluk_tarihi"], "son_senaryo_no": yeni.get("son_senaryo_no"), "degisiklikler": degisenler},
     )
     return 200, _kural_gorunumu(depo, b, yeni)
 
@@ -296,7 +314,7 @@ def kural_surumunu_yayinla(depo, b, tur, surum, govde=None):
 def kural_matrisi_getir(depo, b, govde=None):
     personel_sart(b)
     katalog = km.blok_katalogu(depo.kural_bloklari(), km.tur_adlari(depo.turler(b.proje)))
-    return 200, copy.deepcopy(km.kural_matrisi(katalog, depo.turler(b.proje), depo.kural_setleri(b.proje)))
+    return 200, copy.deepcopy(km.kural_matrisi(katalog, depo.turler(b.proje), _kural_setleri(depo, b)))
 
 
 def kural_bloklari_getir(depo, b, govde=None):
@@ -340,7 +358,7 @@ def senaryo_kaydi(depo, proje, no):
 
 def senaryolari_getir(depo, b, govde=None):
     personel_sart(b)
-    kural_setleri = depo.kural_setleri(b.proje)
+    kural_setleri = _kural_setleri(depo, b)
     senaryolar = sorted(depo.senaryolar(b.proje), key=lambda s: -sn.numarasi(s["no"]))
     return 200, {
         "senaryolar": [
@@ -371,7 +389,7 @@ def senaryo_baslat(depo, b, govde=None):
     if not km.nesne_mi(govde) or not isinstance(govde.get("tur"), str) or not km.tam_sayi_mi(govde.get("surum"), 1):
         raise Hata(400, "istek-gecersiz", "Türü ve sürüm numarasını gönderin.")
     tur = _tur_bul(depo.turler(b.proje), govde["tur"])
-    kural = km.kural_bul(depo.kural_setleri(b.proje), govde["tur"], govde["surum"])
+    kural = km.kural_bul(_kural_setleri(depo, b), govde["tur"], govde["surum"])
     if not tur or not kural:
         raise kayit_yok()
     if kural["durum"] != "taslak":

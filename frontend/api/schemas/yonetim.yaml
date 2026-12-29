@@ -248,6 +248,10 @@ YonetimOdemeTalebi:
       belge_durumu,
       vergi_cumlesi,
       secenekler,
+      plan_turu,
+      taksitler,
+      dusulen,
+      vadesi_geldi,
     ]
   properties:
     no:
@@ -312,6 +316,22 @@ YonetimOdemeTalebi:
         yapamayacağını söyler.
       items:
         $ref: './yonetim.yaml#/TalepIslemi'
+    plan_turu:
+      $ref: '../openapi.yaml#/components/schemas/OdemePlanTuru'
+    taksitler:
+      type: array
+      description: Talebin içindeki taksitler. Ay toplamı talebinde boştur.
+      items:
+        $ref: '../openapi.yaml#/components/schemas/TalepTaksiti'
+    dusulen:
+      type: number
+      minimum: 0
+      description: Talepten düşülen eksi bakiye. `tutar` bu düşüşten sonraki tutardır. Düşüş yoksa 0 olur.
+    vadesi_geldi:
+      type: boolean
+      description: >-
+        Talep şimdi onaylanabiliyorsa doğrudur. Taksit ödeme gününden önce onaylanmaz. Ay toplamı
+        talebinde hep doğrudur.
 TalepIslemi:
   type: string
   description: >-
@@ -337,6 +357,10 @@ YonetimOdemeTalebiListesi:
       bekleyen_sayisi,
       bekleyen_toplam,
       toplu_onay_yapabilir,
+      planlanan_talepler,
+      planlanan_toplam,
+      diger_aylar,
+      devreden_bakiyeler,
     ]
   properties:
     ay:
@@ -364,6 +388,49 @@ YonetimOdemeTalebiListesi:
     toplu_onay_yapabilir:
       type: boolean
       description: Oturumdaki kişi talepleri toplu onaylayabiliyorsa doğrudur.
+    planlanan_talepler:
+      type: array
+      description: >-
+        Ödeme günü gelmeyen taksit talepleri, ödeme günü sırasıyla. Bu talepler `odeme_talepleri`
+        listesinde ve sayılarda yoktur. Süzgeçler bu listeye uygulanmaz.
+      items:
+        $ref: './yonetim.yaml#/YonetimOdemeTalebi'
+    planlanan_toplam:
+      type: number
+      minimum: 0
+      description: Planlanan taleplerin hakediş toplamı. KDV ve stopaj dahil değildir.
+    diger_aylar:
+      type: array
+      description: Başka aylarda onay bekleyen talepler. Eski ay önce gelir.
+      items:
+        type: object
+        required: [ay, talep_sayisi, toplam]
+        properties:
+          ay:
+            $ref: '../openapi.yaml#/components/schemas/AyKodu'
+          talep_sayisi:
+            type: integer
+            minimum: 1
+            description: Ayda onay bekleyen talep sayısı.
+          toplam:
+            type: number
+            description: Bu taleplerin hakediş toplamı. KDV ve stopaj dahil değildir.
+    devreden_bakiyeler:
+      type: array
+      description: İadeden doğan eksi bakiyesi olan ortaklar. Bakiye sonraki ödemeden düşülür.
+      items:
+        type: object
+        required: [ortak_kodu, ortak_adi, tutar]
+        properties:
+          ortak_kodu:
+            type: string
+            description: Ortağın kodu.
+          ortak_adi:
+            type: string
+            description: Ortağın adı.
+          tutar:
+            type: number
+            description: Eksi bakiye. Artı sayı olarak gelir.
 TopluOnayIstegi:
   type: object
   description: Ödeme taleplerini toplu onaylama isteği.

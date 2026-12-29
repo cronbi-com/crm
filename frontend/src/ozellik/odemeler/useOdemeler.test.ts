@@ -67,6 +67,9 @@ const KADROLU_BEKLEYEN: Talep = {
   odeme_tarihi: '2026-11-30',
   belge_durumu: 'gerekmiyor',
   dokum: null,
+  plan_turu: 'ay_toplami',
+  taksitler: [],
+  dusulen: 0,
 };
 
 const KADROLU_ODENEN: Talep = {

@@ -23,6 +23,8 @@ import { API, baglamAl, hata, HATALAR, personelBaglami, yanit, type OrnekYanit }
 import { ayEkle, tutarMetni } from './bicim';
 import { hataYanitiMi, kuralIzi, taslakBaginiDenetle } from './taslakDeposu';
 import { ornekProje } from './oturumDurumu';
+import { odemeTakvimiDenetle, odemeTakvimiOzeti, type OdemeTakvimiAyari } from './odemeTakvimi';
+import { kuralFarklari, kuralIziYaz, type KuralIzi } from './kuralGecmisi';
 
 type BlokTuru = Sema<'KuralBloguTuru'>;
 type Katki = Sema<'Katki'>;
@@ -37,6 +39,8 @@ export type KuralKaydi = Sema<'KuralSetiOzeti'> & {
   degisiklikler: string[];
   bloklar: Blok[];
   son_senaryo_no: string | null;
+  /** Değişiklik izi. En yeni satır sondadır. Yanıtta yeni satır önce gelir. */
+  gecmis?: KuralIzi[];
 };
 
 export type KuralDurumu = {
@@ -296,26 +300,6 @@ function kidemOzeti(a: Record<string, unknown>, s: OzetSecenekleri): string | nu
   }
   if (cumleler.length === 0) return null;
   return cumleler.map((c, i) => (i === 0 ? `2. yıldan sonra ${c}` : buyukHarf(c))).join(' ');
-}
-
-function odemeTakvimiOzeti(a: Record<string, unknown>): string | null {
-  if (!tamSayiMi(a.ilk_odeme_gunu, 1)) return null;
-  const oran = a.ilk_odeme_orani ?? 1;
-  if (!oranMi(oran)) return null;
-  const cumleler: string[] = [];
-  if (oran === 1 || !tamSayiMi(a.kalan_odeme_gunu, 1)) {
-    cumleler.push(`Hakedişin tamamı ${a.ilk_odeme_gunu}. gün ödenir.`);
-  } else {
-    cumleler.push(
-      `Hakedişin ${yuzdeMetni(oran)} kısmı ${a.ilk_odeme_gunu}. gün, kalanı ${a.kalan_odeme_gunu}. gün ödenir.`,
-    );
-  }
-  if (sayiMi(a.asgari_tutar)) {
-    cumleler.push(`${paraMetni(a.asgari_tutar)} altındaki hakediş sonraki aya kalır.`);
-  } else if (a.asgari_tutar !== null && a.asgari_tutar !== undefined) {
-    return null;
-  }
-  return cumleler.join(' ');
 }
 
 function maasPrimOzeti(a: Record<string, unknown>): string | null {
@@ -638,6 +622,10 @@ export function yayinEngeli(kural: KuralKaydi, rol: Rol): string | null {
   if (rol !== 'sahip') return 'Yalnız işletme sahibi yayınlayabilir.';
   if (kural.durum !== 'taslak') return 'Bu sürüm zaten yayınlandı.';
   if (kural.bloklar.length === 0) return 'Taslağa en az bir blok ekleyin.';
+  const takvim = kural.bloklar.find((b) => b.tur === 'odeme-takvimi');
+  if (takvim && typeof odemeTakvimiDenetle(takvim.ayarlar) === 'string') {
+    return 'Ödeme takviminin ayarları eksik ya da yanlış. Takvimi düzeltip kaydedin.';
+  }
   if (kural.yururluk_tarihi === null) return 'Önce yürürlük tarihini seçin.';
   if (kural.yururluk_tarihi <= meta.bugun) return 'Yürürlük tarihi bugünden sonra olmalı.';
   if (kural.son_senaryo_no === null) return 'Yayından önce senaryoyu çalıştırın.';
@@ -727,6 +715,13 @@ export function kuralMatrisi(proje: Proje): Sema<'KuralMatrisi'> {
   };
 }
 
+/** Sürümün denetlenmiş ödeme takvimi. Blok yoksa ya da ayar yanlışsa boştur. */
+function takvimAyari(bloklar: readonly Blok[]): OdemeTakvimiAyari | null {
+  const blok = bloklar.find((b) => b.tur === 'odeme-takvimi');
+  const ayar = blok ? odemeTakvimiDenetle(blok.ayarlar) : null;
+  return typeof ayar === 'string' ? null : ayar;
+}
+
 /** Sözleşmedeki kural sürümü. Rol, düzenleme iznini ve yayın engelini belirler. */
 export function kuralGorunumu(kural: KuralKaydi, rol: Rol): Sema<'KuralSeti'> {
   const { proje: _proje, ...geri } = kopya(kural);
@@ -738,6 +733,8 @@ export function kuralGorunumu(kural: KuralKaydi, rol: Rol): Sema<'KuralSeti'> {
     bloklar: geri.bloklar.map((b) => ({ ...b, ayar_semasi: blokSemasi(b.tur) ?? b.ayar_semasi })),
     duzenleyebilir: rol === 'sahip' && kural.durum === 'taslak',
     yayin_engeli: yayinEngeli(kural, rol),
+    gecmis: [...(geri.gecmis ?? [])].reverse(),
+    odeme_takvimi: takvimAyari(geri.bloklar),
   };
 }
 
@@ -1024,6 +1021,15 @@ function taslakIsteginiDenetle(govde: unknown): TaslakIstegi | OrnekYanit {
         );
       }
     }
+    if (b.tur === 'odeme-takvimi') {
+      if (bloklar.some((x) => x.tur === 'odeme-takvimi')) {
+        return hata(400, 'takvim-gecersiz', 'Taslakta yalnız bir ödeme takvimi olabilir.');
+      }
+      const takvim = odemeTakvimiDenetle(b.ayarlar);
+      if (typeof takvim === 'string') return hata(400, 'takvim-gecersiz', takvim);
+      bloklar.push({ tur: 'odeme-takvimi', ayarlar: takvim });
+      continue;
+    }
     bloklar.push({ tur: String(b.tur), ayarlar: kopya(b.ayarlar) });
   }
   return { yururluk_tarihi: tarih, bloklar };
@@ -1079,10 +1085,18 @@ export const kurallarIsleyicileri: HttpHandler[] = [
     });
     if (hataYanitiMi(taslak)) return taslak;
     const yururlukte = yururluktekiKural(b.proje, kural.tur);
+    const onceki = { ...kural };
     kural.yururluk_tarihi = istek.yururluk_tarihi;
     kural.bloklar = bloklariKur(kural.tur, istek.bloklar);
     kural.son_senaryo_no = null;
     kural.degisiklikler = degisiklikleriYaz(yururlukte?.bloklar ?? null, istek.bloklar);
+    const farklar = kuralFarklari(onceki, kural, esit);
+    if (farklar.length > 0) {
+      kural.gecmis = [
+        ...(kural.gecmis ?? []),
+        kuralIziYaz(b.oturum.kullanici.ad, 'kaydedildi', farklar),
+      ];
+    }
     taslak?.onaylandi();
     return yanit(kuralGorunumu(kural, b.rol) satisfies Sema<'KuralSeti'>);
   }),
@@ -1109,6 +1123,7 @@ export const kurallarIsleyicileri: HttpHandler[] = [
       degisiklikler: ['Henüz değişiklik yok.'],
       bloklar: kopya(kaynak.bloklar),
       son_senaryo_no: null,
+      gecmis: [kuralIziYaz(b.oturum.kullanici.ad, 'taslak_acildi')],
     };
     d.kurallar.push(yeni);
     return yanit(kuralGorunumu(yeni, b.rol) satisfies Sema<'KuralSeti'>, 201);
@@ -1128,7 +1143,13 @@ export const kurallarIsleyicileri: HttpHandler[] = [
     const engel = yayinEngeli(kural, b.rol);
     if (engel !== null) return hata(409, 'yayin-engeli', engel);
     // Yürürlük tarihi her zaman bugünden sonradır. Sürüm o güne kadar onaylı kalır.
+    // Gerçek sunucu günü gelen sürümü okurken "yururlukte" gösterir. Örnek API'nin günü sabittir.
+    const farklar = kuralFarklari(kural, { ...kural, durum: 'onayli' }, esit);
     kural.durum = 'onayli';
+    kural.gecmis = [
+      ...(kural.gecmis ?? []),
+      kuralIziYaz(b.oturum.kullanici.ad, 'yayinlandi', farklar),
+    ];
     return yanit(kuralGorunumu(kural, b.rol) satisfies Sema<'KuralSeti'>);
   }),
 

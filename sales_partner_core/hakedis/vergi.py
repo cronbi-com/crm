@@ -103,7 +103,8 @@ def talep_secenekleri(durum: str, rol: str) -> list:
 
 def yonetim_talebi(talep: dict, profil, fark, rol: str) -> dict:
     """Sözleşmedeki `YonetimOdemeTalebi` gövdesi. Ön kapanış farkı varsa tutar yeni tutardır."""
-    tutar = fark["yeni_tutar"] if fark else talep["tutar"]
+    # İade eski talebi azaltmış olabilir. Bu yüzden fark talebin güncel tutarına eklenir.
+    tutar = max(0, yuvarla(talep["tutar"] + fark["fark"])) if fark else talep["tutar"]
     ayrinti = profil_ayrintisi(profil, 0) if profil else None
     kdv_orani = ayrinti["kdv_orani"] if ayrinti else None
     stopaj_orani = ayrinti["stopaj_orani"] if ayrinti else None

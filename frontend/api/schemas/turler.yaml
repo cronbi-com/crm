@@ -38,8 +38,8 @@ OrtakTuru:
     gecerli_kural_seti:
       $ref: '../openapi.yaml#/components/schemas/KuralSetiOzeti'
     vergi_profili:
-      type: string
-      description: Türün varsayılan vergi profili kodu.
+      type: [string, 'null']
+      description: Türün varsayılan vergi profili kodu. Muhasebe henüz karar vermediyse boştur.
     gorunurluk_politikasi:
       $ref: '../openapi.yaml#/components/schemas/GorunurlukPolitikasi'
     ortak_sayisi:

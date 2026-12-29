@@ -12,7 +12,7 @@ from __future__ import annotations
 
 import unicodedata
 
-from . import kapanis
+from . import kapanis, odeme_plani
 from .gorunum import Gorunum
 from .hata import Hata
 from .sayi import ay_metni
@@ -77,8 +77,8 @@ def _aktarim_isi(g: Gorunum, ay: str):
     elif any(t["durum"] == "onaylandi" for t in talepler):
         durum, cumle = "calisiyor", "Liste bankaya aktarılıyor."
     else:
-        # Ödenen talep onay beklemez. Sayı yalnız onay bekleyen talepleri sayar.
-        bekleyen = sum(1 for t in talepler if t["durum"] != "odendi")
+        # Ödenen talep ve günü gelmeyen taksit onay beklemez. Sayı yalnız onay bekleyen talepleri sayar.
+        bekleyen = sum(1 for t in talepler if t["durum"] != "odendi" and odeme_plani.onaya_hazir_mi(t, g.bugun))
         durum, cumle = "sirada", f"{bekleyen} ödeme talebi onay bekliyor. Onaydan sonra aktarım başlar."
     return _is(
         f"aktarim-{ay}",

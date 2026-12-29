@@ -166,7 +166,7 @@ class OdemeListesi(Temel):
     def test_liste_istenmezse_eski_cevap_gelir_ve_durum_ozeti_eklenir(self):
         liste = self.liste(self.ortak)
         self.assertEqual(len(liste["odeme_talepleri"]), 20)
-        self.assertEqual(sorted(liste), ["durum_ozeti", "odeme_talepleri", "ozet"])
+        self.assertEqual(sorted(liste), ["devreden_bakiye", "durum_ozeti", "odeme_talepleri", "ozet"])
         self.assertEqual(liste["durum_ozeti"]["bekleyen_sayisi"], 1)
         # Eski sıra korunur: yeni ay öncedir.
         aylar = [t["ay"] for t in liste["odeme_talepleri"]]

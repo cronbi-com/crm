@@ -64,9 +64,12 @@ def odeme_kaydet(kimlik: str, musteri_kodu: str, tarih: str, tutar: float) -> di
     return olaylar.odeme_isle(FrappeDepo(), {"id": kimlik, "musteri_kodu": musteri_kodu, "tarih": tarih, "tutar": tutar})
 
 
-def odeme_iade_et(kimlik: str) -> list:
-    """Ödemenin iadesini işler. Açık ayda satır kalkar. Kapanan ayda ters kayıt yazılır."""
-    return olaylar.iade_isle(FrappeDepo(), kimlik)
+def odeme_iade_et(kimlik: str, tutar: float | None = None, iade_kimligi: str | None = None) -> list:
+    """Ödemenin iadesini işler. Açık ayda satır kalkar ya da azalır. Kapanan ayda ters kayıt yazılır.
+
+    `tutar` verilmezse ödemenin kalanı iade edilir. Kısmi iadede `tutar` ve `iade_kimligi` gerekir.
+    """
+    return olaylar.iade_isle(FrappeDepo(), kimlik, tutar, iade_kimligi)
 
 
 def abonelik_odemesi(doc, method=None) -> None:

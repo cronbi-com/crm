@@ -23,6 +23,7 @@ import math
 import re
 import unicodedata
 
+from . import taksit
 from .hata import Hata
 from .sayi import kurus, kurussuz_tutar_metni, sayi_metni
 
@@ -116,6 +117,13 @@ def esit(a, b) -> bool:
     return sirali_metin(a) == sirali_metin(b)
 
 
+def ayar_bicimi(blok: dict):
+    """Bloğun ayarları. Eski iki taksitli ödeme takvimi yeni biçimde döner. Böylece aynı anlam aynı görünür."""
+    if blok["tur"] == taksit.BLOK:
+        return taksit.oku(blok["ayarlar"]) or blok["ayarlar"]
+    return blok["ayarlar"]
+
+
 def kural_izi(kural: dict) -> str:
     """Kural taslağının izi: yürürlük tarihi ve bloklar. Blok anlatımı ize girmez.
 
@@ -124,7 +132,7 @@ def kural_izi(kural: dict) -> str:
     return sirali_metin(
         {
             "tarih": kural.get("yururluk_tarihi"),
-            "bloklar": [{"tur": b["tur"], "ayarlar": b["ayarlar"]} for b in kural["bloklar"]],
+            "bloklar": [{"tur": b["tur"], "ayarlar": ayar_bicimi(b)} for b in kural["bloklar"]],
         }
     )
 
@@ -335,24 +343,8 @@ def _geri_alma_ozeti(a, katkilar, adlar):
 
 
 def _odeme_takvimi_ozeti(a, katkilar, adlar):
-    ilk_gun, kalan_gun, asgari = a.get("ilk_odeme_gunu"), a.get("kalan_odeme_gunu"), a.get("asgari_tutar")
-    if not tam_sayi_mi(ilk_gun, 1):
-        return None
-    oran = a.get("ilk_odeme_orani")
-    if oran is None:
-        oran = 1
-    if not oran_mi(oran):
-        return None
-    cumleler = []
-    if oran == 1 or not tam_sayi_mi(kalan_gun, 1):
-        cumleler.append(f"Hakedişin tamamı {tam(ilk_gun)}. gün ödenir.")
-    else:
-        cumleler.append(f"Hakedişin {yuzde(oran)} kısmı {tam(ilk_gun)}. gün, kalanı {tam(kalan_gun)}. gün ödenir.")
-    if sayi_mi(asgari):
-        cumleler.append(f"{para(asgari)} altındaki hakediş sonraki aya kalır.")
-    elif asgari is not None:
-        return None
-    return " ".join(cumleler)
+    takvim = taksit.oku(a)
+    return taksit.ozet(takvim) if takvim else None
 
 
 KARSILASTIRMALAR = {
@@ -470,7 +462,7 @@ def blok_ozeti_yaz(tur, ayarlar, katkilar=None, adlar=None) -> str:
 # ---------------------------------------------------------------------------
 
 
-def _anahtarli(bloklar) -> dict:
+def anahtarli(bloklar) -> dict:
     """Her bloğa `tur#sıra` anahtarı verir. Aynı türden ikinci blok `tur#2` olur."""
     sayac: dict = {}
     sonuc = {}
@@ -488,8 +480,8 @@ def degisiklikleri_yaz(onceki, yeni, adlar: dict) -> list:
     """
     if onceki is None:
         return ["İlk sürüm."]
-    eski = _anahtarli(onceki)
-    simdi = _anahtarli(yeni)
+    eski = anahtarli(onceki)
+    simdi = anahtarli(yeni)
 
     def ad(blok):
         return adlar.get(blok["tur"], blok["tur"])
@@ -497,7 +489,7 @@ def degisiklikleri_yaz(onceki, yeni, adlar: dict) -> list:
     cumleler = [f"{ad(b)} bloğu eklendi." for k, b in simdi.items() if k not in eski]
     cumleler += [f"{ad(b)} bloğu çıkarıldı." for k, b in eski.items() if k not in simdi]
     for k, b in simdi.items():
-        if k in eski and not esit(eski[k]["ayarlar"], b["ayarlar"]):
+        if k in eski and not esit(ayar_bicimi(eski[k]), ayar_bicimi(b)):
             cumleler.append(f"{ad(b)} bloğunun ayarları değişti.")
     if [k for k in eski if k in simdi] != [k for k in simdi if k in eski]:
         cumleler.append("Blokların sırası değişti.")
@@ -546,6 +538,9 @@ def yayin_engeli(kural: dict, rol: str, bugun: str, senaryolar):
         return "Bu sürüm zaten yayınlandı."
     if not kural["bloklar"]:
         return "Taslağa en az bir blok ekleyin."
+    for b in kural["bloklar"]:
+        if b["tur"] == taksit.BLOK and taksit.oku(b["ayarlar"]) is None:
+            return "Ödeme takviminin ayarları eksik ya da yanlış. Takvimi düzeltip kaydedin."
     if kural["yururluk_tarihi"] is None:
         return "Önce yürürlük tarihini seçin."
     if kural["yururluk_tarihi"] <= bugun:
@@ -714,6 +709,11 @@ def taslak_istegini_denetle(govde, katalog, adlar: dict) -> dict:
                 raise Hata(400, "kosul-gecersiz", "Koşullu kuralın koşulu eksik. Her koşula bir değer girin.")
             if not nesne_mi(ayarlar.get("sonuc")):
                 raise Hata(400, "kosul-gecersiz", "Koşullu kuralın sonucu eksik. Koşul doğruysa ne olacağını seçin.")
+        if b["tur"] == taksit.BLOK:
+            if any(x["tur"] == taksit.BLOK for x in bloklar):
+                raise Hata(400, "takvim-gecersiz", "Taslakta yalnız bir ödeme takvimi olabilir.")
+            # Eski iki taksitli ayar yeni biçimde kaydedilir.
+            ayarlar = taksit.denetle(ayarlar)
         bloklar.append({"tur": b["tur"], "ayarlar": copy.deepcopy(ayarlar)})
     return {"yururluk_tarihi": govde["yururluk_tarihi"], "bloklar": bloklar}
 

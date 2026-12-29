@@ -146,12 +146,12 @@ Her tablo bir konuyu karşılaştırır. "Durum" sütunu üç değerden birini a
 
 | Kavram | Ön yüz | `tradehub_core` | Durum | Çakışma |
 |---|---|---|---|---|
-| Ödemenin birimi | Ortak ve ay başına bir `OdemeTalebi`. Örnek numara: `OT-2026-10-0001`. | Kayıt başına ödeme. İşlev: `mark_paid`. | Farklı | |
+| Ödemenin birimi | Ortak ve ay başına bir `OdemeTalebi`. Taksitli ödemede her ödeme günü için bir talep açılır. Örnek numara: `OT-2026-10-0001`. | Kayıt başına ödeme. İşlev: `mark_paid`. | Farklı | |
 | Ödeme durumları | `bekliyor`, `bekletildi`, `onaylandi`, `odendi`. | `Onaylandı`, sonra `Ödendi`. | Farklı | `tradehub_core` içinde bekletme yok. |
 | Ödeme günü | `odeme_tarihi` alanı. Örnek API bir ayın hakedişini sonraki ayın son günü öder. Dosya: `mock/bicim.ts`. | `paid_at` alanı. Değer, düğmeye basılan andır. | Farklı | |
 | Ödeme biçimi | `nakit`, `ucretsiz_kullanim` ya da `bordro`. | Yalnız para tutarı. | Farklı | |
 | Belge | `Belge` şeması. Ortak belgeyi `POST /belgeler` ile yükler. | Yok. | Yok | |
-| Bölünmüş ödeme | `odeme-takvimi` bloğu. Yalnız çözüm ortağının taslak sürümünde var. | Yok. | Yok | |
+| Bölünmüş ödeme | `odeme-takvimi` bloğu. En çok 6 taksit. Hesap: `hakedis/odeme_plani.py`. Örnek veride yalnız çözüm ortağının taslak sürümünde var. | Yok. | Yok | |
 
 ### 1.8 Vergi ve stopaj
 

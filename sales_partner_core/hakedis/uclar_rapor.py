@@ -12,7 +12,7 @@ from __future__ import annotations
 
 import re
 
-from . import kapanis, sayi
+from . import kapanis, odeme_plani, sayi
 from . import kural_metni as km
 from . import rapor_kayitlar as rk
 from . import rapor_kurallar as rkr
@@ -756,7 +756,7 @@ def _musteri_raporu(g: Gorunum, b, kod: str):
         return None
     aylik: dict = {}
     odeme_toplami = 0
-    for o in g.odemeler:
+    for o in g.net_odemeler:
         if o["musteri_kodu"] != kod or o.get("iade"):
             continue
         odeme_toplami += o["tutar"]
@@ -1096,8 +1096,10 @@ def _odeme_raporu(g: Gorunum, b, nesne: str, no: str):
         ozet = f"{tutar} ödeme {tarih} günü yapıldı."
     elif talep["durum"] == "onaylandi":
         ozet = f"{tutar} ödeme {tarih} günü yapılacak."
-    else:
+    elif odeme_plani.onaya_hazir_mi(talep, g.bugun):
         ozet = f"{tutar} ödeme onay bekliyor."
+    else:
+        ozet = f"{tutar} ödemenin günü {tarih}. Onay o gün verilir."
     kaynaklar = [
         {
             "tur": "odeme-talebi",
