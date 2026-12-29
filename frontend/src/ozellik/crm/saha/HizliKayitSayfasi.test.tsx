@@ -275,13 +275,81 @@ describe('hızlı kayıt', () => {
     await k.click(await dugme('Diğer bilgileri yazın'));
     await k.type(ad, 'Deniz Örnek{Enter}');
     expect(screen.getByRole('textbox', { name: /Firma/ })).toHaveFocus();
-    await k.keyboard('{Enter}Müdür{Enter}deniz@ornek.com{Enter}Bursa{Enter}');
+    await k.keyboard(
+      '{Enter}Müdür{Enter}deniz@ornek.com{Enter}Bursa{Enter}inegol{Enter}BUTTİM{Enter}',
+    );
     await soru('Ne konuştunuz?');
     expect(crmDeposu().adaylar.at(-1)).toMatchObject({
       unvan: 'Müdür',
       eposta: 'deniz@ornek.com',
       sehir: 'Bursa',
+      ilce: 'İnegöl',
+      is_merkezi: 'BUTTİM',
     });
+  });
+
+  it('şehir, ilçe ve iş merkezi önerilir, öneri gelmezse alan yine yazılır', async () => {
+    const k = userEvent.setup();
+    const ac = async () => {
+      await k.type(await numara(), '5550102030{Enter}');
+      await screen.findByRole('textbox', { name: 'Ad ve soyad' });
+      await k.click(await dugme('Diğer bilgileri yazın'));
+    };
+    const kutu = (ad: string) => screen.findByRole('combobox', { name: ad });
+    const ilk = ciz();
+    await ac();
+    await k.type(await kutu('Şehir'), 'istan');
+    await k.click(await screen.findByTitle('İstanbul'));
+    expect(await kutu('Şehir')).toHaveValue('İstanbul');
+    await k.type(await kutu('İş merkezi'), 'st');
+    expect(await screen.findByTitle('İSTOÇ')).toBeInTheDocument();
+    expect(screen.queryByTitle('OSTİM')).not.toBeInTheDocument();
+    await k.click(screen.getByTitle('İSTOÇ'));
+    expect(await kutu('İş merkezi')).toHaveValue('İSTOÇ');
+    ilk.unmount();
+
+    sahaSil();
+    sunucu.use(http.get('*/crm/bolgeler', () => HttpResponse.error()));
+    ciz();
+    await ac();
+    await k.type(await kutu('Şehir'), 'Bursa');
+    expect(await kutu('Şehir')).toHaveValue('Bursa');
+    expect(screen.queryByRole('option')).not.toBeInTheDocument();
+  });
+
+  it('şehir değişince uymayan ilçe ve iş merkezi kalkar, bölge hatasında alanlar açık gelir', async () => {
+    const k = userEvent.setup();
+    ciz();
+    await k.type(await numara(), '5550102030{Enter}');
+    await k.type(await screen.findByRole('textbox', { name: 'Ad ve soyad' }), 'Deniz Örnek');
+    await k.click(await dugme('Diğer bilgileri yazın'));
+    const kutu = (ad: string) => screen.findByRole('combobox', { name: ad });
+    await k.type(await kutu('Şehir'), 'İstanbul');
+    await k.type(await kutu('İlçe'), 'Bağcılar');
+    await k.type(await kutu('İş merkezi'), 'Küçük Çarşı');
+    // Yarım yazılan şehir hiçbir şeyi silmez.
+    await k.clear(await kutu('Şehir'));
+    await k.type(await kutu('Şehir'), 'Ankar');
+    expect(await kutu('İlçe')).toHaveValue('Bağcılar');
+    await k.type(await kutu('Şehir'), 'a');
+    expect(await kutu('İlçe')).toHaveValue('');
+    expect(await kutu('İş merkezi')).toHaveValue('Küçük Çarşı');
+    const cumle = 'Ankara şehrinde olmayan seçimi kaldırdık: Bağcılar.';
+    expect(screen.getByText(cumle)).toHaveAttribute('role', 'status');
+
+    await k.click(await dugme('Diğer bilgileri gizleyin'));
+    const mesaj = 'Ankara şehrinde “Kızılca” adlı ilçe yok. Şehri ya da ilçeyi düzeltin.';
+    sunucu.use(
+      http.post('*/crm/adaylar', () =>
+        HttpResponse.json({ kod: 'alan-gecersiz', mesaj }, { status: 400 }),
+      ),
+    );
+    await k.click(await dugme('Müşteriyi kaydedin'));
+    expect((await screen.findAllByText(mesaj, { exact: false })).length).toBeGreaterThan(0);
+    expect(await kutu('Şehir')).toHaveValue('Ankara');
+    // Hata sürerken kişi bölümü yine kapatabilir.
+    await k.click(await dugme('Diğer bilgileri gizleyin'));
+    expect(screen.queryByRole('combobox', { name: 'Şehir' })).not.toBeInTheDocument();
   });
 
   it('gönderme 401 alınca oturum yeniden okunur ve giriş gerektiği yazar', async () => {

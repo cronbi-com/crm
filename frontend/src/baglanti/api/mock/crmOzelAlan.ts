@@ -37,6 +37,8 @@ const TEMEL_ALANLAR: Readonly<Record<OzelAlanHedefi, ReadonlySet<string>>> = {
     'sahip_kodu',
     'unvan',
     'sehir',
+    'ilce',
+    'is_merkezi',
   ]),
   firsat: new Set([
     'ad',
@@ -47,7 +49,7 @@ const TEMEL_ALANLAR: Readonly<Record<OzelAlanHedefi, ReadonlySet<string>>> = {
     'ihtiyac',
     'sahip_kodu',
   ]),
-  kurum: new Set(['ad', 'sektor', 'sehir', 'ust_kurum_kodu']),
+  kurum: new Set(['ad', 'sektor', 'sehir', 'ilce', 'is_merkezi', 'ust_kurum_kodu']),
   kisi: new Set(['ad', 'unvan', 'telefon', 'eposta', 'kurum_kodu']),
 };
 const HEDEFLER = Object.keys(OZEL_ALAN_HEDEF_ADLARI) as OzelAlanHedefi[];

@@ -20,6 +20,8 @@
  * - `x-gizli`: `true` ise alan çizilmez. Değeri gönderimde korunur.
  * - `x-oneri`: Metin alanında önerilecek adların kaynağı. Kullanıcı listede olmayan adı da yazabilir.
  * - `x-en-az-biri`: Nesnenin iki alanından en az biri dolu olmalı. Kuralın cümlesi de şemadadır.
+ * - `x-paket-adi`: Listenin satırları, komşu `alan` istenen `deger` olunca "paket" diye anılır.
+ *   Listenin başlığı da `baslik` olur. Örneğin "Kalemler" yerine "Paketler" yazar.
  * - `x-etiketler`: Seçenek değerinin ekranda görünen adı.
  *   Örnek: `{ "butun_tahsilat": "Bütün tahsilat" }`.
  *   Seçenek adları için yalnız bu uzantı kullanılır. `oneOf` ile `const` ve `title` desteklenmez.
@@ -63,6 +65,7 @@ export interface JsonSema {
   /** Serbest metin alanında önerilecek adların kaynağı. Örneğin "kurum". */
   'x-oneri'?: string;
   /** Nesnede bu alanlardan en az biri dolu olmalı. Hiçbiri dolu değilse `mesaj` gösterilir. */
+  'x-paket-adi'?: { readonly alan: string; readonly deger: string; readonly baslik: string };
   'x-en-az-biri'?: { readonly alanlar: readonly string[]; readonly mesaj: string };
 }
 
@@ -159,6 +162,16 @@ export function jsonSemaMi(deger: unknown): deger is JsonSema {
   if (
     etiketler !== undefined &&
     !(nesneMi(etiketler) && Object.values(etiketler).every((e) => typeof e === 'string'))
+  ) {
+    return false;
+  }
+  const paket = deger['x-paket-adi'];
+  if (
+    paket !== undefined &&
+    !(
+      nesneMi(paket) &&
+      [paket.alan, paket.deger, paket.baslik].every((parca) => typeof parca === 'string')
+    )
   ) {
     return false;
   }

@@ -55,6 +55,8 @@ CRM_OKUMA_UCLARI = (
     ("crm/zaman-cizelgesi", None),
     ("crm/mukerrerler", None),
     ("crm/teklifler", None),
+    ("crm/teklif-baslangiclari", None),
+    ("crm/teklif-baslangiclari", {"ara": "segika"}),
     ("crm/ara", {"q": GIZLI}),
     ("crm/ara", {"q": "segika"}),
     ("crm/ara", {"q": GIZLI, "tur": "kurum", "sayfa": "1"}),
@@ -421,6 +423,8 @@ class TestBirinciProjeIkinciyiGormez(YalitimTesti):
             ("POST", "crm/birlestir", {"kayit_turu": "kisi", "hedef_kodu": "KSI-0001", "kaynak_kodu": k["kisi"]}, None),
             ("POST", "crm/birlestir", {"kayit_turu": "aday", "hedef_kodu": "ADY-0001", "kaynak_kodu": k["aday"]}, None),
             ("POST", "crm/birlestir", {"kayit_turu": "kurum", "hedef_kodu": k["kurum"], "kaynak_kodu": "KRM-0001"}, None),
+            ("POST", "crm/benzer/karsilastir", {"form": "aday", "alanlar": {}, "kayit_turu": "aday", "kayit_kodu": k["aday"]}, None),
+            ("POST", "crm/benzer/birlestir", {"form": "kisi", "alanlar": {}, "kayit_turu": "kisi", "kayit_kodu": k["kisi"]}, None),
             ("POST", "crm/eposta/onizle", {"tur": "tanitim", "kayit_turu": "aday", "kayit_kodu": k["aday"]}, None),
             ("POST", "crm/eposta/gonder", {"tur": "tanitim", "kayit_turu": "aday", "kayit_kodu": k["aday"]}, None),
             ("PATCH", f"crm/destek/talepler/{k['talep']}", {"durum": "cozuldu", "surum": "1"}, None),
@@ -581,9 +585,15 @@ class TestIkinciProjeBirinciyiGormez(YalitimTesti):
             ("PATCH", "crm/bildirimler/BLD-0001", {"okundu": True}),
             ("DELETE", "crm/ekler/EKL-0001", None),
         )
+        teklif = {"para_birimi": "TRY", "kalemler": [{"urun_kodu": IKINCI_URUN, "miktar": 1}]}
         notlar = frappe.db.count("FCRM Note")
         gorevler = frappe.db.count("CRM Task")
+        teklifler = frappe.db.count("SP CRM Teklif")
         for kullanici in (self.ikinci["sahip"], self.ikinci["ortak"]):
+            # Öteki projenin teklifi kendi fırsatına başlangıç olmaz.
+            govde = {"firsat_kodu": self.kodlar["firsat"], "alanlar": teklif, "kaynak_teklif": "TKL-0001"}
+            durum, yanit = self.istek(kullanici, "POST", "crm/teklifler", govde)
+            self.assertEqual(durum, 404, f"{kullanici}: {metin(yanit)[:200]}")
             for yol in okumalar:
                 durum, yanit = self.istek(kullanici, "GET", yol)
                 self.assertEqual(durum, 404, f"{kullanici} {yol}: {metin(yanit)[:200]}")
@@ -592,6 +602,7 @@ class TestIkinciProjeBirinciyiGormez(YalitimTesti):
                 self.assertEqual(durum, 404, f"{kullanici} {yontem} {yol}: {durum} {metin(yanit)[:200]}")
         self.assertEqual(frappe.db.count("FCRM Note"), notlar)
         self.assertEqual(frappe.db.count("CRM Task"), gorevler)
+        self.assertEqual(frappe.db.count("SP CRM Teklif"), teklifler)
 
     def test_hakedis_uclari_birinci_projeyi_tasimaz(self):
         for kullanici in (self.ikinci["sahip"], self.ikinci["ortak"]):

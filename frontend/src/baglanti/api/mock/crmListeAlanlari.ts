@@ -27,6 +27,8 @@ const SATIRDAN = 'satirdan';
 const GRUPTAN = 'gruptan';
 const OZEL = 'ozel.';
 const BELIRTILMEDI = 'Belirtilmedi';
+/** Bu alanların seçeneği, görüldüğü şehirleri de taşır. */
+const SEHRE_BAGLI = new Set(['ilce', 'is_merkezi']);
 
 const secenekler = (adlar: Readonly<Record<string, string>>): Secenek[] =>
   Object.entries(adlar).map(([kod, ad]) => ({ kod, ad }));
@@ -37,6 +39,13 @@ type Tanim = readonly [
   tur: AlanTuru,
   secenekler: readonly Secenek[] | typeof SATIRDAN | typeof GRUPTAN | null,
   varsayilan: boolean,
+];
+
+/** Bölgenin üç alanı. Fırsat ve kişi bölgesini kurumundan alır. */
+const BOLGE: readonly Tanim[] = [
+  ['sehir', 'Şehir', 'secim', SATIRDAN, false],
+  ['ilce', 'İlçe', 'secim', SATIRDAN, false],
+  ['is_merkezi', 'İş merkezi', 'secim', SATIRDAN, false],
 ];
 
 const ALANLAR: Record<ListeAdi, readonly Tanim[]> = {
@@ -55,6 +64,7 @@ const ALANLAR: Record<ListeAdi, readonly Tanim[]> = {
     ['neden', 'Kapanma nedeni', 'secim', GRUPTAN, false],
     ['durum', 'Genel durum', 'secim', secenekler(ADAY_DURUM_ADLARI), false],
     ['kaynak', 'Kaynak', 'secim', secenekler(KAYNAK_ADLARI), false],
+    ...BOLGE,
     ['telefon', 'Telefon', 'metin', null, false],
     ['eposta', 'E-posta', 'metin', null, false],
     ['kayit_tarihi', 'Kayıt günü', 'tarih', null, false],
@@ -70,6 +80,7 @@ const ALANLAR: Record<ListeAdi, readonly Tanim[]> = {
     ['siradaki_is_tarihi', 'Sıradaki iş', 'tarih', null, true],
     ['sahip_adi', 'Sorumlu', 'secim', SATIRDAN, false],
     ['kisi_adi', 'Kişi', 'metin', null, false],
+    ...BOLGE,
     ['beklenen_tutar', 'Beklenen tutar', 'tutar', null, false],
     ['kayit_tarihi', 'Kayıt günü', 'tarih', null, false],
     ['son_gorusme_tarihi', 'Son görüşme günü', 'tarih', null, false],
@@ -84,11 +95,13 @@ const ALANLAR: Record<ListeAdi, readonly Tanim[]> = {
     ['eposta', 'E-posta', 'metin', null, true],
     ['acik_firsat_sayisi', 'Açık fırsat sayısı', 'sayi', null, true],
     ['sahip_adi', 'Sorumlu', 'secim', SATIRDAN, false],
+    ...BOLGE,
   ],
   kurum: [
     ['ad', 'Kurum', 'metin', null, true],
     ['sektor', 'Sektör', 'secim', SATIRDAN, true],
     ['sehir', 'Şehir', 'secim', SATIRDAN, true],
+    ...BOLGE.slice(1),
     ['kisi_sayisi', 'Kişi sayısı', 'sayi', null, true],
     ['acik_firsat_sayisi', 'Açık fırsat sayısı', 'sayi', null, true],
     ['acik_firsat_tutari', 'Açık fırsat tutarı', 'tutar', null, true],
@@ -177,7 +190,19 @@ export function listeAlanlari(
     [...new Set(satirlar.map((s) => (s as Satir)[alan]))]
       .filter((x): x is string => typeof x === 'string' && x !== '' && x !== BELIRTILMEDI)
       .sort((x, y) => trSirala(x, y))
-      .map((x) => ({ kod: x, ad: x }));
+      .map((x) => ({
+        kod: x,
+        ad: x,
+        ...(SEHRE_BAGLI.has(alan) ? { sehirler: sehirleri(alan, x) } : {}),
+      }));
+  const sehirleri = (alan: string, deger: string) =>
+    [
+      ...new Set(
+        satirlar.filter((s) => (s as Satir)[alan] === deger).map((s) => (s as Satir).sehir),
+      ),
+    ]
+      .filter((x): x is string => typeof x === 'string' && x !== '' && x !== BELIRTILMEDI)
+      .sort(trSirala);
   return [
     ...ALANLAR[liste].map(([alan, ad, tur, secenek, varsayilan]) => ({
       alan,

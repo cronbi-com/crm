@@ -16,7 +16,14 @@ import {
 import { useTranslation } from 'react-i18next';
 import { alanHatasi, antdKurallari, bosMu, type Ceviri } from './dogrulama';
 import { alanTuruBelirle, type AlanTuru } from './eslestirme';
-import { OneriBaglami, OneriliMetin, type SemaFormOnerileri } from './OneriliMetin';
+import {
+  KalkanBaglami,
+  OneriBaglami,
+  OneriliMetin,
+  uymayanDegerler,
+  type KalkanDegerler,
+  type SemaFormOnerileri,
+} from './OneriliMetin';
 import {
   nesneMi,
   secenekEtiketi,
@@ -225,7 +232,7 @@ function secenekler(sema: JsonSema) {
  * Alan türüne göre onaylı antd kontrolünü kurar.
  * Bileşen değil, işlevdir. Form.Item değer ve kimlik bilgisini doğrudan bu kontrole verir.
  */
-function kontrolKur(sema: JsonSema, t: Ceviri): ReactElement {
+function kontrolKur(ad: string, sema: JsonSema, t: Ceviri): ReactElement {
   switch (alanTuruBelirle(sema)) {
     case 'eposta':
       return (
@@ -278,7 +285,8 @@ function kontrolKur(sema: JsonSema, t: Ceviri): ReactElement {
     case 'cokSatir':
       return <Input.TextArea autoSize={{ minRows: 3, maxRows: 10 }} className={stiller.kontrol} />;
     default:
-      if (sema['x-oneri']) return <OneriliMetin kaynak={sema['x-oneri']} baslik={sema.title} />;
+      if (sema['x-oneri'])
+        return <OneriliMetin ad={ad} kaynak={sema['x-oneri']} baslik={sema.title} />;
       return <Input className={stiller.kontrol} />;
   }
 }
@@ -301,10 +309,16 @@ function Liste({ ad, sema, yol, zorunlu, t }: AlanOzellikleri) {
   const yardim = yardimMetni(sema);
   const yardimKimligi = useId();
   const enCok = sema.maxItems ?? Number.POSITIVE_INFINITY;
+  const paketAdi = sema['x-paket-adi'];
+  const komsu: unknown = Form.useWatch(
+    paketAdi ? [...yol.slice(0, -1), paketAdi.alan] : [],
+    Form.useFormInstance(),
+  );
+  const paketli = paketAdi !== undefined && komsu === paketAdi.deger;
   return (
     <fieldset className={stiller.alanGrubu} aria-describedby={yardim ? yardimKimligi : undefined}>
       <legend className={stiller.grupBasligi}>
-        {sema.title ?? ad}
+        {paketli ? paketAdi.baslik : (sema.title ?? ad)}
         {zorunlu ? (
           <>
             {' '}
@@ -331,14 +345,18 @@ function Liste({ ad, sema, yol, zorunlu, t }: AlanOzellikleri) {
         {(satirlar, { add, remove }, { errors }) => (
           <>
             {satirlar.length === 0 ? (
-              <p className={stiller.grupAciklama}>{t('form:liste.bos')}</p>
+              <p className={stiller.grupAciklama}>
+                {paketli ? t('form:paket.bos') : t('form:liste.bos')}
+              </p>
             ) : (
               <ol className={stiller.satirlar}>
                 {satirlar.map((satir, sira) => (
                   <li key={satir.key} className={stiller.satir}>
                     <fieldset className={stiller.alanGrubu}>
                       <legend className={stiller.satirBasligi}>
-                        {t('form:liste.satirBasligi', { sira: sira + 1 })}
+                        {paketli
+                          ? t('form:paket.baslik', { sira: sira + 1 })
+                          : t('form:liste.satirBasligi', { sira: sira + 1 })}
                       </legend>
                       {satirNesneMi ? (
                         <NesneAlanlari sema={satirSemasi} yol={[satir.name]} t={t} />
@@ -353,9 +371,13 @@ function Liste({ ad, sema, yol, zorunlu, t }: AlanOzellikleri) {
                       )}
                       <IkincilDugme
                         onClick={() => remove(satir.name)}
-                        aria-label={t('form:liste.satiriSilinErisim', { sira: sira + 1 })}
+                        aria-label={
+                          paketli
+                            ? t('form:paket.silinErisim', { sira: sira + 1 })
+                            : t('form:liste.satiriSilinErisim', { sira: sira + 1 })
+                        }
                       >
-                        {t('form:liste.satiriSilin')}
+                        {paketli ? t('form:paket.silin') : t('form:liste.satiriSilin')}
                       </IkincilDugme>
                     </fieldset>
                   </li>
@@ -367,7 +389,7 @@ function Liste({ ad, sema, yol, zorunlu, t }: AlanOzellikleri) {
               onClick={() => add(ilkDegerleriKur(satirSemasi, undefined))}
               disabled={satirlar.length >= enCok}
             >
-              {t('form:liste.satirEkleyin')}
+              {paketli ? t('form:paket.ekleyin') : t('form:liste.satirEkleyin')}
             </IkincilDugme>
           </>
         )}
@@ -450,7 +472,7 @@ function Alan(ozellikler: AlanOzellikleri) {
       getValueProps={tarihMi ? tarihDegeri : undefined}
       normalize={tarihMi ? tarihiYaz : undefined}
     >
-      {kontrolKur(sema, t)}
+      {kontrolKur(ad, sema, t)}
     </Form.Item>
   );
 }
@@ -568,19 +590,33 @@ export function SemaForm({
    * Form ilk hatalı alanı görünen yere getirir ve odağı o alana taşır (`scrollToFirstError`).
    */
   const [hataOzeti, setHataOzeti] = useState('');
+  const [form] = Form.useForm<FormVerisi>();
+  const [kalkan, setKalkan] = useState<KalkanDegerler | null>(null);
 
   const degisti = useCallback(
-    (_degisen: unknown, degerler: FormVerisi) => {
+    (degisen: FormVerisi, degerler: FormVerisi) => {
       setHataOzeti('');
+      const [ad = ''] = Object.keys(degisen);
+      let yeni = degerler;
+      if (sema.properties?.[ad]?.['x-oneri']) {
+        const uymayan = uymayanDegerler(sema, oneriler, degerler, ad);
+        setKalkan(uymayan);
+        if (uymayan) {
+          const bos = Object.fromEntries(uymayan.alanlar.map((alan) => [alan, '']));
+          form.setFieldsValue(bos);
+          yeni = { ...degerler, ...bos };
+        }
+      }
       if (!onDegis) return;
-      const temiz = bosDegerleriAt(degerler);
+      const temiz = bosDegerleriAt(yeni);
       onDegis(nesneMi(temiz) ? temiz : {});
     },
-    [onDegis],
+    [form, oneriler, onDegis, sema],
   );
 
   return (
     <Form
+      form={form}
       name={kimlik}
       {...aiOznitelikleri('sema-form', ai, tanim.ai.eylemler)}
       layout="vertical"
@@ -619,13 +655,15 @@ export function SemaForm({
         </p>
       ) : null}
       <OneriBaglami.Provider value={oneriler}>
-        {gruplar ? (
-          <GrupluAlanlar sema={sema} gruplar={gruplar} digerBasligi={digerBasligi ?? ''} t={t} />
-        ) : (
-          <div className={stiller.grupIzgarasi}>
-            <NesneAlanlari sema={sema} yol={[]} t={t} />
-          </div>
-        )}
+        <KalkanBaglami.Provider value={kalkan}>
+          {gruplar ? (
+            <GrupluAlanlar sema={sema} gruplar={gruplar} digerBasligi={digerBasligi ?? ''} t={t} />
+          ) : (
+            <div className={stiller.grupIzgarasi}>
+              <NesneAlanlari sema={sema} yol={[]} t={t} />
+            </div>
+          )}
+        </KalkanBaglami.Provider>
       </OneriBaglami.Provider>
       {gonderYeri === 'form' ? (
         <Form.Item className={stiller.gonderAlani}>

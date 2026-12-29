@@ -2,6 +2,7 @@ import { Drawer } from 'antd';
 import { useState, type CSSProperties } from 'react';
 import { useTranslation } from 'react-i18next';
 import { SekmeGrubu } from '@/katalog/SekmeGrubu';
+import { useKapanincaKaldir } from '@/katalog/useKapanincaKaldir';
 import cekmece from '../ortak/crm.module.css';
 import stiller from './eposta.module.css';
 import { CihazResmi } from './CihazResmi';
@@ -24,6 +25,7 @@ export function TamEkranOnizleme({
   konu: string;
 }) {
   const { t } = useTranslation();
+  const yasam = useKapanincaKaldir(acik);
   const [cihaz, setCihaz] = useState<Cihaz>('telefon');
   const [yon, setYon] = useState<Yon>('dikey');
   const [alan, setAlan] = useState({ en: 0, boy: 0 });
@@ -62,7 +64,7 @@ export function TamEkranOnizleme({
       size="100%"
       title={t('crm:eposta.tamEkran.baslik')}
       closable={{ 'aria-label': t('crm:islem.kapat') }}
-      destroyOnHidden
+      {...yasam}
       classNames={{ close: cekmece.cekmeceKapat, body: stiller.tamEkran }}
     >
       <div className={stiller.cihazSecimi}>

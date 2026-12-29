@@ -3,6 +3,7 @@ import { yuzde } from '@/uygulama/bicim';
 import stiller from '../ortak/crm.module.css';
 import { paraMetni } from '../ortak/model';
 import type { TeklifOnizleme } from '../sorgular';
+import { PaketListesi, teklifPaketleri } from './Paketler';
 import kalemStilleri from './TeklifKalemleri.module.css';
 import { useKalemTablosuSigar } from './useKalemTablosuSigar';
 
@@ -54,6 +55,7 @@ function KalemListesi({
             data-urun={kalem.urun_kodu}
           >
             <p className={kalemStilleri.ad}>{kalem.urun_adi}</p>
+            {kalem.kapsam ? <p className={stiller.cumle}>{kalem.kapsam}</p> : null}
             <Ozellikler kalem={kalem} />
             <dl className={kalemStilleri.degerler}>
               {satirlar.map(([ad, deger]) => (
@@ -75,11 +77,26 @@ function KalemListesi({
  * Kalem tablosu gerçek iki boyutlu tablodur. Telefonda her ürün kendi satırlarında yazar.
  * Böylece birim fiyat, KDV ve toplam yana kaydırmadan görünür.
  */
-export function TeklifHesabi({ hesap }: { hesap: TeklifOnizleme }) {
+export function TeklifHesabi({
+  hesap,
+  secilenPaket = null,
+}: {
+  hesap: TeklifOnizleme;
+  secilenPaket?: number | null;
+}) {
+  // Seçenekli teklifte toplam yoktur. Her paket kendi fiyatıyla yazar.
+  return hesap.sunum === 'secenek' ? (
+    <PaketListesi paketler={teklifPaketleri(hesap)} secilen={secilenPaket} />
+  ) : (
+    <ToplamliHesap hesap={hesap} />
+  );
+}
+
+function ToplamliHesap({ hesap }: { hesap: TeklifOnizleme }) {
   const { t } = useTranslation();
-  const yaz = (deger: number) => paraMetni(deger, hesap.para_birimi);
+  const yaz = (deger: number | null) => paraMetni(deger ?? 0, hesap.para_birimi);
   // İskonto tutarını sunucu hesaplar. Tutar sıfırsa iskonto sütunu ve satırı gösterilmez.
-  const iskontoVar = hesap.iskonto_tutari > 0;
+  const iskontoVar = (hesap.iskonto_tutari ?? 0) > 0;
   const tabloSigar = useKalemTablosuSigar();
   return (
     <div className={stiller.bolum}>
@@ -123,6 +140,7 @@ export function TeklifHesabi({ hesap }: { hesap: TeklifOnizleme }) {
                 <tr key={`${kalem.urun_kodu}-${sira}`} data-urun={kalem.urun_kodu}>
                   <th scope="row" className={stiller.satirBasligi}>
                     {kalem.urun_adi}
+                    {kalem.kapsam ? <p className={stiller.cumle}>{kalem.kapsam}</p> : null}
                     <Ozellikler kalem={kalem} />
                   </th>
                   <td className={stiller.sayiHucresi}>{kalem.miktar}</td>

@@ -6,6 +6,7 @@
  * - "Son 7 gün" bugünü de sayar. Hafta pazartesi başlar.
  * - Boş değer iki sıralama yönünde de sondadır.
  */
+import { sehirYaz } from './crmBolge';
 import {
   degersizMi,
   degerUygunMu,
@@ -47,6 +48,10 @@ function kuraliDenetle(kural: Record<string, unknown>, alanlar: readonly ListeAl
   if (!islem) throw new SuzgecGecersiz(`“${alan.ad}” alanı için bu koşul kullanılamaz.`);
   if (!degerUygunMu(alan.tur, islem, kural.deger)) {
     throw new SuzgecGecersiz(`“${alan.ad}” alanının filtre değerini düzeltin.`);
+  }
+  // Eski kayıtlı görünümde şehir başka yazımla durabilir. Örnek: "istanbul".
+  if (alan.alan === 'sehir' && Array.isArray(kural.deger)) {
+    kural.deger = kural.deger.map((x) => sehirYaz(String(x)));
   }
 }
 

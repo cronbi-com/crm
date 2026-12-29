@@ -1,6 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page } from '@playwright/test';
 import { GENISLIKLER, type Genislik } from '../genislikler';
+import { hareketBitsin } from '../hareketYardimci';
 import { BASLIK_BEKLEME, kucukHedefleriBul, kucukMetinleriBul, yatayTasma } from '../yardimci';
 
 /**
@@ -54,6 +55,15 @@ export async function ac(
   await expect(page.locator('h1')).toHaveCount(1, { timeout: BASLIK_BEKLEME });
 }
 
+/**
+ * Sayfanın yeniden yüklenip çizilmesini bekler: `page.goto` ya da `page.reload` sonrasında çağrılır.
+ * Yeniden yüklenen sayfa bütün modülleri baştan ister. Yavaş makinede ilk çizim 5 saniyeyi aşar.
+ * Yalnız ilk çizim beklenir. Ardından gelen denetimlerin süresi ve ölçütü değişmez.
+ */
+export async function yenidenCizilmeyiBekle(page: Page): Promise<void> {
+  await expect(page.locator('h1')).toHaveCount(1, { timeout: BASLIK_BEKLEME });
+}
+
 /** Taşma, küçük metin ve küçük dokunma hedefi olmamalı. */
 export async function yerlesimiDenetle(page: Page): Promise<void> {
   expect(await yatayTasma(page), 'sayfada yatay taşma olmamalı').toBeNull();
@@ -75,16 +85,7 @@ export async function axeDenetle(page: Page, haric?: string): Promise<void> {
    * O anda ölçülen kontrast yanlış olur. Bu yüzden sonu olan hareketlerin bitmesi beklenir.
    * Sonsuz döngüler (iskelet parıltısı, AI karakteri) beklenmez.
    */
-  await page.waitForFunction(
-    () =>
-      // Açılan menü önce hazırlık sınıfını alır, hareketi sonra başlar. O arada da beklenir.
-      !document.querySelector('[class*="-enter"], [class*="-appear"]') &&
-      document
-        .getAnimations()
-        .every(
-          (a) => a.playState !== 'running' || a.effect?.getComputedTiming().iterations === Infinity,
-        ),
-  );
+  await hareketBitsin(page);
   let tarama = new AxeBuilder({ page: page as unknown as AxeSayfasi }).withTags(ETIKETLER);
   if (haric) tarama = tarama.exclude(haric);
   const sonuc = await tarama.analyze();
@@ -100,6 +101,16 @@ export async function axeDenetle(page: Page, haric?: string): Promise<void> {
  */
 export const sonaIn = (page: Page) =>
   page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+
+/**
+ * Masaüstündeki sol menüyü sonuna kadar kaydırır. Hesap bölümü menünün altına yapışır ve
+ * kaydırma ortada kalınca bir bağlantının yarısını örter. Kullanıcı menüyü kaydırıp bağlantıyı açar.
+ * axe kaydırmaz ve yarısı örtülü bağlantıyı küçük hedef sayar.
+ */
+export const menuSonunaIn = (page: Page) =>
+  page.getByRole('navigation', { name: 'Ana menü' }).evaluate((menu) => {
+    menu.scrollTop = menu.scrollHeight;
+  });
 
 /** Ekrandaki ana düğme sayısı. Bir ekranda en çok bir ana düğme olur. */
 export async function anaDugmeSayisi(page: Page): Promise<number> {

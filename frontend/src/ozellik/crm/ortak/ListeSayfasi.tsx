@@ -8,6 +8,7 @@ import { HataDurumu } from '@/katalog/HataDurumu';
 import { IkincilDugme } from '@/katalog/IkincilDugme';
 import { ListeDuzeni, type GorunumSecenegi } from '@/katalog/ListeDuzeni';
 import { YukleniyorDurumu } from '@/katalog/YukleniyorDurumu';
+import { FileArrowUpIcon } from '@/tasarim/simge';
 import { useYerlesim } from '@/uygulama/hooks/useYerlesim';
 import stiller from './crm.module.css';
 import { DisaAktar } from './DisaAktar';
@@ -196,6 +197,7 @@ export function ListeSayfasi({
               {
                 kod: 'dosya',
                 etiket: t('crm:duzen.dosyaAktar'),
+                simge: <FileArrowUpIcon aria-hidden size="1.25em" />,
                 icerik: (
                   <div className={stiller.dosyaIsleri}>
                     {iceAktarDugmesi}

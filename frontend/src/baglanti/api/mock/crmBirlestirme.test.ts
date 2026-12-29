@@ -68,6 +68,22 @@ describe('CRM örnek API: mükerrer adaylar', () => {
     expect(kurum.data?.gruplar).toEqual([]);
   });
 
+  it('bölgesi daha dolu olan kayıt önerilir ve birleşince bilgisi kalır', async () => {
+    const oneri = async () => {
+      const { data } = await karsilastir();
+      return data?.alanlar.find((a) => a.kod === 'sehir')?.onerilen_kod;
+    };
+    const yaz = (kod: string, sehir: string, ilce: string | null) =>
+      Object.assign(aday(kod) ?? {}, { sehir, ilce, is_merkezi: null });
+    yaz(ESKI, 'İstanbul', null);
+    yaz(YENI, 'Ankara', 'Yenimahalle');
+    expect(await oneri()).toBeNull();
+    yaz(YENI, 'İstanbul', 'Bağcılar');
+    expect(await oneri()).toBe(YENI);
+    await birlestir();
+    expect(aday(ESKI)).toMatchObject({ sehir: 'İstanbul', ilce: 'Bağcılar' });
+  });
+
   it('seçilen bilgiyi yazar, boş alanı doldurur ve bağlı kayıtları taşır', async () => {
     const depo = crmDeposu();
     const not = depo.notlar[0];

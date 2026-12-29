@@ -10,7 +10,7 @@ Kurallar şunlardır:
 """
 
 from sales_partner_core.baglam import ApiHatasi, Baglam
-from sales_partner_core.crm import kayitlar, ozel_alan
+from sales_partner_core.crm import bolge, kayitlar, ozel_alan
 from sales_partner_core.crm.denetim import denetim_yaz
 from sales_partner_core.crm.depo import Depo, sade
 from sales_partner_core.crm.sema import ILETISIM_EKSIK
@@ -28,6 +28,8 @@ ALAN_ADLARI = {
     "ihtiyac": "ihtiyaç",
     "unvan": "görev",
     "sehir": "şehir",
+    "ilce": "ilçe",
+    "is_merkezi": "iş merkezi",
 }
 
 
@@ -60,6 +62,35 @@ def benzerler(d: Depo, a: dict, alanlar: dict) -> list[dict]:
     return kayitlar.benzer_kayitlar(d, degisen_iletisim(a, alanlar), haric=a["kod"])
 
 
+def degisen_alanlar(a: dict, alanlar: dict) -> list[str]:
+    return [ad for ad in ALAN_ADLARI if (alanlar.get(ad) or None) != (a[ad] or None)]
+
+
+def belgeye_yaz(d: Depo, belge, alanlar: dict, degisenler: list[str], kurum: str | None) -> None:
+    """Formda değişen bilgileri belgeye yazar, belgeyi kaydetmez. `kurum` adayın kurum alanına yazılacak değerdir."""
+    if "ad" in degisenler:
+        belge.first_name, belge.last_name = kayitlar.ad_bol(alanlar["ad"])
+        # Frappe CRM tam adı bu iki alanla da kurar. Eski değer yeni adın önüne eklenmesin.
+        belge.salutation = belge.middle_name = None
+    if "kurum_adi" in degisenler:
+        belge.organization = kurum
+    if "telefon" in degisenler:
+        belge.mobile_no = alanlar.get("telefon")
+    if "eposta" in degisenler:
+        belge.email = alanlar.get("eposta")
+    if "kaynak" in degisenler:
+        belge.source = d.frappe_adi(d.kaynak_kayitlari, alanlar["kaynak"])
+        if not belge.source:
+            raise kayitlar.eslesme_yok()
+    if "ihtiyac" in degisenler:
+        belge.sp_ihtiyac = alanlar.get("ihtiyac")
+    if "unvan" in degisenler:
+        belge.job_title = alanlar.get("unvan")
+    for ad, alan in bolge.ALANLAR.items():
+        if ad in degisenler:
+            belge.set(alan, alanlar.get(ad))
+
+
 def duzenle(b: Baglam, kod: str, govde: dict) -> dict:
     """Çağıran yazma iznini denetlemiştir: `kayitlar.aday_guncelle`."""
     d = Depo(b)
@@ -79,31 +110,13 @@ def duzenle(b: Baglam, kod: str, govde: dict) -> dict:
     if govde.get("mukerrer_onayi") is not True and benzerler(d, a, alanlar):
         raise kayitlar.mukerrer_var()
 
-    degisenler = [ad for ad in ALAN_ADLARI if (alanlar.get(ad) or None) != (a[ad] or None)]
+    degisenler = degisen_alanlar(a, alanlar)
     ozel = ozel_alan.degerleri_birlestir(d.ozel_alanlar, alanlar, a["ozel"])
     ozel_degisti = ozel_alan.degerleri_oku(ozel) != a["ozel"]
     if not degisenler and not ozel_degisti:
         return kayitlar.aday_ayrintisi(d, a)
-    if "ad" in degisenler:
-        belge.first_name, belge.last_name = kayitlar.ad_bol(alanlar["ad"])
-        # Frappe CRM tam adı bu iki alanla da kurar. Eski değer yeni adın önüne eklenmesin.
-        belge.salutation = belge.middle_name = None
-    if "kurum_adi" in degisenler:
-        belge.organization = kayitlar.aday_kurumu(d, alanlar.get("kurum_adi"), a["_sahip"])
-    if "telefon" in degisenler:
-        belge.mobile_no = alanlar.get("telefon")
-    if "eposta" in degisenler:
-        belge.email = alanlar.get("eposta")
-    if "kaynak" in degisenler:
-        belge.source = d.frappe_adi(d.kaynak_kayitlari, alanlar["kaynak"])
-        if not belge.source:
-            raise kayitlar.eslesme_yok()
-    if "ihtiyac" in degisenler:
-        belge.sp_ihtiyac = alanlar.get("ihtiyac")
-    if "unvan" in degisenler:
-        belge.job_title = alanlar.get("unvan")
-    if "sehir" in degisenler:
-        belge.sp_sehir = alanlar.get("sehir")
+    kurum = kayitlar.aday_kurumu(d, alanlar.get("kurum_adi"), a["_sahip"], alanlar) if "kurum_adi" in degisenler else None
+    belgeye_yaz(d, belge, alanlar, degisenler, kurum)
     belge.sp_ozel = ozel
     belge.save()
     adlar = [ALAN_ADLARI[ad] for ad in degisenler] + (["ek alanlar"] if ozel_degisti else [])

@@ -57,7 +57,17 @@ from sales_partner_core.crm.depo import Depo, zaman_metni  # noqa: F401 - `deste
 from sales_partner_core.crm.kayitlar import hareket_yaz, musteriye_kurum_adi, nesne, surum_eski
 from sales_partner_core.crm.sabitler import HAZIR_METIN_PROJELERI, TABLOLAR
 from sales_partner_core.crm.sema import AYAR_BOLUMLERI, form_semasi, semayla_dogrula
-from sales_partner_core.crm.teklif import teklif_bul
+from sales_partner_core.crm.teklif import fiyatlari_dogrula, suresi_doldu, suresi_doldu_mu, teklif_bul
+from sales_partner_core.crm.teklif_baglantisi import (
+    baglanti_olustur,
+    baglantinin_belgesi,
+    belgeyi_esitle,
+    kilitli_baglanti,
+    musterinin_belgesi,
+    onay_bilgisi,
+    onaylanan_belge,
+    teklifi_kilitle,
+)
 from sales_partner_core.crm.yetki import kullanicinin_projesi, projesinde, yazma_izni
 
 AYAR_TABLOSU = "SP Eposta Ayarlari"
@@ -81,6 +91,12 @@ BILDIRIM_OMRU = 15 * 60
 OLAY_DURUMLARI = {"delivered": "teslim", "failed": "hata", "rejected": "hata"}
 TEKLIF_GIRISI = (
     "Görüşmemizde konuştuğumuz fiyat teklifini hazırladık.\nTeklifin ayrıntısı ekteki PDF dosyasındadır."
+)
+# Paketli teklifte müşterinin yapacağı iş vardır. Hazır metin bu işi de söyler.
+PAKETLI_TEKLIF_GIRISI = (
+    "Görüşmemizde konuştuğumuz fiyat teklifini hazırladık.\n"
+    "Paketinizi web sayfasında seçin. Bunun için “Paketinizi seçin” yazısına basın.\n"
+    "Teklifin ayrıntısı ekteki PDF dosyasındadır."
 )
 TEKLIF_KAPANISI = "Sorunuz olursa bu e-postayı yanıtlayabilirsiniz."
 DOVIZ_SIMGELERI = {"USD": "$", "EUR": "€"}
@@ -579,6 +595,14 @@ def gun_farki(ilk: str, son: str | None) -> str | None:
     return f"{gun} gün" if gun >= 0 else None
 
 
+def paketler(teklif: dict) -> list[dict]:
+    """Seçenekli teklifin paketleri. Belge ve e-posta aynı metinleri yazar."""
+    return [
+        {"ad": k["urun_adi"], "fiyat": k["fiyat_metni"], "notlar": k["notlar"], "ozellikler": k["ozellikler"]}
+        for k in teklif["kalemler"]
+    ]
+
+
 def belge_girdisi(proje: str, teklif: dict, alici: dict, gonderen: dict, ayar) -> dict:
     """Teklif belgesinin içeriği. E-posta eki ve PDF ucu aynı içeriği kullanır.
 
@@ -592,7 +616,8 @@ def belge_girdisi(proje: str, teklif: dict, alici: dict, gonderen: dict, ayar) -
         return para(deger, birim)
 
     # İskonto yoksa belgede iskonto sütunu ve iskonto satırı olmaz.
-    iskonto_var = teklif["iskonto_tutari"] > 0
+    secenekli = teklif["sunum"] == "secenek"
+    iskonto_var = not secenekli and teklif["iskonto_tutari"] > 0
     return {
         "proje": proje,
         "kod": teklif["kod"],
@@ -607,10 +632,13 @@ def belge_girdisi(proje: str, teklif: dict, alici: dict, gonderen: dict, ayar) -
                 "kdv": yuzde(k["kdv_orani"]),
                 "toplam": yaz(k["toplam"]),
                 "ozellikler": k.get("ozellikler") or [],
+                **({"kapsam": k["kapsam"]} if k.get("kapsam") else {}),
             }
-            for k in teklif["kalemler"]
+            for k in ([] if secenekli else teklif["kalemler"])
         ],
-        "toplamlar": [
+        # Seçenekli teklifte hesap tablosunun yerine paketler çizilir. Toplam yazılmaz.
+        "paketler": paketler(teklif) if secenekli else [],
+        "toplamlar": [] if secenekli else [
             ("Ara toplam", yaz(teklif["ara_toplam"])),
             *([("İskonto", yaz(teklif["iskonto_tutari"]))] if iskonto_var else []),
             ("KDV", yaz(teklif["kdv_tutari"])),
@@ -620,7 +648,9 @@ def belge_girdisi(proje: str, teklif: dict, alici: dict, gonderen: dict, ayar) -
         "gecerlilik": gecerlilik_cumlesi(teklif),
         "gecerlilik_suresi": gun_farki(teklif["olusturma_tarihi"], son_gun),
         "gecerlilik_gunu": f"{gun_metni(son_gun)} günü" if son_gun else None,
-        "kosullar": [k for k in (ayar.teklif_kosullari or "").split("\n") if k.strip()],
+        # Teklife özel metin boşsa projenin ortak metni kullanılır.
+        "giris": (teklif["kapak_yazisi"] or "").split("\n") if teklif["kapak_yazisi"] else None,
+        "kosullar": [k for k in (teklif["kosullar"] or ayar.teklif_kosullari or "").split("\n") if k.strip()],
         "gonderen": gonderen,
         "firma": {
             "ad": ayar.firma_adi or "",
@@ -683,8 +713,34 @@ def epostaya_ozel_imza(metinler: dict[str, str]) -> dict[str, str]:
     return {ad: yazi for ad, yazi in satirlar.items() if yazi}
 
 
-def hazirla(b: Baglam, govde) -> dict:
-    """Önizlemeyi ve gönderimi aynı yoldan hazırlar. Böylece gönderilen e-posta önizlemeyle aynı olur."""
+def _musteri_bekleniyor_mu(teklif: dict) -> bool:
+    """Müşteri bu teklifi hâlâ onaylayabilir mi? Yalnız o zaman yeni bağlantı gerekir."""
+    return teklif["durum"] in ("taslak", "gonderildi")
+
+
+def _baglanti_gerekir_mi(teklif: dict, bugun_: str) -> bool:
+    """Giden e-posta için yeni bağlantı oluşur mu? Önizleme ve gönderim aynı kuralı kullanır."""
+    if teklif["baglanti"] or not _musteri_bekleniyor_mu(teklif):
+        return False
+    if not suresi_doldu_mu(teklif, bugun_):
+        return True
+    if teklif["sunum"] == "secenek":
+        # Müşteri paket seçemezdi. Satışçı ne yapacağını önizlemede okur.
+        raise suresi_doldu(teklif)
+    # Günü geçen tek toplamlı teklif bağlantısız gider.
+    return False
+
+
+def _onay_baglantisi(b: Baglam, teklif: dict, bugun_: str) -> dict | None:
+    """Giden e-postanın bağlantısı. Geçerli bağlantı yoksa yenisi oluşur."""
+    return baglanti_olustur(b, teklif["kod"]) if _baglanti_gerekir_mi(teklif, bugun_) else teklif["baglanti"]
+
+
+def hazirla(b: Baglam, govde, gidiyor: bool = False) -> dict:
+    """Önizlemeyi ve gönderimi aynı yoldan hazırlar. Böylece gönderilen e-posta önizlemeyle aynı olur.
+
+    Tek fark teklifin web bağlantısıdır. Bağlantı yalnız e-posta giderken (`gidiyor`) oluşur.
+    """
     govde = nesne(govde)
     tur = govde.get("tur")
     if tur not in TURLER:
@@ -755,24 +811,36 @@ def hazirla(b: Baglam, govde) -> dict:
         _, mesaj = semayla_dogrula(form_semasi("eposta-teklif", {}), gelen)
         if mesaj:
             raise alan_hatasi(mesaj)
+        if gidiyor:
+            # Kilitten sonra teklif değişmez. E-posta, ekteki belge ve web sayfası aynı tekliften üretilir.
+            teklifi_kilitle(teklif)
+            teklif["baglanti"] = kilitli_baglanti(teklif, b.proje)
+        # Ekteki PDF tutarı 0 olan paketi gösterirdi.
+        fiyatlari_dogrula(teklif)
+        paket_secilecek = teklif["sunum"] == "secenek" and _musteri_bekleniyor_mu(teklif)
+        baglanti = _onay_baglantisi(b, teklif, d.bugun) if gidiyor else teklif["baglanti"]
+        sonuc["baglanti_olusacak"] = not gidiyor and _baglanti_gerekir_mi(teklif, d.bugun)
         birim = teklif["para_birimi"]
         girdi = {
             "proje": metin_projesi(b.proje),
             "alici": girdi_alici,
             "konu": metin(gelen.get("konu")) or f"Fiyat teklifiniz ({teklif['kod']})",
             "talep": False,
-            "giris": metin(gelen.get("giris")) or TEKLIF_GIRISI,
+            "giris": metin(gelen.get("giris")) or (PAKETLI_TEKLIF_GIRISI if paket_secilecek else TEKLIF_GIRISI),
             "kapanis": metin(gelen.get("kapanis")) or TEKLIF_KAPANISI,
             "kartlar": [],
             "urunler": [],
             "teklif": {
-                "satirlar": [
+                **({"paketler": paketler(teklif)} if teklif["sunum"] == "secenek" else {}),
+                "satirlar": [] if teklif["sunum"] == "secenek" else [
                     f"{k['urun_adi']}, {k['miktar']} adet: {para(k['toplam'], birim)}" for k in teklif["kalemler"]
                 ],
-                "toplam": f"Genel toplam: {para(teklif['genel_toplam'], birim)}",
+                "toplam": "" if teklif["sunum"] == "secenek" else f"Genel toplam: {para(teklif['genel_toplam'], birim)}",
                 "gecerlilik": gecerlilik_cumlesi(teklif),
-                # Teklifin geçerli web bağlantısı varsa e-posta bağlantıyı da taşır.
-                "baglanti": teklif["baglanti"]["adres"] if teklif.get("baglanti") else None,
+                # Paket seçecek müşteri doğrudan seçim adımına gider. Belge o adımda da açılır.
+                "baglanti": f"{baglanti['adres']}{'/onay' if paket_secilecek else ''}" if baglanti else None,
+                "baglanti_olusacak": sonuc["baglanti_olusacak"],
+                "baglanti_yazisi": "Paketinizi seçin" if paket_secilecek else None,
             },
             "gonderen": gonderen,
         }
@@ -785,15 +853,20 @@ def hazirla(b: Baglam, govde) -> dict:
                 "aciklama": "Teklif belgesi PDF olarak eklenir.",
             }
         ]
-        belge_html = belge_sablonu.teklif_belgesi(sonuc["belge"])
+        belge_html = _son_belge(b, teklif, onaylanan_belge(teklif) or belge_sablonu.teklif_belgesi(sonuc["belge"]))
 
     girdi["metinler"] = metinler
     girdi["randevu_secimi"] = randevu_secimi(b, govde, kayit)
     sonuc["girdi"] = girdi
     konu_anahtari, konu = sablon.konu(girdi)
     # Kullanıcının yazmadığı bilgiler. Biri değişirse kullanıcı yeni önizlemeyi görmeden e-posta gitmez.
-    kaynak = [girdi_alici, alici["adres"], yanit_adresi, girdi.get("teklif"), (sonuc["teklif"] or {}).get("surum")]
+    # Bağlantı e-posta giderken oluşur. Bu yüzden önizlemenin eskidiğini göstermez.
+    izlenen = {a: d for a, d in (girdi.get("teklif") or {}).items() if a not in ("baglanti", "baglanti_olusacak")} or None
+    kaynak = [girdi_alici, alici["adres"], yanit_adresi, izlenen, (sonuc["teklif"] or {}).get("surum")]
     kaynak.append(girdi["randevu_secimi"])
+    if belge_html:
+        # Ortak koşullar ve firma bilgileri belgededir. Biri değişirse kullanıcı ekteki PDF'i yeniden görür.
+        kaynak.append(hashlib.sha256(belge_html.encode()).hexdigest())
     sonuc["onizleme"] = {
         "konu": konu,
         "konu_anahtari": konu_anahtari,
@@ -809,6 +882,7 @@ def hazirla(b: Baglam, govde) -> dict:
         "ekler": ekler + eposta_ekleri.onizleme_satirlari(dosyalar),
         "belge_html": belge_html,
         "randevu_baglantisi": girdi["randevu_secimi"],
+        "baglanti_notu": "Müşterinin açacağı bağlantı e-posta giderken oluşur." if sonuc.get("baglanti_olusacak") else None,
         "kaynak_izi": hashlib.sha256(json.dumps(kaynak, ensure_ascii=False).encode()).hexdigest(),
     }
     return sonuc
@@ -950,13 +1024,26 @@ def pdf_uret(belge_html: str) -> bytes:
     return pdfkit.from_string(belge_html, False, options=dict(PDF_SECENEKLERI))
 
 
+def _son_belge(b: Baglam, teklif: dict, belge_html: str) -> str:
+    """Müşteriye giden belge. Kabul edilen teklifte onayın günü ve seçilen paket ayrı bir sayfada yazar.
+
+    Saklanan belge değişmez. Sayfa yalnız PDF'e ve e-posta ekine eklenir.
+    """
+    return belge_sablonu.onay_ekli(belge_html, onay_bilgisi(teklif), metin_projesi(b.proje))
+
+
 def teklif_pdf(b: Baglam, kod: str) -> tuple[str, bytes]:
     """Teklifin PDF dosyası. Dosyanın adını ve içeriğini döner. Görülemeyen teklif 404 verir."""
     d = Depo(b)
     teklif = teklif_bul(d, kod)
     if not teklif:
         raise kayit_yok()
-    return f"Teklif-{kod}.pdf", pdf_uret(teklif_belgesi_html(b, d, teklif))
+    fiyatlari_dogrula(teklif)
+    # Gönderilen teklifin PDF'i müşterinin gördüğü belgedir. Elle kabulde de aynı belge sabitlenir.
+    # Taslak yalnız geçerli bağlantının belgesini izler. Bağlantı yoksa bugünkü ortak koşulla üretilir.
+    gorulen = baglantinin_belgesi if teklif["durum"] == "taslak" else musterinin_belgesi
+    belge = onaylanan_belge(teklif) or gorulen(teklif) or teklif_belgesi_html(b, d, teklif)
+    return f"Teklif-{kod}.pdf", pdf_uret(_son_belge(b, teklif, belge))
 
 
 def teklif_belgesi_html(b: Baglam, d: Depo, teklif: dict) -> str:
@@ -990,7 +1077,8 @@ def _onceki_gonderim(b: Baglam, anahtar: str | None):
     )
     if not adlar:
         return None
-    kayit = frappe.get_doc(GONDERIM_TABLOSU, adlar[0])
+    # Sonucu şu anda başka iş yazıyorsa o iş beklenir. Kilitli okuma yazılan sonucu görür.
+    kayit = frappe.get_doc(GONDERIM_TABLOSU, adlar[0], for_update=True)
     kuyruk_durumunu_isle(kayit)
     return kayit
 
@@ -1079,13 +1167,28 @@ def bekleyenleri_isle(tur: str, belge_adi: str) -> int:
     return _sonuclari_isle(adlar)
 
 
+def gonderim_suruyor() -> ApiHatasi:
+    return ApiHatasi(409, "gonderim-suruyor", "Bu teklifin e-postası gönderim sırasında bekliyor. Sonucu bekleyin.")
+
+
+def _suren_gonderim_var(firsat_adi: str, teklif_kodu: str) -> bool:
+    """Kilitli okuma, başka isteğin az önce sıraya aldığı e-postayı da görür.
+
+    Satırı başka iş tutuyorsa beklemez: o iş e-postayı şu anda gönderiyordur. Beklersek iki iş birbirini kilitlerdi.
+    """
+    suren = {"belge_adi": firsat_adi, "teklif": teklif_kodu, "durum": "kuyrukta"}
+    try:
+        return bool(frappe.db.get_value(GONDERIM_TABLOSU, suren, "name", for_update=True, wait=False))
+    except (frappe.QueryTimeoutError, frappe.QueryDeadlockError) as hata:
+        raise gonderim_suruyor() from hata
+
+
 def gonderim_surerken_durdur(firsat_adi: str, teklif_kodu: str) -> None:
     """Teklifin e-postası sırada bekliyorsa 409 verir. Teklif, e-postanın sonucu gelmeden değişmez."""
-    suren = {"belge_adi": firsat_adi, "teklif": teklif_kodu, "durum": "kuyrukta"}
-    if frappe.db.exists(GONDERIM_TABLOSU, suren):
+    if _suren_gonderim_var(firsat_adi, teklif_kodu):
         bekleyenleri_isle("firsat", firsat_adi)
-    if frappe.db.exists(GONDERIM_TABLOSU, suren):
-        raise ApiHatasi(409, "gonderim-suruyor", "Bu teklifin e-postası gönderim sırasında bekliyor. Sonucu bekleyin.")
+        if _suren_gonderim_var(firsat_adi, teklif_kodu):
+            raise gonderim_suruyor()
 
 
 def mailgun_isini_ac(gonderim: str) -> None:
@@ -1104,7 +1207,11 @@ def gonder(b: Baglam, govde, anahtar: str | None = None) -> dict:
     if nesne(govde).get("tur") == "teklif":
         # Teklifi göndermek teklifin durumunu değiştirir. Teklifi yazamayan rol gönderemez.
         yazma_izni(b, "teklif-ekle")
-    hazir = hazirla(b, govde)
+    # Önceki gönderim teklif kilitlenmeden önce sonuçlanır. Sonuç işi de önce gönderimi, sonra teklifi kilitler.
+    onceki = _onceki_gonderim(b, metin(anahtar) or None)
+    # Yinelenen istek yeni e-posta ve yeni bağlantı üretmez. Yalnız içeriği önceki gönderimle karşılaştırılır.
+    # Aşağıdaki denetimlerden biri düşerse yönlendirici yeni bağlantıyı da geri alır.
+    hazir = hazirla(b, govde, gidiyor=onceki is None)
     if hazir["tur"] == "kisa":
         yazilar = sablon.yazilar(hazir["girdi"])
         if not yazilar["kisa:konu"]:
@@ -1118,7 +1225,6 @@ def gonder(b: Baglam, govde, anahtar: str | None = None) -> dict:
     hesap = None if api_yolu else eposta_hesabi(ayar.eposta_hesabi, b.proje)
     if not api_yolu and not hesap:
         raise hazir_degil()
-    onceki = _onceki_gonderim(b, metin(anahtar) or None)
     onizleme = hazir["onizleme"]
     alicilar = {
         "cc": ", ".join(hazir["cc"]),
@@ -1173,6 +1279,8 @@ def gonder(b: Baglam, govde, anahtar: str | None = None) -> dict:
     )
     # İç tablo. Hedef kayıt depodan gelir. Depo yalnız kullanıcının görebildiği kayıtları taşır.
     kayit.insert(ignore_permissions=True)
+    if teklif:
+        belgeyi_esitle(teklif, kayit.belge_html)
 
     gonderen_adi, gonderen_adresi = frappe.utils.parse_addr(onizleme["gonderen"])
     iletisim = frappe.get_doc(

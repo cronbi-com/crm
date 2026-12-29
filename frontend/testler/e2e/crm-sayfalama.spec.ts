@@ -14,6 +14,7 @@ import {
   GENISLIKLER,
   ILK_GENISLIK,
   rolSec,
+  yenidenCizilmeyiBekle,
   yerlesimiDenetle,
   type Genislik,
 } from './yonetimYardimci';
@@ -112,6 +113,7 @@ test.describe('CRM listeleri sayfa sayfa açılır: adaylar', () => {
     await dahaFazla(page).click();
     await expect(kartlar(page, 'Adaylar')).toHaveCount(48);
     await page.goto('/crm/adaylar?ara=tekstil&adim=arama');
+    await yenidenCizilmeyiBekle(page);
     await expect(kartlar(page, 'Adaylar').first()).toBeVisible();
     expect(await kartlar(page, 'Adaylar').count()).toBeLessThanOrEqual(24);
   });
@@ -167,6 +169,8 @@ test.describe('CRM listeleri sayfa sayfa açılır: adaylar', () => {
   test('liste ve ayrıntı: ilk sayfada olmayan seçili aday listede seçili görünür', async ({
     page,
   }) => {
+    // Test sayfayı iki kez baştan açar. İki açılış yavaş makinede 30 saniyelik toplam süreyi aşar.
+    test.setTimeout(60_000);
     await buyukAc(page, '/crm/adaylar?gorunum=bolunmus', MASAUSTU);
     const liste = page.getByRole('navigation', { name: 'Aday listesi' });
     await expect(liste.getByRole('link')).toHaveCount(30);
@@ -269,6 +273,7 @@ test.describe('CRM listeleri sayfa sayfa açılır: kişiler, kurumlar ve görev
     await expect(kartlar(page, 'Kurumlar')).toHaveCount(24);
     await expect(page.getByText(/kurumun 24 tanesi görünüyor\.$/)).toBeVisible();
     await page.goto('/crm/kurumlar?gorunum=tablo');
+    await yenidenCizilmeyiBekle(page);
     await expect(page.locator('li[data-satir]')).toHaveCount(50);
     await expect(page.getByText(/kurumun 50 tanesi görünüyor\.$/)).toBeVisible();
     await yerlesimiDenetle(page);
@@ -368,6 +373,7 @@ test.describe('CRM listeleri 320 x 480 pikselde: düğme ve yeni satır çubukla
       await page.setViewportSize(KISA_TELEFON);
       await rolSec(page, 'sahip');
       await page.goto(ekran.yol);
+      await yenidenCizilmeyiBekle(page);
       const dugme = dahaFazla(page).first();
       await expect(dugme).toBeVisible();
       await yerlesimiDenetle(page);

@@ -327,6 +327,8 @@ function Ekler({
   if (satirlar.length === 0 && !secilebilir) return null;
   return (
     <Bolum baslik={t('crm:eposta.eklerBasligi')}>
+      {/* Önizleme bağlantı oluşturmaz. Bağlantının ne zaman oluşacağını sunucu söyler. */}
+      {onizleme.baglanti_notu ? <p className={stiller.cumle}>{onizleme.baglanti_notu}</p> : null}
       {satirlar.length > 0 ? (
         <ul className={stiller.cumleler} aria-label={t('crm:eposta.eklerBasligi')}>
           {satirlar.map((ek, sira) => (

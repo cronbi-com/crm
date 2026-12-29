@@ -116,8 +116,8 @@ class TestOzelAlaninHedefi(HedefTesti):
         # Kişi alanı kurum alanının adını alabilir.
         durum, yanit = self.istek(SAHIP, "PATCH", f"crm/ozel-alanlar/{kisi_alani['anahtar']}", {"alanlar": {"etiket": "Bölge"}, "surum": kisi_alani["surum"]})
         self.assertEqual([durum, yanit["etiket"], yanit["hedef"]], [200, "Bölge", "kisi"])
-        self.ekle(etiket="İlçe", tur="metin", hedef="kurum")
-        yanit = self.istek(SAHIP, "PATCH", f"crm/ozel-alanlar/{kurum_alani['anahtar']}", {"alanlar": {"etiket": "ilçe"}, "surum": kurum_alani["surum"]})
+        self.ekle(etiket="Mahalle", tur="metin", hedef="kurum")
+        yanit = self.istek(SAHIP, "PATCH", f"crm/ozel-alanlar/{kurum_alani['anahtar']}", {"alanlar": {"etiket": "mahalle"}, "surum": kurum_alani["surum"]})
         self.assertEqual(self.hata(yanit), AD_VAR)
 
     def test_bir_formun_alani_oteki_formlarda_gorunmez(self):
@@ -192,7 +192,7 @@ class TestKurumunDuzenlemeFormu(HedefTesti):
         self.ekle(etiket="Vergi dairesi", tur="metin", hedef="kurum")
         s = self.sema("kurum-duzenle")
         self.assertEqual(s["required"], ["ad", "sektor", "sehir"])
-        self.assertEqual(list(s["properties"]), ["ad", "sektor", "sehir", "vergi_dairesi"])
+        self.assertEqual(list(s["properties"]), ["ad", "sektor", "sehir", "ilce", "is_merkezi", "vergi_dairesi"])
         self.assertEqual([s["properties"]["ad"]["title"], s["properties"]["ad"]["maxLength"]], ["Kurumun adı", 120])
         self.assertEqual([s["properties"][a]["title"] for a in ("sektor", "sehir")], ["Sektör", "Şehir"])
         self.assertEqual(self.kayit("crm/kurumlar/KRM-0001", "kurum")["form_degerleri"], KURUM)
@@ -208,8 +208,8 @@ class TestKurumunDuzenlemeFormu(HedefTesti):
         self.assertEqual(kurum["form_degerleri"], {**KURUM, "sehir": "İzmir", "vergi_dairesi": "Nilüfer"})
         self.assertNotEqual(kurum["surum"], ilk["surum"])
         satirlar = self.csv("kurum")
-        self.assertEqual(satirlar[0], "Kod;Ad;Sektör;Şehir;Vergi dairesi")
-        self.assertEqual(next(s for s in satirlar if s.startswith("KRM-0001;")), "KRM-0001;Akın Mobilya;Mobilya;İzmir;Nilüfer")
+        self.assertEqual(satirlar[0], "Kod;Ad;Sektör;Şehir;İlçe;İş merkezi;Vergi dairesi")
+        self.assertEqual(next(s for s in satirlar if s.startswith("KRM-0001;")), "KRM-0001;Akın Mobilya;Mobilya;İzmir;;;Nilüfer")
         # Yeni sektör adı da yazılır. Ad ve sektör değişir.
         kisi_sayisi = kurum["kisi_sayisi"]
         self.assertGreater(kisi_sayisi, 0)
@@ -374,7 +374,7 @@ class TestOzelAlanProjeYalitimi(HedefTesti):
             for form in ("aday", "kurum-duzenle"):
                 ozellikler = self.sema(form, kullanici)["properties"]
                 self.assertFalse({"vergi_dairesi", "calisan_sayisi", "ilgilendigi_paket"} & set(ozellikler), form)
-            self.assertEqual(self.csv("kurum", kullanici)[0], "Kod;Ad;Sektör;Şehir")
+            self.assertEqual(self.csv("kurum", kullanici)[0], "Kod;Ad;Sektör;Şehir;İlçe;İş merkezi")
             self.assertNotIn("Çalışan sayısı", self.csv("aday", kullanici)[0])
 
     def test_iki_proje_ayni_adla_alan_acabilir(self):

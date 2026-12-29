@@ -283,6 +283,8 @@ class TestAlanAsistani(OzellikTesti):
             "ilgilendigi_paket": {"oneri_var": False, "deger": "", "neden": ""},
             "unvan": {"oneri_var": False, "deger": "", "neden": ""},
             "sehir": {"oneri_var": False, "deger": "", "neden": ""},
+            "ilce": {"oneri_var": False, "deger": "", "neden": ""},
+            "is_merkezi": {"oneri_var": False, "deger": "", "neden": ""},
         }
         with sahte_saglayici(model_yaniti(cevap_govdesi)) as tasiyici:
             durum, cevap = self.oner(SAHIP, {"kayit_turu": "aday", "kayit_kodu": aday["kod"]}, "yapay-zeka/form-onerisi")
@@ -294,7 +296,7 @@ class TestAlanAsistani(OzellikTesti):
         self.assertEqual(cevap["atilanlar"], [{"alan": "calisan_sayisi", "kod": "aralik"}])
         istenen = tasiyici.cagrilar[0]["govde"]["output_config"]["format"]["schema"]["required"]
         # Yalnız boş ve önerilebilir alanlar istenir. Dolu alan, telefon ve e-posta istenmez.
-        self.assertEqual(sorted(istenen), ["calisan_sayisi", "ihtiyac", "ilgilendigi_paket", "sehir", "unvan"])
+        self.assertEqual(sorted(istenen), ["calisan_sayisi", "ihtiyac", "ilce", "ilgilendigi_paket", "is_merkezi", "sehir", "unvan"])
         self.assertEqual(self.kullanim()[0].ozellik, "form-onerisi")
 
     def test_form_onerisi_secilen_alanlari_ve_yazilan_degerleri_kullanir(self):

@@ -65,6 +65,8 @@
     "eposta": "E-posta",
     "telefon": "Telefon",
     "sehir": "Şehir",
+    "ilce": "İlçe",
+    "isMerkezi": "İş merkezi",
     "kaynak": "Müşteriyi nereden buldunuz?",
     "temsilci": "Satış temsilcisi",
     "temsilciBos": "Satış temsilcisini seçin.",

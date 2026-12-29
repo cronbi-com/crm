@@ -111,7 +111,7 @@ const ARANAN_ALANLAR: Record<AranilanListe, readonly string[]> = {
   aday: ['ad', 'kurum_adi', 'eposta'],
   firsat: ['ad', 'kurum_adi', 'kisi_adi', 'iletisim_epostasi'],
   kisi: ['ad', 'kurum_adi', 'eposta'],
-  kurum: ['ad', 'sehir'],
+  kurum: ['ad', 'sehir', 'ilce', 'is_merkezi'],
   gorev: ['baslik', 'kayit_adi', 'iletisim_epostasi'],
   // Talebin kodu harfle de aranır. Telefon satırda yoktur, talep listesi ekler.
   talep: ['konu', 'musteri_adi', 'musteri_eposta', 'kod'],

@@ -7,6 +7,7 @@ import { FormSayfasi } from '../ortak/FormSayfasi';
 import { Bolum } from '../ortak/parcalar';
 import type { FormVerisi } from '../sorgular';
 import { hesapAciklamalari } from './hesapAciklamasi';
+import { FiyatsizUyarisi } from './Paketler';
 import { TeklifHesabi } from './TeklifHesabi';
 import { TeklifToplami } from './TeklifToplami';
 import type { TeklifHesabiModeli } from './useTeklifHesabi';
@@ -20,6 +21,8 @@ export interface TeklifFormuOzellikleri {
   geri: { adres: string; metin: string };
   model: TeklifHesabiModeli & {
     baslangic?: FormVerisi;
+    /** Artınca form yeni ilk değerlerle baştan kurulur. */
+    formSirasi?: number;
     kaydet: (alanlar: FormVerisi) => Promise<void>;
   };
   gonderEtiketi: string;
@@ -50,6 +53,7 @@ export function TeklifFormu({
       geri={geri}
       form="teklif"
       baslangic={model.baslangic}
+      formSirasi={model.formSirasi}
       gonderEtiketi={gonderEtiketi}
       gonder={model.kaydet}
       onDegis={model.degis}
@@ -62,6 +66,7 @@ export function TeklifFormu({
           {model.toplamCumlesi ?? (model.hesapHatasi ? '' : t('crm:teklif.onizlemeBos'))}
         </p>
         {model.hesapHatasi ? <UyariKutusu>{model.hesapHatasi}</UyariKutusu> : null}
+        {model.hesap ? <FiyatsizUyarisi hesap={model.hesap} kayit="form" /> : null}
         {model.hesap ? <TeklifHesabi hesap={model.hesap} /> : null}
         {hesapAciklamalari(t, ORNEK_VERI_ETKIN).map((cumle) => (
           <p key={cumle} className={stiller.ikincilCumle}>

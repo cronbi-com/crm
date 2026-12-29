@@ -13,6 +13,7 @@ import { YukleniyorDurumu } from '@/katalog/YukleniyorDurumu';
 import { ListeDuzeni } from '@/katalog/ListeDuzeni';
 import { useGorunum } from '../ortak/useGorunum';
 import { ADAY_GORUNUMLERI, type AdayGorunumu } from './gorunumler';
+import { FileArrowUpIcon } from '@/tasarim/simge';
 import { useYerlesim } from '@/uygulama/hooks/useYerlesim';
 import stiller from '../ortak/crm.module.css';
 import { ADIM_ETIKETI } from '../ortak/model';
@@ -282,6 +283,7 @@ export default function AdayListesi({ adresKimligi }: { adresKimligi: string }) 
               {
                 kod: 'dosya',
                 etiket: t('crm:duzen.dosyaAktar'),
+                simge: <FileArrowUpIcon aria-hidden size="1.25em" />,
                 icerik: (
                   <div className={stiller.dosyaIsleri}>
                     {izin.iceAktarabilir && adresEtkinMi('crm-aday-ice-aktar') ? (

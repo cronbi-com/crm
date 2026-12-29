@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { SemaForm, type FormVerisi } from '@/katalog/semaForm';
 import { UyariKutusu } from '@/katalog/UyariKutusu';
+import { useKapanincaKaldir } from '@/katalog/useKapanincaKaldir';
 import type { BlokGorunumu } from '../../useKuralSurumu';
 import { degiskenleriOku, KosulKurucu } from '../kosulKurucu';
 import { alansizSema, jsonLogicAlani, kosulHatasi } from './bloklar';
@@ -118,6 +119,7 @@ function CekmeceIcerigi({
 /** Bloğun ayarlarını sunucunun şemasından çizilen formla değiştirir. */
 export function AyarCekmecesi({ blok, onKapat, onKaydet, kaydediliyor }: AyarCekmecesiOzellikleri) {
   const { t } = useTranslation();
+  const yasam = useKapanincaKaldir(blok !== null);
   return (
     <Drawer
       open={blok !== null}
@@ -127,7 +129,7 @@ export function AyarCekmecesi({ blok, onKapat, onKaydet, kaydediliyor }: AyarCek
       rootClassName={stiller.katmanKoku}
       closable={{ 'aria-label': t('yonetim-turler:blok.cekmeceyiKapatin') }}
       size="min(100vw, 40rem)"
-      destroyOnHidden
+      {...yasam}
     >
       {blok ? (
         <CekmeceIcerigi

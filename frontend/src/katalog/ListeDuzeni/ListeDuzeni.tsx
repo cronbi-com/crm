@@ -10,7 +10,7 @@ import { MarkaliSecim } from '@/katalog/MarkaliSecim';
 import { SayfaBasligi } from '@/katalog/SayfaBasligi';
 import { useYerlesim } from '@/uygulama/hooks/useYerlesim';
 import { kisaAd } from '@/katalog/kisaAd';
-import { MagnifyingGlassIcon, PlusIcon, SlidersHorizontalIcon } from '@/tasarim/simge';
+import { FunnelXIcon, MagnifyingGlassIcon, PlusIcon, SlidersHorizontalIcon } from '@/tasarim/simge';
 import { ARAC_KURALLARI, kararVer } from '@/tasarim/sistem/kurallar';
 import { aracaOdaklan } from './aracaOdaklan';
 import stiller from './ListeDuzeni.module.css';
@@ -86,6 +86,11 @@ export interface ListeIsi {
   sayiEtiketi: string;
   /** Verilirse düğme pencere açmaz, bir kipi açar ve kapatır. */
   basili?: boolean;
+  /**
+   * Doğruysa araç telefonda da araç satırında durur. Görünüm seçimi de satırdaysa yer kalmaz,
+   * araç ayar bölümüne iner. Geniş ekranda adı öteki araçlardan sonra kısalır.
+   */
+  satirda?: boolean;
   tikla: () => void;
 }
 
@@ -104,6 +109,8 @@ export interface ListeAcilani {
   kod: string;
   /** Düğmenin adı. Örnek: "Dosya aktarın". */
   etiket: string;
+  /** Verilirse düğme dar satırda simgeye iner. Adı ipucunda ve ekran okuyucuda kalır. */
+  simge?: ReactNode;
   icerik: ReactNode;
 }
 
@@ -124,7 +131,7 @@ export interface ListeDuzeniOzellikleri {
   gorunum?: ListeGorunumSecimi | null;
   /**
    * Pencere açan araçlar, önem sırasıyla. Geniş ekranda hepsi araç satırındadır.
-   * Telefonda ilk araç satırda, ötekiler ayar bölümünde durur.
+   * Telefonda ilk araç ve `satirda` olanlar satırda, ötekiler ayar bölümünde durur.
    */
   isler?: readonly ListeIsi[];
   /** Araç satırının altındaki çubuk. Hangi filtrenin etkin olduğunu söyler. */
@@ -141,6 +148,15 @@ export interface ListeDuzeniOzellikleri {
   /** Parçanın AI bağlamı. */
   ai?: AiBaglami;
 }
+
+/** Yer daralınca adı ilk kısalan düğme. Geniş satırda yalnız adı, dar satırda yalnız simgesi görünür. */
+const ilkDaralan = (ad: string) => ({ className: stiller.ilkDaralan, title: ad });
+const darAd = (simge: ReactNode, ad: string) => (
+  <>
+    <span className={stiller.darSimge}>{simge}</span>
+    <span className={stiller.yazi}>{ad}</span>
+  </>
+);
 
 function AramaAlani({
   suzgec,
@@ -254,6 +270,7 @@ export function ListeDuzeni({
       <MarkaliSecim
         etiket={gorunum.etiket}
         kisaEtiket={kisa ? t('katalog:listeDuzeni.gorunum') : undefined}
+        className={stiller.gorunumKutusu}
         value={gorunum.secili}
         onChange={gorunum.sec}
         options={gorunum.secenekler.map((s) => ({ value: s.kod, label: s.ad }))}
@@ -270,19 +287,24 @@ export function ListeDuzeni({
     />
   );
 
+  const onemliArac = isler.some((is) => is.satirda);
   const aramaAlani = suzgec?.aramaYap ? (
     <AramaAlani suzgec={suzgec} aramaYap={suzgec.aramaYap} yazili={!masaustu} kutu={aramaKutusu} />
   ) : null;
 
+  const temizleEtiketi = suzgec?.temizleEtiketi ?? t('katalog:listeDuzeni.temizle');
   const temizle = suzgec?.secili ? (
     <IkincilDugme
+      {...(masaustu && onemliArac ? ilkDaralan(temizleEtiketi) : {})}
       onClick={() => {
         // Süzgeç temizlenince bu düğme kaybolur.
         aracaOdaklan(masaustu);
         suzgec.temizle();
       }}
     >
-      {suzgec.temizleEtiketi ?? t('katalog:listeDuzeni.temizle')}
+      {masaustu && onemliArac
+        ? darAd(<FunnelXIcon aria-hidden size="1.25em" />, temizleEtiketi)
+        : temizleEtiketi}
     </IkincilDugme>
   ) : null;
 
@@ -293,9 +315,9 @@ export function ListeDuzeni({
       id={is.kimlik}
       className={[
         simge && stiller.simge,
-        daralan && stiller.daralan,
+        daralan && (is.satirda ? stiller.gecDaralan : stiller.daralan),
         // Çok süzgeçli satırda yer kalmaz. Düğme geniş ekranda da simgeye iner.
-        daralan && secimler.length > 2 && stiller.hepDar,
+        daralan && !is.satirda && secimler.length > 2 && stiller.hepDar,
         is.sayi > 0 && stiller.sayili,
       ]
         .filter(Boolean)
@@ -325,8 +347,22 @@ export function ListeDuzeni({
       ) : null}
     </IkincilDugme>
   );
-  const satirIsleri = masaustu ? isler : isler.slice(0, 1);
-  const bolumIsleri = masaustu ? [] : isler.slice(1);
+  const satirda = (is: ListeIsi, sira: number) =>
+    masaustu || sira === 0 || (is.satirda === true && !gorunumSatirda);
+  const satirIsleri = isler.filter(satirda);
+  const bolumIsleri = isler.filter((is, sira) => !satirda(is, sira));
+  // Satırda ne kadar yer kaldığını CSS'e söyler. Düğmelerin adı buna göre kısalır.
+  const satirinYeri =
+    !masaustu || !onemliArac
+      ? undefined
+      : suzgec?.secili
+        ? 'secili'
+        : satirSecimleri.length > 0
+          ? 'dolu'
+          : 'bos';
+  // Önemli araç bölüme indiyse sayısı "Ayarlayın" düğmesinde yazar. Etkin seçim gizli kalmaz.
+  const gizliSayilar = bolumIsleri.filter((is) => is.satirda && is.sayi > 0);
+  const gizliSayi = gizliSayilar.reduce((toplam, is) => toplam + is.sayi, 0);
 
   const Dugme = anaEylem?.ikincil ? IkincilDugme : AnaDugme;
   const aracVar = Boolean(
@@ -397,7 +433,7 @@ export function ListeDuzeni({
       {bilgi}
       {aracVar ? (
         <div className={stiller.araclar} data-parca="liste-araclari" data-suzgec-secimleri>
-          <div className={stiller.satir} data-bicim={aracBicimi}>
+          <div className={stiller.satir} data-bicim={aracBicimi} data-yer={satirinYeri}>
             {onSecim ? <div className={stiller.onSecim}>{onSecim}</div> : null}
             {aramaBolumde ? null : aramaAlani}
             {satirSecimleri.map((secim) => secimKutusu(secim, true))}
@@ -411,24 +447,33 @@ export function ListeDuzeni({
                     key={a.kod}
                     aria-expanded={acikKod === a.kod}
                     aria-controls={bolumKimligi}
+                    {...(a.simge ? ilkDaralan(a.etiket) : {})}
                     onClick={() => bolumuDegistir(a.kod)}
                   >
-                    {a.etiket}
+                    {a.simge ? darAd(a.simge, a.etiket) : a.etiket}
                   </IkincilDugme>
                 ))}
               </div>
             ) : null}
             {ayarVar ? (
               <IkincilDugme
-                className={stiller.simge}
+                className={gizliSayi > 0 ? `${stiller.simge} ${stiller.sayili}` : stiller.simge}
                 icon={<SlidersHorizontalIcon aria-hidden size="1.25em" />}
-                aria-label={t('katalog:listeDuzeni.ayarla')}
+                aria-label={[
+                  t('katalog:listeDuzeni.ayarla'),
+                  ...gizliSayilar.map((is) => is.sayiEtiketi),
+                ].join('. ')}
                 title={t('katalog:listeDuzeni.ayarla')}
                 aria-expanded={bolumAcik}
                 aria-controls={bolumKimligi}
                 onClick={() => bolumuDegistir('ayar')}
               >
                 {kisaAd(t('katalog:listeDuzeni.ayarla'))}
+                {gizliSayi > 0 ? (
+                  <span className={stiller.sayac} aria-hidden="true">
+                    {gizliSayi}
+                  </span>
+                ) : null}
               </IkincilDugme>
             ) : null}
             {kisaEylem ? (

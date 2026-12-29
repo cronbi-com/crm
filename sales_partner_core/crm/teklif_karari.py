@@ -5,6 +5,7 @@ Kural:
   "Aramayın" diyen müşterinin kaydını da yalnız yönetim yeniden açar. Aynı rol sınırı kullanılır.
 - Düzeltmede gerekçe zorunludur. Eski karar ve gerekçe fırsatın geçmişinde ve denetim kaydında kalır.
 - Müşterinin web sayfasından verdiği onay düzeltilmez. Koşul değişirse teklif kopyalanır.
+- Seçenekli teklif kabule dönerken paket yeniden seçilir. Kabulden dönen teklifin seçimi silinir.
 - Fırsatı kapanan teklifin kararı düzeltilmez. Teklif fırsata işlendiyse hakediş o tutardan hesaplanır.
   Kullanıcı önce fırsatı açar. Fırsatın tutarı ve aşaması kendiliğinden değişmez.
 """
@@ -107,8 +108,9 @@ def _duzeltme(b: Baglam, durum: str, musteri_onayladi: bool, firsat_kapali: bool
 
 def karari_duzelt(b: Baglam, kod: str, govde) -> dict:
     """Yanlış yazılan kabul ya da ret kararını gerekçeyle değiştirir."""
-    from sales_partner_core.crm.kayitlar import hareket_yaz, nesne
-    from sales_partner_core.crm.teklif import _teklif
+    from sales_partner_core.crm.kayitlar import hareket_yaz, nesne, surum_eski
+    from sales_partner_core.crm.teklif import _teklif, paketi_dogrula, secim_cumlesi
+    from sales_partner_core.crm.teklif_baglantisi import kabul_alanlari
     from sales_partner_core.crm.teklif_islemleri import _kilitli_teklif
 
     yazma_izni(b, IS)
@@ -124,6 +126,8 @@ def karari_duzelt(b: Baglam, kod: str, govde) -> dict:
     belge = _kilitli_teklif(kod, govde.get("surum"))
     # Kilit alındıktan sonra yeniden okunur. Müşteri bu arada teklifi onaylamış olabilir.
     teklif = _teklif(Depo(b), kod)
+    if teklif["surum"] != str(belge.modified):
+        raise surum_eski()
     duzeltme = teklif["karar_duzeltme"]
     if not duzeltme:
         raise ApiHatasi(409, "karar-yok", "Bu teklifte düzeltilecek bir karar yok.")
@@ -133,7 +137,12 @@ def karari_duzelt(b: Baglam, kod: str, govde) -> dict:
     if durum not in [s["durum"] for s in duzeltme["secenekler"]]:
         raise ApiHatasi(400, "durum-gecersiz", "Durum listedeki durumlardan biri olmalı.")
     onceki = belge.durum
+    paket = paketi_dogrula(belge.sunum, len(belge.kalemler), govde.get("paket")) if durum == "kabul" else 0
     belge.durum = durum
+    belge.secilen_paket = paket
+    if durum == "kabul":
+        belge.update(kabul_alanlari(b, d, teklif))
+    secim = secim_cumlesi(belge.kalemler, paket)
     # İç tablo. Teklifin fırsatı yukarıda `_teklif` içinde yetki denetiminden geçti.
     belge.save(ignore_permissions=True)
     firsat = d.bul("firsat", teklif["firsat_kodu"])
@@ -141,9 +150,9 @@ def karari_duzelt(b: Baglam, kod: str, govde) -> dict:
     denetim.denetim_yaz(
         b,
         "kayit-degisikligi",
-        f"{kod} numaralı teklifin kararını “{TEKLIF_DURUM_ADLARI[onceki]}” iken “{TEKLIF_DURUM_ADLARI[durum]}” yaptı. Gerekçe: {gerekce}",
+        f"{kod} numaralı teklifin kararını “{TEKLIF_DURUM_ADLARI[onceki]}” iken “{TEKLIF_DURUM_ADLARI[durum]}” yaptı.{secim} Gerekçe: {gerekce}",
         {"kod": kod, "ad": f"{kod} numaralı teklif"},
     )
-    cumle = f"{kod} numaralı teklifin kararı düzeltildi. Yeni durum “{TEKLIF_DURUM_ADLARI[durum]}”."
+    cumle = f"{kod} numaralı teklifin kararı düzeltildi. Yeni durum “{TEKLIF_DURUM_ADLARI[durum]}”.{secim}"
     bildirim.bildirim_ekle(b, firsat["_sahip"], "teklif", cumle, "teklif", kod)
     return _teklif(Depo(b), kod)

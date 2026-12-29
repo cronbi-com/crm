@@ -17,7 +17,7 @@ from frappe import _
 
 from sales_partner_core.bicim import json_kaydi
 from sales_partner_core.baglam import ApiHatasi
-from sales_partner_core.crm import durum_gruplari, ozel_alan
+from sales_partner_core.crm import bolge, durum_gruplari, ozel_alan
 from sales_partner_core.crm.depo import Depo
 from sales_partner_core.crm.kayitlar import gorunen_ad, kisi_bilgilerini_yaz
 from sales_partner_core.crm.sabitler import KAYNAK_ADLARI
@@ -29,7 +29,7 @@ FRAPPE_ALANLARI = {
     "job_title": "Unvan",
     "department": "Bölüm",
     "industry": "Sektör",
-    "territory": "Bölge",
+    "territory": "Satış bölgesi",
     "address": "Adres",
     "gender": "Cinsiyet",
     "no_of_employees": "Çalışan sayısı",
@@ -64,6 +64,14 @@ class Kayit:
 
 
 @dataclass(frozen=True)
+class Birlesen:
+    """İki kaydın çelişmeyen bilgilerinin birleşimi. `kayit` yalnız bu alanın değerini taşır."""
+
+    metin: str
+    kayit: Kayit
+
+
+@dataclass(frozen=True)
 class Alan:
     kod: str
     ad: str
@@ -76,6 +84,8 @@ class Alan:
     # Bu kaydın değeri kalmak zorundadır.
     zorunlu_kod: str | None = None
     onerilen_kod: str | None = None
+    # Doluysa kullanıcıya sorulmaz. Seçim gelmezse kalan belgeye bu değer yazılır.
+    birlesen: Birlesen | None = None
     aciklama: str | None = None
 
 
@@ -96,6 +106,27 @@ def alanlar(d: Depo, tur: str, iki: tuple[Kayit, Kayit]) -> list[Alan]:
     hepsi = {"aday": _aday, "kisi": _kisi, "kurum": _kurum}[tur](d, iki)
     hepsi += [*_ozel(d, tur, iki), *_frappe(iki)]
     return [a for a in hepsi if any(a.oku(k) for k in iki)]
+
+
+def _bolge(sehir, iki: tuple[Kayit, Kayit]) -> Alan:
+    """Şehir, ilçe ve iş merkezi tek bilgidir. Ayrı seçilseydi bir kaydın ilçesi öteki kaydın şehrine yazılabilirdi."""
+
+    def yeri(k: Kayit) -> dict:
+        return {"sehir": sehir(k), "ilce": k.satir["ilce"], "is_merkezi": k.satir["is_merkezi"]}
+
+    def metni(yer: dict) -> str | None:
+        return ", ".join(deger for deger in yer.values() if deger) or None
+
+    birlesen = bolge.birlestir(*(yeri(k) for k in iki))
+    return Alan(
+        "sehir",
+        "Bölge",
+        lambda k: metni(yeri(k)),
+        _kopya(*bolge.ALANLAR.values()),
+        # Eski istemci birleşen değeri bilmez. Bir kayıt ötekinden doluysa ona o kayıt önerilir.
+        onerilen_kod=next((k.kod for k in iki if yeri(k) == birlesen), None),
+        birlesen=birlesen and Birlesen(metni(birlesen), Kayit({"kod": None, **birlesen}, bolge.frappe_alanlari(birlesen))),
+    )
 
 
 def _sorumlu(d: Depo, alan: str, iki: tuple[Kayit, Kayit]) -> Alan:
@@ -125,6 +156,7 @@ def _aday(d: Depo, iki: tuple[Kayit, Kayit]) -> list[Alan]:
         Alan("konu", "Müşterinin ilgilendiği konu", lambda k: konular.get(k.satir["konu"]), _kopya("sp_konu")),
         Alan("kaynak", "Kaynak", lambda k: KAYNAK_ADLARI.get(k.satir["kaynak"]) if k.belge.source else None, _kopya("source")),
         Alan("ihtiyac", "İhtiyaç", lambda k: _metin(k.satir["ihtiyac"]), _kopya("sp_ihtiyac")),
+        _bolge(lambda k: k.satir["sehir"], iki),
     ]
 
 
@@ -222,10 +254,10 @@ def kisi_satirlarini_tasi(hedef, silinen: Kayit) -> None:
 
 def _kurum(d: Depo, iki: tuple[Kayit, Kayit]) -> list[Alan]:
     return [
-        # Kurumun adı Frappe'de kaydın adıdır. Ad birleştirmeden sonra değişir: `mukerrer._kurumu_adlandir`.
+        # Kurumun adı Frappe'de kaydın adıdır. Ad birleştirmeden sonra değişir: `mukerrer.kurumu_adlandir`.
         Alan("ad", "Ad", lambda k: _metin(k.satir["ad"]), lambda hedef, secilen: None),
         Alan("sektor", "Sektör", lambda k: k.satir["_sektor"], _kopya("industry")),
-        Alan("sehir", "Şehir", lambda k: k.satir["_sehir"], _kopya("sp_sehir")),
+        _bolge(lambda k: k.satir["_sehir"], iki),
         _sorumlu(d, "sp_sahip", iki),
         Alan("ust_kurum", "Üst kurum", lambda k: _ust_kurum(d, k), _kopya("sp_ust_kurum")),
     ]
@@ -319,6 +351,9 @@ def secimi_coz(liste: list[Alan], gelen, kalan: Kayit, silinen: Kayit) -> dict[s
         zorunlu = a.zorunlu_kod or (kalan.kod if a.yalniz_kalan else None)
         if zorunlu and gelen.get(a.kod, zorunlu) != zorunlu:
             raise ApiHatasi(409, "secim-olmaz", a.aciklama)
+        if a.birlesen and not zorunlu and a.kod not in gelen:
+            sonuc[a.kod] = a.birlesen.kayit
+            continue
         onerilen = a.onerilen_kod or (kalan if a.oku(kalan) or not a.oku(silinen) else silinen).kod
         sonuc[a.kod] = kayitlar[zorunlu or gelen.get(a.kod) or onerilen]
     return sonuc

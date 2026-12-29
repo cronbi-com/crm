@@ -13,7 +13,7 @@
  */
 import { mkdirSync } from 'node:fs';
 import path from 'node:path';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import { durulmayiBekle, katmaniBekle } from './hareketOlcer';
 import {
   BELGE_ONIZLEMELERI,
@@ -23,6 +23,7 @@ import {
   kontrast,
   metinKontrastlari,
   serittekiRenkPayi,
+  yaziPikselPayi,
   yuzeyleriOrnekle,
 } from './temaYardimci';
 import {
@@ -39,6 +40,9 @@ const MASAUSTU = GENISLIKLER.find((g) => g.ad === 'masaustu') as Genislik;
 /** Test ekranı. İlk kabul ekranı 320 × 480 pikseldir (iPhone 4). */
 type Boyut = { ad: string; width: number; height: number };
 const GORUNTU_KLASORU = process.env.TEMA_GORUNTU_KLASORU;
+
+/** Yazının kutudaki en küçük payı. Yazı çizilmezse pay sıfırdır. */
+const YAZI_PAYI = 0.1;
 
 type Tema = 'aydinlik' | 'karanlik';
 
@@ -158,6 +162,37 @@ for (const genislik of [IPHONE4, MASAUSTU]) {
  * Ana yüzeyin üstündeki işaretler. Karanlık sayfada ana yüzey kâğıt rengidir.
  * Beyaz onay işareti ve marka sarısı simge orada görünmez. Bu testler gerçek renkleri ölçer.
  */
+/** Menüde seçili "Adaylar" öğesinin simgesi ve varsa noktası zemininde en az 3:1 kontrast verir. */
+async function seciliSimgeyiDenetle(page: Page, menu: Locator): Promise<void> {
+  const secili = menu.locator('a[aria-current="page"]:visible').filter({ hasText: 'Adaylar' });
+  await expect(secili).toHaveCount(1);
+  await durulmayiBekle(page);
+  const renkler = await secili.evaluate((oge) => {
+    // Simgenin kabı: masaüstü menüsü, "Daha fazla" listesi ya da alt sekme.
+    const simge = oge.querySelector('.anticon, svg')?.closest('span[class]:not(.anticon)');
+    const nokta = getComputedStyle(oge, '::after');
+    return {
+      zemin: getComputedStyle(oge).backgroundColor,
+      simge: simge ? getComputedStyle(simge).color : '',
+      simgeZemini: simge ? getComputedStyle(simge).backgroundColor : '',
+      nokta: nokta.content !== 'none' ? nokta.backgroundColor : '',
+    };
+  });
+  expect(renkler.simge, 'seçili öğenin simgesi bulunur').not.toBe('');
+  // Simgenin kendi dolgusu varsa simge o dolgunun üstündedir.
+  const arka = /rgba?\(0, 0, 0, 0\)/.test(renkler.simgeZemini)
+    ? renkler.zemin
+    : renkler.simgeZemini;
+  // Saydam zemin ölçülemez: kontrast siyaha göre hesaplanır ve yanlış geçer.
+  expect(arka, 'simge kendi dolgusunun üstündedir').not.toMatch(/rgba?\(0, 0, 0, 0\)/);
+  expect(kontrast(renkler.simge, arka), JSON.stringify(renkler)).toBeGreaterThanOrEqual(3);
+  if (renkler.nokta) {
+    expect(kontrast(renkler.nokta, renkler.zemin), JSON.stringify(renkler)).toBeGreaterThanOrEqual(
+      3,
+    );
+  }
+}
+
 test.describe('Karanlık tema: ana yüzeydeki işaretler okunur', () => {
   test('onay kutusunun işareti ve ipucu balonunun zemini bölgenin rengindedir', async ({
     page,
@@ -219,38 +254,22 @@ test.describe('Karanlık tema: ana yüzeydeki işaretler okunur', () => {
       await page.emulateMedia({ colorScheme: 'dark' });
       await ac(page, '/crm/adaylar', { rol: 'ortak', genislik });
       await expect(page.getByText('6 açık adayınız var.')).toBeVisible({ timeout: 15_000 });
+      // Telefonda "Adaylar" hem alt sekmede hem "Daha fazla" listesindedir. İkisi de ölçülür.
+      const menuler = [page.locator('body')];
       if (genislik === IPHONE4) {
-        await page.getByRole('button', { name: 'Daha fazla' }).click();
-        await expect(page.getByRole('dialog')).toBeVisible();
+        menuler[0] = page.getByRole('navigation', { name: 'Ana sekmeler' });
+        menuler.push(page.getByRole('dialog', { name: 'Diğer sayfalar' }));
       }
-      await durulmayiBekle(page);
-      const secili = page.locator('a[aria-current="page"]:visible').filter({ hasText: 'Adaylar' });
-      await expect(secili.first()).toBeVisible();
-      const renkler = await secili.first().evaluate((oge) => {
-        const simge = oge.querySelector('[class*="menuIkonu"], [class*="cekmeceIkonu"]');
-        const nokta = getComputedStyle(oge, '::after');
-        return {
-          zemin: getComputedStyle(oge).backgroundColor,
-          simge: simge ? getComputedStyle(simge).color : '',
-          simgeZemini: simge ? getComputedStyle(simge).backgroundColor : '',
-          nokta: nokta.content !== 'none' ? nokta.backgroundColor : '',
-        };
-      });
-      // Simgenin kendi dolgusu varsa simge o dolgunun üstündedir.
-      const arka = /rgba?\(0, 0, 0, 0\)/.test(renkler.simgeZemini)
-        ? renkler.zemin
-        : renkler.simgeZemini;
-      expect(kontrast(renkler.simge, arka), JSON.stringify(renkler)).toBeGreaterThanOrEqual(3);
-      if (renkler.nokta) {
-        expect(
-          kontrast(renkler.nokta, renkler.zemin),
-          JSON.stringify(renkler),
-        ).toBeGreaterThanOrEqual(3);
+      for (const [sira, menu] of menuler.entries()) {
+        if (sira === 1) {
+          await page.getByRole('button', { name: 'Daha fazla' }).click();
+          await katmaniBekle(page, '.ant-drawer-content-wrapper');
+        }
+        await seciliSimgeyiDenetle(page, menu);
       }
     });
   }
 });
-
 /** Yarı saydam bir rengi opak zeminle karıştırır. Dönüş `rgb(r, g, b)` biçimindedir. */
 function karistir(renk: string, zemin: string): string {
   const coz = (deger: string) =>
@@ -362,7 +381,16 @@ for (const tema of ['aydinlik', 'karanlik'] as const) {
         const etiket = secili?.querySelector('.ant-segmented-item-label');
         const basparmak = oge.querySelector('.ant-segmented-thumb');
         const kutu = secili?.getBoundingClientRect();
+        const aralik = document.createRange();
+        if (etiket) aralik.selectNodeContents(etiket);
+        const yaziKutusu = aralik.getBoundingClientRect();
         return {
+          yaziKutusu: {
+            x: yaziKutusu.x,
+            y: yaziKutusu.y,
+            width: yaziKutusu.width,
+            height: yaziKutusu.height,
+          },
           satir: new Set(
             Array.from(oge.querySelectorAll('.ant-segmented-item')).map((s) =>
               Math.round(s.getBoundingClientRect().top),
@@ -384,10 +412,11 @@ for (const tema of ['aydinlik', 'karanlik'] as const) {
       // Piksellerle: seçeneğin çoğu dolgu rengindedir, yazının pikselleri de yazı rengindedir.
       const kutu = olcum.kutu as { x: number; y: number; width: number; height: number };
       const dolguPayi = await serittekiRenkPayi(page, kutu, olcum.dolgu);
-      const yaziPayi = await serittekiRenkPayi(page, kutu, olcum.yazi);
+      const yaziPayi = await yaziPikselPayi(page, olcum.yaziKutusu, olcum.yazi, olcum.dolgu);
       expect(dolguPayi, 'dolgunun boyanan payı').toBeGreaterThan(0.6);
-      // Yazı incedir ve kenarları yumuşatılır. Tam yazı rengindeki piksel kutunun binde birkaçıdır.
-      expect(yaziPayi, 'yazının boyanan payı').toBeGreaterThan(0.003);
+      // Harfin kenarı yumuşatılır. Tam yazı rengindeki piksel sayısı işletim sistemine göre değişir.
+      // Bu yüzden dolgudan çok yazıya yakın olan pikseller sayılır.
+      expect(yaziPayi, 'yazının boyanan payı').toBeGreaterThan(YAZI_PAYI);
     };
 
     await olc();

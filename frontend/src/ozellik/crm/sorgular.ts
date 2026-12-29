@@ -749,7 +749,18 @@ export function useTemsilciKayitlariSorgusu(
   });
 }
 
-export function useTekliflerSorgusu(firsatKodu: string) {
+/**
+ * Fırsatın teklifleri. `hatadaYenidenIste` yanlışsa sonradan çizilen parça okunamayan teklifi
+ * kendiliğinden yeniden istemez. Hata yerinde kalır ve kullanıcı "Tekrar deneyin" düğmesine basar.
+ * `kendiliginden` yanlışsa teklif yalnız `refetch` çağrılınca okunur.
+ */
+export function useTekliflerSorgusu(
+  firsatKodu: string,
+  {
+    hatadaYenidenIste = true,
+    kendiliginden = true,
+  }: { hatadaYenidenIste?: boolean; kendiliginden?: boolean } = {},
+) {
   return useQuery({
     queryKey: sorguAnahtari.crmTeklifler(firsatKodu),
     queryFn: async ({ signal }): Promise<Teklif[]> => {
@@ -759,7 +770,26 @@ export function useTekliflerSorgusu(firsatKodu: string) {
       });
       return dolu(data).teklifler;
     },
-    enabled: firsatKodu.length > 0,
+    enabled: kendiliginden && firsatKodu.length > 0,
+    retryOnMount: hatadaYenidenIste,
+  });
+}
+
+export type TeklifBaslangici = Sema<'CrmTeklifBaslangici'>;
+
+/** Yeni teklife başlangıç olabilecek teklifler. Aramayı sunucu yapar. Bütün teklifler ekrana inmez. */
+export function useTeklifBaslangiclariSorgusu(ara: string, etkin: boolean) {
+  return useQuery({
+    queryKey: sorguAnahtari.crmTeklifBaslangiclari(ara),
+    queryFn: async ({ signal }): Promise<Sema<'CrmTeklifBaslangiclari'>> => {
+      const { data } = await api.GET('/crm/teklif-baslangiclari', {
+        params: { query: ara === '' ? {} : { ara } },
+        signal,
+      });
+      return dolu(data);
+    },
+    enabled: etkin,
+    placeholderData: keepPreviousData,
   });
 }
 
@@ -1551,10 +1581,10 @@ export function useAcikTeklifSorgusu(belirtec: string) {
 export function useAcikTeklifOnayi(belirtec: string) {
   const istemci = useQueryClient();
   return useMutation({
-    mutationFn: async (belgeSurumu: string): Promise<AcikTeklif> => {
+    mutationFn: async (istek: Sema<'CrmTeklifOnayIstegi'>): Promise<AcikTeklif> => {
       const { data } = await api.POST('/teklif-baglantisi/{belirtec}/onay', {
         params: { path: { belirtec } },
-        body: { belge_surumu: belgeSurumu },
+        body: istek,
       });
       return dolu(data);
     },

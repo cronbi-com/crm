@@ -54,6 +54,48 @@ function ciz(sema: JsonSema, baslangic?: FormVerisi) {
 }
 
 describe('SemaForm', () => {
+  it('bağlı alan değişince uymayan değer kalkar, alanın altında yazar ve gönderilmez', async () => {
+    const kullanici = userEvent.setup();
+    const onGonder = vi.fn();
+    const onDegis = vi.fn();
+    render(
+      <SemaForm
+        sema={{
+          type: 'object',
+          properties: {
+            sehir: { type: 'string', title: 'Şehir', 'x-oneri': 'sehir', 'x-sira': 1 },
+            ilce: { type: 'string', title: 'İlçe', 'x-oneri': 'ilce', 'x-sira': 2 },
+          },
+        }}
+        baslangic={{ sehir: 'İzmir', ilce: 'Konak' }}
+        oneriler={{
+          sehir: { yerel: () => [], bagli: 'sehir' },
+          ilce: {
+            yerel: () => [],
+            bagli: 'sehir',
+            uymaz: (ilce, sehir) => ilce === 'Konak' && sehir === 'Van',
+            kalktiMetni: (adlar, sehir) => `${sehir} şehrinde yok: ${adlar.join(', ')}.`,
+          },
+        }}
+        onGonder={onGonder}
+        onDegis={onDegis}
+        gonderEtiketi="Kaydedin"
+      />,
+    );
+    const bildirim = screen.getByRole('status');
+    expect(bildirim).toBeEmptyDOMElement();
+    const sehir = screen.getByRole('combobox', { name: 'Şehir' });
+    await kullanici.clear(sehir);
+    await kullanici.type(sehir, 'Va');
+    expect(screen.getByRole('combobox', { name: 'İlçe' })).toHaveValue('Konak');
+    await kullanici.type(sehir, 'n');
+    expect(screen.getByRole('combobox', { name: 'İlçe' })).toHaveValue('');
+    expect(bildirim).toHaveTextContent('Van şehrinde yok: Konak.');
+    expect(onDegis).toHaveBeenLastCalledWith({ sehir: 'Van' });
+    await kullanici.click(screen.getByRole('button', { name: 'Kaydedin' }));
+    await waitFor(() => expect(onGonder).toHaveBeenCalledWith({ sehir: 'Van' }));
+  });
+
   it('kayıt sürerken düğme odağı korur, ikinci gönderim olmaz, sonuç düğmenin üstünde durur', async () => {
     const kullanici = userEvent.setup();
     const onGonder = vi.fn();

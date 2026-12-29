@@ -13,7 +13,14 @@ import {
   sonrakiSurum,
   SURUM_ESKI,
 } from './crm';
-import { DURUM_ADLARI, gorunenFirsat, teklifSatiri } from './crmTeklif';
+import { kabuluSabitle } from './crmBaglantiKaydi';
+import {
+  DURUM_ADLARI,
+  gorunenFirsat,
+  paketiDogrula,
+  secimCumlesi,
+  teklifSatiri,
+} from './crmTeklif';
 import type { FirsatKaydi, TeklifKaydi } from './crmVeri';
 import type { Sema } from './tipler';
 import { API, baglamAl, hata, HATALAR, yanit, type Baglam } from './yardimci';
@@ -90,8 +97,13 @@ export const crmTeklifKarariIsleyicileri: HttpHandler[] = [
     if (!secilen) {
       return hata(400, 'durum-gecersiz', 'Durum listedeki durumlardan biri olmalı.');
     }
+    const paket = secilen.durum === 'kabul' ? paketiDogrula(teklif, govde.paket) : null;
+    if (paket instanceof Response) return paket;
     const onceki = teklif.durum;
+    if (secilen.durum === 'kabul') kabuluSabitle(b, teklif, firsat);
+    else Object.assign(teklif, { kabul_belgesi: null, kabul_tarihi: null });
     teklif.durum = secilen.durum;
+    teklif.secilen_paket = paket;
     teklif.surum = sonrakiSurum(teklif.surum);
     hareketEkle(b, 'firsat', firsat.kod, firsat.sahip_kodu, {
       tur: 'teklif',
@@ -101,12 +113,12 @@ export const crmTeklifKarariIsleyicileri: HttpHandler[] = [
     denetimYaz(
       b,
       'kayit-degisikligi',
-      `${teklif.kod} numaralı teklifin kararını “${DURUM_ADLARI[onceki]}” iken “${secilen.ad}” yaptı. Gerekçe: ${gerekce}`,
+      `${teklif.kod} numaralı teklifin kararını “${DURUM_ADLARI[onceki]}” iken “${secilen.ad}” yaptı.${secimCumlesi(teklif)} Gerekçe: ${gerekce}`,
       { kod: teklif.kod, ad: `${teklif.kod} numaralı teklif` },
     );
     bildirimEkle(b, firsat.sahip_kodu, {
       tur: 'teklif',
-      cumle: `${teklif.kod} numaralı teklifin kararı düzeltildi. Yeni durum “${secilen.ad}”.`,
+      cumle: `${teklif.kod} numaralı teklifin kararı düzeltildi. Yeni durum “${secilen.ad}”.${secimCumlesi(teklif)}`,
       kayit_turu: 'teklif',
       kayit_kodu: teklif.kod,
     });

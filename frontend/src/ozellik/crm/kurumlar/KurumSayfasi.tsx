@@ -35,6 +35,19 @@ export function KurumIcerigi({ model, kart }: { model: KurumModeli; kart: KurumK
                 bilgiler={[
                   { etiket: t('crm:alan.sektor'), deger: model.kurum?.sektor ?? t('crm:alan.yok') },
                   { etiket: t('crm:alan.sehir'), deger: model.kurum?.sehir ?? t('crm:alan.yok') },
+                  // Frappe CRM bu iki bilgiyi tutmaz.
+                  ...(CRM_KIPI
+                    ? []
+                    : [
+                        {
+                          etiket: t('crm:alan.ilce'),
+                          deger: model.kurum?.ilce ?? t('crm:alan.yok'),
+                        },
+                        {
+                          etiket: t('crm:alan.isMerkezi'),
+                          deger: model.kurum?.is_merkezi ?? t('crm:alan.yok'),
+                        },
+                      ]),
                   // Şirketin kendi alanları. Etiketi ve değeri sunucu verir. Yeni alan için kod değişmez.
                   ...model.ozelAlanlar,
                 ]}

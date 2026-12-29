@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
+import { hareketBitsin } from './hareketYardimci';
 import { GENISLIKLER } from './genislikler';
 import { BASLIK_BEKLEME, kucukHedefleriBul, kucukMetinleriBul, yatayTasma } from './yardimci';
 
@@ -162,6 +163,7 @@ test.describe('Karlılık 320 piksel', () => {
     await page.waitForFunction(() =>
       document.getAnimations().every((hareket) => hareket.playState !== 'running'),
     );
+    await hareketBitsin(page);
     const sonuc = await new AxeBuilder({ page: page as unknown as AxeSayfasi })
       .withTags(ETIKETLER)
       .analyze();
@@ -203,6 +205,7 @@ test.describe('Karlılık masaüstü', () => {
     }
 
     // Tarama seçim kutusu açılmadan yapılır. Açılan listenin adı katalog parçasının işidir.
+    await hareketBitsin(page);
     const sonuc = await new AxeBuilder({ page: page as unknown as AxeSayfasi })
       .withTags(ETIKETLER)
       .analyze();

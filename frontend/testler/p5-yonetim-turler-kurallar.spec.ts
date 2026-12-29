@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect as temelBeklenti, test, type Page } from '@playwright/test';
+import { hareketBitsin } from './hareketYardimci';
 import { GENISLIKLER } from './genislikler';
 import { kucukHedefleriBul, kucukMetinleriBul, yatayTasma } from './yardimci';
 
@@ -313,6 +314,7 @@ test.describe('erişilebilirlik', () => {
         await expect(page.getByRole('heading', { level: 2 }).first()).toBeVisible();
         // "Yükleniyor" yazısı belirirken bir an soluktur. Tarama yükleme bitince yapılır.
         await expect(page.getByText('Yükleniyor', { exact: true })).toHaveCount(0);
+        await hareketBitsin(page);
         const sonuc = await new AxeBuilder({ page: page as unknown as AxeSayfasi })
           .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
           .analyze();

@@ -31,4 +31,10 @@ describe('hesaplanacakAlanlar', () => {
       kalemler: [{ urun_kodu: 'URN-0002', miktar: 2, iskonto_yuzdesi: 10 }],
     });
   });
+
+  it('fiyatın nasıl gösterileceğini de gönderir', () => {
+    const kalemler = [{ urun_kodu: 'URN-0002', miktar: 1, kapsam: 'Aylık, 100 kullanıcı' }];
+    const alanlar = { sunum: 'secenek', para_birimi: 'TRY', kalemler };
+    expect(hesaplanacakAlanlar({ ...alanlar, kosullar: 'x' })).toEqual(alanlar);
+  });
 });

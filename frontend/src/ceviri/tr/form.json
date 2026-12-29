@@ -52,6 +52,13 @@
     "satiriSilinErisim": "{{sira}}. satırı silin",
     "bos": "Henüz satır yok. Satır eklemek için düğmeye basın."
   },
+  "paket": {
+    "ekleyin": "Paket ekleyin",
+    "silin": "Paketi silin",
+    "baslik": "{{sira}}. paket",
+    "silinErisim": "{{sira}}. paketi silin",
+    "bos": "Henüz paket yok. Paket eklemek için düğmeye basın."
+  },
   "bilinmeyen": {
     "baslik": "Uyarı",
     "metin": "“{{alan}}” alanı bu formda gösterilemiyor. Bu durumu destek ekibine bildirin."

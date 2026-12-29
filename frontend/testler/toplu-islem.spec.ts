@@ -5,6 +5,13 @@ import { BASLIK_BEKLEME, yatayTasma } from './yardimci';
  * Kabul cümlesi: Kullanıcı telefonda ve bilgisayarda birden çok aday seçer, onları devreder ve sonucu okur.
  * Listenin hâlini adıyla saklar. Dar ekranda sayfa taşmaz.
  */
+
+/*
+ * Testin on beşten çok adımı ve dört görüntüsü var. Yavaş WebKit makinesinde bütünü 30 saniyeyi aşıyor.
+ * Yalnız testin toplam süresi uzundur. Her denetimin kendi süresi değişmez.
+ */
+test.describe.configure({ timeout: 90_000 });
+
 for (const [genislik, yukseklik] of [
   [320, 640],
   [390, 844],

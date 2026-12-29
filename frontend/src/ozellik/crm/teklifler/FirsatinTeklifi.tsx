@@ -3,8 +3,9 @@ import { useTranslation } from 'react-i18next';
 import { DurumEtiketi } from '@/katalog/DurumEtiketi';
 import { SorguDurumu } from '../firsatlar/gorunumler/SorguDurumu';
 import stiller from '../ortak/crm.module.css';
-import { paraMetni, TEKLIF_ETIKETI } from '../ortak/model';
+import { TEKLIF_ETIKETI } from '../ortak/model';
 import { useTekliflerSorgusu } from '../sorgular';
+import { TeklifTutari } from './Paketler';
 
 /**
  * "Teklif" aşamasındaki fırsatın üst kartında duran bölüm: en yeni teklif.
@@ -12,7 +13,8 @@ import { useTekliflerSorgusu } from '../sorgular';
  */
 export function FirsatinTeklifi({ firsatKodu }: { firsatKodu: string }) {
   const { t } = useTranslation();
-  const sorgu = useTekliflerSorgusu(firsatKodu);
+  // Teklifi sayfa zaten istedi (`useFirsat`). Kart ikinci kez isterse düğmelerin yeri oynar.
+  const sorgu = useTekliflerSorgusu(firsatKodu, { hatadaYenidenIste: false });
   return (
     <div className={stiller.cumleler} data-bolum="firsatin-teklifi">
       <h3 className={stiller.kartAdi}>{t('crm:teklif.sonTeklif')}</h3>
@@ -26,11 +28,7 @@ export function FirsatinTeklifi({ firsatKodu }: { firsatKodu: string }) {
                 </Link>
                 <DurumEtiketi durum={TEKLIF_ETIKETI[teklif.durum]} metin={teklif.durum_adi} />
               </div>
-              <p className={stiller.cumle}>
-                {t('crm:teklif.toplam', {
-                  tutar: paraMetni(teklif.genel_toplam, teklif.para_birimi),
-                })}
-              </p>
+              <TeklifTutari teklif={teklif} />
             </>
           ) : (
             <p className={stiller.cumle}>{t('crm:teklif.bos')}</p>

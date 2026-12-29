@@ -192,6 +192,10 @@ export function paraMetni(deger: number, birim: ParaBirimi): string {
   return birim === 'TRY' ? tutar(deger) : DOVIZ_BICIMLERI[birim].format(deger);
 }
 
+/** Lira tutarı. Sayı ile ₺ işareti satır sonunda ayrılmaz. */
+export const bolunmezTutar = (deger: number): string =>
+  paraMetni(deger, 'TRY').replace(/\s+(?=₺)/g, '\u00a0');
+
 export const TEKLIF_ETIKETI: Record<TeklifDurumu, EtiketDurumu> = {
   taslak: 'taslak',
   gonderildi: 'bekliyor',

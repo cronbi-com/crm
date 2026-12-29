@@ -10,9 +10,10 @@ import {
   TreeStructureIcon,
   XIcon,
 } from '@/tasarim/simge';
+import { bolgeKuraliMi, etkinKosuluCikar } from './bolgeSecimi';
 import { AlanSimgesi } from './AlanSimgesi';
 import { kisaCumle, ogeCumlesi, yonAdi } from './cumleler';
-import { ogeyiCikar, type KosulOgesi, type Sira } from './kosul';
+import { type KosulOgesi, type Sira } from './kosul';
 import stiller from './liste.module.css';
 import type { ListeDenetimi } from './useListeDenetimi';
 
@@ -57,7 +58,7 @@ function Parca({
 /**
  * Listenin neden kısa olduğunu söyleyen çubuk. Filtre ya da sıralama varken görünür.
  * Her koşul alanının simgesi ve kısa değeriyle yazar. Tam cümle ipucundadır.
- * Koşula basınca pencere açılır, çarpıya basınca koşul kalkar. Çubuk hep tek satırdır.
+ * Koşula basınca onu düzenleyen pencere açılır, çarpıya basınca koşul kalkar. Çubuk hep tek satırdır.
  */
 export function EtkinFiltreler({
   denetim,
@@ -120,10 +121,14 @@ export function EtkinFiltreler({
                   <Parca
                     cumle={ogeCumlesi(t, alanlar, oge)}
                     simge={simge(oge)}
-                    duzenle={() => denetim.pencereAc('filtre')}
+                    duzenle={() =>
+                      denetim.pencereAc(
+                        bolgeKuraliMi(denetim.liste, alanlar, kosul, oge) ? 'bolge' : 'filtre',
+                      )
+                    }
                     cikar={() => {
                       odakla();
-                      denetim.kosulYaz(ogeyiCikar(kosul, i));
+                      denetim.kosulYaz(etkinKosuluCikar(kosul, i, alanlar));
                     }}
                   >
                     {kisaCumle(t, alanlar, oge)}

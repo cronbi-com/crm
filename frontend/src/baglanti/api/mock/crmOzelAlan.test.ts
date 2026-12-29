@@ -104,7 +104,7 @@ describe('CRM örnek API: özel alan tanımları', () => {
       .trim()
       .split('\r\n');
     expect(satirlar[0]).toBe(
-      'Kod;Ad;Kurum;Telefon;E-posta;Durum;Sorumlu;Kayıt günü;Çalışan sayısı;İlgilendiği paket;Karar günü;Bayi mi?',
+      'Kod;Ad;Kurum;Telefon;E-posta;Durum;Sorumlu;Kayıt günü;Şehir;İlçe;İş merkezi;Çalışan sayısı;İlgilendiği paket;Karar günü;Bayi mi?',
     );
     expect(satirlar.find((s) => s.startsWith('ADY-0002;'))).toMatch(/;12;Mağaza;;$/);
     expect(satirlar.at(-1)).toMatch(/;;;2026-12-01;Evet$/);

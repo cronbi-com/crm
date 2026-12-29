@@ -5,6 +5,7 @@
  * - Kullanıcı seçmezse kalan kaydın değeri kalır. O değer boşsa silinen kaydın değeri yazılır.
  * - Fırsata dönüşen aday silinmez. İki aday da dönüştüyse adaylar birleşmez.
  */
+import { bolgeleriBirlestir, bolgeOku, type Bolge } from './crmBolge';
 import { http, HttpResponse, type HttpHandler } from 'msw';
 import {
   adayGruplari,
@@ -39,13 +40,18 @@ import {
 } from './yardimci';
 
 type Tur = Sema<'CrmMukerrerTuru'>;
-type Kayit =
+export type Kayit =
   | { tur: 'aday'; satir: AdayKaydi }
   | { tur: 'kisi'; satir: KisiKaydi }
   | { tur: 'kurum'; satir: KurumKaydi };
 type AlanBilgisi = Sema<'CrmKarsilastirmaAlani'>;
 /** Karşılaştırılan alan ve seçilen değeri kalan kayda yazan işlev. */
-type Alan = AlanBilgisi & { yaz: () => void };
+export type Alan = AlanBilgisi & {
+  yaz: () => void;
+  yazBirlesen?: () => void;
+  /** Kullanıcı bu bilgiyi formda sildi, benzer kayıtta aynısı var. Bir taraf boş olsa da sorulur. */
+  sorulur?: boolean;
+};
 
 const TURLER: readonly Tur[] = ['aday', 'kisi', 'kurum'];
 const TUR_ADLARI: Record<Tur, string> = { aday: 'aday', kisi: 'kişi', kurum: 'kurum' };
@@ -60,12 +66,12 @@ const HUNI_SIRASI = ['aday', 'gorusuldu', 'ilgileniyor', 'tanisma', 'ucretli'];
 const EPOSTA_SIRASI = ['gonderilmedi', 'ulasmadi', 'gonderildi', 'yanit-geldi'];
 
 const turMu = (deger: unknown): deger is Tur => TURLER.some((tur) => tur === deger);
-const kodSirasi = (x: string, y: string) => x.length - y.length || x.localeCompare(y);
-const surumu = (k: Kayit) => k.satir.surum ?? '1';
-const donustu = (k: Kayit) => k.tur === 'aday' && k.satir.durum === 'donustu';
+export const kodSirasi = (x: string, y: string) => x.length - y.length || x.localeCompare(y);
+export const surumu = (k: Kayit) => k.satir.surum ?? '1';
+export const donustu = (k: Kayit) => k.tur === 'aday' && k.satir.durum === 'donustu';
 const sorumluAdi = (kod: string) => ortakHaritasi.get(kod)?.ad ?? null;
 
-function kayitlar(b: Baglam, tur: Tur): Kayit[] {
+export function kayitlar(b: Baglam, tur: Tur): Kayit[] {
   const depo = crmDeposu();
   const okuyucular: Record<Tur, () => Kayit[]> = {
     aday: () => depo.adaylar.map((satir) => ({ tur: 'aday', satir })),
@@ -209,7 +215,7 @@ function durumKurali(iki: readonly AdayKaydi[]): Partial<AlanBilgisi> {
 }
 
 /** İki kaydın alanları. `kalan` verilirse alanın `yaz` işlevi `silinen` kaydın değerini ona yazar. */
-function alanlar(b: Baglam, silinen: Kayit, kalan: Kayit): Alan[] {
+export function alanlar(b: Baglam, silinen: Kayit, kalan: Kayit): Alan[] {
   const liste: Alan[] = [];
   function ekle<T>(
     kod: string,
@@ -217,7 +223,7 @@ function alanlar(b: Baglam, silinen: Kayit, kalan: Kayit): Alan[] {
     satirlar: readonly [silinen: T, kalan: T],
     oku: (satir: T) => string | null,
     yaz: (hedef: T, secilen: T) => void,
-    ek: Partial<AlanBilgisi> = {},
+    ek: Partial<Alan> = {},
   ) {
     const degerler = satirlar.map((satir) => oku(satir) || null);
     if (degerler.every((d) => d === null)) return;
@@ -228,6 +234,7 @@ function alanlar(b: Baglam, silinen: Kayit, kalan: Kayit): Alan[] {
       yalniz_kalan: false,
       zorunlu_kod: null,
       onerilen_kod: null,
+      birlesen: null,
       aciklama: null,
       ...ek,
       yaz: () => {
@@ -248,6 +255,31 @@ function alanlar(b: Baglam, silinen: Kayit, kalan: Kayit): Alan[] {
       (k) => k[kod],
       (h, s) => {
         h[kod] = s[kod];
+      },
+    );
+  }
+  /** Üç alan tek bilgidir. Yoksa bir kaydın ilçesi öteki kaydın şehrine yazılabilirdi. */
+  function bolge<K extends { kod: string; sehir?: string | null }>(iki: readonly [K, K]) {
+    // Yazılmamış şehir "Belirtilmedi" görünür. O söz bilgi sayılmaz.
+    const yeri = (k: K) =>
+      bolgeOku({ ...k, sehir: k.sehir === 'Belirtilmedi' ? null : (k.sehir ?? null) });
+    const metni = (yer: Bolge) => Object.values(yer).filter(Boolean).join(', ') || null;
+    const birlesen = bolgeleriBirlestir(yeri(iki[0]), yeri(iki[1]));
+    const metin = birlesen && metni(birlesen);
+    ekle(
+      'sehir',
+      'Bölge',
+      iki,
+      (k) => metni(yeri(k)),
+      (h, s) => {
+        Object.assign(h, { ...bolgeOku(s), sehir: s.sehir });
+      },
+      {
+        onerilen_kod: iki.find((k) => metin && metni(yeri(k)) === metin)?.kod ?? null,
+        birlesen: metin,
+        yazBirlesen: () => {
+          Object.assign(iki[1], birlesen);
+        },
       },
     );
   }
@@ -315,6 +347,16 @@ function alanlar(b: Baglam, silinen: Kayit, kalan: Kayit): Alan[] {
       },
     );
     duz('ihtiyac', 'İhtiyaç', iki);
+    bolge(iki);
+    ekle(
+      'job-title',
+      'Unvan',
+      iki,
+      (k) => k.unvan ?? null,
+      (h, s) => {
+        h.unvan = s.unvan;
+      },
+    );
   } else if (silinen.tur === 'kisi' && kalan.tur === 'kisi') {
     const iki = [silinen.satir, kalan.satir] as const;
     duz('ad', 'Ad', iki);
@@ -351,15 +393,7 @@ function alanlar(b: Baglam, silinen: Kayit, kalan: Kayit): Alan[] {
         h.sektor = s.sektor;
       },
     );
-    ekle(
-      'sehir',
-      'Şehir',
-      iki,
-      (k) => k.sehir,
-      (h, s) => {
-        h.sehir = s.sehir;
-      },
-    );
+    bolge(iki);
     sorumlu();
     ekle(
       'ust_kurum',
@@ -392,14 +426,26 @@ function alanlar(b: Baglam, silinen: Kayit, kalan: Kayit): Alan[] {
   return liste;
 }
 
+/** Karşılaştırma yanıtındaki kayıt. */
+export const kayitYaniti = (k: Kayit): Sema<'CrmKarsilastirilanKayit'> => ({
+  kayit_kodu: k.satir.kod,
+  ad: k.satir.ad,
+  // Örnek kişi ve kurum kayıtlarında eklenme günü yoktur.
+  kayit_tarihi: k.tur === 'aday' ? k.satir.kayit_tarihi : null,
+  surum: surumu(k),
+  baglilar: bagliSayilari(k),
+  durum_isleri: durumIsleri(k).map((g) => g.baslik),
+});
+
 /** Yanıta giren alan. `yaz` işlevi yanıtta yoktur. */
-const alanYaniti = (a: Alan): AlanBilgisi => ({
+export const alanYaniti = (a: Alan): AlanBilgisi => ({
   kod: a.kod,
   ad: a.ad,
   degerler: a.degerler,
   yalniz_kalan: a.yalniz_kalan,
   zorunlu_kod: a.zorunlu_kod,
   onerilen_kod: a.onerilen_kod,
+  birlesen: a.birlesen,
   aciklama: a.aciklama,
 });
 
@@ -419,13 +465,13 @@ function ikiKayit(
   return ilk && ikinci ? [ilk, ikinci] : HATALAR.kayitYok();
 }
 
-const donusumEngeli = (iki: readonly Kayit[]) =>
+export const donusumEngeli = (iki: readonly Kayit[]) =>
   iki.every(donustu) ? 'İki aday da fırsata dönüştü. Bu iki aday birleşmez.' : null;
 
 // --- Birleştirme -------------------------------------------------------------------------
 
 /** Değeri silinen kayıttan gelecek alanların kodları. Seçilmeyen alanın kuralı bellidir. */
-function silinendenGelenler(
+export function silinendenGelenler(
   liste: readonly Alan[],
   gelen: unknown,
   silinen: string,
@@ -451,6 +497,23 @@ function silinendenGelenler(
     if ((zorunlu ?? istenen ?? a.onerilen_kod ?? dolu) === silinen) sonuc.add(a.kod);
   }
   return sonuc;
+}
+
+/** Kullanıcı seçmediyse iki kaydın birleşen değeri yazılır. */
+export const birlesenYazilir = (a: Alan, secimler: unknown) =>
+  a.birlesen !== null &&
+  (secimler as Record<string, unknown> | null | undefined)?.[a.kod] === undefined;
+
+/** Seçilen ve birleşen bilgileri kalan kayda yazar. */
+export function degerleriYaz(
+  liste: readonly Alan[],
+  gelenler: ReadonlySet<string>,
+  secimler: unknown,
+) {
+  for (const a of liste) {
+    if (birlesenYazilir(a, secimler)) a.yazBirlesen?.();
+    else if (gelenler.has(a.kod)) a.yaz();
+  }
 }
 
 /** E-posta taslağının anahtarı kaydın kodunu taşır. Kalan kayıtta taslak varsa o taslak kalır. */
@@ -519,6 +582,61 @@ function adayKurallari(iki: readonly Kayit[]) {
   };
 }
 
+/** Kaynak kaydı hedefe işler ve kaynağı siler. Sürümü çağıran denetler. */
+export function ikisiniBirlestir(
+  b: Baglam,
+  kaynak: Kayit,
+  hedef: Kayit,
+  secimler: unknown,
+): OrnekYanit {
+  const engel = donusumEngeli([kaynak, hedef]);
+  if (engel) return hata(409, 'donusmus-aday', engel);
+  if (donustu(kaynak)) {
+    return hata(
+      409,
+      'donusmus-aday',
+      'Fırsata dönüşen aday silinmez. Kalacak kayıt olarak onu seçin.',
+    );
+  }
+  const kod = hedef.satir.kod;
+  const liste = alanlar(b, kaynak, hedef);
+  const gelenler = silinendenGelenler(liste, secimler, kaynak.satir.kod, kod);
+  if (gelenler instanceof HttpResponse) return gelenler;
+
+  const kural = adayKurallari([kaynak, hedef]);
+  const eskiSahip = hedef.satir.sahip_kodu;
+  // Seçilmeyen durumun açtığı iş kapanır. İki kayıttan yalnız kalan durumun işi sürer.
+  // Backend işi "Canceled" yapar. İptal edilen iş panelde görünmez.
+  const iptal = new Set(durumIsleri(gelenler.has('durum') ? hedef : kaynak));
+  crmDeposu().gorevler = crmDeposu().gorevler.filter((g) => !iptal.has(g));
+  degerleriYaz(liste, gelenler, secimler);
+  tasiVeSil(kaynak.tur, kaynak.satir.kod, kod);
+  if (hedef.tur === 'aday') {
+    hedef.satir.gruplar = { ...hedef.satir.gruplar, ...kural.gruplar };
+    hedef.satir.son_temas_tarihi = kural.sonTemas;
+  } else if (hedef.tur === 'kurum' && hedef.satir.ust_kurum_kodu === kod) {
+    hedef.satir.ust_kurum_kodu = null;
+  }
+  hedef.satir.surum = sonrakiSurum(surumu(hedef));
+
+  const { ad, sahip_kodu: sahip } = hedef.satir;
+  denetimYaz(
+    b,
+    'birlestirme',
+    `iki ${TUR_ADLARI[hedef.tur]} kaydını “${ad}” adlı kayıtta birleştirdi. Silinen kaydın kodu ${kaynak.satir.kod}.`,
+    { kod, ad },
+  );
+  if (sahip !== eskiSahip) {
+    bildirimEkle(b, sahip, {
+      tur: 'atama',
+      cumle: `${b.oturum.kullanici.ad} “${ad}” adlı kaydı size atadı.`,
+      kayit_turu: hedef.tur,
+      kayit_kodu: kod,
+    });
+  }
+  return yanit({ kayit_turu: hedef.tur, kayit_kodu: kod } satisfies Sema<'CrmBirlestirmeSonucu'>);
+}
+
 export const crmBirlestirmeIsleyicileri: HttpHandler[] = [
   http.get(`${API}/crm/mukerrerler`, ({ request }) => {
     const b = baglamAl();
@@ -553,15 +671,7 @@ export const crmBirlestirmeIsleyicileri: HttpHandler[] = [
       kayit_turu: iki[0].tur,
       engel: donusumEngeli(iki),
       kalmasi_gereken: donusen.length === 1 ? (donusen[0]?.satir.kod ?? null) : null,
-      kayitlar: iki.map((k) => ({
-        kayit_kodu: k.satir.kod,
-        ad: k.satir.ad,
-        // Örnek kişi ve kurum kayıtlarında eklenme günü yoktur.
-        kayit_tarihi: k.tur === 'aday' ? k.satir.kayit_tarihi : null,
-        surum: surumu(k),
-        baglilar: bagliSayilari(k),
-        durum_isleri: durumIsleri(k).map((g) => g.baslik),
-      })),
+      kayitlar: iki.map(kayitYaniti),
       alanlar: alanlar(b, iki[0], iki[1]).map(alanYaniti),
     } satisfies Sema<'CrmKarsilastirma'>);
   }),
@@ -577,51 +687,6 @@ export const crmBirlestirmeIsleyicileri: HttpHandler[] = [
     if (eskiMi(kaynak, govde?.kaynak_surum) || eskiMi(hedef, govde?.hedef_surum)) {
       return SURUM_ESKI();
     }
-    const engel = donusumEngeli(iki);
-    if (engel) return hata(409, 'donusmus-aday', engel);
-    if (donustu(kaynak)) {
-      return hata(
-        409,
-        'donusmus-aday',
-        'Fırsata dönüşen aday silinmez. Kalacak kayıt olarak onu seçin.',
-      );
-    }
-    const kod = hedef.satir.kod;
-    const liste = alanlar(b, kaynak, hedef);
-    const gelenler = silinendenGelenler(liste, govde?.alanlar, kaynak.satir.kod, kod);
-    if (gelenler instanceof HttpResponse) return gelenler;
-
-    const kural = adayKurallari(iki);
-    const eskiSahip = hedef.satir.sahip_kodu;
-    // Seçilmeyen durumun açtığı iş kapanır. İki kayıttan yalnız kalan durumun işi sürer.
-    // Backend işi "Canceled" yapar. İptal edilen iş panelde görünmez.
-    const iptal = new Set(durumIsleri(gelenler.has('durum') ? hedef : kaynak));
-    crmDeposu().gorevler = crmDeposu().gorevler.filter((g) => !iptal.has(g));
-    for (const a of liste) if (gelenler.has(a.kod)) a.yaz();
-    tasiVeSil(kaynak.tur, kaynak.satir.kod, kod);
-    if (hedef.tur === 'aday') {
-      hedef.satir.gruplar = { ...hedef.satir.gruplar, ...kural.gruplar };
-      hedef.satir.son_temas_tarihi = kural.sonTemas;
-    } else if (hedef.tur === 'kurum' && hedef.satir.ust_kurum_kodu === kod) {
-      hedef.satir.ust_kurum_kodu = null;
-    }
-    hedef.satir.surum = sonrakiSurum(surumu(hedef));
-
-    const { ad, sahip_kodu: sahip } = hedef.satir;
-    denetimYaz(
-      b,
-      'birlestirme',
-      `iki ${TUR_ADLARI[hedef.tur]} kaydını “${ad}” adlı kayıtta birleştirdi. Silinen kaydın kodu ${kaynak.satir.kod}.`,
-      { kod, ad },
-    );
-    if (sahip !== eskiSahip) {
-      bildirimEkle(b, sahip, {
-        tur: 'atama',
-        cumle: `${b.oturum.kullanici.ad} “${ad}” adlı kaydı size atadı.`,
-        kayit_turu: hedef.tur,
-        kayit_kodu: kod,
-      });
-    }
-    return yanit({ kayit_turu: hedef.tur, kayit_kodu: kod } satisfies Sema<'CrmBirlestirmeSonucu'>);
+    return ikisiniBirlestir(b, kaynak, hedef, govde?.alanlar);
   }),
 ];

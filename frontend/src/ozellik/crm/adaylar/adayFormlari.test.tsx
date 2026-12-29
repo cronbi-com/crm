@@ -203,7 +203,9 @@ describe('arama akışı ve dönüşen aday', () => {
     adaySayfaCiz('/crm/adaylar/ADY-0001');
     await screen.findByRole('heading', { name: aday.ad }, BEKLE);
     expect(screen.queryByText('Telefon ya da e-posta yazın. Biri yeterli.')).toBeNull();
-    expect(screen.queryByText(/e-postası/)).toBeNull();
+    // "Tanıtım e-postası" cümlesi görüşme bölümündedir. Eksikleri yalnız bilgi bölümü yazar.
+    const bilgiler = screen.getByRole('region', { name: 'Aday bilgileri' });
+    expect(within(bilgiler).queryByText(/e-postası/)).toBeNull();
   }, 60_000);
 });
 

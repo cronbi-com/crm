@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { AnaDugme } from '@/katalog/AnaDugme';
 import { EylemSatiri } from '@/katalog/EylemSatiri';
 import { IkincilDugme } from '@/katalog/IkincilDugme';
+import { useKapanincaKaldir } from '@/katalog/useKapanincaKaldir';
 import {
   ArrowLeftIcon,
   BuildingsIcon,
@@ -129,13 +130,14 @@ export function KartPenceresi({
   const kisi = kart?.ad || ad;
   const OtekiSimge = oteki === 'on' ? UserIcon : BuildingsIcon;
 
+  const yasam = useKapanincaKaldir(acik, (gorunuyor) => {
+    if (!gorunuyor) kapandi();
+  });
+
   return (
     <Drawer
       open={acik}
       onClose={kapat}
-      afterOpenChange={(gorunuyor) => {
-        if (!gorunuyor) kapandi();
-      }}
       placement="bottom"
       size="100%"
       title={
@@ -145,7 +147,7 @@ export function KartPenceresi({
         </span>
       }
       closable={{ 'aria-label': t('kartvizit:kapat') }}
-      destroyOnHidden
+      {...yasam}
       classNames={{ close: cekmece.cekmeceKapat, body: stiller.govde, footer: stiller.alt }}
       footer={
         <AnaDugme block icon={<ArrowLeftIcon aria-hidden size={20} />} onClick={kapat}>

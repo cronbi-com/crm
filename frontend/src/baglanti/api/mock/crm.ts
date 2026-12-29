@@ -36,6 +36,7 @@ import {
   type GrupBilgisi,
 } from './durumGruplari';
 import { formSemasi, semaylaDogrula, type FormAdi } from './crmSema';
+import { bolgeOku } from './crmBolge';
 import { kartlariBagla, kartvizitler, kartYeri } from './crmKart';
 import { kisiSatirlari } from './crmKayitKisileri';
 import { birKez, istekleriSifirla } from './crmTekrar';
@@ -924,6 +925,16 @@ function sonGorusme(b: Baglam, tur: KayitTuru, kod: string) {
   };
 }
 
+/** Kurumun bölgesi. "Belirtilmedi" yazan şehir boş sayılır. */
+const kurumBolgesi = (k: KurumKaydi) =>
+  bolgeOku({ ...k, sehir: k.sehir === 'Belirtilmedi' ? null : k.sehir });
+
+/** Bağlı kurumun bölgesi. Kullanıcı kurumu göremiyorsa hepsi boştur. */
+function gorunenBolge(b: Baglam, kod: string | null) {
+  const kurum = kurumBul(kod);
+  return kurum && gorebilir(b, kurum.sahip_kodu) ? kurumBolgesi(kurum) : bolgeOku({});
+}
+
 function firsatSatiri(b: Baglam, f: FirsatKaydi): Sema<'CrmFirsat'> {
   const asama = asamaHaritasi.get(f.asama);
   const acik = asama?.acik ?? false;
@@ -952,6 +963,7 @@ function firsatSatiri(b: Baglam, f: FirsatKaydi): Sema<'CrmFirsat'> {
       }),
       ...ozelHamDegerler('firsat', ozel),
     },
+    ...gorunenBolge(b, f.kurum_kodu),
     kurum_adi: gorunenAd(b, kurumBul(f.kurum_kodu)) ?? '',
     kisi_adi: gorunenAd(b, kisiBul(f.kisi_kodu)),
     arama_telefonu: aramaTelefonu(b, 'firsat', f.kod),
@@ -984,6 +996,7 @@ function kisiSatiri(
     kurum_kodu: k.kurum_kodu,
     telefon: k.telefon,
     eposta: k.eposta,
+    ...gorunenBolge(b, k.kurum_kodu),
     kurum_adi: gorunenAd(b, kurumBul(k.kurum_kodu)),
     sahip_adi: ortakAdi(k.sahip_kodu),
     arama_telefonu: aramaTelefonu(b, 'kisi', k.kod),
@@ -1010,6 +1023,7 @@ function kurumSatiri(b: Baglam, k: KurumKaydi): Sema<'CrmKurum'> {
     kod: k.kod,
     ad: k.ad,
     sektor: k.sektor,
+    ...kurumBolgesi(k),
     sehir: k.sehir,
     kisi_sayisi: depo.kisiler.filter(
       (kisi) => kisi.kurum_kodu === k.kod && gorebilir(b, kisi.sahip_kodu),
@@ -1022,7 +1036,7 @@ function kurumSatiri(b: Baglam, k: KurumKaydi): Sema<'CrmKurum'> {
     ozel_alanlar: ozelAlanlar('kurum', k.ozel),
     kartvizitler: kartlar(b, 'kurum', k.kod),
     form_degerleri: {
-      ...doluAlanlar({ ad: k.ad, sektor: k.sektor, sehir: k.sehir }),
+      ...doluAlanlar({ ad: k.ad, sektor: k.sektor, ...bolgeOku(k) }),
       ...ozelHamDegerler('kurum', k.ozel),
     },
   };
@@ -1794,7 +1808,7 @@ export function adayOlustur(b: Baglam, alanlar: Alanlar): AdayKaydi {
     son_temas_tarihi: null,
     ihtiyac: metin(alanlar.ihtiyac),
     unvan: metin(alanlar.unvan),
-    sehir: metin(alanlar.sehir),
+    ...bolgeOku(alanlar),
     ozel,
     surum: '1',
   };
@@ -2348,7 +2362,9 @@ export const crmIsleyicileri: HttpHandler[] = [
         ),
         ad: a.kurum_adi,
         sektor: 'Belirtilmedi',
-        sehir: 'Belirtilmedi',
+        // Yeni kurum adayın bölgesini alır. Var olan kurumun bölgesi değişmez.
+        ...bolgeOku(a),
+        sehir: a.sehir ?? 'Belirtilmedi',
         sahip_kodu: a.sahip_kodu,
       };
       depo.kurumlar.push(kurum);
@@ -2646,7 +2662,7 @@ export const crmIsleyicileri: HttpHandler[] = [
     if (alanlar) {
       k.ad = String(alanlar.ad);
       k.sektor = String(alanlar.sektor);
-      k.sehir = String(alanlar.sehir);
+      Object.assign(k, bolgeOku(alanlar));
       k.ozel = ozelDegerleriOku('kurum', alanlar, k.ozel);
       denetimYaz(b, 'kayit-degisikligi', `“${k.ad}” adlı kurumun bilgilerini değiştirdi.`, k);
     }

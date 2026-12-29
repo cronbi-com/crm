@@ -1,9 +1,11 @@
 import type { TFunction } from 'i18next';
 import { lazy, Suspense, useState } from 'react';
 import type { ListeIsi } from '@/katalog/ListeDuzeni';
-import { ArrowsDownUpIcon, ColumnsIcon, FunnelIcon } from '@/tasarim/simge';
+import { ArrowsDownUpIcon, ColumnsIcon, FunnelIcon, MapTrifoldIcon } from '@/tasarim/simge';
+import { BOS_BOLGE, bolgeOku, bolgeSayisi, bolgeVarMi, bolgeyiYaz } from './bolgeSecimi';
 import { EtkinFiltreler, FILTRE_DUGMESI } from './EtkinFiltreler';
 import { GorunumSeridi } from './GorunumSeridi';
+import { kuralSayisi } from './kosul';
 import type { ListeDenetimi } from './useListeDenetimi';
 
 const ListePencereleri = lazy(() => import('./ListePencereleri'));
@@ -14,15 +16,22 @@ export const filtreUygulanirMi = (gorunum: string) => FILTRELENEN.has(gorunum);
 
 /** Araç satırındaki düğmeler. "Sütunlar" yalnız tabloda bir işe yarar, bu yüzden orada görünür. */
 export function listeIsleri(t: TFunction, denetim: ListeDenetimi, gorunum: string): ListeIsi[] {
-  const { kuralSayisi, siralar } = denetim;
+  const { kosul, siralar } = denetim;
+  const bolgeli = bolgeVarMi(denetim.liste, denetim.alanlar);
+  // Her koşul bir düğmede sayılır. Pencerenin düzenleyebildiği bölge koşulu "Bölge" düğmesindedir.
+  const filtreSayisi = kuralSayisi(
+    bolgeli && bolgeOku(kosul) ? bolgeyiYaz(kosul, BOS_BOLGE) : kosul,
+  );
   const isler: ListeIsi[] = [
     {
       kod: 'filtre',
       kimlik: FILTRE_DUGMESI,
       etiket: t('crm:filtre.dugme'),
-      simge: <FunnelIcon aria-hidden size="1.25em" weight={kuralSayisi > 0 ? 'fill' : 'regular'} />,
-      sayi: kuralSayisi,
-      sayiEtiketi: t('crm:filtre.dugmeEtkin', { sayi: kuralSayisi }),
+      simge: (
+        <FunnelIcon aria-hidden size="1.25em" weight={filtreSayisi > 0 ? 'fill' : 'regular'} />
+      ),
+      sayi: filtreSayisi,
+      sayiEtiketi: t('crm:filtre.dugmeEtkin', { sayi: filtreSayisi }),
       tikla: () => denetim.pencereAc('filtre'),
     },
     {
@@ -34,6 +43,18 @@ export function listeIsleri(t: TFunction, denetim: ListeDenetimi, gorunum: strin
       tikla: () => denetim.pencereAc('sirala'),
     },
   ];
+  if (bolgeli) {
+    const secili = bolgeSayisi(kosul);
+    isler.splice(1, 0, {
+      kod: 'bolge',
+      etiket: t('crm:bolge.baslik'),
+      simge: <MapTrifoldIcon aria-hidden size="1.25em" weight={secili > 0 ? 'fill' : 'regular'} />,
+      sayi: secili,
+      sayiEtiketi: t('crm:bolge.dugmeEtkin', { sayi: secili }),
+      satirda: true,
+      tikla: () => denetim.pencereAc('bolge'),
+    });
+  }
   if (gorunum === 'tablo') {
     isler.push({
       kod: 'sutunlar',

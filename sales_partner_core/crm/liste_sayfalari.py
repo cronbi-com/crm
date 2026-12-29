@@ -36,7 +36,7 @@ from frappe.query_builder.functions import Cast, Count, Date, IfNull, Max, Min, 
 from pypika import Case, Order
 
 from sales_partner_core.baglam import ApiHatasi, Baglam
-from sales_partner_core.crm import destek, durum_gruplari, kayitlar, liste_alanlari, liste_ozeti, sayfalama
+from sales_partner_core.crm import bolge, destek, durum_gruplari, kayitlar, liste_alanlari, liste_ozeti, sayfalama
 from sales_partner_core.crm.depo import BELIRTILMEDI, VARSAYILAN_KAYNAK, Depo, gun, tr_anahtar
 from sales_partner_core.crm.ozel_alan import degerleri_oku
 from sales_partner_core.crm.ozet_sorgulari import GOREV, Sorgular, dolu, kayit_adi, okuma_izni
@@ -272,7 +272,8 @@ def aday_suzgec_dizini(d: Depo, s: Sorgular) -> list[dict]:
     gorusme = _son_gorusmeler()
     sorgu = frappe.qb.from_(t).left_join(gorusme).on(gorusme.kayit == t.name)
     sorgu = sorgu.select(
-        t.name, t.source, t.lead_owner, t.creation, t.sp_son_temas, t.sp_ihtiyac, t.sp_ozel, gorusme.gun
+        t.name, t.source, t.lead_owner, t.creation, t.sp_son_temas, t.sp_ihtiyac, t.sp_ozel, gorusme.gun,
+        t.sp_sehir, t.sp_ilce, t.sp_is_merkezi,
     ).where(olcut)  # fmt: skip
     ekler = {x.name: x for x in _en_yeniler(sorgu, t).run(as_dict=True)}
     kaynaklar = {k.name: k.sp_kod for k in d.kaynak_kayitlari if k.sp_kod}
@@ -292,6 +293,7 @@ def aday_suzgec_dizini(d: Depo, s: Sorgular) -> list[dict]:
                 "kayit_tarihi": gun(x.creation),
                 "son_temas_tarihi": max(temaslar) if temaslar else None,
                 "ihtiyac": x.sp_ihtiyac or None,
+                **bolge.oku(x),
                 "_ozel": degerleri_oku(x.sp_ozel),
             }
         )
@@ -521,9 +523,16 @@ def kisi_listesi(b: Baglam, sayfa=None, sayfa_boyutu=None, ara=None, kosul=None,
 def kurum_dizini(s: Sorgular) -> list[dict]:
     """Görünen kurumların dizini: ad, şehir ve üst kurum."""
     t, olcut = s.kapsam.kayit("CRM Organization")
-    sorgu = frappe.qb.from_(t).select(t.name, t.sp_kod, t.organization_name, t.sp_sehir, t.sp_ust_kurum).where(olcut)
+    sorgu = frappe.qb.from_(t).select(t.name, t.sp_kod, t.organization_name, t.sp_sehir, t.sp_ilce, t.sp_is_merkezi, t.sp_ust_kurum).where(olcut)
     return [
-        {"_ad": x.name, "_ust": x.sp_ust_kurum, "kod": x.sp_kod, "ad": x.organization_name or x.name, "sehir": x.sp_sehir or BELIRTILMEDI}
+        {
+            "_ad": x.name,
+            "_ust": x.sp_ust_kurum,
+            "kod": x.sp_kod,
+            "ad": x.organization_name or x.name,
+            **bolge.oku(x),
+            "sehir": bolge.sehir_yaz(x.sp_sehir) or BELIRTILMEDI,
+        }
         for x in _en_yeniler(sorgu, t).run(as_dict=True)
     ]
 
@@ -653,13 +662,14 @@ def _butun_satirlar(b: Baglam, d: Depo, liste: str) -> list[dict]:
     return is_(b)[alan]
 
 
-def _aday_sorumlulari(d: Depo) -> list[dict]:
-    """Görünen adayların sorumluları, her ad bir kez. Aday alanlarında satırdan toplanan tek seçenek budur."""
+def _aday_secenekleri(d: Depo) -> list[dict]:
+    """Görünen adayların sorumluları ve bölgeleri, her değer bir kez. Aday alanlarında satırdan toplanan seçenekler bunlardır."""
     okuma_izni("CRM Lead")
     t, olcut = Sorgular(d, d.bugun).kapsam.kayit("CRM Lead")
     sahipler = frappe.qb.from_(t).select(t.lead_owner).distinct().where(olcut).run(pluck=True)
     d.kisi_rehberi.adlari_yukle({s for s in sahipler if s})
-    return [{"sahip_adi": d.kisi_rehberi.ad(s)} for s in sahipler]
+    yerler = frappe.qb.from_(t).select(t.sp_sehir, t.sp_ilce, t.sp_is_merkezi).distinct().where(olcut).run(as_dict=True)
+    return [*({"sahip_adi": d.kisi_rehberi.ad(s)} for s in sahipler), *(bolge.oku(y) for y in yerler)]
 
 
 def liste_alanlari_getir(b: Baglam, liste: str | None) -> dict:
@@ -667,7 +677,7 @@ def liste_alanlari_getir(b: Baglam, liste: str | None) -> dict:
     if liste not in liste_alanlari.ALANLAR:
         raise liste_alanlari.liste_gecersiz()
     d = Depo(b)
-    satirlar = _aday_sorumlulari(d) if liste == "aday" else _butun_satirlar(b, d, liste)
+    satirlar = _aday_secenekleri(d) if liste == "aday" else _butun_satirlar(b, d, liste)
     alanlar = liste_alanlari.secenekleri_doldur(liste_alanlari.tanimlar(d, liste), satirlar)
     return {"liste": liste, "alanlar": [kayitlar.acik_alanlar(a) for a in alanlar.values()]}
 

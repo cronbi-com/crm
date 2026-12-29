@@ -19,6 +19,9 @@ export function semayiUyarla(
     if (eski) alanlar[ad] = { ...eski, ...yeni };
   };
   if (form === 'gorev') cikar('hatirlatma');
+  // Frappe CRM ilçeyi ve iş merkezini tutmaz.
+  cikar('ilce');
+  cikar('is_merkezi');
   if (form === 'aday') {
     degistir('sahip_kodu', { 'x-yardim': 'Adayla ilgilenecek kişiyi seçin.' });
   }

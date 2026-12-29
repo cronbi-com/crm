@@ -20,7 +20,7 @@ from pypika import Order
 from sales_partner_core.baglam import Baglam
 # `tr_anahtar` bu dosyadan da alınır: liste dosyaları sıralama anahtarını depoyla birlikte ister.
 from sales_partner_core.bicim import kucuk, tr_anahtar  # noqa: F401
-from sales_partner_core.crm import durum_gruplari, sabitler
+from sales_partner_core.crm import bolge, durum_gruplari, sabitler
 from sales_partner_core.crm.sabitler import ASAMALAR, GORUSME_TURLERI, KAYIT_TURLERI, TABLOLAR
 from sales_partner_core.crm.yetki import Kisiler
 
@@ -312,7 +312,7 @@ class Depo:
             fields=[
                 "name", "sp_kod", "lead_name", "organization", "mobile_no", "email", "source", "status",
                 "converted", "lead_owner", "creation", "modified", "sp_son_temas", "sp_ihtiyac", "sp_ozel",
-                "job_title", "sp_sehir",
+                "job_title", "sp_sehir", "sp_ilce", "sp_is_merkezi",
                 *(f"sp_{ad}" for ad in durum_gruplari.SAKLANANLAR),
             ],
             filters={"sp_kod": ("is", "set"), **suzgec},
@@ -339,7 +339,7 @@ class Depo:
                     "son_temas_tarihi": gun(s.sp_son_temas),
                     "ihtiyac": s.sp_ihtiyac or None,
                     "unvan": s.job_title or None,
-                    "sehir": s.sp_sehir or None,
+                    **bolge.oku(s),
                     "ozel": degerleri_oku(s.sp_ozel),
                     "surum": str(s.modified),
                 }
@@ -352,7 +352,7 @@ class Depo:
         satirlar = frappe.get_list(
             "CRM Organization",
             fields=[
-                "name", "sp_kod", "organization_name", "industry", "sp_sehir", "sp_sahip", "sp_ust_kurum",
+                "name", "sp_kod", "organization_name", "industry", "sp_sehir", "sp_ilce", "sp_is_merkezi", "sp_sahip", "sp_ust_kurum",
                 "owner", "modified", "sp_ozel",
             ],
             filters=self._suzgec("CRM Organization", {"sp_kod": ("is", "set")}),
@@ -387,11 +387,12 @@ class Depo:
                     "kod": s.sp_kod,
                     "ad": s.organization_name or s.name,
                     "sektor": s.industry or BELIRTILMEDI,
-                    "sehir": s.sp_sehir or BELIRTILMEDI,
+                    **bolge.oku(s),
+                    "sehir": bolge.sehir_yaz(s.sp_sehir) or BELIRTILMEDI,
                     "surum": str(s.modified),
                     # Düzenleme formu boş alanı "Belirtilmedi" diye açmaz. Ham değerler ayrıca tutulur.
                     "_sektor": s.industry or None,
-                    "_sehir": s.sp_sehir or None,
+                    "_sehir": bolge.sehir_yaz(s.sp_sehir),
                     "_ozel": self._ozel_oku(s.sp_ozel),
                 }
             )

@@ -263,6 +263,9 @@ class TestYazma(DestekTesti):
         ek = self.olur("POST", "crm/ekler", form={"kayit_turu": "aday", "kayit_kodu": self.kodlar["aday"], "dosya": ("a.txt", b"x")})
         self.olmaz("DELETE", f"crm/ekler/{ek['kod']}")
         self.olmaz("POST", "crm/birlestir", {"tur": "aday", "kalan": "A", "birlesen": "B"})
+        benzer = {"form": "aday", "alanlar": {}, "kayit_turu": "aday", "kayit_kodu": self.kodlar["aday"]}
+        self.olmaz("POST", "crm/benzer/karsilastir", benzer)
+        self.olmaz("POST", "crm/benzer/birlestir", benzer)
         self.olmaz("POST", "crm/ice-aktar", {"tur": "aday", "csv": "ad\nX"})
         self.olmaz("POST", "crm/ice-aktar/isler", {"liste": "aday"})
         self.olmaz("POST", "crm/urunler", {"alanlar": {"ad": "Ürün", "fiyat": 1}})
