@@ -212,9 +212,9 @@ describe('useTalep', () => {
     const kayit = talep('TLP-0003', 'sahip');
     const ilk = await bekle(kayit, (x) => x.durum === 'hazir');
     expect(ilk.sorumluSecenekleri[0]).toEqual({ value: 'yok', label: 'Sorumlusu yok' });
-    act(() => ilk.sorumluDegistir('istoc-cozum-05'));
+    await act(() => ilk.duzenle(ilk.duzenlemeDegerleri ?? {}, 'istoc-cozum-05', ilk.surum));
     const atandi = await bekle(kayit, (x) => x.talep?.sorumluKodu === 'istoc-cozum-05');
-    expect(atandi.sonuc).toBe('Talebin sorumlusunu değiştirdiniz.');
+    expect(atandi.duzenlemeSonucu).toBe('Talebin bilgilerini kaydettiniz.');
     const okur = await bekle(talep('TLP-0003', 'muhasebe'), (x) => x.durum === 'hazir');
     expect([okur.yanitlanabilir, okur.gecisler]).toEqual([false, []]);
     const yok = await bekle(talep('TLP-0007'), (x) => x.durum !== 'yukleniyor');
@@ -265,7 +265,7 @@ describe('useDestekRaporu ve useHazirYanitlar', () => {
       ['Sorun çözüldü', 'Satış sonrası destek konusunda kullanılır.'],
       ['Talebinizi aldık', 'Her konuda kullanılır.'],
     ]);
-    await act(() => ilk.kaydet(null, { baslik: 'Teşekkür', icerik: 'Teşekkürler.' }));
+    await act(() => ilk.kaydet(null, { baslik: 'Teşekkür', icerik: 'Teşekkürler.' }, ''));
     const eklendi = await bekle(kayit, (x) => x.yanitlar.length === 4);
     expect(eklendi.sonuc).toBe('Hazır yanıtı eklediniz.');
     act(() => eklendi.silmeyiSor('HZY-0004'));

@@ -383,7 +383,9 @@ class _Esitleme:
             raise
         except Exception:
             # Bilerek geniş yakalama: bir kişinin hatası öteki kişilerin eşitlemesini durdurmaz.
-            baglanti.hatayi_kaydet(NOKTA, "Rehberdeki değişiklik CRM'e yazılamadı", f"Kişi: {k['kod']}")
+            if not baglanti.hatayi_kaydet(NOKTA, "Rehberdeki değişiklik CRM'e yazılamadı", f"Kişi: {k['kod']}"):
+                # Önceki kişilerin yazıları da geri alındı. Eşitleme durur, sonraki eşitleme baştan okur.
+                raise
             return None
         finally:
             frappe.flags[BAYRAK] = onceki

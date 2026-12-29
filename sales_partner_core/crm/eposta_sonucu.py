@@ -73,6 +73,7 @@ NEDENLER = {
         CUMLELER["hata"], "Ekteki dosya silinmiş.",
         "Dosyayı yeniden yükleyin. Sonra yeni bir e-posta hazırlayın.", False,
     ),
+    "silindi": (CUMLELER["hata"], "Kayıt silinince bekleyen e-posta durdu.", "E-posta hâlâ gerekliyse yeniden gönderin.", True),
     "istemiyor": (CUMLELER["hata"], "Müşteri e-posta almak istemiyor.", "Müşteriyi telefonla arayın.", False),
 }  # fmt: skip
 # Destek yanıtında sonraki adım farklıdır: kullanıcı yeni e-posta hazırlamaz, talebe yeni yanıt yazar.

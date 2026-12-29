@@ -118,6 +118,10 @@ describe('AdaySayfasi', () => {
     expect(await dugme('Arama')).toHaveAttribute('aria-current', 'step');
     expect(screen.getByRole('button', { name: /^İlgi ?Bu adım şimdi açılmaz\.$/ })).toBeDisabled();
     expect(screen.queryByRole('button', { name: 'İlgileniyor' })).not.toBeInTheDocument();
+    // Kilitli adımı neyin açacağı ekranda yazar.
+    expect(
+      screen.getByText('Siz Arama adımında “Görüşüldü” durumunu kaydedince İlgi adımı açılır.'),
+    ).toBeInTheDocument();
 
     await userEvent.click(await dugme('Görüşüldü'));
     expect(screen.getByText('Sıra İlgi grubuna geçer.')).toBeInTheDocument();

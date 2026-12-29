@@ -23,7 +23,7 @@ from sales_partner_core.baglam import ApiHatasi, Baglam, kayit_yok
 from sales_partner_core.bicim import _tr_bicim, _yuvarla, kucuk
 from sales_partner_core.crm import bildirim, denetim, eposta_sonucu, sayfalama, teklif_karari
 from sales_partner_core.crm.depo import Depo, gun
-from sales_partner_core.crm.kayitlar import acik_mi, gorunen_ad, hareket_yaz, nesne, surum_eski
+from sales_partner_core.crm.kayitlar import acik_mi, gorunen_ad, hareket_yaz, nesne, surum_eski, ust_kaydi_kilitle
 from sales_partner_core.crm.sabitler import OKUMA_SINIRI, PARA_BIRIMLERI, TEKLIF_DURUM_ADLARI, TEKLIF_GECISLERI
 from sales_partner_core.crm.teklif_baglantisi import _disari, gecerli_baglantilar, kabul_alanlari
 from sales_partner_core.crm.urun import _sayi, acik_urunler, ozellik_listesi
@@ -561,6 +561,12 @@ def teklif_onizle(b: Baglam, govde) -> dict:
     return hesapla(sonuc["kalemler"], sonuc["para_birimi"], kur_bul(b.proje, sonuc["para_birimi"]), sonuc["sunum"])
 
 
+def urunleri_kilitle(kalemler: list[dict]) -> None:
+    """Teklife giren ürünleri kilitler. Ürün o sırada silindiyse 404 verir."""
+    for kod in sorted({k["urun_kodu"] for k in kalemler}):
+        ust_kaydi_kilitle("CRM Product", kod)
+
+
 def kalem_satirlari(kalemler: list[dict]) -> list[dict]:
     """Doğrulanan kalemlerin `SP CRM Teklif Kalemi` satırları. Ürünün o günkü adı, fiyatı ve özellikleri yazılır."""
     return [
@@ -611,6 +617,9 @@ def teklif_ekle(b: Baglam, govde) -> dict:
     firsat = _acik_firsat(d, govde)
     kaynak = _kaynak_teklif(d, govde.get("kaynak_teklif"))
     sonuc = dogrula(b.proje, govde.get("alanlar"))
+    # Teklifi olan fırsat ve teklifte kullanılan ürün silinmez. Kilit, o anda silinmelerini önler.
+    ust_kaydi_kilitle("CRM Deal", firsat["_ad"])
+    urunleri_kilitle(sonuc["kalemler"])
     belge = frappe.get_doc(
         {
             "doctype": "SP CRM Teklif",

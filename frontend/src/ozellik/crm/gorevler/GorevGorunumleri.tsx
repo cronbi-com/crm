@@ -22,6 +22,7 @@ import type { GorevIslemi } from '../ortak/useGorevIslemi';
 import { useGorevlerSorgusu, type Gorev, type ListeSuzgeciSorgusu } from '../sorgular';
 import type { GorevGorunumu } from './gorunumler';
 import type { GorevlerModeli } from './useGorevler';
+import { useGorevFormu, type GorevFormIstegi } from '../ortak/useGorevFormu';
 import { useGorevTasima } from './useGorevTasima';
 
 /** Görevin gününü anlatan cümle. Tamamlanan görevde "Tamamlandı" yazar. */
@@ -46,17 +47,27 @@ const HUCRELER: Hucreler<Gorev> = {
   zaman: (gorev) => <DurumRozeti gorev={gorev} />,
 };
 
+const gorevKaydi = ({ kod, baslik, surum }: Gorev) => ({
+  tur: 'gorevler' as const,
+  kod,
+  ad: baslik,
+  surum,
+});
+
 /** Bir görevin kartı. Başlık görevin bağlı olduğu kaydı açar. */
 function GorevKarti({
   gorev,
   seviye,
   suruklenir,
   degistir,
+  duzenle,
 }: {
   gorev: Gorev;
   seviye?: 3 | 4;
   suruklenir?: boolean;
   degistir?: KartDegisimi;
+  /** Görevin kendi sayfası yoktur. Düzenleme formu listenin üstünde açılır. */
+  duzenle: (gorev: Gorev) => void;
 }) {
   const gunCumlesi = useGunCumlesi();
   return (
@@ -67,7 +78,12 @@ function GorevKarti({
       seviye={seviye}
       suruklenir={suruklenir}
       eylemler={
-        <KartEylemleri ad={gorev.baslik} telefon={gorev.arama_telefonu} degistir={degistir} />
+        <KartEylemleri
+          ad={gorev.baslik}
+          telefon={gorev.arama_telefonu}
+          degistir={degistir}
+          yonetim={{ kayit: gorevKaydi(gorev), duzenle: () => duzenle(gorev) }}
+        />
       }
     >
       <p className={stiller.ikincilCumle}>{gorev.kayit_adi}</p>
@@ -80,53 +96,66 @@ function GorevKarti({
  * Görev panosu. Sütunları ve sayıları sunucu verir: gecikmiş, bugün, sonra ve tamamlandı.
  * Pano açık ve tamamlanan görevlerin hepsini gösterir. Bu yüzden görevleri kendisi ister.
  */
-function PanoGorunumu({ yazabilir, suzgec }: { yazabilir: boolean; suzgec: ListeSuzgeciSorgusu }) {
+function PanoGorunumu({ islem, suzgec }: { islem: GorevIslemi; suzgec: ListeSuzgeciSorgusu }) {
   const { t } = useTranslation();
   const sorgu = useGorevlerSorgusu(null, true, suzgec);
   const tasima = useGorevTasima();
+  const form = useGorevFormu(islem, sorgu.data?.gorevler ?? []);
   return (
-    <SorguDurumu sorgu={sorgu}>
-      {(veri) => (
-        <GrupPanosu
-          liste="gorev"
-          etiket={t('crm:gorevler.pano.etiket')}
-          kartlar={veri.gorevler}
-          kosul={suzgec.kosul}
-          ara={suzgec.ara}
-          sirali={Boolean(suzgec.sirala)}
-          sayiCumlesi={(adet) => t('crm:gorevler.pano.sayi', { sayi: sayi(adet) })}
-          kartCiz={(gorev, suruklenir, degistir) => (
-            <GorevKarti
-              key={gorev.kod}
-              gorev={gorev}
-              seviye={4}
-              suruklenir={suruklenir}
-              degistir={degistir}
-            />
-          )}
-          // Yazamayan kullanıcı kartı sürükleyemez. Pano yalnız okunur.
-          tasima={
-            yazabilir
-              ? {
-                  tasi: (kartKodu, kaynak, hedef) => {
-                    const gorev = veri.gorevler.find((g) => g.kod === kartKodu);
-                    if (gorev) tasima.tasi(gorev, kaynak, hedef);
-                  },
-                  bekliyor: tasima.bekliyor,
-                  sonuc: tasima.sonuc,
-                  hata: tasima.hata,
-                  ipucu: t('crm:gorevler.pano.surukle'),
-                }
-              : undefined
-          }
-        />
-      )}
-    </SorguDurumu>
+    <>
+      <SorguDurumu sorgu={sorgu}>
+        {(veri) => (
+          <GrupPanosu
+            liste="gorev"
+            etiket={t('crm:gorevler.pano.etiket')}
+            kartlar={veri.gorevler}
+            kosul={suzgec.kosul}
+            ara={suzgec.ara}
+            sirali={Boolean(suzgec.sirala)}
+            sayiCumlesi={(adet) => t('crm:gorevler.pano.sayi', { sayi: sayi(adet) })}
+            kartCiz={(gorev, suruklenir, degistir) => (
+              <GorevKarti
+                key={gorev.kod}
+                gorev={gorev}
+                seviye={4}
+                suruklenir={suruklenir}
+                degistir={degistir}
+                duzenle={(gorev) => form.ac({ tur: 'duzenle', gorev })}
+              />
+            )}
+            // Yazamayan kullanıcı kartı sürükleyemez. Pano yalnız okunur.
+            tasima={
+              islem.yazabilir
+                ? {
+                    tasi: (kartKodu, kaynak, hedef) => {
+                      const gorev = veri.gorevler.find((g) => g.kod === kartKodu);
+                      if (gorev) tasima.tasi(gorev, kaynak, hedef);
+                    },
+                    bekliyor: tasima.bekliyor,
+                    sonuc: tasima.sonuc,
+                    hata: tasima.hata,
+                    ipucu: t('crm:gorevler.pano.surukle'),
+                  }
+                : undefined
+            }
+          />
+        )}
+      </SorguDurumu>
+      {form.pencere}
+    </>
   );
 }
 
 /** Seçili görevin ayrıntısı. Görev buradan tamamlanır ve kaydı buradan açılır. */
-function Ayrinti({ gorev, islem }: { gorev: Gorev | undefined; islem: GorevIslemi }) {
+function Ayrinti({
+  gorev,
+  islem,
+  formAc,
+}: {
+  gorev: Gorev | undefined;
+  islem: GorevIslemi;
+  formAc: (istek: GorevFormIstegi) => void;
+}) {
   const { t } = useTranslation();
   if (!gorev) return <p className={stiller.ikincilCumle}>{t('crm:gorevler.bolunmus.secin')}</p>;
   return (
@@ -146,6 +175,7 @@ function Ayrinti({ gorev, islem }: { gorev: Gorev | undefined; islem: GorevIslem
         islem={islem}
         etiket={t('crm:gorevler.bolunmus.ayrinti')}
         kayitBaglantisi
+        formAc={formAc}
       />
     </div>
   );
@@ -161,12 +191,15 @@ export default function GorevGorunumleri({
   gorevler,
   model,
   secim,
+  formAc,
 }: {
   gorunum: Exclude<GorevGorunumu, 'liste'>;
   /** Sayfadaki seçime göre gelen görevler: açık görevler ya da tamamlananlar. */
   gorevler: readonly Gorev[];
   model: GorevlerModeli;
   secim: TopluSecim;
+  /** Görev formunu sayfa tutar. Görünüm değişse de form tektir. */
+  formAc: (istek: GorevFormIstegi) => void;
 }) {
   const { t } = useTranslation();
   const { islem } = model;
@@ -174,25 +207,31 @@ export default function GorevGorunumleri({
   switch (gorunum) {
     case 'tablo':
       return (
-        <Sayfali satirlar={gorevler} boyut={SAYFA_BOYUTU.tablo} tur="gorev">
-          {(gorunen) => (
-            <KayitTablosu
-              denetim={model.denetim}
-              baslik={t('crm:gorevler.tablo.baslik')}
-              satirlar={gorunen.map((gorev) => ({
-                kod: gorev.kod,
-                adres: kayitAdresi(gorev.kayit_turu, gorev.kayit_kodu),
-                kayit: gorev,
-              }))}
-              hucreler={HUCRELER}
-              secim={secim.tabloSecimi(gorunen.map(secilenGorev))}
-              bekliyor={model.yenileniyor}
-            />
-          )}
-        </Sayfali>
+        <>
+          <Sayfali satirlar={gorevler} boyut={SAYFA_BOYUTU.tablo} tur="gorev">
+            {(gorunen) => (
+              <KayitTablosu
+                denetim={model.denetim}
+                baslik={t('crm:gorevler.tablo.baslik')}
+                satirlar={gorunen.map((gorev) => ({
+                  kod: gorev.kod,
+                  adres: kayitAdresi(gorev.kayit_turu, gorev.kayit_kodu),
+                  kayit: gorev,
+                }))}
+                hucreler={HUCRELER}
+                secim={secim.tabloSecimi(gorunen.map(secilenGorev))}
+                bekliyor={model.yenileniyor}
+                islemler={({ kayit }) => ({
+                  kayit: gorevKaydi(kayit),
+                  duzenle: () => formAc({ tur: 'duzenle', gorev: kayit }),
+                })}
+              />
+            )}
+          </Sayfali>
+        </>
       );
     case 'pano':
-      return <PanoGorunumu yazabilir={islem.yazabilir} suzgec={model.suzgec} />;
+      return <PanoGorunumu islem={islem} suzgec={model.suzgec} />;
     case 'bolunmus':
       return (
         <Bolunmus
@@ -205,7 +244,12 @@ export default function GorevGorunumleri({
             etiket: <DurumRozeti gorev={gorev} />,
           }))}
           ayrinti={(kod) => (
-            <Ayrinti key={kod} gorev={gorevler.find((g) => g.kod === kod)} islem={islem} />
+            <Ayrinti
+              key={kod}
+              gorev={gorevler.find((g) => g.kod === kod)}
+              islem={islem}
+              formAc={formAc}
+            />
           )}
           telefonListesi={
             <Sayfali satirlar={gorevler} boyut={SAYFA_BOYUTU.kart} tur="gorev">

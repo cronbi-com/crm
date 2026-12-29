@@ -21,6 +21,7 @@
   inset-block-start: 0;
   z-index: 2;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--sp-bosluk-b1);
   /* Asistan girişi olmayan ekranda da satır aynı boydadır. Böylece sayfa değişince içerik zıplamaz. */
@@ -35,11 +36,14 @@
   box-shadow: var(--sp-golge-cizgi);
 }
 
-/* Ad kalan yeri alır. Uzun ad kelime arasından alt satıra geçer, kesilmez. */
+/*
+ * Ad kalan yeri alır. Uzun ad kelime arasından alt satıra geçer, kesilmez.
+ * En uzun kelime sığmazsa düğmeler alt satıra iner. Kelime ortasından bölünmez.
+ */
 .ekranAdi {
-  flex: 1 1 auto;
+  flex: 1 1 0;
   margin: 0;
-  min-inline-size: 0;
+  min-inline-size: min-content;
   font-size: var(--sp-yazi-buyuk);
   font-weight: var(--sp-agirlik-kalin);
   line-height: var(--sp-satir-baslik);

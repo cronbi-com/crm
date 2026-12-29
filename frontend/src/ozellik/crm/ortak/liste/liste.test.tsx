@@ -5,7 +5,7 @@
 import { QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ListeAlani, ListeKosulu } from '@/baglanti/api/crmListeIslemleri';
 import { testSorguIstemcisi } from '@/test/cizim';
@@ -85,6 +85,12 @@ const COK: ListeKosulu = {
   ],
 };
 
+/** Tablo, satır düğmeleri için kullanıcının izinlerini sorar. İzin gelmeden düğme çizilmez. */
+function Sorguyla({ children }: { children: ReactNode }) {
+  const [istemci] = useState(testSorguIstemcisi);
+  return <QueryClientProvider client={istemci}>{children}</QueryClientProvider>;
+}
+
 function denetimKur(ek: Partial<ListeDenetimi> = {}) {
   const denetim = {
     liste: 'firsat',
@@ -162,6 +168,7 @@ describe('KayitTablosu', () => {
         satirlar={[SATIR]}
         hucreler={{ ad: (k) => k.ad }}
       />,
+      { wrapper: Sorguyla },
     );
   }
 
@@ -238,7 +245,9 @@ describe('alanlar gelmeden', () => {
       sutunlar: [],
       alanSorgusu: HATALI as unknown as ListeDenetimi['alanSorgusu'],
     });
-    render(<KayitTablosu denetim={denetim} baslik="Fırsatlar" satirlar={[]} hucreler={{}} />);
+    render(<KayitTablosu denetim={denetim} baslik="Fırsatlar" satirlar={[]} hucreler={{}} />, {
+      wrapper: Sorguyla,
+    });
     await userEvent.click(screen.getByRole('button', { name: /deneyin/ }));
     expect(HATALI.refetch).toHaveBeenCalledTimes(1);
   });
@@ -289,7 +298,7 @@ describe('FiltreBos', () => {
         {icerik}
       </>
     );
-    const { rerender } = render(ciz(tablo(denetim)));
+    const { rerender } = render(ciz(tablo(denetim)), { wrapper: Sorguyla });
     screen.getByRole('button', { name: 'Filtre etkin: Kişi' }).focus();
     rerender(ciz(<FiltreBos denetim={denetim} />));
     expect(screen.getByRole('button', { name: 'Filtre' })).toHaveFocus();

@@ -587,6 +587,7 @@ Aşağıdaki tablo her kendi tablomuzun nedenini bir cümleyle söyler.
 | `SP Eposta Ayarlari` | Duruyor | Frappe'de Mailgun yolunu, gönderen kuralını ve firma bilgisini tutan hazır tablo yoktur. |
 | `SP Eposta Gonderimi` | Duruyor | Tekrar önleme anahtarı ve Mailgun teslim durumu için Frappe'de hazır tablo yoktur. |
 | `SP CRM Teklif` ve `SP CRM Teklif Kalemi` | Duruyor | Frappe CRM'de teklif tablosu yoktur. ERPNext'in teklif tablosu ERPNext'in kendi müşteri ve ürün kayıtlarını ister. |
+| `SP CRM Silinen Kayit` | Eklendi | Frappe'nin `Deleted Document` kaydı bağlı satırları ve projeyi tutmaz. Kaydı aynı kodla geri getiremez. |
 | `SP CRM Zaman Kaydi` | Duruyor | Frappe CRM'de kayda harcanan süreyi tutan tablo yoktur. |
 | `SP CRM Kur` | Duruyor | Teklifin kurunu yönetici elle yazar. Frappe'nin kur tablosu ERPNext ile gelir. |
 | `SP CRM Ek` | Duruyor | Baytlar Frappe'nin `File` kaydındadır. Bu tablo sözleşmedeki kodu, temiz adı ve ekleyeni tutar. |
@@ -1148,19 +1149,19 @@ Yazma izni role göre değişir. Kural tek yerdedir: `crm/yetki.py` dosyasındak
 
 | Rol | Yazma izni |
 |---|---|
-| Sahip | Bütün kayıtlara yazar ve kayıt birleştirir. |
-| Operasyon | Bütün kayıtlara yazar ve ürün kataloğunu yönetir. Kayıt birleştiremez ve dosya silemez. |
-| Müşteri desteği | Talebi, hazır yanıtı, kişiyi, kurumu, adayı, görevi ve notu yazar. Fırsatı ve teklifi yalnız okur. |
+| Sahip | Bütün kayıtlara yazar, kayıt siler, geri alır ve birleştirir. |
+| Operasyon | Bütün kayıtlara yazar ve ürün kataloğunu yönetir. Kaydı ve dosyayı siler, sileni geri alır. Kayıt birleştiremez. |
+| Müşteri desteği | Talebi, hazır yanıtı, kişiyi, kurumu, adayı, görevi ve notu yazar. Fırsatı ve teklifi yalnız okur. Hiçbir kaydı silemez. |
 | Muhasebe | Kayıtları okur. Teklifin durumunu değiştirir ve abonelik ödemesine karar verir. Başka yazma yapamaz. |
-| Ağ lideri | Kendi kayıtlarına ve ekibindeki üyelerin kayıtlarına yazar. Bu kayıtları birleştirir. |
-| Ortak | Yalnız kendi kayıtlarına yazar. Kendi kayıtlarını birleştirir. |
+| Ağ lideri | Kendi kayıtlarına ve ekibindeki üyelerin kayıtlarına yazar. Bu kayıtları birleştirir. Kendi notunu, görüşmesini ve açtığı görevi siler. |
+| Ortak | Yalnız kendi kayıtlarına yazar. Kendi kayıtlarını birleştirir. Kendi notunu, görüşmesini ve açtığı görevi siler. |
 
 - Muhasebe aday, fırsat, kurum, görev, not ve görüşme yazamaz.
 - Muhasebe teklif hazırlayamaz, dosyadan aday ekleyemez ve e-posta gönderemez.
 - Muhasebe arama, dışa aktarma ve önizleme uçlarını kullanır.
 - Muhasebenin kayıt yazması 403 `salt-okur` döner. Cümle şudur: "Muhasebe rolü bu kaydı değiştiremez. Kaydı yalnız okuyabilir."
-- Operasyonun birleştirmesi ve dosya silmesi 403 `silemez` döner.
-- Müşteri desteğinin fırsat ve teklif yazması 403 `salt-okur` döner. Birleştirmesi ve dosya silmesi 403 `silemez` döner.
+- Operasyonun birleştirmesi 403 `silemez` döner. Silme kuralları "Silme, geri alma ve düzeltme" bölümündedir.
+- Müşteri desteğinin fırsat ve teklif yazması 403 `salt-okur` döner. Birleştirmesi ve silmesi 403 `silemez` döner.
 - Öteki yasak yazmalar 403 `yetki-yok` döner. Örneğin muhasebe e-posta gönderemez.
 - Ön yüzün örnek API'si muhasebenin e-posta göndermesini engellemez. Sunucu engeller. Bu fark bilerek bırakıldı.
 - `GET /crm/izinler` oturumdaki kullanıcının izinlerini verir. Ekran düğmeyi bu yanıta göre gösterir.
@@ -1787,7 +1788,7 @@ Destek taleplerinin sınırları şunlardır:
 - Aynı yanıt isteği iki kez gelirse iki e-posta gider. Sözleşmede yanıt için tekrar önleme anahtarı yoktur.
 - `tradehub_core` genel destek takımını (`Platform Support`) Helpdesk 15'te açamaz. Takım varsa yeni talep o takıma yazılır. Takımı yönetici Helpdesk ekranından açar.
 - Helpdesk ayarında karşılama ya da puan e-postası açıksa o e-postayı Helpdesk kuyruğa alır. Yerel sitede iki ayar da kapalıdır.
-- `HD Ticket` tablosunda tam metin dizini vardır. MariaDB 10.11.19, geri alma noktasına dönülen silme yinelenince çöker. Testler bu yüzden talep silmez.
+- `HD Ticket` tablosunda tam metin dizini vardır. MariaDB 10.11.19, geri alma noktasına dönülen silme yinelenince çöker. `crm/test_silme.py` talebi siler ve bu çökmeyi 29 Aralık 2026 Salı günü görmedi. Test sunucusu çökerse önce buraya bakın.
 
 ### Satış temsilcisi
 
@@ -1822,6 +1823,7 @@ Kaydı giren kişi ile satışı getiren kişi farklı olabilir. Hakediş satı�
 | `PATCH /crm/kisiler/{kod}` içinde `kurum_kodu` | `crm/kayitlar.py` | Kişinin kurumunu değiştirir. Alan gelmezse kurum aynı kalır. Boş gelirse kurum kalkar. |
 | `/crm/baglantilar` | `crm/baglanti.py` | Kullanıcı posta kutusunu ve takvimini bağlar, kaldırır ve eşitler. |
 | `/crm/kullanicilar` | `crm/yonetim.py` | İşletme sahibi rol değiştirir, hesap kapatır ve kullanıcı davet eder. |
+| `/crm/silinenler` ve silme uçları | `crm/silme.py` | Kaydı siler, silinenleri listeler ve geri alır. Ayrıntı "Silme, geri alma ve düzeltme" bölümündedir. |
 | `/crm/denetim-kaydi` | `crm/denetim.py` | Her yazma işi denetim kaydına yazılır. Kaydı yalnız işletme sahibi görür. Yapay zekâ istekleri de bu kayıttadır. `ilk_gun` ve `son_gun` satırları güne göre süzer. |
 | `/crm/abonelik` | `crm/abonelik.py` | Projenin aboneliği. Sahip ödemeyi bildirir. Aynı projenin sahibi ya da muhasebesi onaylar ya da reddeder. |
 | `/crm/gruplar`, `/crm/aday-hunisi`, `/crm/sayim` | `crm/gorunum.py` | Liste görünümlerinin grupları ve sayıları. Görev, talep ve kişi listeleri de sayılır. |
@@ -1900,7 +1902,8 @@ Kaydı giren kişi ile satışı getiren kişi farklı olabilir. Hakediş satı�
 - Ürün `CRM Product` kaydıdır. Özellikler `sp_ozellikler` alanındadır. Kapalı ürün `disabled` işaretlidir.
 - Katalog projeye aittir. Ürünün projesi `sp_proje` alanındadır. Her proje yalnız kendi ürünlerini görür ve teklife ekler.
 - Başka projenin ürün kodu bilinmeyen kod sayılır. Düzenleme 404 döner. Teklif kalemi 400 `alan-gecersiz` döner.
-- Ürün silinmez, kapatılır. Kapalı ürün yeni teklifte seçilemez.
+- Teklifte kullanılan ürün silinmez, kapatılır. Kapalı ürün yeni teklifte seçilemez.
+- Hiçbir teklifte kullanılmayan ürün silinebilir. Silinen ürünün kodu yeni ürüne verilmez.
 - Teklifin kalemi ürünün o günkü adını, fiyatını, KDV oranını ve özelliklerini saklar. Ürün değişince kayıtlı teklif değişmez.
 - Teklif belgesi özellikleri ürün adının altına yazar.
 - Örnek API ürünün sürümünü 1, 2, 3 diye sayar. Sunucuda sürüm kaydın `modified` değeridir.
@@ -1985,7 +1988,8 @@ Adayın durumu değişince randevu görevine şu olur:
 
 Demo ve kurulum randevusu ERPNext'in `Appointment` tablosuna da yazılır. Kod `crm/erpnext_randevu.py` dosyasındadır.
 
-- Randevunun CRM görevi ile `Appointment` kaydı birlikte değişir. Kullanıcı saati iki ekrandan da değiştirebilir.
+- Randevunun CRM görevi ile `Appointment` kaydı birlikte değişir. Değişiklik iki yönde de geçer.
+- Adayın e-postası yoksa da `Appointment` kaydı değişir. Sunucu e-postayı yalnız adaya bağlı olmayan randevuda ister.
 - `Appointment` kaydı CRM adayına bağlıdır: `appointment_with` alanı `CRM Lead` olur.
 - ERPNext bu kayıt için ikinci bir aday, İngilizce e-posta ya da herkese açık etkinlik üretmez: `crm/erpnext_appointment.py`.
 - Adaya bağlı olmayan randevuda ERPNext aynı çalışır.
@@ -2146,6 +2150,10 @@ Dört uç vardır. Hepsi oturum ister. Her kullanıcı yalnız kendi bağlantıs
 - Google'a yazmayı Frappe'nin `Event` kancası yapar. Google'daki değişiklik `Event` kaydına gelince görev de değişir.
 - Görevi yalnız temsilcinin kendi takvimindeki etkinlik değiştirir. Başkasının açtığı etkinlik görevi değiştiremez.
 - Takvim hata verirse görev yine kaydedilir. Hata "Error Log" kaydına yazılır.
+- Microsoft Takvim'den okunan saat, takvime yazmadan önce kesinleşir. Yazma kilitlenirse okunan saat kaybolmaz.
+- Veritabanı bütün işlemi geri aldıysa eşitleme o turda durur. CRM'deki eski saat takvime yazılmaz.
+- Gmail ve Outlook kutusunu Frappe okur. Frappe e-postayı işlemeden önce sunucuda "okundu" yapar.
+- E-posta işlenirken veritabanı kilitlenirse `gelen_eposta.yeniden_okut` işi bu işareti kaldırır. Sıradaki çekme e-postayı yeniden okur.
 - Bağlanan adres başka bir `Email Account` kaydında varsa o kayda dokunulmaz. Posta kutusu kurulmaz ve hata kaydı açılır.
 
 İzin sayfasından dönüşü `crm/baglanti_donusu.py` karşılar. İşlev kullanıcıyı her durumda bağlantılar ekranına döndürür.
@@ -2367,6 +2375,146 @@ Adımlar ve ölçülen süreler [docs/KURULUM-PRESS.md](docs/KURULUM-PRESS.md) d
 - Sitede proje yokken `sp_ilk_proje` site ayarı projeyi açar. Proje varsa ayar hiçbir şey yapmaz.
 - Durum, aşama, kaynak ve kayıp nedeni eşlemesi masaüstünde değişir: kayıttaki `sp_kod` alanı yazılabilir.
 - Testler `crm/test_canli_kurulum.py` dosyasındadır.
+
+### Silme, geri alma ve düzeltme
+
+| Uç | Ne yapar |
+|---|---|
+| `GET /crm/{tur}/{kod}/silme-onizleme` | Kaydın silinip silinemeyeceğini ve birlikte silinecekleri söyler |
+| `DELETE /crm/{tur}/{kod}?surum=` | Kaydı ve ona bağlı her şeyi siler |
+| `PATCH` ve `DELETE /crm/notlar/{kod}` | Notu düzeltir ya da siler |
+| `PATCH` ve `DELETE /crm/hareketler/{kod}` | Elle yazılan görüşmeyi düzeltir ya da siler |
+| `DELETE /crm/ozel-alanlar/{anahtar}` | Kapalı ve boş özel alanı siler |
+| `GET /crm/silinenler?tur=&sayfa=` | Projenin silinen kayıtlarını yeniden eskiye verir. Sayfada 20 satır vardır |
+| `POST /crm/silinenler/{silinen_kod}/geri-al` | Kaydı ve onunla silinenleri aynı kodla geri getirir |
+
+`tur` şu değerlerden biridir: `adaylar`, `firsatlar`, `kisiler`, `kurumlar`, `gorevler`, `teklifler`, `urunler`, `destek/talepler`.
+
+#### Kim siler
+
+Kural `crm/yetki.py` ve `crm/silme.py` dosyalarındadır.
+
+| Rol | Silme | Silinenler listesi |
+|---|---|---|
+| Sahip ve operasyon | Görebildiği her kaydı siler ve geri alır | Projenin listesini görür |
+| Ağ lideri ve ortak | Kendi notunu, kendi görüşmesini ve kendi açtığı görevi siler | Görmez. Kendi sildiğini `silinen_kod` ile geri alır |
+| Muhasebe ve müşteri desteği | Silemez | Görmez |
+
+- Özel alanı yalnız sahip siler. Silinen özel alanı yalnız sahip görür.
+- `GET /crm/izinler` üç izin taşır: `kayit_silebilir`, `kendi_kaydini_silebilir` ve `silinenleri_gorebilir`.
+- Yayından sonra `bench migrate` çalışmadıysa silinen kayıt tablosu yoktur. O sitede üç izin de `false` olur.
+- Aynı yanıttaki `silme_kurulu` alanı tablonun kurulu olduğunu söyler. Ekran silemeyen rolü kurulumu bitmemiş siteden bu alanla ayırır.
+- `GET /crm/ozel-alanlar` her alanda `silme_engeli` taşır. Kapalı alan doluysa bu alanda nedeni yazar. Öteki alanlarda değer `null` olur.
+- Dolu kayıtların sayısı form başına tek sorguyla okunur. Kapalı alan yoksa sorgu çalışmaz.
+- Tablo yokken silme ve geri alma uçları 409 `silme-hazir-degil` döner. Öteki bütün işler çalışır.
+- Hızlı kayıt ekranı `surum` göndermez. Tablo yokken kişi kendi bugünkü notunu yine geri alır. O not saklanmaz ve yanıt 204 olur.
+- Not ve görüşme satırı `duzenlenebilir`, `silinebilir` ve `surum` taşır. Sistemin yazdığı satırda iki izin de `false` olur.
+- Müşteri desteği kendi notunu düzeltir ama silemez.
+
+#### Neler silinmez
+
+Silinemeyen kayıt 409 `silinemez` döner. Mesaj nedeni ve yapılacak işi söyler.
+
+- Fırsata dönüşen aday silinmez. O fırsat silindiyse mesaj bunu söyler.
+- Kazanılan fırsat ve teklifi olan fırsat silinmez.
+- Fırsatın yalnız taslak teklifi varsa mesaj önce teklifi silmeyi söyler.
+- Fırsatın teklifi silinemiyorsa mesaj fırsatı “Kaybedildi” yapmayı söyler.
+- Müşteriye gönderilen, müşterinin açtığı ya da karara bağlanan teklif silinmez.
+- Açık adayı, açık fırsatı ya da kazanılan fırsatı olan kişi ve kurum silinmez.
+- Bir fırsatın teklifi müşteriye gitmiş ya da karara bağlanmış olabilir. O fırsatın kişisi ve kurumu silinmez. Fırsat kaybedilmiş olsa da kural aynıdır.
+- E-postası o anda giden kayıt silinmez. İstek 409 `gonderim-suruyor` alır. Kullanıcı biraz sonra yeniden dener.
+- Teklifte kullanılan ürün silinmez. Mesaj ürünü satıştan kaldırmayı önerir.
+- Hakedişe ya da mağaza hesabına bağlı kayıt silinmez.
+- Başka bir uygulamanın tablosu kayda bağlıysa kayıt silinmez. Bu denetim `silme_deposu.dis_bag` işlevindedir.
+
+#### Silinen kayıt nerede durur
+
+- Kayıt kendi tablosundan gerçekten silinir. Bu yüzden liste, arama, rapor ve dışa aktarma ayrıca süzgeç istemez.
+- Kaydın ve bağlı satırlarının bütün sütunları `SP CRM Silinen Kayit` tablosunda JSON olarak durur.
+- Silinen bilgi kişisel veridir. Tabloyu Frappe masasında yalnız `System Manager` okur. O da satırı değiştiremez ve silemez.
+- Dosya diskten silinmez. `File` kaydı silinen kayda bağlanır. Dosyayı o sürede yükleyen kişi de açamaz. Geri alma dosyanın eski sahibini geri yazar.
+- Sırada bekleyen e-posta gitmez. Kayıt geri gelince o e-posta “gitmedi” görünür ve kullanıcı yeniden gönderebilir.
+- Doğrudan Mailgun yolunda bekleyen e-posta gitmiş olabilir. Kayıt geri gelince nedeni `belirsiz` olur ve e-posta yeniden gönderilemez.
+- Kayıt geri alınınca JSON ve kaydın adı boşaltılır. Satırda yalnız kimin ne zaman sildiği ve geri aldığı kalır.
+- Verisi boş olan satır `GET /crm/silinenler` listesine ve toplamına girmez.
+- Silinen kayıt kendiliğinden temizlenmez. Bu iş için zamanlanmış iş yoktur.
+
+#### Geri alma
+
+- Kayıt aynı ad, aynı kod, aynı oluşma zamanı ve aynı sahip ile döner.
+- Üst kaydı silinmiş kayıt tek başına dönmez. İstek 409 `geri-alinamaz` alır ve önce geri alınacak kaydı söyler.
+- Aynı adla yeni kurum, ürün ya da özel alan açıldıysa eskisi dönmez.
+- Aynı adlı kurum başka bir projedeyse eski kurum döner. Adının sonuna kendi kodu eklenir.
+- Kurum yeni adla dönünce kişileri de yeni ada taşınır. Kurumu bu arada değişen kişi taşınmaz.
+- Aynı kurum adını taşıyan başka projenin kişisi taşınmaz.
+- Adayın kurumu serbest metindir. Kurumun adı değişse de aday yazıldığı gibi kalır.
+- Geri alma eski bağı kaydın kodundan bulur. Aynı adla açılan yeni kurum ya da kişi eski bağa girmez.
+- İki bağlı kayıt da silindiyse geri alma sırası bağı bozmaz. Bağ, ikinci kayıt dönünce kurulur.
+- Aynı adla yeni kişi açıldıysa eski kişi döner. Yalnız Frappe adı değişir, kodu aynı kalır.
+- ERPNext randevusu silinmez, kapanır. Kayıt dönünce açık görevin randevusu yeniden açılır.
+- Randevunun saati geçtiyse ya da dolduysa randevu açılmaz ve görevi iptal olur. Yanıttaki `cumle` bunu söyler.
+- Silme önizlemesi açık randevuları `birlikte_silinecekler` içinde `randevu` adıyla sayar. Aynı randevu görev olarak da sayılır.
+- Görev dış takvime ve randevu takvimine yeniden yazılır. Kişi rehbere yeniden yazılır.
+- Hakediş ve bildirim yeniden çalışmaz.
+
+#### Aynı anda gelen istekler
+
+- Silme önce kaydı kilitler, sonra bağlı satırları okur. İkinci silme 409 `surum-eski` alır.
+- Geri alma silinen satırı kilitler. İkinci geri alma 409 `geri-alinamaz` alır.
+- Not, görev, görüşme, randevu, dosya, teklif, fırsat ve e-posta ekleyen uçlar üst kaydı kilitler. Üst kayıt o anda silindiyse istek 404 alır.
+- Geçmişe olay yazan ortak işlev de kaydı kilitler: `kayitlar.hareket_yaz`. Gelen e-posta silinmiş kayda olay yazmaz.
+- Sabah işi teklifi kilitler. O teklif müşteriye gitmiştir ve fırsatının silinmesini zaten durdurur.
+- Kilit sırası fırsat, aday, kurum ve kişidir. İki istek yine de birbirini beklerse biri 409 `kayit-mesgul` alır.
+- Hata olursa sunucu isteğin bütün yazılarını geri alır.
+- ERPNext aynı randevuyu o anda yazıyorsa veritabanı iki işten birini geri alır. Silme geri alındıysa istek 409 `kayit-mesgul` alır.
+- Silme, satırları silmeden önce arşivin dolu olduğunu denetler. Geri alma, arşivi boşaltmadan önce bütün satırların döndüğünü denetler.
+- Bir kanca işlemi geri alırsa ya da yarıda kesinleştirirse silme ve geri alma durur. İstek 409 `kayit-mesgul` alır.
+- Frappe'nin arama dizini işlem kesinleşince değişir. Dizin hatası isteği düşürmez ve günlüğe yazılır.
+- Teklifin PDF'i satırlar kilitlenmeden önce üretilir. Teklif bu arada değiştiyse istek 409 `surum-eski` alır.
+- Gelen e-posta ve gönderen iş önce gönderimi, sonra adayı kilitler.
+
+Her silme, düzeltme ve geri alma denetim kaydına yazılır. Notun ve görüşmenin metni denetim kaydına girmez.
+
+Yeni tablo için siteyi göç ettirin: `bench --site <site> migrate`.
+
+Testler `crm/test_silme.py`, `crm/test_silme_denetim.py`, `crm/test_silme_yarisi.py` ve `crm/test_not_gorusme_duzeltme.py` dosyalarındadır.
+
+### Fırsatın ve talebin bilgilerini düzeltme
+
+İki uç da `{ "alanlar": {...}, "surum": "..." }` gövdesini alır. Alan adları yeni kayıt formundaki adlardır.
+
+| Uç | Form | Değişen alanlar |
+|---|---|---|
+| `PATCH /crm/firsatlar/{kod}` | `firsat-duzenle` | `ad`, `kurum_kodu`, `kisi_kodu`, `tutar`, `beklenen_kapanis`, `ihtiyac` ve özel alanlar |
+| `PATCH /crm/destek/talepler/{kod}` | `destek-talep-duzenle` | `kategori`, `oncelik`, `tur`, `kisi_kodu`, `kurum_kodu`, `firsat_kodu`, `aday_kodu` |
+
+- Formu `GET /crm/sema/{form}` verir. Listelerde yalnız kullanıcının gördüğü kayıtlar vardır.
+- Formun ilk değerleri `form_degerleri` alanındadır. Kullanıcının göremediği bağ bu alanda yoktur.
+- Form bütün alanlarıyla gelir. Gelmeyen bağ kaldırılır. Kullanıcının göremediği bağ yerinde kalır.
+- Gelmeyen öncelik değişmez. Fırsatın dolu kurumu boşaltılamaz.
+- Gelmeyen tür değişmez. Tür yalnız açık `null` gelince kaldırılır. Helpdesk'in varsayılan türü varsa talep o türü alır.
+- Kapatılmış tür formda yoktur. Ekran türü göndermez ve tür yerinde kalır.
+- Eski ekran fırsatın adını göndermez. O istekte ad, kurum ve kişi değişmez.
+- Fırsatın yeni kişisi görüşülen kişinin yerine geçer. Fırsattaki öteki kişiler kalır.
+- Görüşülen kişi kaldırılırsa sıradaki kişi görüşülen kişi olur.
+- Fırsatın kurumu değişince taslak tekliflerin sürümü de değişir. Eski adla belge hazırlanamaz.
+- Eski sürüm 409 `surum-eski` alır. Her değişiklik denetim kaydına yazılır.
+- Talebin akışı bağın değiştiğini söyler. Bağlanan kaydın adını yazmaz, çünkü akışı okuyan herkes o kaydı göremez.
+
+Sunucu şu değişiklikleri kabul etmez:
+
+| Hata kodu | Neden |
+|---|---|
+| 400 `alan-gecersiz` | Seçilen kayıt listede yok. Kayıt başka projede ya da kullanıcı onu göremiyor |
+| 409 `kurum-degismez` | Fırsat kazanıldı ya da müşteriye teklif gitti. Hakediş ve teklif bu kurumun adını taşır |
+| 409 `alan-degismez` | Konuyu ve mesajı müşteri yazdı. Yazışma müşterinin e-posta adresiyle eşlenir |
+| 409 `bag-gorunmuyor` | Alanda kullanıcının göremediği bir kayıt var |
+| 409 `bag-kaldirilamaz` | Boş alanda müşterinin adresinden ya da bağlı kişiden bulunan kayıt görünür |
+| 409 `talep-gorunmez-olur` | Kullanıcı bu değişiklikten sonra talebi göremez |
+
+Kazanılan fırsatın tutarı değişebilir. Hakedişteki müşteri kaydı değişmez.
+
+Testler `crm/test_firsat_talep_duzeltme.py` dosyasındadır.
 
 ### Mükerrer kayıtlar ve birleştirme
 
@@ -2898,7 +3046,7 @@ Kart varsa kişi numara yazmaz, numara karttan gelir. Kart yoksa zorunlu yazıla
 |---|---|
 | `GET /crm/hizli-kayit` | Hazır notları, randevu türlerini, son kaynağı ve satış temsilcisini verir |
 | `POST /crm/adaylar/{kod}/randevu` | Arama, ziyaret, demo ya da kurulum randevusu verir |
-| `DELETE /crm/notlar/{kod}` | Kişinin bugün yazdığı kendi notunu geri alır |
+| `DELETE /crm/notlar/{kod}` | Yanlış dokunulan hazır notu siler. Bu ekran `surum` göndermeyebilir |
 | `POST /crm/kayit-kisileri` | Adaya, fırsata ya da kuruma kişi ekler. Aynı kişi kayıtlıysa onu bağlar |
 | `POST /crm/adaylar/{kod}/ana-kisi` | Not ve randevu yazılacak kişiyi değiştirir |
 

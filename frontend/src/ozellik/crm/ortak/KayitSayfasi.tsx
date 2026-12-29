@@ -13,10 +13,18 @@ import { tarih } from '@/uygulama/bicim';
 import type { Hareket, Oneri } from '../sorgular';
 import { GonderimSonucu } from './gonderim/GonderimSonucu';
 import stiller from './crm.module.css';
-import type { SayfaDurumu } from './model';
+import { FormCekmecesi } from './FormCekmecesi';
+import { kisalt, type SayfaDurumu } from './model';
+import { silmeIste } from './silme/depo';
+import { useYaziSilmeYetkisi } from './silme/useSilmeYetkisi';
+import silmeStilleri from './silme/silme.module.css';
+import { useGorusmeDuzelt } from './silme/sorgular';
+import { YaziDugmeleri } from './silme/YaziDugmeleri';
 import { AltCubukluSayfa } from './altCubuk/AltEylemCubugu';
 import { Bolum } from './parcalar';
 import { Sayfali } from './Sayfali';
+import { useAcilisKaydi } from './useAcilisKaydi';
+import { useIzinler } from './useIzinler';
 import { ILK_OLAY, SAYFA_BOYUTU } from './useSayfalama';
 
 export interface KayitSayfasiOzellikleri {
@@ -172,6 +180,8 @@ export function Oneriler({ oneriler }: { oneriler: readonly Oneri[] }) {
   );
 }
 
+const yazi = (hareket: Hareket) => hareket.ozet ?? hareket.cumle;
+
 /**
  * Kaydın geçmişi. Yeni olay üsttedir. Cümleyi sunucu kurar.
  * Görüşmenin özeti ve notun metni cümlenin altında yazar.
@@ -188,8 +198,37 @@ export function Gecmis({
   kayitGoster?: boolean;
 }) {
   const { t } = useTranslation();
+  const silmeAcik = useYaziSilmeYetkisi();
+  const duzeltme = useGorusmeDuzelt();
+  const [duzeltilen, setDuzeltilen] = useState<Hareket | null>(null);
+  const [acik, setAcik] = useState(false);
+  const [sonuc, setSonuc] = useState<string | null>(null);
+  const { yazabilir } = useIzinler();
+  // Yalnız elle yazılan görüşmenin sürümü vardır. Eski sunucu izinleri göndermez, o zaman cümle yazmaz.
+  const kapali = yazabilir ? hareketler.filter((h) => h.duzenlenebilir === false) : [];
+  const sistemVar = kapali.some((h) => h.surum === undefined);
+  const baskasininVar = kapali.some((h) => h.surum !== undefined);
+  const guncel = hareketler.find((h) => h.kod === duzeltilen?.kod);
+  const acilis = useAcilisKaydi(
+    acik,
+    guncel
+      ? { degerler: { tur: guncel.tur, ozet: guncel.ozet ?? '' }, surum: guncel.surum ?? '' }
+      : null,
+  );
   return (
     <Bolum baslik={t('crm:gecmis.baslik')}>
+      <p role="status" className={stiller.gizli}>
+        {sonuc ?? ''}
+      </p>
+      {sistemVar || baskasininVar ? (
+        <p className={stiller.ikincilCumle} data-parca="gecmis-nedeni">
+          {sistemVar && baskasininVar
+            ? t('crm:gecmis.neden.ikisi')
+            : sistemVar
+              ? t('crm:gecmis.neden.sistem')
+              : t('crm:gecmis.neden.baskasi')}
+        </p>
+      ) : null}
       {hareketler.length === 0 ? (
         <p className={stiller.ikincilCumle}>{t('crm:gecmis.bos')}</p>
       ) : (
@@ -236,7 +275,38 @@ export function Gecmis({
                     {hareket.gonderim ? (
                       <GonderimSonucu gonderim={hareket.gonderim} gecmiste />
                     ) : null}
-                    <span className={stiller.gecmisTarihi}>{tarih(hareket.tarih)}</span>
+                    <div className={silmeStilleri.gecmisAlti}>
+                      <span className={stiller.gecmisTarihi}>{tarih(hareket.tarih)}</span>
+                      {/* Sistemin yazdığı satır değişmez. O satırda sunucu bu izinleri vermez. */}
+                      <YaziDugmeleri
+                        duzelt={
+                          hareket.duzenlenebilir
+                            ? {
+                                ad: t('crm:gecmis.duzeltAdi', { metin: kisalt(yazi(hareket)) }),
+                                tikla: () => {
+                                  setSonuc(null);
+                                  setDuzeltilen(hareket);
+                                  setAcik(true);
+                                },
+                              }
+                            : null
+                        }
+                        sil={
+                          silmeAcik && hareket.silinebilir
+                            ? {
+                                ad: t('crm:gecmis.silAdi', { metin: kisalt(yazi(hareket)) }),
+                                tikla: () =>
+                                  silmeIste({
+                                    tur: 'hareketler',
+                                    kod: hareket.kod,
+                                    ad: kisalt(yazi(hareket)),
+                                    surum: hareket.surum ?? null,
+                                  }),
+                              }
+                            : null
+                        }
+                      />
+                    </div>
                     {kayitGoster ? (
                       <span className={stiller.gecmisTarihi}>
                         {t('crm:gecmis.kayit', { ad: hareket.kayit_adi })}
@@ -249,6 +319,23 @@ export function Gecmis({
           )}
         </Sayfali>
       )}
+      <FormCekmecesi
+        acik={acik}
+        kapat={() => setAcik(false)}
+        baslik={t('crm:gecmis.duzeltBasligi')}
+        form="gorusme"
+        acilis={acilis}
+        gonderEtiketi={t('crm:islem.gorusmeKaydet')}
+        gonder={async (alanlar) => {
+          if (!duzeltilen) return;
+          await duzeltme.mutateAsync({
+            kod: duzeltilen.kod,
+            surum: acilis.surum,
+            alanlar,
+          });
+          setSonuc(t('crm:gecmis.duzeltildi'));
+        }}
+      />
     </Bolum>
   );
 }

@@ -313,7 +313,9 @@ describe('teklifin e-postası', () => {
     const bolum = await screen.findByRole('region', { name: 'Teklifin e-postası' });
     expect(bolum).toHaveTextContent('Gönderim sırasında');
     expect(screen.getByRole('button', { name: 'Teklifi e-postayla gönderin' })).toBeDisabled();
-    expect(screen.getByRole('button', { name: 'Teklifi düzenleyin' })).toBeDisabled();
+    // Kapalı düğme yerine nedeni yazar.
+    expect(screen.queryByRole('button', { name: 'Teklifi düzenleyin' })).not.toBeInTheDocument();
+    expect(screen.getByText(/Gönderim bitince teklifi düzenleyebilirsiniz/)).toBeInTheDocument();
   });
 });
 

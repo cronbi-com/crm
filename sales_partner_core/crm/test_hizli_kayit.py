@@ -149,7 +149,7 @@ class TestNotuGeriAl(HizliKayitTesti):
     def yaz(self, kullanici=ORTAK):
         return self.gonder("crm/notlar", {"kayit_turu": "aday", "kayit_kodu": ADAY, "metin": "Yanlış not."}, kullanici)["kod"]
 
-    def sil(self, kod, kullanici=ORTAK, beklenen=204):
+    def sil(self, kod, kullanici=ORTAK, beklenen=200):
         return self.gonder(f"crm/notlar/{kod}", kullanici=kullanici, beklenen=beklenen, yontem="DELETE", anahtar=None)
 
     def test_kisi_kendi_notunu_geri_alir(self):
@@ -158,14 +158,15 @@ class TestNotuGeriAl(HizliKayitTesti):
         self.assertNotIn(kod, [n["kod"] for n in self.aday()["notlar"]])
         self.sil(kod, beklenen=404)
 
-    def test_baskasinin_ve_dunku_not_geri_alinmaz(self):
+    def test_baskasinin_notu_silinmez_dunku_kendi_notu_silinir(self):
         kod = self.yaz(SAHIP)
-        self.assertEqual(self.sil(kod, beklenen=403)["mesaj"], "Yalnız kendi yazdığınız notu geri alabilirsiniz.")
+        self.assertEqual(self.sil(kod, beklenen=403)["mesaj"], "Bu yazıyı siz yazmadınız. Yalnız kendi yazdığınızı değiştirebilirsiniz.")
         self.sil(kod, SEGIKA_ORTAK, 404)
         self.sil(kod, MUHASEBE, 403)
         kod = self.yaz()
         frappe.db.set_value("FCRM Note", {"sp_kod": kod}, "creation", "2026-11-17 10:00:00", update_modified=False)
-        self.assertEqual(self.sil(kod, beklenen=409)["mesaj"], "Bu not bugün yazılmadı. Yalnız bugünkü notu geri alabilirsiniz.")
+        self.sil(kod)
+        self.assertNotIn(kod, [n["kod"] for n in self.aday()["notlar"]])
 
 
 class TestRandevu(HizliKayitTesti):

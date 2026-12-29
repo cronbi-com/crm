@@ -200,10 +200,9 @@ export function useFirsat(kod: string, { teklifCizilir = true }: { teklifCizilir
     );
   }
 
-  /** Tutarı, beklenen kapanış gününü ve ihtiyacı değiştirir. */
-  async function duzenle(alanlar: FormVerisi): Promise<void> {
-    if (!firsat) throw new Error('Fırsat yok.');
-    await guncelle.mutateAsync({ alanlar, surum: firsat.surum });
+  /** Ekleme formundaki bilgileri değiştirir. Aşama ve satış temsilcisi kendi yoluyla değişir. */
+  async function duzenle(alanlar: FormVerisi, surum: string): Promise<void> {
+    await guncelle.mutateAsync({ alanlar, surum });
     setAsamaHatasi(null);
     setAsamaSonucu(t('crm:islem.bilgilerKaydedildi'));
   }

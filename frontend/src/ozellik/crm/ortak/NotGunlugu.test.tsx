@@ -34,6 +34,7 @@ const NOTLAR: Not[] = [
 function islem(ek: Partial<NotIslemi> = {}): NotIslemi {
   return {
     yazabilir: true,
+    silmeAcik: true,
     ben: { ad: 'Deniz Kaya', resim: '/files/deniz.jpg' },
     taslak: '',
     taslakDegistir: vi.fn(),

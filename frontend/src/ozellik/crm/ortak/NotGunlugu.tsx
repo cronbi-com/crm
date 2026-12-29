@@ -1,5 +1,5 @@
 import { Input } from 'antd';
-import { useId, useState, type KeyboardEvent, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { EylemSatiri } from '@/katalog/EylemSatiri';
 import { IkincilDugme } from '@/katalog/IkincilDugme';
@@ -7,8 +7,13 @@ import { CaretDownIcon } from '@/tasarim/simge';
 import { tarih } from '@/uygulama/bicim';
 import type { Not } from '../sorgular';
 import { IslemDurumu } from './GorevListesi';
+import crm from './crm.module.css';
 import { KisiResmi } from './KisiResmi';
 import stiller from './NotGunlugu.module.css';
+import { kisalt } from './model';
+import { silmeIste } from './silme/depo';
+import { NotDuzenle } from './silme/NotDuzenle';
+import { YaziDugmeleri } from './silme/YaziDugmeleri';
 import type { NotIslemi } from './useGorevIslemi';
 
 /** Not en çok bu kadar karakter olur. Sunucu da aynı sınırı denetler. */
@@ -16,6 +21,8 @@ const NOT_EN_UZUN = 1000;
 
 /** Önce bu kadar not görünür. Bu kadar kısa not, yazı alanıyla birlikte telefon ekranına sığar. */
 const ILK_NOT_SAYISI = 5;
+
+const duzeltKimligi = (kod: string) => `not-duzelt-${kod}`;
 
 export interface NotGunluguOzellikleri {
   /** Backend notları eskiden yeniye verir. */
@@ -107,12 +114,26 @@ interface NotSatiriOzellikleri {
   an?: string;
   /** Günün ilk notunda günün adı. Öteki notlarda boştur. */
   gun: string | null;
+  /** Notu düzeltme ve silme düğmeleri. Adın satırının sonundadır. */
+  yonetim?: ReactNode;
+  /** Not düzeltilirken yazısının yerine geçen form. */
+  form?: ReactNode;
   /** Kaydedilemeyen notun nedeni ve düğmeleri. */
   children?: ReactNode;
 }
 
 /** Tek not. Solda resim, sağda ad ile saat aynı satırda, altında metin durur. */
-function NotSatiri({ ad, resim, metin, yan, an, gun, children }: NotSatiriOzellikleri) {
+function NotSatiri({
+  ad,
+  resim,
+  metin,
+  yan,
+  an,
+  gun,
+  yonetim,
+  form,
+  children,
+}: NotSatiriOzellikleri) {
   return (
     <li className={stiller.not}>
       {gun ? <p className={stiller.gun}>{gun}</p> : null}
@@ -121,7 +142,7 @@ function NotSatiri({ ad, resim, metin, yan, an, gun, children }: NotSatiriOzelli
           <KisiResmi ad={ad} resim={resim} />
         </span>
         <div className={stiller.govde}>
-          <p className={stiller.yazan}>
+          <div className={stiller.yazan}>
             <span className={stiller.ad}>{ad}</span>
             {yan && an ? (
               <time dateTime={an} className={stiller.saat}>
@@ -129,8 +150,9 @@ function NotSatiri({ ad, resim, metin, yan, an, gun, children }: NotSatiriOzelli
               </time>
             ) : null}
             {yan && !an ? <span className={stiller.saat}>{yan}</span> : null}
-          </p>
-          <p className={stiller.metin}>{metin}</p>
+            {yonetim}
+          </div>
+          {form ?? <p className={stiller.metin}>{metin}</p>}
           {children}
         </div>
       </div>
@@ -150,6 +172,15 @@ export function NotGunlugu({ notlar, islem, yazmaAlani = true }: NotGunluguOzell
   const { t } = useTranslation();
   const listeKimligi = useId();
   const [hepsi, setHepsi] = useState(false);
+  const [duzeltilen, setDuzeltilen] = useState<string | null>(null);
+  const [duzeltmeSonucu, setDuzeltmeSonucu] = useState<string | null>(null);
+  /** Düzeltme bitince odağın döneceği not. Form kapanınca düğmesi yeniden çizilir. */
+  const odakDonusu = useRef<string | null>(null);
+  useEffect(() => {
+    if (duzeltilen !== null || odakDonusu.current === null) return;
+    document.getElementById(duzeltKimligi(odakDonusu.current))?.focus();
+    odakDonusu.current = null;
+  }, [duzeltilen]);
   const yeniden = [...notlar].reverse();
   const gorunen = hepsi ? yeniden : yeniden.slice(0, ILK_NOT_SAYISI);
   // Gönderilen notlar beklemeden listeye iner. Sunucu saklayınca saatleri yazar.
@@ -164,10 +195,28 @@ export function NotGunlugu({ notlar, islem, yazmaAlani = true }: NotGunluguOzell
     return tarih(gun);
   }
 
+  // Yazabilen kullanıcı, düğmesi olmayan notun nedenini okur. Görüşmeyle yazılan notun sürümü yoktur.
+  const kapali = islem.yazabilir ? notlar.filter((not) => not.duzenlenebilir === false) : [];
+  const baskasininVar = kapali.some((not) => not.surum !== undefined);
+  const gorusmeninVar = kapali.some((not) => not.surum === undefined);
+
   return (
     <div className={stiller.kok}>
       {/* Yazamayan kullanıcı notları yalnız okur. Yazma alanı çizilmez. */}
       {yazmaAlani && islem.yazabilir ? <YeniNot islem={islem} /> : null}
+      {/* Düzeltilen not satırda görünür. Cümle ekran okuyucu içindir. */}
+      <p role="status" className={crm.gizli}>
+        {duzeltmeSonucu ?? ''}
+      </p>
+      {baskasininVar || gorusmeninVar ? (
+        <p className={crm.ikincilCumle} data-parca="not-nedeni">
+          {baskasininVar && gorusmeninVar
+            ? t('crm:notlar.neden.ikisi')
+            : baskasininVar
+              ? t('crm:notlar.neden.baskasi')
+              : t('crm:notlar.neden.gorusme')}
+        </p>
+      ) : null}
       {notlar.length === 0 && bekleyenler.length === 0 ? (
         <p className={stiller.bos}>{t('crm:notlar.bos')}</p>
       ) : (
@@ -217,6 +266,50 @@ export function NotGunlugu({ notlar, islem, yazmaAlani = true }: NotGunluguOzell
                 yan={(not.zaman as string | undefined)?.slice(11, 16) ?? null}
                 an={not.zaman}
                 gun={ustGun === gun ? null : gunAdi(gun)}
+                form={
+                  duzeltilen === not.kod ? (
+                    <NotDuzenle
+                      not={not}
+                      bitti={(kaydedildi) => {
+                        odakDonusu.current = not.kod;
+                        setDuzeltmeSonucu(kaydedildi ? t('crm:notlar.duzeltildi') : null);
+                        setDuzeltilen(null);
+                      }}
+                    />
+                  ) : null
+                }
+                yonetim={
+                  duzeltilen === not.kod ? null : (
+                    <YaziDugmeleri
+                      duzelt={
+                        not.duzenlenebilir
+                          ? {
+                              ad: t('crm:notlar.duzeltAdi', { metin: kisalt(not.metin) }),
+                              kimlik: duzeltKimligi(not.kod),
+                              tikla: () => {
+                                setDuzeltmeSonucu(null);
+                                setDuzeltilen(not.kod);
+                              },
+                            }
+                          : null
+                      }
+                      sil={
+                        islem.silmeAcik && not.silinebilir
+                          ? {
+                              ad: t('crm:notlar.silAdi', { metin: kisalt(not.metin) }),
+                              tikla: () =>
+                                silmeIste({
+                                  tur: 'notlar',
+                                  kod: not.kod,
+                                  ad: kisalt(not.metin),
+                                  surum: not.surum ?? null,
+                                }),
+                            }
+                          : null
+                      }
+                    />
+                  )
+                }
               />
             );
           })}

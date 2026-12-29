@@ -8,6 +8,8 @@ Beklenen değerler ön yüzün örnek API testlerinden alındı. Kaynak: sales-p
 Örnek API sürümü 1, 2, 3 diye sayar. Sunucuda sürüm kaydın değişme zamanıdır. Testler sürümün değiştiğine bakar.
 """
 
+from unittest.mock import patch
+
 import frappe
 
 from sales_partner_core import sinama
@@ -149,7 +151,7 @@ class TestFirsatinOzelAlanlari(HedefTesti):
                 {"anahtar": "rakip", "etiket": "Rakip", "deger": "A firması"},
             ],
         )
-        self.assertEqual(yeni["firsat"]["form_degerleri"], {"tutar": 1000, "karar_gunu": "2026-12-01", "rakip": "a_firmasi"})
+        self.assertEqual(yeni["firsat"]["form_degerleri"], alanlar)
         self.assertNotIn("ozel", yeni["firsat"])
         satirlar = self.csv("firsat")
         self.assertEqual(satirlar[0], "Kod;Ad;Kurum;Aşama;Tutar;Beklenen kapanış;Sorumlu;Karar günü;Rakip")
@@ -165,7 +167,14 @@ class TestFirsatinOzelAlanlari(HedefTesti):
         self.assertEqual(ilk["ozel_alanlar"], [])
         self.assertEqual(
             ilk["form_degerleri"],
-            {"tutar": 96000, "beklenen_kapanis": "2026-11-30", "ihtiyac": "Üç mağaza için yıllık paket istiyor."},
+            {
+                "ad": "Akın Mobilya yıllık paket",
+                "kurum_kodu": "KRM-0001",
+                "kisi_kodu": "KSI-0001",
+                "tutar": 96000,
+                "beklenen_kapanis": "2026-11-30",
+                "ihtiyac": "Üç mağaza için yıllık paket istiyor.",
+            },
         )
         durum, yazildi = self.firsat_yaz("FRS-0001", {**ilk["form_degerleri"], "karar_gunu": "2026-12-10"}, ilk["surum"])
         self.assertEqual(durum, 200, yazildi)
@@ -174,7 +183,9 @@ class TestFirsatinOzelAlanlari(HedefTesti):
         )
         self.assertNotEqual(yazildi["firsat"]["surum"], ilk["surum"])
         durum, bosaltildi = self.firsat_yaz("FRS-0001", {"tutar": 96000}, yazildi["firsat"]["surum"])
-        self.assertEqual([bosaltildi["firsat"]["ozel_alanlar"], bosaltildi["firsat"]["form_degerleri"]], [[], {"tutar": 96000}])
+        # Ad göndermeyen eski ekran adı, kurumu ve kişiyi değiştirmez.
+        kalan = {"ad": "Akın Mobilya yıllık paket", "kurum_kodu": "KRM-0001", "kisi_kodu": "KSI-0001", "tutar": 96000}
+        self.assertEqual([bosaltildi["firsat"]["ozel_alanlar"], bosaltildi["firsat"]["form_degerleri"]], [[], kalan])
 
     def test_zorunlu_ozel_alan_firsat_formunda_zorunlu_olur(self):
         self.ekle(etiket="Bütçe onayı", tur="evet-hayir", zorunlu=True, hedef="firsat")
@@ -347,6 +358,58 @@ class TestKisininDuzenlemeFormu(HedefTesti):
         tanim = next(a for a in self.liste()["alanlar"] if a["anahtar"] == "dogum_gunu")
         self.istek(SAHIP, "PATCH", "crm/ozel-alanlar/dogum_gunu", {"etkin": True, "surum": tanim["surum"]})
         self.assertEqual(len(self.kisi()["ozel_alanlar"]), 1)
+
+
+class TestSilmeEngeli(HedefTesti):
+    """Liste, kapalı ve dolu alanın neden silinemediğini söyler. Ekran bu alanda silme düğmesi göstermez."""
+
+    def alan(self, etiket: str, hedef: str) -> str:
+        return self.ekle(etiket=etiket, tur="metin", hedef=hedef)[1]["anahtar"]
+
+    def ac_kapat(self, anahtar: str, etkin: bool) -> dict:
+        durum, yanit = self.istek(SAHIP, "PATCH", f"crm/ozel-alanlar/{anahtar}", {"etkin": etkin, "surum": self.satir(anahtar)["surum"]})
+        self.assertEqual(durum, 200, yanit)
+        return yanit
+
+    def satir(self, anahtar: str) -> dict:
+        return next(a for a in self.liste()["alanlar"] if a["anahtar"] == anahtar)
+
+    def doldur(self, tablo: str, kodlar: list, ham: str):
+        for kod in kodlar:
+            frappe.db.set_value(tablo, {"sp_kod": kod}, "sp_ozel", ham, update_modified=False)
+
+    def test_yalniz_kapali_ve_dolu_alanin_engeli_vardir(self):
+        dolu, bos = self.alan("Bayi numarası", "kisi"), self.alan("Bayi", "kisi")
+        self.doldur("Contact", ["KSI-0001", "KSI-0002"], f'{{"{dolu}": "42"}}')
+        self.assertIsNone(self.satir(dolu)["silme_engeli"])
+        cumle = "Bu alan 2 kayıtta dolu. Alan silinirse bilgi kaybolur. Alanı kapalı bırakın."
+        # Kapatma yanıtı ile liste aynı bilgiyi verir. Silme ucu da aynı cümleyi söyler.
+        self.assertEqual(self.ac_kapat(dolu, False)["silme_engeli"], cumle)
+        self.assertIsNone(self.ac_kapat(bos, False)["silme_engeli"])
+        self.assertEqual([self.satir(a)["silme_engeli"] for a in (dolu, bos)], [cumle, None])
+        yanit = self.istek(SAHIP, "DELETE", f"crm/ozel-alanlar/{dolu}")
+        self.assertEqual(self.hata(yanit), [409, "alan-dolu", cumle])
+        self.assertIsNone(self.ac_kapat(dolu, True)["silme_engeli"])
+
+    def test_deger_metni_ve_bozuk_json_alani_dolu_saydirmaz(self):
+        anahtar = self.alan("Bayi numarası", "kisi")
+        self.doldur("Contact", ["KSI-0001"], f'{{"baska": "{anahtar}"}}')
+        self.doldur("Contact", ["KSI-0002"], f'{{"{anahtar}": ')
+        self.assertIsNone(self.ac_kapat(anahtar, False)["silme_engeli"])
+
+    def test_her_form_icin_en_cok_bir_sorgu_calisir(self):
+        def sorgular() -> list[str]:
+            gercek, yazilan = frappe.db.sql, []
+            with patch.object(frappe.local.db, "sql", lambda sorgu, *g, **a: (yazilan.append(str(sorgu)), gercek(sorgu, *g, **a))[1]):
+                self.liste()
+            return [s for s in yazilan if "sp_ozel" in s]
+
+        alanlar = [self.alan(f"Deneme {sira}", hedef) for hedef in ("aday", "kisi") for sira in ("bir", "iki", "üç")]
+        # Açık alanın engeli yoktur. Kapalı alan yoksa hiçbir tablo okunmaz.
+        self.assertEqual(sorgular(), [])
+        for anahtar in alanlar:
+            self.ac_kapat(anahtar, False)
+        self.assertEqual(len(sorgular()), 2)
 
 
 class TestOzelAlanProjeYalitimi(HedefTesti):

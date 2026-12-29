@@ -238,6 +238,22 @@
   border-radius: 0;
 }
 
+/* Satırın kendi düğmesi sağ üsttedir. Alttaki bağlantılar bütün satırı alır. */
+.satir[data-eylemli] {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+}
+
+.satir[data-eylemli] > .disBaglantilar {
+  grid-column: 1 / -1;
+}
+
+.satirEylemi {
+  padding-block-start: var(--sp-bosluk-b1);
+  padding-inline-end: var(--sp-bosluk-b1);
+}
+
 /* Seçim kutusu bağlantının dışında, solundadır. Kutuya basmak satırın sayfasını açmaz. */
 .satir[data-secimli] {
   display: grid;

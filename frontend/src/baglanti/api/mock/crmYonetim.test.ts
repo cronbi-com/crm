@@ -330,7 +330,7 @@ describe('CRM örnek API: rol tablosu', () => {
     expect(teklif.data?.durum).toBe('kabul');
   });
 
-  it('operasyon kayıt değiştirir ama birleştiremez ve dosya silemez', async () => {
+  it('operasyon kayıt değiştirir ve dosya siler ama birleştiremez', async () => {
     ornekRolSec('operasyon');
     const degisiklik = await api.PATCH('/crm/adaylar/{kod}', {
       params: { path: { kod: 'ADY-0001' } },
@@ -344,12 +344,10 @@ describe('CRM örnek API: rol tablosu', () => {
     );
     expect([birlestirme.durum, birlestirme.mesaj]).toEqual([
       403,
-      'Operasyon rolü kayıt silemez ve kayıt birleştiremez.',
+      'Operasyon rolü kayıt birleştiremez.',
     ]);
-    const silme = await hataAl(
-      api.DELETE('/crm/ekler/{kod}', { params: { path: { kod: 'EKL-0001' } } }),
-    );
-    expect(silme.durum).toBe(403);
+    const silme = await api.DELETE('/crm/ekler/{kod}', { params: { path: { kod: 'EKL-0001' } } });
+    expect(silme.response.status).toBe(204);
   });
 });
 

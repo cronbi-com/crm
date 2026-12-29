@@ -98,6 +98,7 @@ export function SatirListesi<T>({
             // Tablo satırındaki `data-row-key` gibi: satır kendi anahtarıyla bulunur.
             data-satir={model.satirAnahtari(satir)}
             data-ai-dugmeli={dugme ? '' : undefined}
+            data-eylemli={model.satirEylemleri ? '' : undefined}
             data-secimli={model.secim ? '' : undefined}
             // Düğme varsa klavye düğmeye gelir. Satırın kendisi ayrıca odak almaz.
             {...aiOznitelikleri('satir-listesi-satiri', baglam, SATIR_AI_EYLEMLERI, !dugme)}
@@ -118,6 +119,9 @@ export function SatirListesi<T>({
             ) : (
               <div className={stiller.govde}>{icerik}</div>
             )}
+            {model.satirEylemleri ? (
+              <div className={stiller.satirEylemi}>{model.satirEylemleri.ciz(satir)}</div>
+            ) : null}
             {disBaglantilar.length > 0 ? (
               <div className={stiller.disBaglantilar}>
                 {disBaglantilar.map(({ sutun, hedef }) => (

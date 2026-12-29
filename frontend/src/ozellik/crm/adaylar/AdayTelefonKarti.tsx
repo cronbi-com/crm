@@ -5,11 +5,13 @@ import { DurumEtiketi } from '@/katalog/DurumEtiketi';
 import { EylemSatiri } from '@/katalog/EylemSatiri';
 import { sayi, tarih } from '@/uygulama/bicim';
 import ortak from '../ortak/crm.module.css';
+import { adayDuzenleme } from '../ortak/silme/turler';
 import {
   KartAraDugmesi,
   KartDegistirDugmesi,
   type KartDegisimi,
 } from '../ortak/kart/KartEylemleri';
+import { SatirIslemleri } from '../ortak/silme/SatirIslemleri';
 import { SatirKartDugmesi } from '../ortak/kartvizit/KartDugmesi';
 import { ADIM_ETIKETI } from '../ortak/model';
 import stiller from './adayTelefonKarti.module.css';
@@ -87,6 +89,10 @@ export function AdayTelefonKarti({
               <SatirKartDugmesi kod={kart.kod} ad={kart.ad} kartlar={kart.kayit.kartvizitler} />
             ) : null}
           </EylemSatiri>
+          <SatirIslemleri
+            kayit={{ tur: 'adaylar', kod: kart.kod, ad: kart.ad, surum: kart.kayit.surum }}
+            duzenle={adayDuzenleme(t, kart.kayit)}
+          />
         </div>
       </div>
     </li>

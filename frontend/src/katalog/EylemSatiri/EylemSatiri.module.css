@@ -53,9 +53,10 @@
 .satir[data-bicim='karo'] {
   display: grid;
   inline-size: 100%;
-  grid-auto-columns: minmax(0, 1fr);
-  grid-auto-flow: column;
+  /* 320 pikselde dört karo yan yanadır. Yazı büyüyünce adlar sığmaz ve karolar alt satıra iner. */
+  grid-template-columns: repeat(auto-fit, minmax(4em, 1fr));
   align-items: stretch;
+  font-size: var(--sp-yazi-taban);
 }
 
 .satir[data-bicim='karo'] > .hucre > :global(.ant-btn) {

@@ -14,6 +14,7 @@
 import { http, HttpResponse, type HttpHandler } from 'msw';
 import { haftaGunluTarih } from './bicim';
 import {
+  bagiOku,
   bildirimEkle,
   bildirimYaz,
   crmDeposu,
@@ -283,6 +284,108 @@ function talepSatiri(t: TalepKaydi): Sema<'CrmTalep'> {
   };
 }
 
+/** Talebin bağları. Kullanıcının göremediği kaydın adı boştur. */
+function gorunenBaglar(b: Baglam, t: TalepKaydi) {
+  const s = secenekler(b);
+  const ad = (liste: readonly { kod: string; ad: string }[], kod: string | null) =>
+    liste.find((x) => x.kod === kod)?.ad ?? null;
+  return {
+    kisi_kodu: ad(s.kisiler, t.kisi_kodu),
+    kurum_kodu: ad(s.kurumlar, t.kurum_kodu),
+    firsat_kodu: ad(s.firsatlar, t.firsat_kodu),
+    aday_kodu: ad(s.adaylar, t.aday_kodu),
+  };
+}
+
+/** `destek-talep-duzenle` formunun ilk değerleri. Değeri olmayan alanın anahtarı yoktur. */
+function talepFormDegerleri(b: Baglam, t: TalepKaydi): Record<string, string> {
+  const degerler: Record<string, string> = { kategori: t.kategori, oncelik: t.oncelik };
+  const tur = TALEP_TURLERI.find((x) => x.ad === t.tur_adi);
+  if (tur) degerler.tur = tur.kod;
+  const adlar = gorunenBaglar(b, t);
+  for (const { alan } of BAGLAR) {
+    const kod = t[alan];
+    if (kod && adlar[alan] !== null) degerler[alan] = kod;
+  }
+  return degerler;
+}
+
+const BAGLAR = [
+  { alan: 'firsat_kodu', olay: 'fırsatı' },
+  { alan: 'aday_kodu', olay: 'adayı' },
+  { alan: 'kurum_kodu', olay: 'kurumu' },
+  { alan: 'kisi_kodu', olay: 'kişiyi' },
+] as const;
+
+/** Müşterinin yazdığı bilgi ve adresi değişmez. Aynı değer gelirse hata yoktur. */
+function degismezAlan(t: TalepKaydi, gelen: Record<string, unknown>) {
+  if ('konu' in gelen && gelen.konu !== t.konu) {
+    return hata(
+      409,
+      'alan-degismez',
+      'Konuyu ve mesajı müşteri yazdığı için bu bilgiler değişmez.',
+    );
+  }
+  if ('musteri_eposta' in gelen && kodOku(gelen.musteri_eposta) !== t.musteri_eposta) {
+    return hata(
+      409,
+      'alan-degismez',
+      'Yazışma bu adresle eşlendiği için müşterinin e-posta adresi değişmez.',
+    );
+  }
+  return null;
+}
+
+/**
+ * Formdaki değerleri talebe yazar. Önce bütün kurallar denetlenir, sonra yazılır.
+ * Hata varsa hata yanıtını, yoksa akışa yazılacak cümleleri döner.
+ */
+function formuTalebeYaz(b: Baglam, t: TalepKaydi, a: Record<string, unknown>, turGeldi: boolean) {
+  const depo = crmDeposu();
+  const adlar = gorunenBaglar(b, t);
+  const degisen = BAGLAR.flatMap(({ alan, olay }) => {
+    const yeni = bagiOku(a[alan], t[alan], adlar[alan]);
+    return yeni === t[alan] ? [] : [{ alan, olay, yeni }];
+  });
+  const yeniBag = (alan: (typeof BAGLAR)[number]['alan']) => {
+    const degisiklik = degisen.find((x) => x.alan === alan);
+    return degisiklik ? degisiklik.yeni : t[alan];
+  };
+  for (const { alan, yeni } of degisen) {
+    if (yeni !== null) continue;
+    const kayitlar = alan === 'kisi_kodu' ? depo.kisiler : alan === 'aday_kodu' ? depo.adaylar : [];
+    if (kayitlar.some((k) => k.eposta && k.eposta === t.musteri_eposta)) {
+      const kime = alan === 'kisi_kodu' ? 'kişiye' : 'adaya';
+      return hata(
+        409,
+        'bag-kaldirilamaz',
+        `Bu müşterinin e-posta adresi kayıtlı bir ${kime} ait olduğu için alan boş kalamaz.`,
+      );
+    }
+    const kisi = depo.kisiler.find((k) => k.kod === yeniBag('kisi_kodu'));
+    if (alan === 'kurum_kodu' && kisi?.kurum_kodu) {
+      return hata(409, 'bag-kaldirilamaz', 'Bağlı kişinin kurumu olduğu için bu alan boş kalamaz.');
+    }
+  }
+  const olaylar: string[] = [];
+  if (a.kategori !== t.kategori) {
+    t.kategori = a.kategori as TalepKaydi['kategori'];
+    olaylar.push(`kategoriyi “${adBul(TALEP_KATEGORILERI, t.kategori)}” yaptı.`);
+  }
+  for (const { alan, olay, yeni } of degisen) {
+    t[alan] = yeni;
+    olaylar.push(`bağlı ${olay} ${yeni ? 'değiştirdi' : 'kaldırdı'}.`);
+  }
+  // `null` türü kaldırır. Anahtar hiç gelmezse talebin türü yerinde kalır.
+  const turKodu = kodOku(a.tur);
+  const turAdi = turKodu ? adBul(TALEP_TURLERI, turKodu) : null;
+  if (turGeldi && turAdi !== t.tur_adi) {
+    t.tur_adi = turAdi;
+    olaylar.push(`talebin türünü ${turAdi ? `“${turAdi}” yaptı` : 'kaldırdı'}.`);
+  }
+  return olaylar;
+}
+
 function ayrinti(b: Baglam, t: TalepKaydi): Sema<'CrmTalepAyrintisi'> {
   const ben = kullaniciKimligi(b);
   const akis = mesajlar(t.kod);
@@ -295,6 +398,7 @@ function ayrinti(b: Baglam, t: TalepKaydi): Sema<'CrmTalepAyrintisi'> {
   return {
     talep: talepSatiri(t),
     aciklama: akis.find((m) => m.tur === 'musteri')?.metin ?? '',
+    form_degerleri: talepFormDegerleri(b, t),
     akis: akis.map((m) => ({
       kod: m.kod,
       tur: m.tur,
@@ -732,7 +836,17 @@ export const crmDestekIsleyicileri: HttpHandler[] = [
     if (t instanceof HttpResponse) return t;
     if (!izinler(b).kayit_yazabilir) return SALT_OKUR();
     const govde = await govdeOku(request);
-    const { durum, oncelik } = govde;
+    const { durum } = govde;
+    let form: Record<string, unknown> | null = null;
+    if (govde.alanlar !== undefined) {
+      const gelen = nesne(govde.alanlar);
+      const degismez = degismezAlan(t, gelen);
+      if (degismez) return degismez;
+      const sonuc = semaylaDogrula(formSemasi('destek-talep-duzenle', secenekler(b)), gelen);
+      if (!sonuc.gecerli) return hata(400, 'alan-gecersiz', sonuc.mesaj);
+      form = sonuc.alanlar;
+    }
+    const oncelik = form ? (form.oncelik ?? t.oncelik) : govde.oncelik;
     const sorumluVar = Object.hasOwn(govde, 'sorumlu_kodu');
     const sorumlu = govde.sorumlu_kodu;
     if (durum === undefined && oncelik === undefined && !sorumluVar) {
@@ -762,6 +876,15 @@ export const crmDestekIsleyicileri: HttpHandler[] = [
     const ben = oturumdaki(b);
     const kayit = { kod: t.kod, ad: t.konu };
     let degisti = false;
+    if (form) {
+      const olaylar = formuTalebeYaz(b, t, form, 'tur' in (govde.alanlar as object));
+      if (!Array.isArray(olaylar)) return olaylar;
+      for (const olay of olaylar) {
+        mesajEkle(t.kod, 'olay', ben, `${ben[0]} ${olay}`);
+        denetimYaz(b, 'kayit-degisikligi', `“${t.konu}” adlı destek talebinde ${olay}`, kayit);
+        degisti = true;
+      }
+    }
     if (yeniDurum !== undefined && yeniDurum !== t.durum) {
       t.durum = yeniDurum;
       const olay = `durumu “${TALEP_DURUM_ADLARI[yeniDurum]}” yaptı.`;

@@ -8,11 +8,15 @@ import { AyarSatiri, AyarSatirlari } from '../ortak/duzen';
 import { Bolum } from '../ortak/parcalar';
 import { FormCekmecesi } from '../ortak/FormCekmecesi';
 import { IslemDurumu } from '../ortak/GorevListesi';
+import { silmeIste } from '../ortak/silme/depo';
+import { useSilmeYetkisi } from '../ortak/silme/useSilmeYetkisi';
+import { useAcilisKaydi } from '../ortak/useAcilisKaydi';
 import { AyarSayfasi } from './AyarSayfasi';
 import { useUrunler, type UrunlerModeli } from './useUrunler';
 
 function Icerik({ model, duzenle }: { model: UrunlerModeli; duzenle: (kod: string) => void }) {
   const { t } = useTranslation();
+  const silebilir = useSilmeYetkisi('urunler');
   return (
     <Bolum baslik={t('crm:urun.listeBasligi')} gizliBaslik>
       <p className={stiller.cumle}>{model.cumle}</p>
@@ -41,6 +45,22 @@ function Icerik({ model, duzenle }: { model: UrunlerModeli; duzenle: (kod: strin
                     >
                       {urun.etkin ? t('crm:urun.kapat') : t('crm:urun.ac')}
                     </IkincilDugme>
+                    {silebilir ? (
+                      <IkincilDugme
+                        data-ton="tehlike"
+                        aria-label={t('crm:silme.silinAdi', { ad: urun.ad })}
+                        onClick={() =>
+                          silmeIste({
+                            tur: 'urunler',
+                            kod: urun.kod,
+                            ad: urun.ad,
+                            surum: urun.surum,
+                          })
+                        }
+                      >
+                        {t('crm:silme.sil')}
+                      </IkincilDugme>
+                    ) : null}
                   </>
                 ) : null
               }
@@ -79,6 +99,10 @@ export default function UrunlerSayfasi({ adresKimligi }: { adresKimligi: string 
   const [ekleAcik, setEkleAcik] = useState(false);
   const [duzenlenen, setDuzenlenen] = useState<string | null>(null);
   const secili = model.urunler.find((urun) => urun.kod === duzenlenen);
+  const acilis = useAcilisKaydi(
+    duzenlenen !== null,
+    secili ? { degerler: secili.baslangic, surum: secili.surum } : null,
+  );
   return (
     <AyarSayfasi
       baslik={t(`crm:rotalar.${adresKimligi}.baslik`)}
@@ -104,14 +128,14 @@ export default function UrunlerSayfasi({ adresKimligi }: { adresKimligi: string 
         gonder={model.ekle}
       />
       <FormCekmecesi
-        acik={secili !== undefined}
+        acik={duzenlenen !== null}
         kapat={() => setDuzenlenen(null)}
         baslik={t('crm:urun.duzenleBasligi')}
         aciklama={t('crm:urun.duzenleAciklama')}
         form="urun"
-        baslangic={secili?.baslangic}
+        acilis={acilis}
         gonderEtiketi={t('crm:urun.duzenleKaydet')}
-        gonder={(alanlar) => model.duzenle(secili?.kod ?? '', alanlar)}
+        gonder={(alanlar) => model.duzenle(duzenlenen ?? '', alanlar, acilis.surum)}
       />
     </AyarSayfasi>
   );

@@ -8,6 +8,9 @@ import { AyarSatiri, AyarSatirlari } from '../ortak/duzen';
 import { FormCekmecesi } from '../ortak/FormCekmecesi';
 import { IslemDurumu } from '../ortak/GorevListesi';
 import { Bolum } from '../ortak/parcalar';
+import { silmeIste } from '../ortak/silme/depo';
+import { useSilmeYetkisi } from '../ortak/silme/useSilmeYetkisi';
+import { useAcilisKaydi } from '../ortak/useAcilisKaydi';
 import { AyarSayfasi } from './AyarSayfasi';
 import { useOzelAlanlar, type OzelAlanlarModeli } from './useOzelAlanlar';
 
@@ -19,9 +22,13 @@ function Icerik({
   duzenle: (anahtar: string) => void;
 }) {
   const { t } = useTranslation();
+  const silebilir = useSilmeYetkisi('ozel-alanlar');
   return (
     <>
       <p className={stiller.cumle}>{model.cumle}</p>
+      {silebilir && model.alanlar.some((alan) => alan.etkin) ? (
+        <p className={stiller.ikincilCumle}>{t('crm:ozelAlan.acikSilinmez')}</p>
+      ) : null}
       <IslemDurumu sonuc={model.sonuc} hata={model.hata} />
       {/* Alanları kayıt türüne göre sunucu gruplar. Her grup kendi başlığının altındadır. */}
       {model.gruplar.map((grup) => (
@@ -47,10 +54,31 @@ function Icerik({
                       >
                         {alan.etkin ? t('crm:ozelAlan.kapat') : t('crm:ozelAlan.ac')}
                       </IkincilDugme>
+                      {/* Açık alan silinmez. Sahip önce alanı kapatır, o zaman düğme gelir. */}
+                      {silebilir && !alan.etkin && alan.silmeEngeli === null ? (
+                        <IkincilDugme
+                          data-ton="tehlike"
+                          aria-label={t('crm:silme.silinAdi', { ad: alan.etiket })}
+                          onClick={() =>
+                            silmeIste({
+                              tur: 'ozel-alanlar',
+                              kod: alan.anahtar,
+                              ad: alan.etiket,
+                              surum: null,
+                            })
+                          }
+                        >
+                          {t('crm:silme.sil')}
+                        </IkincilDugme>
+                      ) : null}
                     </>
                   }
                 >
                   <p className={stiller.cumle}>{alan.cumle}</p>
+                  {/* Kapalı alan doluysa silinmez. Kullanıcı nedeni düğmeye basmadan okur. */}
+                  {silebilir && !alan.etkin && alan.silmeEngeli ? (
+                    <p className={stiller.ikincilCumle}>{alan.silmeEngeli}</p>
+                  ) : null}
                   {alan.seceneklerCumlesi ? (
                     <p className={stiller.ikincilCumle}>{alan.seceneklerCumlesi}</p>
                   ) : null}
@@ -75,6 +103,10 @@ export default function OzelAlanlarSayfasi({ adresKimligi }: { adresKimligi: str
   const [ekleAcik, setEkleAcik] = useState(false);
   const [duzenlenen, setDuzenlenen] = useState<string | null>(null);
   const secili = model.alanlar.find((alan) => alan.anahtar === duzenlenen);
+  const acilis = useAcilisKaydi(
+    duzenlenen !== null,
+    secili ? { degerler: secili.baslangic, surum: secili.surum } : null,
+  );
   return (
     <AyarSayfasi
       baslik={t(`crm:rotalar.${adresKimligi}.baslik`)}
@@ -96,14 +128,14 @@ export default function OzelAlanlarSayfasi({ adresKimligi }: { adresKimligi: str
         gonder={model.ekle}
       />
       <FormCekmecesi
-        acik={secili !== undefined}
+        acik={duzenlenen !== null}
         kapat={() => setDuzenlenen(null)}
         baslik={t('crm:ozelAlan.duzenleBasligi')}
         aciklama={t('crm:ozelAlan.duzenleAciklama')}
         form="ozel-alan-duzenle"
-        baslangic={secili?.baslangic}
+        acilis={acilis}
         gonderEtiketi={t('crm:ozelAlan.duzenleKaydet')}
-        gonder={(alanlar) => model.duzenle(secili?.anahtar ?? '', alanlar)}
+        gonder={(alanlar) => model.duzenle(duzenlenen ?? '', alanlar, acilis.surum)}
       />
     </AyarSayfasi>
   );

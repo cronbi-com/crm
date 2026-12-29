@@ -290,6 +290,13 @@ class TestOneriler(DurumTesti):
 
 
 class TestEpostaDurumu(DurumTesti):
+    def test_eposta_durumu_kilitli_okunur(self):
+        """Kilitsiz okunsaydı aynı anda yazılan iki durumdan eskisi yenisini ezerdi."""
+        ad = frappe.db.get_value("CRM Lead", {}, "name")
+        with patch.object(frappe.db, "get_value", wraps=frappe.db.get_value) as oku:
+            aday_durumu.eposta_durumunu_yaz(ad, "yanit-geldi", yalniz=("gonderildi",))
+        self.assertTrue(oku.call_args_list[0].kwargs.get("for_update"))
+
     def test_yanit_ve_hata(self):
         ad = frappe.db.get_value("CRM Lead", {"sp_kod": ADAY})
         surum = self.aday()["aday"]["surum"]

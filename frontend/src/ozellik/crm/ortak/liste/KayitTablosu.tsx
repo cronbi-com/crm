@@ -5,7 +5,10 @@ import { VeriGorunumu } from '@/katalog/VeriGorunumu';
 import type { SutunTuru, VeriModeli, VeriSecimi, VeriSutunu } from '@/katalog/VeriGorunumu/model';
 import { YukleniyorDurumu } from '@/katalog/YukleniyorDurumu';
 import { sayi, tarih, tutar } from '@/uygulama/bicim';
+import type { SatirIslemleriOzellikleri } from '../silme/SatirIslemleri';
+import { SatirIslemleri } from '../silme/SatirIslemleri';
 import { epostaBaglantisi, telefonBaglantisi } from '../model';
+import { useIzinler } from '../useIzinler';
 import { yonAdi } from './cumleler';
 import { AlanlarYok } from './FiltreDurumlari';
 import { siradakiSiralama } from './kosul';
@@ -78,6 +81,7 @@ export function KayitTablosu<K extends object>({
   secim,
   ekSutun,
   epostaAdresi,
+  islemler,
 }: {
   denetim: ListeDenetimi;
   baslik: string;
@@ -91,9 +95,15 @@ export function KayitTablosu<K extends object>({
   ekSutun?: VeriSutunu<TabloSatiri<K>> | undefined;
   /** Verilirse e-posta hücresi bu adresi açar. `null` dönerse adres düz yazıdır. */
   epostaAdresi?: (kayit: K) => string | null;
+  /** Satırın düzenleme ve silme düğmeleri. */
+  islemler?: ((satir: TabloSatiri<K>) => SatirIslemleriOzellikleri) | undefined;
 }) {
   const { t } = useTranslation();
   const bos = t('crm:sutunlar.bosDeger');
+  const izin = useIzinler();
+  // Hiçbir satırda düğme çizilmeyecekse boş sütun da çizilmez.
+  const islemVar =
+    islemler !== undefined && (izin.yazabilir || izin.silebilir || izin.kendiKaydiniSilebilir);
 
   const yaz = (alan: ListeAlani, kayit: K): ReactNode => {
     const ozelHucre = hucreler[alan.alan];
@@ -141,6 +151,12 @@ export function KayitTablosu<K extends object>({
     satirAnahtari: (s) => s.kod,
     satirBaglantisi: (s) => s.adres,
     secim,
+    satirEylemleri: islemVar
+      ? {
+          baslik: t('crm:silme.islemler'),
+          ciz: (satir) => <SatirIslemleri {...islemler(satir)} />,
+        }
+      : undefined,
   };
 
   if (ekSutun) model.sutunlar.push(ekSutun);

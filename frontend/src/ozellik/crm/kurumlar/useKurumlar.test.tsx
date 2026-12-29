@@ -4,7 +4,7 @@
 import { act } from '@testing-library/react';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { api } from '@/baglanti/api';
-import { crmSifirla } from '@/baglanti/api/mock/crm';
+import { crmDeposu, crmSifirla } from '@/baglanti/api/mock/crm';
 import { oturumDurumunuSifirla } from '@/baglanti/api/mock/oturumDurumu';
 import { ornekRolSec } from '@/baglanti/api/mock/oturumSecimi';
 import { sunucu } from '@/baglanti/api/mock/sunucu';
@@ -71,6 +71,9 @@ describe('useKurumListesi', () => {
   });
 });
 
+/** Kurumun şimdiki sürümü. Form bunu açılırken saklar. */
+const surumu = (kod: string) => crmDeposu().kurumlar.find((k) => k.kod === kod)?.surum ?? '1';
+
 describe('useKurum: ana ve alt kurum', () => {
   const kurum = (kod: string) =>
     hookCiz(() => useKurum(kod), 'ortak', '/crm/kurumlar/$kurumKodu', `/crm/kurumlar/${kod}`);
@@ -79,7 +82,7 @@ describe('useKurum: ana ve alt kurum', () => {
     const kayit = kurum('KRM-0002');
     const ilk = await bekle(kayit, (m) => m.durum === 'hazir');
     expect(ilk.ustKurum).toBeNull();
-    await act(() => ilk.ustKurumSec({ ust_kurum_kodu: 'KRM-0001' }));
+    await act(() => ilk.ustKurumSec({ ust_kurum_kodu: 'KRM-0001' }, surumu('KRM-0002')));
     const sonra = await bekle(kayit, (m) => m.ustKurum !== null);
     expect(sonra.ustKurum).toEqual({ kod: 'KRM-0001', ad: 'Akın Mobilya' });
     expect(sonra.ustKurumCumlesi).toBe('Bu kurum Akın Mobilya adlı kuruma bağlıdır.');
@@ -116,12 +119,15 @@ describe('kurumun ve kişinin düzenlenmesi', () => {
     });
     expect(ilk.ozelAlanlar).toEqual([]);
     await act(() =>
-      ilk.duzenle({
-        ad: 'Akın Mobilya',
-        sektor: 'Mobilya',
-        sehir: 'İzmir',
-        vergi_dairesi: 'Konak',
-      }),
+      ilk.duzenle(
+        {
+          ad: 'Akın Mobilya',
+          sektor: 'Mobilya',
+          sehir: 'İzmir',
+          vergi_dairesi: 'Konak',
+        },
+        surumu('KRM-0001'),
+      ),
     );
     const sonra = await bekle(kayit, (x) => x.kurum?.sehir === 'İzmir');
     expect(sonra.ozelAlanlar).toEqual([{ etiket: 'Vergi dairesi', deger: 'Konak' }]);
@@ -144,7 +150,12 @@ describe('kurumun ve kişinin düzenlenmesi', () => {
       eposta: 'kisi01@ornek.test',
       kurum_kodu: 'KRM-0001',
     });
-    await act(() => ilk.duzenle({ ad: 'Selin Akın', unvan: 'Genel müdür', takma_ad: 'Selo' }));
+    await act(() =>
+      ilk.duzenle(
+        { ad: 'Selin Akın', unvan: 'Genel müdür', takma_ad: 'Selo' },
+        ilk.kisi?.surum ?? '',
+      ),
+    );
     const sonra = await bekle(kayit, (x) => x.kisi?.unvan === 'Genel müdür');
     expect(sonra.ozelAlanlar).toEqual([{ etiket: 'Takma ad', deger: 'Selo' }]);
     expect(sonra.kisi?.telefon).toBeNull();
@@ -161,7 +172,7 @@ describe('kurumun ve kişinin düzenlenmesi', () => {
     let mesaj = '';
     await act(async () => {
       try {
-        await ilk.duzenle({ ad: 'Selin Akın', eposta: 'yanlis' });
+        await ilk.duzenle({ ad: 'Selin Akın', eposta: 'yanlis' }, ilk.kisi?.surum ?? '');
       } catch (h) {
         mesaj = h instanceof Error ? h.message : '';
       }

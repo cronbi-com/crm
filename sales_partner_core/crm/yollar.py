@@ -51,6 +51,7 @@ from sales_partner_core.crm import (
     posta_kutusu,
     randevu,
     rehber,
+    silme,
     takvim_aboneligi,
     takvim_bildirimi,
     teklif,
@@ -61,13 +62,16 @@ from sales_partner_core.crm import (
     temsilci_raporu,
     toplu_islem,
     urun,
+    yazi_duzeltme,
     yonetim,
 )
-from sales_partner_core.crm.yetki import IZIN_YOK, crm_baglami, izinler
+from sales_partner_core.crm.yetki import IZIN_YOK, crm_baglami, ekran_izinleri
 
 ORNEK_VERI_AYARI = "sp_crm_ornek_veri"
 KURULUM_EKSIK = "Sunucu kurulumu eksik. Yöneticinize haber verin."
 KOD = r"(?P<kod>[A-Za-z0-9._@+-]+)"
+# Silinebilen kayıt türleri. Not, görüşme ve özel alanın kendi uçları vardır.
+SILINEN_TUR = r"(?P<tur>adaylar|firsatlar|kisiler|kurumlar|gorevler|teklifler|urunler|destek/talepler)"
 
 
 def ornek_veri_mi() -> bool:
@@ -175,6 +179,17 @@ def uc(is_, durum: int = 200, govdeli: bool = False, sorgu: tuple[str, ...] = ()
         return _calistir(lambda: _json(is_(b, *girdiler), durum))
 
     return calis
+
+
+def not_sil(kod: str) -> Response:
+    """Notu siler. Silinen kayıt tablosu daha kurulmadıysa yanıtın gövdesi yoktur: `silme.not_sil`."""
+    b = crm_baglami()
+    sonuc = _calistir(lambda: silme.not_sil(b, kod, _sorgu("surum")))
+    if sonuc is not None:
+        return _json(sonuc)
+    yanit = Response(status=204)
+    yanit.headers["Cache-Control"] = "no-store"
+    return yanit
 
 
 def disa_aktar(**_) -> Response:
@@ -319,15 +334,6 @@ def randevu_baglantisi_iptal(kod: str) -> Response:
     """Adayın randevu bağlantısını iptal eder. Yanıtın gövdesi yoktur."""
     b = crm_baglami()
     _calistir(lambda: randevu.baglanti_iptal(b, kod))
-    yanit = Response(status=204)
-    yanit.headers["Cache-Control"] = "no-store"
-    return yanit
-
-
-def not_geri_al(kod: str) -> Response:
-    """Kişinin bugün yazdığı kendi notunu siler. Yanıtın gövdesi yoktur."""
-    b = crm_baglami()
-    _calistir(lambda: hizli_kayit.not_geri_al(b, kod))
     yanit = Response(status=204)
     yanit.headers["Cache-Control"] = "no-store"
     return yanit
@@ -534,7 +540,15 @@ YOLLAR = [
     ("PATCH", rf"crm/gorevler/{KOD}", uc(kayitlar.gorev_guncelle, govdeli=True)),
     ("POST", r"crm/hareketler", uc(kayitlar.gorusme_ekle, 201, govdeli=True)),
     ("POST", r"crm/notlar", uc(hizli_kayit.not_ekle, 201, govdeli=True, anahtarli=True)),
-    ("DELETE", rf"crm/notlar/{KOD}", not_geri_al),
+    ("PATCH", rf"crm/notlar/{KOD}", uc(yazi_duzeltme.not_guncelle, govdeli=True)),
+    ("DELETE", rf"crm/notlar/{KOD}", not_sil),
+    ("PATCH", rf"crm/hareketler/{KOD}", uc(yazi_duzeltme.gorusme_guncelle, govdeli=True)),
+    ("DELETE", rf"crm/hareketler/{KOD}", uc(silme.gorusme_sil, sorgu=("surum",))),
+    # Silme ve geri alma. Kuralların hepsi `silme.py` dosyasındadır.
+    ("GET", rf"crm/{SILINEN_TUR}/{KOD}/silme-onizleme", uc(silme.onizle)),
+    ("DELETE", rf"crm/{SILINEN_TUR}/{KOD}", uc(silme.sil, sorgu=("surum",))),
+    ("GET", r"crm/silinenler", uc(silme.silinenler, sorgu=("tur", "sayfa"))),
+    ("POST", rf"crm/silinenler/{KOD}/geri-al", uc(silme.geri_al)),
     ("GET", r"crm/hizli-kayit", uc(hizli_kayit.secenekler)),
     ("GET", r"crm/huni", uc(gorunum.huni)),
     ("GET", r"crm/pivot", uc(gorunum.pivot, sorgu=("satir",))),
@@ -682,6 +696,7 @@ YOLLAR = [
     ("GET", r"crm/ozel-alanlar", uc(ozel_alan.ozel_alan_listesi)),
     ("POST", r"crm/ozel-alanlar", uc(ozel_alan.ozel_alan_ekle, 201, govdeli=True)),
     ("PATCH", r"crm/ozel-alanlar/(?P<anahtar>[a-z0-9_]+)", uc(ozel_alan.ozel_alan_guncelle, govdeli=True)),
+    ("DELETE", r"crm/ozel-alanlar/(?P<anahtar>[a-z0-9_]+)", uc(silme.ozel_alan_sil)),
     ("GET", r"crm/kullanicilar", uc(yonetim.kullanici_listesi)),
     ("POST", r"crm/kullanicilar", uc(yonetim.kullanici_davet_et, 201, govdeli=True)),
     ("PATCH", rf"crm/kullanicilar/{KOD}", uc(yonetim.kullanici_guncelle, govdeli=True)),
@@ -694,5 +709,5 @@ YOLLAR = [
     ("POST", r"crm/abonelik/odemeler", uc(abonelik.odeme_bildir, 201, govdeli=True)),
     ("PATCH", rf"crm/abonelik/odemeler/{KOD}", uc(abonelik.odeme_karari, govdeli=True)),
     # Oturumdaki kullanıcının izinleri. Ekran düğmeyi bu yanıta göre gösterir.
-    ("GET", r"crm/izinler", uc(lambda b: izinler(b))),
+    ("GET", r"crm/izinler", uc(lambda b: ekran_izinleri(b))),
 ]

@@ -32,7 +32,7 @@ export interface EylemDurumu {
 }
 
 /**
- * - "karo": simge üstte, kısa ad altta. Hepsi tek satırda ve eşit genişliktedir.
+ * - "karo": simge üstte, kısa ad altta. Eşit genişliktedir. Yazı büyüyünce alt satıra iner.
  * - "uclu": kısa adlı üç düğme tek satırdadır.
  * - "esit": düğmeler satırı eşit paylaşır, satırda iki düğme durur.
  * - "dogal": düğme yazısı kadar yer tutar.

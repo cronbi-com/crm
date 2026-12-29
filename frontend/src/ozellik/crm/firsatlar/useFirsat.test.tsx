@@ -147,11 +147,14 @@ describe('useFirsat: temel sorular, kayıp nedeni ve düzenleme', () => {
     const kayit = firsat('FRS-0002');
     const m = await bekle(kayit, (x) => x.durum === 'hazir' && x.izin.hazir);
     await act(() =>
-      m.duzenle({
-        tutar: 50000,
-        beklenen_kapanis: '2026-12-15',
-        ihtiyac: 'Depo takibi istiyor.',
-      }),
+      m.duzenle(
+        {
+          tutar: 50000,
+          beklenen_kapanis: '2026-12-15',
+          ihtiyac: 'Depo takibi istiyor.',
+        },
+        m.firsat?.surum ?? '',
+      ),
     );
     const sonra = await bekle(kayit, (x) => x.firsat?.tutar === 50000);
     expect(sonra.firsat?.beklenen_tutar).toBe(10000);

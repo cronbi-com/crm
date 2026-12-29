@@ -1,16 +1,22 @@
 import { Drawer } from 'antd';
-import { useState, type ReactNode } from 'react';
+import type { TFunction } from 'i18next';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { altSayfaStilleri } from '@/katalog/altSayfa';
 import { AnaDugme } from '@/katalog/AnaDugme';
+import { BilgiKutusu } from '@/katalog/BilgiKutusu';
 import { HataDurumu } from '@/katalog/HataDurumu';
+import { IkincilDugme } from '@/katalog/IkincilDugme';
 import { jsonSemaMi, SemaForm } from '@/katalog/semaForm';
 import { YukleniyorDurumu } from '@/katalog/YukleniyorDurumu';
 import { useKapanincaKaldir } from '@/katalog/useKapanincaKaldir';
 import { useYerlesim } from '@/uygulama/hooks/useYerlesim';
 import { useFormSemasiSorgusu, type FormAdi, type FormVerisi } from '../sorgular';
 import stiller from './crm.module.css';
+import { alanAdi, alanDegeri, birlestir } from './kayitBirlestir';
 import { hataMesaji } from './model';
+import { satiriAcanaOdaklan } from './silme/depo';
+import type { AcilisKaydi } from './useAcilisKaydi';
 import { useFormOnerileri } from './useFormOnerileri';
 
 export interface FormCekmecesiOzellikleri {
@@ -22,6 +28,11 @@ export interface FormCekmecesiOzellikleri {
   /** Şeması sunucudan istenen form. */
   form: FormAdi;
   baslangic?: FormVerisi;
+  /**
+   * Var olan kaydın düzenleme formu bunu verir: `useAcilisKaydi`. İlk değerler ve sürüm oradan gelir.
+   * Kayıt form açıkken değiştiyse çekmece bunu yazar ve yeni bilgileri getirme düğmesini gösterir.
+   */
+  acilis?: AcilisKaydi;
   /** Gönder düğmesinin metni. Fiille biter. */
   gonderEtiketi: string;
   /**
@@ -41,6 +52,15 @@ export interface FormCekmecesiOzellikleri {
   children?: ReactNode;
 }
 
+/** Kayıt form açıkken değişince alt satırda yazan cümle. */
+export function eskimeCumlesi(
+  t: TFunction,
+  { bulunamadi, okunamadi }: Pick<AcilisKaydi, 'bulunamadi' | 'okunamadi'>,
+): string {
+  if (bulunamadi) return t('crm:islem.yeniBulunamadi');
+  return okunamadi ? t('crm:islem.yeniOkunamadi') : t('crm:islem.eskidi');
+}
+
 /**
  * Şemadan çizilen formun çekmecesi. Telefonda alttan, masaüstünde sağdan açılır.
  * Formun alanlarını sunucunun şeması belirler. Şirketin kendi alanları da böyle gelir.
@@ -54,7 +74,8 @@ export function FormCekmecesi({
   baslik,
   aciklama,
   form,
-  baslangic,
+  baslangic: ilkDegerler,
+  acilis,
   gonderEtiketi,
   gonder,
   hazir = true,
@@ -71,15 +92,40 @@ export function FormCekmecesi({
   const oneriler = useFormOnerileri(sorgu.data);
   const sema = jsonSemaMi(sorgu.data) ? sorgu.data : null;
   const formKimligi = `crm-${form}`;
+  const baslangic = acilis ? acilis.baslangic : ilkDegerler;
+  const formSirasi = acilis?.sira ?? 0;
+
+  /** Formda şu an yazanlar. Kullanıcı henüz dokunmadıysa ilk değerlerdir. */
+  const canli = useRef<{ sira: number; degerler: FormVerisi } | null>(null);
+  const formdakiler = () =>
+    canli.current?.sira === formSirasi ? canli.current.degerler : (baslangic ?? {});
+  const yenilenme = acilis?.yenilenme ?? null;
+  const bilgi = useRef<HTMLDivElement>(null);
+
+  // Yeni bilgiler okununca form yeniden kurulur. Kullanıcının yazdıkları yeni forma taşınır.
+  const yeniKayit = acilis?.yeni ?? null;
+  useEffect(() => {
+    if (!yeniKayit || !acilis || !sema) return;
+    acilis.dayandir(
+      yeniKayit,
+      birlestir(sema, acilis.taban ?? {}, formdakiler(), yeniKayit.degerler),
+    );
+    // Yalnız yeni kayıt gelince çalışır.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [yeniKayit]);
+  // Basılan düğme kaybolur. Odak ne olduğunu yazan kutuya gider.
+  useEffect(() => {
+    if (yenilenme) bilgi.current?.focus();
+  }, [yenilenme]);
 
   async function kaydet(alanlar: FormVerisi) {
-    if (bekliyor) return;
+    if (bekliyor || acilis?.eskidi) return;
     setBekliyor(true);
     setHata(null);
     try {
       if ((await gonder(alanlar)) !== false) kapat();
     } catch (h) {
-      setHata(hataMesaji(h) ?? t('crm:durum.islemHatasi'));
+      if (!acilis?.eskidiMi(h)) setHata(hataMesaji(h) ?? t('crm:durum.islemHatasi'));
     } finally {
       setBekliyor(false);
     }
@@ -99,13 +145,17 @@ export function FormCekmecesi({
   } else {
     govde = (
       <SemaForm
+        key={formSirasi}
         sema={sema}
         baslangic={baslangic}
-        onDegis={onDegis}
+        onDegis={(alanlar) => {
+          canli.current = { sira: formSirasi, degerler: alanlar };
+          onDegis?.(alanlar);
+        }}
         onGonder={(alanlar) => void kaydet(alanlar)}
         gonderEtiketi={gonderEtiketi}
         oneriler={oneriler}
-        devreDisi={bekliyor || mesgul}
+        devreDisi={bekliyor || mesgul || acilis?.okunuyor}
         formKimligi={formKimligi}
         gonderYeri="disari"
       />
@@ -113,7 +163,10 @@ export function FormCekmecesi({
   }
 
   const yasam = useKapanincaKaldir(acik, (acildi) => {
-    if (!acildi) setHata(null);
+    if (acildi) return;
+    setHata(null);
+    // Form telefonda satırın "İşlemler" penceresinden açıldıysa o pencerenin düğmesi artık yoktur.
+    if (document.activeElement === document.body) satiriAcanaOdaklan();
   });
 
   return (
@@ -132,21 +185,70 @@ export function FormCekmecesi({
       footer={
         sema && hazir ? (
           <div className={stiller.cekmeceAlti}>
-            {hata ? (
-              <p className={stiller.hataSatiri} role="alert">
-                {hata}
-              </p>
-            ) : null}
-            {/* Düğme formun dışındadır. `form` özniteliği onu forma bağlar. */}
-            <AnaDugme htmlType="submit" form={formKimligi} loading={bekliyor} disabled={mesgul}>
-              {gonderEtiketi}
-            </AnaDugme>
+            {/* İki düğme aynı yerdedir. Kaydet basılınca kaybolmaz, odak yeni düğmede kalır. */}
+            {acilis?.eskidi ? (
+              <>
+                <p className={stiller.hataSatiri} role="alert">
+                  {eskimeCumlesi(t, acilis)}
+                </p>
+                <AnaDugme loading={acilis.okunuyor} onClick={() => void acilis.getir()}>
+                  {t('crm:islem.yeniGetir')}
+                </AnaDugme>
+              </>
+            ) : (
+              <>
+                {hata ? (
+                  <p className={stiller.hataSatiri} role="alert">
+                    {hata}
+                  </p>
+                ) : null}
+                {/* Düğme formun dışındadır. `form` özniteliği onu forma bağlar. */}
+                <AnaDugme htmlType="submit" form={formKimligi} loading={bekliyor} disabled={mesgul}>
+                  {gonderEtiketi}
+                </AnaDugme>
+              </>
+            )}
           </div>
         ) : null
       }
     >
       <div className={stiller.bolum}>
         {aciklama ? <p className={stiller.cumle}>{aciklama}</p> : null}
+        {yenilenme && sema ? (
+          <div ref={bilgi} tabIndex={-1} data-parca="kayit-yenilendi">
+            <BilgiKutusu baslik={t('crm:islem.yeniGeldi')} aiDugmesi={false}>
+              <div className={stiller.cumleler}>
+                {yenilenme.yenilenen.length > 0 ? (
+                  <p className={stiller.cumle}>
+                    {t('crm:islem.yenilenen', {
+                      alanlar: yenilenme.yenilenen.map((ad) => alanAdi(sema, ad)).join(', '),
+                    })}
+                  </p>
+                ) : null}
+                {yenilenme.cakisan.map((ad) => {
+                  const alan = alanAdi(sema, ad);
+                  const deger = alanDegeri(t, sema, ad, acilis?.taban?.[ad]);
+                  return (
+                    <div key={ad} className={stiller.cumleler}>
+                      <p className={stiller.cumle}>
+                        {deger
+                          ? t('crm:islem.cakisan', { alan, deger })
+                          : t('crm:islem.cakisanBos', { alan })}
+                      </p>
+                      <IkincilDugme
+                        aria-label={t('crm:islem.kayittakiAdi', { alan })}
+                        onClick={() => acilis?.kayittakiniKullan(ad, formdakiler())}
+                      >
+                        {t('crm:islem.kayittaki')}
+                      </IkincilDugme>
+                    </div>
+                  );
+                })}
+                <p className={stiller.cumle}>{t('crm:islem.yeniSonra')}</p>
+              </div>
+            </BilgiKutusu>
+          </div>
+        ) : null}
         {ustAlan}
         {govde}
         {children}

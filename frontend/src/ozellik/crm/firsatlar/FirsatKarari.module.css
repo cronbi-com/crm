@@ -21,7 +21,8 @@
   flex: 1 1 5rem;
   flex-direction: column;
   justify-content: center;
-  min-inline-size: 0;
+  /* Yazı büyüyünce uzun ad sığmaz. Adım o zaman alt satıra iner. */
+  min-inline-size: min-content;
   min-block-size: var(--sp-dokunma-alani);
   padding: var(--sp-bosluk-b2);
   border-radius: var(--sp-yaricap-kucuk);

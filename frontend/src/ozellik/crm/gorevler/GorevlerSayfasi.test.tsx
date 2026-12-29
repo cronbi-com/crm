@@ -9,6 +9,7 @@ import { crmDeposu, crmSifirla } from '@/baglanti/api/mock/crm';
 import { oturumDurumunuSifirla } from '@/baglanti/api/mock/oturumDurumu';
 import { ornekRolSec } from '@/baglanti/api/mock/oturumSecimi';
 import { sunucu } from '@/baglanti/api/mock/sunucu';
+import { matchMediaKur } from '@/test/matchMediaTaklidi';
 import { hookCiz } from '../test/hookCiz';
 import GorevlerSayfasi from './GorevlerSayfasi';
 
@@ -52,6 +53,8 @@ describe('GorevlerSayfasi', () => {
   });
 
   it('görevi düzenler ve satır yerinde kalır', async () => {
+    // Geniş ekranda düzenleme satırdadır. Telefondaki tek düğmeyi `duzenleme.test.tsx` dener.
+    matchMediaKur(1280);
     const liste = await ac();
     const ad = gorev('GRV-0002')?.baslik ?? '';
     await userEvent.click(await within(liste).findByRole('button', { name: `Düzenleyin: ${ad}` }));

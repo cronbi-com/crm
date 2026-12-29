@@ -149,9 +149,7 @@ export function AdayIcerigi({
               telefon={model.aramayin ? null : model.telefon}
               eposta={epostaAdresi}
               temsilciGoster={!temsilciSecilir}
-            >
-              <AdayDuzenle model={model} aday={aday} />
-            </AdayBilgileri>
+            />
 
             {temsilciSecilir ? (
               <SorumluSecimi
@@ -183,6 +181,7 @@ export function AdayIcerigi({
         <KayitBasi
           ad={aday.ad}
           durum={<DurumEtiketi durum={ADIM_ETIKETI[aday.adim]} metin={model.durumMetni} />}
+          yonetim={<AdayDuzenle model={model} aday={aday} />}
           ana={iletisim.ana}
           // Not ve randevu tek dokunuştadır. Parçalar hızlı kayıtla aynıdır.
           eylemler={[...(hizliAcik ? hizli.eylemler : []), ...iletisim.eylemler]}

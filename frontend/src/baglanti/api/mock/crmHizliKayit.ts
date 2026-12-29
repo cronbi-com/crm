@@ -11,10 +11,8 @@ import {
   denetimYaz,
   durumYaz,
   hareketEkle,
-  kayitBul,
   metin,
   govdeOku,
-  sizMi,
   sonrakiKod,
   yazanBaglami,
 } from './crm';
@@ -26,7 +24,7 @@ import { kol } from './durumGruplari';
 import type { Sema } from './tipler';
 import { meta } from './veri';
 import hazirNotlar from './veri/hazirNotlar.json';
-import { API, baglamAl, bosYanit, gorebilir, hata, HATALAR, yanit, type Baglam } from './yardimci';
+import { API, baglamAl, gorebilir, hata, HATALAR, yanit, type Baglam } from './yardimci';
 
 const gecersiz = (mesaj: string) => hata(400, 'alan-gecersiz', mesaj);
 const SAAT = /^([01]\d|2[0-3]):[0-5]\d$/;
@@ -100,31 +98,6 @@ export const crmHizliKayitIsleyicileri: HttpHandler[] = [
       kaynak: son?.kaynak ?? 'diger',
       sahip_kodu: b.personel ? (son?.sahip_kodu ?? null) : null,
     } satisfies Sema<'CrmHizliKayitSecenekleri'>);
-  }),
-
-  http.delete(`${API}/crm/notlar/:kod`, ({ params }) => {
-    const b = yazanBaglami();
-    if (b instanceof HttpResponse) return b;
-    const depo = crmDeposu();
-    const n = depo.notlar.find((x) => x.kod === String(params.kod));
-    const kayit = n && kayitBul(n.kayit_turu, n.kayit_kodu);
-    if (!n || !kayit || !gorebilir(b, kayit.sahip)) return HATALAR.kayitYok();
-    if (!sizMi(b, { yapan: n.yazan_kodu, personel_eposta: n.personel_eposta })) {
-      return hata(403, 'not-baskasinin', 'Yalnız kendi yazdığınız notu geri alabilirsiniz.');
-    }
-    if (n.tarih !== meta.bugun) {
-      return hata(
-        409,
-        'not-eski',
-        'Bu not bugün yazılmadı. Yalnız bugünkü notu geri alabilirsiniz.',
-      );
-    }
-    depo.notlar = depo.notlar.filter((x) => x !== n);
-    denetimYaz(b, 'kayit-degisikligi', `“${kayit.ad}” kaydındaki kendi notunu geri aldı.`, {
-      kod: n.kayit_kodu,
-      ad: kayit.ad,
-    });
-    return bosYanit();
   }),
 
   http.post(

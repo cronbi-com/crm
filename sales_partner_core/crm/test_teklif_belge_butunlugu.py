@@ -47,6 +47,29 @@ class ButunlukTesti(OnayTesti, TeklifIslemiTesti):
         return self.misafir("GET", f"teklif-baglantisi/{belirtec}")[1]["belge_html"]
 
 
+class TestGidenPdf(ButunlukTesti):
+    def test_pdf_kilitten_once_ve_bir_kez_uretilir(self):
+        sira = []
+        kod, kilitle = self.secenekli_teklif()["kod"], eposta.teklifi_kilitle
+        uret = patch.object(eposta, "pdf_uret", side_effect=lambda html: sira.append("pdf") or b"%PDF-")
+        kilit = patch.object(eposta, "teklifi_kilitle", side_effect=lambda t: sira.append("kilit") or kilitle(t))
+        with uret, kilit:
+            self.assertEqual(self.istek("POST", "crm/eposta/gonder", teklif_postasi(kod))[0], 202)
+        self.assertEqual(sira, ["pdf", "kilit"])
+
+    def test_pdf_uretilirken_kosul_degisirse_belge_yeniden_uretilir(self):
+        kod, belgeler = self.secenekli_teklif()["kod"], []
+
+        def uret(html):
+            belgeler.append(html)
+            self.ortak_kosul("Yeni ortak koşul.")
+            return b"%PDF-"
+
+        with patch.object(eposta, "pdf_uret", side_effect=uret):
+            self.assertEqual(self.istek("POST", "crm/eposta/gonder", teklif_postasi(kod))[0], 202)
+        self.assertEqual(["Yeni ortak koşul." in b for b in belgeler], [False, True])
+
+
 class TestIcerikIzi(ButunlukTesti):
     def onayla(self, belirtec: str, surum: str, paket=None):
         return self.misafir("POST", f"teklif-baglantisi/{belirtec}/onay", {"belge_surumu": surum, "paket": paket})

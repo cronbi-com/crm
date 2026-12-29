@@ -41,6 +41,9 @@ export default function TabloGorunumu({
           hucreler={HUCRELER}
           bekliyor={model.yenileniyor}
           secim={secim.tabloSecimi(gorunen)}
+          islemler={({ kod, kayit }) => ({
+            kayit: { tur: 'firsatlar', kod, ad: kayit.ad, surum: kayit.surum },
+          })}
         />
       )}
     </Sayfali>

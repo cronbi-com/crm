@@ -1,66 +1,111 @@
+import { Link } from '@tanstack/react-router';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { EylemSatiri } from '@/katalog/EylemSatiri';
-import { IkincilDugme } from '@/katalog/IkincilDugme';
-import stiller from '../ortak/crm.module.css';
+import crm from '../ortak/crm.module.css';
 import { FormCekmecesi } from '../ortak/FormCekmecesi';
 import { IslemDurumu } from '../ortak/GorevListesi';
-import type { Aday, FormVerisi } from '../sorgular';
+import { KayitYonetimi } from '../ortak/silme/KayitYonetimi';
+import { useDuzenleme } from '../ortak/silme/useDuzenleme';
+import { useAcilisKaydi } from '../ortak/useAcilisKaydi';
+import { useFirsatSorgusu, type Aday, type FormVerisi } from '../sorgular';
 import { BenzerKayitlar } from './BenzerKayitlar';
 import type { AdayModeli } from './useAday';
 import { useBenzerOnayi } from './useBenzerOnayi';
 
+/** Dönüşen adayın bilgileri artık kişide ve kurumda durur. İki sayfayı da fırsat gösterir. */
+function DonusenYollari({ firsatKodu }: { firsatKodu: string }) {
+  const { t } = useTranslation();
+  const firsat = useFirsatSorgusu(firsatKodu).data?.firsat;
+  if (!firsat) return null;
+  return (
+    <div className={crm.kayitBaglantilari}>
+      {firsat.kisi_kodu && firsat.kisi_adi ? (
+        <Link to={`/crm/kisiler/${firsat.kisi_kodu}`} className={crm.kayitBaglantisi}>
+          {t('crm:aday.kisiyiAcin')}
+        </Link>
+      ) : null}
+      {firsat.kurum_kodu && firsat.kurum_adi ? (
+        <Link to={`/crm/kurumlar/${firsat.kurum_kodu}`} className={crm.kayitBaglantisi}>
+          {t('crm:aday.kurumuAcin')}
+        </Link>
+      ) : null}
+    </div>
+  );
+}
+
 /**
- * "Adayı düzenleyin" düğmesi ve çekmecesi. Bilgiler şu an değiştirilemiyorsa nedeni yazar.
+ * Adayın "Düzenleyin" ve "Silin" düğmeleri ile düzenleme çekmecesi. Bilgiler şu an değiştirilemiyorsa nedeni yazar.
  * Kararı sunucu verir. Örneğin fırsata dönüşen aday düzenlenmez.
  * Telefon ya da e-posta değiştiyse benzer kayıt aranır. Benzer kayıt varsa çekmece açık kalır.
  */
 export function AdayDuzenle({ model, aday }: { model: AdayModeli; aday: Aday }) {
   const { t } = useTranslation();
-  const [acik, setAcik] = useState(false);
-  // Form açıldığı andaki değerleri tutar. Birleştirme isteği aynı andaki sürümü gönderir.
-  // Başkası adayı sonra değiştirdiyse sunucu bunu görür ve hiçbir şey yazmaz.
-  const [acilistakiSurum, setAcilistakiSurum] = useState(aday.surum);
+  const { acik, ac, kapat: formuKapat } = useDuzenleme();
+  const duzenlenir = model.izin.yazabilir && model.duzenleme !== null;
+  // Açık form, aday o sırada fırsata dönüşse de kapanmaz. Yazılanlar kalır ve nedeni sunucu söyler.
+  const [formAcik, setFormAcik] = useState(false);
+  const acilir = acik && duzenlenir && (formAcik || model.duzenleme?.acik === true);
+  if (acilir !== formAcik) setFormAcik(acilir);
+  const acilis = useAcilisKaydi(
+    formAcik,
+    model.duzenlemeDegerleri ? { degerler: model.duzenlemeDegerleri, surum: aday.surum } : null,
+  );
   const [sonuc, setSonuc] = useState<string | null>(null);
   const onay = useBenzerOnayi({
-    aday: { kod: aday.kod, surum: acilistakiSurum, guncelSurum: aday.surum },
-    birlesince: () => setAcik(false),
+    aday: { kod: aday.kod, surum: acilis.surum, guncelSurum: aday.surum },
+    birlesince: formuKapat,
   });
-  if (!model.izin.yazabilir || !model.duzenleme) return null;
-  if (!model.duzenleme.acik) return <p className={stiller.ikincilCumle}>{model.duzenleme.cumle}</p>;
 
   function kapat() {
-    setAcik(false);
+    formuKapat();
     onay.temizle();
   }
 
   async function kaydet(alanlar: FormVerisi, onayli: boolean) {
-    // Uyarıdan sonraki kayıt da formun açıldığı andaki sürümü gönderir.
-    await model.duzenle(alanlar, onayli, onayli ? acilistakiSurum : undefined);
+    try {
+      await model.duzenle(alanlar, onayli, acilis.surum);
+    } catch (h) {
+      // Uyarının düğmesi formun dışındadır. Aday değiştiyse uyarı kalkar ve form nedeni yazar.
+      if (onayli && acilis.eskidiMi(h)) return;
+      throw h;
+    }
     setSonuc(t('crm:aday.duzenlendi'));
-    setAcik(false);
+    formuKapat();
   }
 
   return (
     <>
-      <EylemSatiri>
-        <IkincilDugme
-          onClick={() => {
-            setSonuc(null);
-            setAcilistakiSurum(aday.surum);
-            setAcik(true);
-          }}
-        >
-          {t('crm:aday.duzenle')}
-        </IkincilDugme>
-      </EylemSatiri>
+      <KayitYonetimi
+        duzenle={
+          duzenlenir
+            ? {
+                etiket: t('crm:aday.duzenle'),
+                ac: () => {
+                  setSonuc(null);
+                  ac();
+                },
+                engel: model.duzenleme?.acik ? null : model.duzenleme?.cumle,
+                yollar: model.donusenFirsat?.kod ? (
+                  <DonusenYollari firsatKodu={model.donusenFirsat.kod} />
+                ) : null,
+              }
+            : null
+        }
+        silinmez={aday.durum === 'donustu'}
+        sil={{ tur: 'adaylar', kod: aday.kod, ad: aday.ad, surum: aday.surum }}
+      />
       <IslemDurumu sonuc={sonuc} hata={null} />
       <FormCekmecesi
-        acik={acik}
+        acik={formAcik}
         kapat={kapat}
         baslik={t('crm:aday.duzenle')}
+        aciklama={
+          model.izin.sorumluAtayabilir
+            ? t('crm:aday.duzenleAciklama')
+            : t('crm:aday.duzenleAciklamaOrtak')
+        }
         form="aday-duzenle"
-        baslangic={model.duzenlemeDegerleri}
+        acilis={acilis}
         gonderEtiketi={t('crm:islem.duzenleKaydet')}
         onDegis={onay.formDegisti}
         mesgul={onay.bekliyor}

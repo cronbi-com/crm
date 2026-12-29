@@ -6,10 +6,11 @@
   min-inline-size: 0;
 }
 
-/* Dört adım eşit genişliktedir. */
+/* Dört adım eşit genişliktedir. Yazı büyüyünce adlar sığmaz ve adımlar iki satıra iner. */
 .yol {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(4.5em, 1fr));
+  font-size: var(--sp-yazi-taban);
   gap: var(--sp-bosluk-b1);
   margin: 0;
   padding: 0;

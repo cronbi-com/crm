@@ -13,8 +13,11 @@ tradehub_core kuruluysa beş CRM modül rolü de tanınır: `CRM Owner`, `CRM Op
 
 Yazma izni role göre değişir. Kural tek yerdedir: `YAZMA_YASAKLARI` tablosu ve `yazma_izni` işlevi.
 Muhasebe kayıtları okur, yalnız teklifin durumunu değiştirir ve abonelik ödemesine karar verir.
-Muhasebenin yazma isteği 403 `salt-okur` alır. Operasyon yazar ama kayıt birleştiremez ve dosya silemez.
-Operasyonun bu isteği 403 `silemez` alır. Muhasebe destek talebine de yazamaz.
+Muhasebenin yazma isteği 403 `salt-okur` alır. Muhasebe destek talebine de yazamaz.
+İşletme sahibi ve operasyon görebildiği her kaydı siler ve geri alır. Silinen kayıt geri alınabilir: `silme.py`.
+Ortak ve ağ lideri yalnız kendi yazdığı notu ve görüşmeyi, kendisinin açtığı görevi siler. Kendi sildiğini geri alır.
+Eski kuralda operasyon hiçbir şey silemiyordu. Kural 29 Aralık 2026 Salı günü değişti.
+Operasyon kayıt birleştiremez. Birleştirme geri alınamaz. Bu istek 403 `silemez` alır.
 Hazır yanıtı yalnız işletme sahibi, operasyon ve müşteri desteği değiştirir.
 Müşteri desteği talebi, kişiyi, kurumu, adayı ve görevi yazar. Fırsatı ve teklifi yalnız okur.
 Kaydın sorumlusunu değiştiremez, silemez, birleştiremez ve içe aktaramaz. Hakediş uçlarına hiç giremez.
@@ -37,6 +40,7 @@ from sales_partner_core.baglam import (
     varsayilan_proje,
     yetki_yok,
 )
+from sales_partner_core.crm import silme_deposu
 
 # Profili olmayan kullanıcının rolü. İlk eşleşen satır geçerlidir.
 ROL_ESLEMESI = (
@@ -62,12 +66,15 @@ IZIN_YOK = "Bu işlemi yapma izniniz yok. Gerekirse yöneticinize haber verin."
 # Kaydın satış temsilcisini değiştirme kapısı bu listede değildir. O kapı `devir.yeni_sorumlu` işlevidir ve `sorumlu_atayabilir` iznine bakar.
 # "teklif-ekle" işi teklifi hazırlamayı, düzenlemeyi, müşteriye göndermeyi ve web bağlantısını kapsar.
 # "destek" işi destek talebini açmayı, değiştirmeyi, yanıtlamayı ve iç notu kapsar.
+# "sil" işi kayıt silmeyi, "kendi-sil" işi notu, görüşmeyi ve görevi silmeyi ve silineni geri almayı kapsar.
 # "ek" işi kayda dosya eklemeyi, "ek-sil" işi dosyayı silmeyi kapsar.
 # "teklif-karari-duzelt" işi yazılmış kabul ya da ret kararını gerekçeyle değiştirmeyi kapsar.
 # "odeme-karari" işi abonelik ödemesini onaylamayı ve reddetmeyi kapsar.
 YAZMA_ISLERI = (
     "kayit",
     "firsat",
+    "sil",
+    "kendi-sil",
     "birlestir",
     "ice-aktar",
     "ek",
@@ -86,16 +93,19 @@ HAZIR_YANIT_YASAGI = "Bu bilgiyi görme izniniz yok."
 SALT_OKUR = ("salt-okur", "Muhasebe rolü bu kaydı değiştiremez. Kaydı yalnız okuyabilir.")
 # Kararı yönetim düzeltir. Ortak ve ağ lideri kararı yazar ama geri alamaz.
 KARAR_DUZELTEMEZ = ("yetki-yok", "Bu kararı yalnız yönetim düzeltir. Karar yanlışsa yöneticinize haber verin.")
-# Operasyon rolü kayıt silemez ve kayıt birleştiremez.
-SILEMEZ = ("silemez", "Operasyon rolü kayıt silemez ve kayıt birleştiremez.")
+# Birleştirme geri alınamaz. Bu yüzden yalnız işletme sahibi, ortak ve ağ lideri birleştirir.
+SILEMEZ = ("silemez", "Operasyon rolü kayıt birleştiremez.")
 # Müşteri desteği satışın kaydını okur ama değiştirmez.
 DESTEK_FIRSATI_OKUR = ("salt-okur", "Müşteri desteği rolü fırsatı ve teklifi değiştiremez. Yalnız okuyabilir.")
-DESTEK_SILEMEZ = ("silemez", "Müşteri desteği rolü kayıt silemez ve kayıt birleştiremez.")
+DESTEK_BIRLESTIREMEZ = ("silemez", "Müşteri desteği rolü kayıt birleştiremez.")
+DESTEK_SILEMEZ = ("silemez", "Müşteri desteği rolü kayıt silemez.")
 # Rolün yapamadığı yazma işleri. Değer hata kodu ve kullanıcıya dönen cümledir. Tabloda olmayan iş serbesttir.
 YAZMA_YASAKLARI: dict[str, dict[str, tuple[str, str]]] = {
     "muhasebe": {
         "kayit": SALT_OKUR,
         "firsat": SALT_OKUR,
+        "sil": SALT_OKUR,
+        "kendi-sil": SALT_OKUR,
         "birlestir": SALT_OKUR,
         "ice-aktar": SALT_OKUR,
         "ek": SALT_OKUR,
@@ -106,13 +116,15 @@ YAZMA_YASAKLARI: dict[str, dict[str, tuple[str, str]]] = {
         "eposta": ("yetki-yok", "Muhasebe rolü e-posta gönderemez."),
         "hazir-yanit": ("yetki-yok", HAZIR_YANIT_YASAGI),
     },
-    "operasyon": {"birlestir": SILEMEZ, "ek-sil": SILEMEZ},
+    "operasyon": {"birlestir": SILEMEZ},
     "destek": {
         "firsat": DESTEK_FIRSATI_OKUR,
         "teklif-ekle": DESTEK_FIRSATI_OKUR,
         "teklif-durumu": DESTEK_FIRSATI_OKUR,
         "teklif-karari-duzelt": KARAR_DUZELTEMEZ,
-        "birlestir": DESTEK_SILEMEZ,
+        "sil": DESTEK_SILEMEZ,
+        "kendi-sil": DESTEK_SILEMEZ,
+        "birlestir": DESTEK_BIRLESTIREMEZ,
         "ek-sil": DESTEK_SILEMEZ,
         "ice-aktar": ("yetki-yok", "Müşteri desteği rolü içe aktarma yapamaz."),
         "odeme-karari": ("yetki-yok", "Müşteri desteği rolü ödemeye karar veremez."),
@@ -143,7 +155,12 @@ _BUTUN_IZINLER = {
     "firsat_yazabilir": True,
     # Satış raporu, huni, tutar toplamları ve kazanma oranı. Müşteri desteği bunları görmez.
     "satis_raporu_gorebilir": True,
+    # Yönetim silmesi: görülebilen her kayıt silinir ve geri alınır.
     "kayit_silebilir": True,
+    # Kişinin kendi yazdığı not ve görüşme, kendisinin açtığı görev.
+    "kendi_kaydini_silebilir": True,
+    # Silinen kayıtların listesi. Silinen bilgi kişisel veridir, listeyi yalnız yönetim görür.
+    "silinenleri_gorebilir": True,
     "kayit_birlestirebilir": True,
     "ice_aktarabilir": True,
     "teklif_durumu_degistirebilir": True,
@@ -160,6 +177,8 @@ _BUTUN_IZINLER = {
 }
 _ORTAK_IZINLERI = {
     **_BUTUN_IZINLER,
+    "kayit_silebilir": False,
+    "silinenleri_gorebilir": False,
     "odeme_onaylayabilir": False,
     "ayar_yonetebilir": False,
     "hazir_yanit_yonetebilir": False,
@@ -175,6 +194,8 @@ ROL_IZINLERI = {
         "satis_raporu_gorebilir": True,
         "hakedis_gorebilir": True,
         "kayit_silebilir": False,
+        "kendi_kaydini_silebilir": False,
+        "silinenleri_gorebilir": False,
         "kayit_birlestirebilir": False,
         "ice_aktarabilir": False,
         "teklif_durumu_degistirebilir": True,
@@ -187,7 +208,6 @@ ROL_IZINLERI = {
     },
     "operasyon": {
         **_BUTUN_IZINLER,
-        "kayit_silebilir": False,
         "kayit_birlestirebilir": False,
         "odeme_onaylayabilir": False,
         "ayar_yonetebilir": False,
@@ -199,6 +219,8 @@ ROL_IZINLERI = {
         "satis_raporu_gorebilir": False,
         "hakedis_gorebilir": False,
         "kayit_silebilir": False,
+        "kendi_kaydini_silebilir": False,
+        "silinenleri_gorebilir": False,
         "kayit_birlestirebilir": False,
         "ice_aktarabilir": False,
         "teklif_durumu_degistirebilir": False,
@@ -218,6 +240,19 @@ ROL_IZINLERI = {
 def izinler(b: Baglam) -> dict[str, bool]:
     """Oturumdaki kullanıcının CRM izinleri. Sunucu izinleri rolden hesaplar."""
     return dict(ROL_IZINLERI[b.rol])
+
+
+def ekran_izinleri(b: Baglam) -> dict[str, bool]:
+    """Ekranın okuduğu izinler. Silinen kaydın tablosu kurulmadıysa silme düğmeleri görünmez.
+
+    Kapanma yalnız ekran içindir. Dosya silme ve not düzeltme aynı rol iznini okur ve tablosuz da çalışır.
+    `silme_kurulu` bir rol izni değildir. Ekran, izni olmayan rolü kurulumu bitmemiş siteden onunla ayırır.
+    """
+    kurulu = silme_deposu.hazir()
+    izin = {**izinler(b), "silme_kurulu": kurulu}
+    if not kurulu:
+        izin.update(dict.fromkeys(("kayit_silebilir", "kendi_kaydini_silebilir", "silinenleri_gorebilir"), False))
+    return izin
 
 
 def satis_toplami_gorur(b: Baglam) -> bool:

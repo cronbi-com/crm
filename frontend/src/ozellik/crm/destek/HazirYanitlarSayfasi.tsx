@@ -10,6 +10,7 @@ import { AyarSatiri, AyarSatirlari } from '../ortak/duzen';
 import { Bolum } from '../ortak/parcalar';
 import { FormCekmecesi } from '../ortak/FormCekmecesi';
 import { IslemDurumu } from '../ortak/GorevListesi';
+import { useAcilisKaydi } from '../ortak/useAcilisKaydi';
 import { useHazirYanitlar, type HazirYanitlarModeli } from './useHazirYanitlar';
 
 function Icerik({
@@ -88,6 +89,14 @@ export default function HazirYanitlarSayfasi({ adresKimligi }: { adresKimligi: s
   // `null` yeni yanıt demektir. `undefined` çekmecenin kapalı olduğunu söyler.
   const [acik, setAcik] = useState<string | null | undefined>(undefined);
   const secili = model.yanitlar.find((yanit) => yanit.kod === acik);
+  const duzenlenen = typeof acik === 'string';
+  const acilis = useAcilisKaydi(
+    duzenlenen,
+    secili ? { degerler: secili.baslangic, surum: secili.surum } : null,
+  );
+  // Kapanan pencerenin başlığı ve değerleri kapanış hareketi bitene kadar değişmez.
+  const [sonDuzenlenen, setSonDuzenlenen] = useState(false);
+  if (acik !== undefined && sonDuzenlenen !== duzenlenen) setSonDuzenlenen(duzenlenen);
   return (
     <AyarSayfasi
       baslik={t(`crm:rotalar.${adresKimligi}.baslik`)}
@@ -102,11 +111,13 @@ export default function HazirYanitlarSayfasi({ adresKimligi }: { adresKimligi: s
       <FormCekmecesi
         acik={acik !== undefined}
         kapat={() => setAcik(undefined)}
-        baslik={secili ? t('crm:destek.hazir.duzenleBasligi') : t('crm:destek.hazir.ekleBasligi')}
+        baslik={
+          sonDuzenlenen ? t('crm:destek.hazir.duzenleBasligi') : t('crm:destek.hazir.ekleBasligi')
+        }
         form="hazir-yanit"
-        baslangic={secili?.baslangic}
+        acilis={sonDuzenlenen ? acilis : undefined}
         gonderEtiketi={t('crm:destek.hazir.kaydet')}
-        gonder={(alanlar) => model.kaydet(secili?.kod ?? null, alanlar)}
+        gonder={(alanlar) => model.kaydet(acik ?? null, alanlar, acilis.surum)}
       />
     </AyarSayfasi>
   );

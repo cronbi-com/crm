@@ -30,12 +30,10 @@ export function useUrunler() {
     setSonuc(t('crm:urun.eklendi'));
   }
 
-  async function duzenle(kod: string, alanlar: FormVerisi) {
-    const urun = urunler.find((u) => u.kod === kod);
-    if (!urun) return;
+  async function duzenle(kod: string, alanlar: FormVerisi, surum: string) {
     setSonuc(null);
     setHata(null);
-    await guncelleme.mutateAsync({ kod, istek: { alanlar, surum: urun.surum } });
+    await guncelleme.mutateAsync({ kod, istek: { alanlar, surum } });
     setSonuc(t('crm:urun.kaydedildi'));
   }
 
@@ -67,6 +65,7 @@ export function useUrunler() {
     yalnizOkur: izin.hazir && !izin.urunYonetebilir,
     urunler: urunler.map((urun) => ({
       kod: urun.kod,
+      surum: urun.surum,
       ad: urun.ad,
       cumle: urun.cumle,
       ozellikler: urun.ozellikler,

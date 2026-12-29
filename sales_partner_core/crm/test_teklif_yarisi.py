@@ -19,7 +19,8 @@ from sales_partner_core.crm.test_teklif_degisikligi import secenekli
 from sales_partner_core.crm.yetki import crm_baglami
 
 BEKLEME = 1.5
-# Testin yazdığı satırların tabloları. Satırlar oluşma zamanıyla bulunur ve silinir.
+# Testin yazdığı satırların tabloları. Yeni satırlar testten önceki adlarla karşılaştırılıp silinir.
+# Oluşma zamanı kullanılmaz: sanal makine saatini geri alabilir ve o anda yazılan satır atlanırdı.
 TABLOLAR = (
     "SP CRM Teklif", "SP CRM Teklif Kalemi", "SP CRM Teklif Baglantisi", "SP Eposta Gonderimi", "Communication",
     "SP CRM Hareket", "SP CRM Denetim", "SP CRM Bildirim", "Communication Link", "Comment", "Version", "Email Queue",
@@ -27,14 +28,27 @@ TABLOLAR = (
 YENI_KALEMLER = [{"urun_kodu": "URN-0003", "miktar": 1}, {"urun_kodu": "URN-0001", "miktar": 5}]
 
 
+def yeniden_dene(is_, kez: int = 3) -> None:
+    """Temizlik kilide takılırsa yazdığını geri alır ve yeniden dener. Kalan satır sonraki testleri düşürürdü."""
+    for sira in range(kez):
+        try:
+            return is_()
+        except (frappe.QueryDeadlockError, frappe.QueryTimeoutError):
+            frappe.db.rollback()
+            if sira == kez - 1:
+                raise
+
+
 class TestAyniAnda(CrmTesti):
     def setUp(self):
         super().setUp()
         self.seriler = frappe.db.sql("select name, current from `tabSeries`")
-        self.baslama = frappe.utils.now_datetime()
+        self.eskiler = {tablo: set(frappe.get_all(tablo, pluck="name", limit=0)) for tablo in TABLOLAR if frappe.db.table_exists(tablo)}
+        self.kod = None
+        # Temizlik ilk yazıdan önce kaydedilir. Kurulum yarıda kalırsa da satırlar silinir.
+        self.addCleanup(self.temizle)
         self.t = teklif.teklif_ekle(self.b, {"firsat_kodu": "FRS-0001", "alanlar": secenekli()})
         self.kod = self.t["kod"]
-        self.addCleanup(self.temizle)
         frappe.db.commit()
 
     def tearDown(self):
@@ -42,13 +56,17 @@ class TestAyniAnda(CrmTesti):
         proje_izni.onbellegi_temizle()
 
     def temizle(self):
+        yeniden_dene(self._temizle)
+
+    def _temizle(self):
         frappe.db.rollback()
         frappe.set_user("Administrator")
         for ad in frappe.get_all(teklif_baglantisi.TABLO, filters={"teklif": self.kod}, pluck="name"):
             frappe.db.sql("delete from `__Auth` where doctype = %s and name = %s", (teklif_baglantisi.TABLO, ad))
-        for tablo in TABLOLAR:
-            if frappe.db.table_exists(tablo):
-                frappe.db.delete(tablo, {"creation": (">=", self.baslama)})
+        for tablo, eskiler in self.eskiler.items():
+            yeniler = set(frappe.get_all(tablo, pluck="name", limit=0)) - eskiler
+            if yeniler:
+                frappe.db.delete(tablo, {"name": ("in", list(yeniler))})
         for ad, sayi in self.seriler:
             frappe.db.sql("update `tabSeries` set current = %s where name = %s", (sayi, ad))
         frappe.db.commit()
@@ -92,12 +110,15 @@ class TestAyniAnda(CrmTesti):
             except Exception as hata:  # noqa: BLE001
                 sonuclar[sira] = hata
             finally:
+                # İş durağa varmadan biterse öteki iş beklemez.
+                durdu.set()
                 frappe.destroy()
 
         with (
             patch.object(modul, ad, bekleyen),
             patch.object(eposta, "hazir_mi", return_value=True),
             patch.object(eposta, "eposta_hesabi", return_value=object()),
+            patch.object(eposta, "pdf_uret", return_value=b"%PDF-"),
             patch.object(eposta, "_frappe_kuyruguna_al", lambda kayit, *_, **__: kayit.save(ignore_permissions=True)),
         ):
             isler = [threading.Thread(target=calis, args=x) for x in enumerate((ilk, ikinci))]
@@ -105,6 +126,7 @@ class TestAyniAnda(CrmTesti):
                 i.start()
             for i in isler:
                 i.join(40)
+        self.assertFalse([i.name for i in isler if i.is_alive()], "İş 40 saniyede bitmedi.")
         for sonuc in sonuclar:
             if isinstance(sonuc, Exception):
                 raise sonuc
@@ -130,6 +152,7 @@ class TestAyniAnda(CrmTesti):
         with (
             patch.object(eposta, "hazir_mi", return_value=True),
             patch.object(eposta, "eposta_hesabi", return_value=object()),
+            patch.object(eposta, "pdf_uret", return_value=b"%PDF-"),
             patch.object(eposta, "_frappe_kuyruguna_al", lambda kayit, *_, **__: kayit.save(ignore_permissions=True)),
         ):
             kod = eposta.gonder(self.ortak(), teklif_postasi(self.kod), "yaris")["kod"]
@@ -150,8 +173,38 @@ class TestAyniAnda(CrmTesti):
         self.assertEqual(yanit["belge_html"].count("data-paket="), len(yanit["onay"]["paketler"]))
         return yanit
 
+    def test_temizlik_saate_bakmaz(self):
+        """Saat test sırasında geri alınırsa satır testten önce yazılmış görünür. Temizlik onu da siler."""
+        satirlar = frappe.get_all("SP CRM Denetim", filters={"name": ("not in", list(self.eskiler["SP CRM Denetim"]) or [""])}, pluck="name")
+        self.assertTrue(satirlar)
+        for ad in satirlar:
+            frappe.db.set_value("SP CRM Denetim", ad, "creation", "2026-01-01 00:00:00", update_modified=False)
+        frappe.db.commit()
+        self.temizle()
+        self.assertEqual(frappe.db.count("SP CRM Denetim", {"name": ("in", satirlar)}), 0)
+
+    def test_temizlik_kilide_takilirsa_yeniden_dener(self):
+        gercek, cagrilar = frappe.db.delete, []
+
+        def sil(*girdi, **adli):
+            cagrilar.append(1)
+            if len(cagrilar) == 1:
+                raise frappe.QueryTimeoutError
+            return gercek(*girdi, **adli)
+
+        with patch.object(frappe.db, "delete", sil):
+            self.temizle()
+        self.assertFalse(frappe.db.exists("SP CRM Teklif", {"name": ("not in", list(self.eskiler["SP CRM Teklif"]) or [""])}))
+
+    def test_pdf_uretilirken_teklif_kilitli_degildir(self):
+        """PDF birkaç saniye sürer. O sırada teklif düzenlenebilir. Eski PDF ise gitmez."""
+        giden, duzenlenen = self.birlikte(self.gonder, self.duzenle, (eposta, "_onden_pdf"), sonra=True)
+        self.assertEqual(len(duzenlenen["kalemler"]), 2)
+        self.assertEqual(giden, "surum-eski")
+        self.assertEqual(frappe.db.count("SP Eposta Gonderimi", {"teklif": self.kod}), 0)
+
     def test_gonderilirken_teklif_duzenlenemez(self):
-        giden, duzenlenen = self.birlikte(self.gonder, self.duzenle, (eposta, "belge_girdisi"), sonra=True)
+        giden, duzenlenen = self.birlikte(self.gonder, self.duzenle, (eposta, "_onay_baglantisi"), sonra=True)
         self.assertEqual(giden["durum"], "kuyrukta")
         self.assertEqual(duzenlenen, "gonderim-suruyor")
         self.assertEqual(len(self.musteri()["onay"]["paketler"]), 3)

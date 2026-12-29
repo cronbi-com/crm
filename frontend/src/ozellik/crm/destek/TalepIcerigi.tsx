@@ -1,6 +1,6 @@
 import { Bubble, type BubbleItemType } from '@ant-design/x';
 import { Link } from '@tanstack/react-router';
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { BilgiKutusu } from '@/katalog/BilgiKutusu';
 import { DurumEtiketi } from '@/katalog/DurumEtiketi';
@@ -9,9 +9,13 @@ import { IkincilDugme } from '@/katalog/IkincilDugme';
 import { MarkaliSecim } from '@/katalog/MarkaliSecim';
 import stiller from '../ortak/crm.module.css';
 import { Dosyalar } from '../ortak/Dosyalar';
+import { FormCekmecesi } from '../ortak/FormCekmecesi';
 import { IslemDurumu } from '../ortak/GorevListesi';
 import { GonderimSonucu } from '../ortak/gonderim/GonderimSonucu';
 import { Bilgiler, Bolum } from '../ortak/parcalar';
+import { KayitYonetimi } from '../ortak/silme/KayitYonetimi';
+import { useDuzenleme } from '../ortak/silme/useDuzenleme';
+import { useAcilisKaydi } from '../ortak/useAcilisKaydi';
 import type { TalepKarti } from './model';
 import type { TalepModeli } from './useTalep';
 import yanitStilleri from './yanit.module.css';
@@ -75,10 +79,42 @@ function Yazisma({ model }: { model: TalepModeli }) {
  */
 export function TalepIcerigi({ model, talep }: { model: TalepModeli; talep: TalepKarti }) {
   const { t } = useTranslation();
+  const duzenleme = useDuzenleme();
+  const acilis = useAcilisKaydi(
+    duzenleme.acik && model.yanitlanabilir,
+    model.duzenlemeDegerleri ? { degerler: model.duzenlemeDegerleri, surum: model.surum } : null,
+  );
+  // Seçim formla birlikte kaydedilir. Kullanıcı seçmediyse talebin şimdiki sorumlusu görünür.
+  const [sorumlu, setSorumlu] = useState<string | null>(null);
+  const [ilkSorumlu, setIlkSorumlu] = useState(model.seciliSorumlu);
+  const [oncekiAcik, setOncekiAcik] = useState(duzenleme.acik);
+  if (duzenleme.acik !== oncekiAcik) {
+    setOncekiAcik(duzenleme.acik);
+    if (duzenleme.acik) {
+      setSorumlu(null);
+      setIlkSorumlu(model.seciliSorumlu);
+    }
+  }
   return (
     <>
       <section className={stiller.yuzey} aria-label={talep.konu}>
-        <h2 className={stiller.kayitAdi}>{talep.konu}</h2>
+        <div className={stiller.kayitBasligi}>
+          <h2 className={stiller.kayitAdi}>{talep.konu}</h2>
+          <KayitYonetimi
+            duzenle={
+              model.yanitlanabilir
+                ? {
+                    etiket: t('crm:destek.talep.duzenle'),
+                    ac: () => {
+                      model.duzenlemeBasla();
+                      duzenleme.ac();
+                    },
+                  }
+                : null
+            }
+            sil={{ tur: 'destek/talepler', kod: talep.kod, ad: talep.konu, surum: talep.surum }}
+          />
+        </div>
         <p className={stiller.cumle}>{talep.musteriCumlesi}</p>
         <div className={stiller.etiketler}>
           <DurumEtiketi durum={talep.etiket} metin={talep.durumAdi} />
@@ -95,8 +131,46 @@ export function TalepIcerigi({ model, talep }: { model: TalepModeli; talep: Tale
             </IkincilDugme>
           </EylemSatiri>
         ) : null}
-        <IslemDurumu sonuc={model.ustlenmeSonucu} hata={model.ustlenmeHatasi} />
+        <IslemDurumu
+          sonuc={model.duzenlemeSonucu ?? model.ustlenmeSonucu}
+          hata={model.ustlenmeHatasi}
+        />
       </section>
+
+      {/* Talebin konusu ve mesajları müşterinin yazısıdır. Formda yoktur, nedeni üstte yazar. */}
+      <FormCekmecesi
+        acik={duzenleme.acik && model.yanitlanabilir}
+        kapat={duzenleme.kapat}
+        baslik={t('crm:destek.talep.duzenle')}
+        aciklama={t('crm:destek.talep.duzenleAciklama')}
+        form="destek-talep-duzenle"
+        acilis={acilis}
+        gonderEtiketi={t('crm:destek.talep.duzenleKaydet')}
+        gonder={(alanlar) => model.duzenle(alanlar, sorumlu, acilis.surum)}
+        ustAlan={
+          model.sorumluSecenekleri.length > 0 ? (
+            <>
+              <MarkaliSecim
+                etiket={t('crm:destek.talep.sorumluEtiketi')}
+                value={sorumlu ?? model.seciliSorumlu}
+                onChange={(deger: string) =>
+                  setSorumlu(deger === model.seciliSorumlu ? null : deger)
+                }
+                options={model.sorumluSecenekleri}
+                virtual={false}
+              />
+              {sorumlu !== null && model.seciliSorumlu !== ilkSorumlu ? (
+                <p className={stiller.cumle}>
+                  {t('crm:destek.talep.sorumluDegisti', {
+                    ad: model.sorumluSecenekleri.find((s) => s.value === model.seciliSorumlu)
+                      ?.label,
+                  })}
+                </p>
+              ) : null}
+            </>
+          ) : undefined
+        }
+      />
 
       <Bolum baslik={t('crm:destek.talep.yazismaBasligi')}>
         <Yazisma model={model} />
@@ -126,21 +200,6 @@ export function TalepIcerigi({ model, talep }: { model: TalepModeli; talep: Tale
                 </IkincilDugme>
               ))}
             </EylemSatiri>
-          ) : null}
-          <MarkaliSecim
-            etiket={t('crm:destek.talep.oncelikEtiketi')}
-            value={talep.oncelik}
-            onChange={(deger) => model.oncelikDegistir(deger)}
-            options={model.oncelikSecenekleri}
-          />
-          {model.sorumluSecenekleri.length > 0 ? (
-            <MarkaliSecim
-              etiket={t('crm:destek.talep.sorumluEtiketi')}
-              value={model.seciliSorumlu}
-              onChange={(deger) => model.sorumluDegistir(deger)}
-              options={model.sorumluSecenekleri}
-              virtual={false}
-            />
           ) : null}
         </Bolum>
       ) : null}

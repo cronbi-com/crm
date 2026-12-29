@@ -10,6 +10,7 @@ Gerçek Google ya da Microsoft hesabı yoktur. Testler dış servise istek gönd
 Belirteçler ve istemci gizli anahtarı test sırasında rastgele üretilir. Dosyada gizli değer yoktur.
 """
 
+import contextlib
 import json
 from unittest.mock import MagicMock, patch
 from urllib.parse import parse_qs, urlsplit
@@ -41,6 +42,10 @@ class BaglantiTesti(CrmTesti):
         self._gercek_sira = frappe.enqueue
         self._sira_yamasi = patch.object(baglanti.frappe, "enqueue", side_effect=self.isi_calistir)
         self._sira_yamasi.start()
+        # Takvim işleri okuduğunu kesinleştirir. Test satırları geri alınabilsin diye kesinleştirme kapatılır.
+        yama = patch.object(frappe.db, "commit", lambda: None)
+        yama.start()
+        self.addCleanup(yama.stop)
 
     def isi_calistir(self, yontem, *args, **girdiler):
         if not (isinstance(yontem, str) and yontem.startswith(("sales_partner_core.crm.baglanti.", "sales_partner_core.crm.takvim_bildirimi."))):
@@ -1005,6 +1010,46 @@ class TestMicrosoftTakvim(MicrosoftTesti):
         self.assertEqual(self.istekler[0][0], "GET")
         self.assertIn("2026-11-21T16:00:00", [i[2]["start"]["dateTime"] for i in self.istekler if i[0] == "PATCH"])
 
+    def kesinlesme_izi(self):
+        """Kesinleştirmeyi `istekler` listesine yazar. Test böylece sırayı görür. Testte işlem gerçekten kesinleşmez."""
+        return patch.object(frappe.db, "commit", lambda: self.istekler.append(("KESIN", "", None, None, None)))
+
+    def test_takvimden_okunan_saat_takvime_yazmadan_once_kesinlesir(self):
+        """Yazma sırasında kilitlenme olursa okunan saat kaybolmaz."""
+        with patch.object(baglanti.requests, "request", side_effect=self.graph):
+            self.randevu_ekle()
+            self.yanitlar["GET"] = self.etkinlik()
+            self.istekler.clear()
+            with self.kesinlesme_izi():
+                baglanti.baglantiyi_esitle("microsoft-takvim", ORTAK)
+        sira = [i[0] for i in self.istekler]
+        self.assertLess(sira.index("GET"), sira.index("KESIN"))
+        self.assertLess(sira.index("KESIN"), sira.index("PATCH"))
+
+    def test_islem_kaybolursa_takvim_isleri_durur(self):
+        """`hatayi_kaydet` yanlış dönerse önceki yazılar da gitmiştir. İş sürerse eski saat takvime yazılırdı."""
+        with patch.object(baglanti.requests, "request", side_effect=self.graph):
+            self.randevu_ekle()
+
+        def kilitlen(*_, **__):
+            raise frappe.QueryDeadlockError
+
+        with patch.object(baglanti, "hatayi_kaydet", return_value=False), patch.object(baglanti, "microsoft_etkinligini_isle", kilitlen):
+            for is_ in (
+                lambda: baglanti.microsoft_takviminden_cek(ORTAK),
+                lambda: baglanti._guvenli(kilitlen, "deneme"),
+                lambda: baglanti._takvim_isi("microsoft-takvim", ORTAK, "deneme", kilitlen),
+            ):
+                self.assertRaises(frappe.QueryDeadlockError, is_)
+            with patch.object(baglanti, "acik_gorevleri_takvime_yaz") as yaz:
+                baglanti.baglantiyi_esitle("microsoft-takvim", ORTAK)
+            yaz.assert_not_called()
+
+    def test_hata_kaydi_yazilamazsa_islem_yerinde_sayilmaz(self):
+        frappe.db.savepoint("sp_deneme")
+        with patch.object(baglanti.frappe, "log_error", side_effect=frappe.QueryDeadlockError):
+            self.assertFalse(baglanti.hatayi_kaydet("sp_deneme", "Deneme", "deneme"))
+
     def test_graph_hata_verirse_gorev_yine_kaydedilir(self):
         with patch.object(baglanti.requests, "request", side_effect=baglanti.requests.ConnectionError("ağ yok")):
             gorev = self.gorev_ekle()
@@ -1094,6 +1139,18 @@ class TestMicrosoftHaberi(MicrosoftTesti):
             self.assertEqual(self.haber(sir, changeType="updated", resourceData={"id": "ms-etkinlik-1"}), ["etkinligi_oku"])
         self.assertEqual(str(frappe.db.get_value("CRM Task", ad, "due_date")), "2026-11-21 16:00:00")
 
+    def test_haberle_okunan_saat_haber_istegi_uzatilmadan_once_kesinlesir(self):
+        sira = []
+        with patch.object(baglanti.requests, "request", side_effect=self.graph):
+            self.randevu_ekle()
+            self.yanitlar["GET"] = self.etkinlik()
+            with (
+                patch.object(frappe.db, "commit", lambda: sira.append("kesin")),
+                patch.object(takvim_bildirimi, "aboneligi_sagla", lambda *_: sira.append("haber")),
+            ):
+                takvim_bildirimi.etkinligi_oku(ORTAK, "ms-etkinlik-1")
+        self.assertEqual(sira, ["kesin", "haber"])
+
     def test_yanlis_sir_ve_ozel_etkinlik_is_acmaz(self):
         with patch.object(baglanti.requests, "request", side_effect=self.graph):
             sir = self.haber_iste()
@@ -1126,6 +1183,83 @@ class TestMicrosoftHaberi(MicrosoftTesti):
             self.yanitlar["GET"] = self.etkinlik()
             self.assertEqual(self.haber(sir, lifecycleEvent="missed"), ["hepsini_oku"])
         self.assertEqual(str(frappe.db.get_value("CRM Task", ad, "due_date")), "2026-11-21 16:00:00")
+
+
+class FrappeKutusu:
+    """Kişisel Gmail kutusunun sunucusu. İşaretleri tutar: Frappe okuduğu e-postayı işlemeden önce "okundu" yapar."""
+
+    def __init__(self, ham: bytes):
+        self.ham, self.okundu = ham, False
+
+    def select(self, *_, **__):
+        return "OK", [b"1"]
+
+    def status(self, *_):
+        return "OK", [b"INBOX (UIDVALIDITY 7 UIDNEXT 6)"]
+
+    def uid(self, komut, *girdiler):
+        if komut.upper() == "SEARCH":
+            return "OK", [b"" if self.okundu else b"5"]
+        if komut.upper() == "STORE":
+            self.okundu = girdiler[1] == "+FLAGS"
+            return "OK", [b""]
+        return "OK", [(b"1 (UID 5 BODY[] {1}", self.ham), b" FLAGS ())"]
+
+    def logout(self):
+        return "BYE", []
+
+
+class TestGmailKilitlenmesi(BaglantiTesti):
+    """Kişisel kutuyu Frappe'nin kendi işlevi okur. Kilitlenmede e-posta kaybolmaz, sonraki okumada gelir."""
+
+    def oku(self) -> None:
+        """Testte her şey tek işlemdedir. Kesinleştirme bir nokta koyar, geri alma o noktaya döner."""
+        geri_al = frappe.db.rollback
+        frappe.db.savepoint("sp_kesin")
+        with (
+            patch.object(frappe.db, "commit", lambda: frappe.db.savepoint("sp_kesin")),
+            patch.object(frappe.db, "rollback", lambda *, save_point=None: geri_al(save_point=save_point or "sp_kesin")),
+            patch("frappe.email.receive.imaplib.IMAP4_SSL", return_value=self.kutu),
+            patch("frappe.email.receive.Oauth"),
+            patch("frappe.core.doctype.communication.communication.Communication.send_email"),
+        ):
+            with contextlib.suppress(Exception):
+                frappe.get_doc("Email Account", self.hesap).receive()
+            for yontem, girdiler in self.isler:
+                frappe.get_attr(yontem)(**girdiler)
+        self.isler.clear()
+
+    def isi_calistir(self, yontem, *args, **girdiler):
+        if isinstance(yontem, str) and yontem.endswith(".gelen_eposta.yeniden_okut"):
+            # Kanca hata verince işlem geri alınır. Kesinleşmeyi bekleyen iş hiç çalışmazdı.
+            self.assertFalse(girdiler.pop("enqueue_after_commit", False))
+            self.isler.append((yontem, girdiler))
+            return None
+        return super().isi_calistir(yontem, *args, **girdiler)
+
+    def test_kilitlenen_eposta_yeniden_okunur(self):
+        from sales_partner_core.crm import gelen_eposta
+        from sales_partner_core.crm.test_posta_kutusu import ileti
+
+        self.isler: list = []
+        self.uygulama_kur("gmail")
+        self.izin_ver("gmail")
+        frappe.set_user("Administrator")
+        self.hesap = frappe.db.get_value("Email Account", {"connected_user": ORTAK}, "name")
+        frappe.db.set_value("IMAP Folder", {"parent": self.hesap}, "uidvalidity", "7")
+        for hedef, ad in ((gelen_eposta, "yaniti_isle"), (gelen_eposta, "cozumle"), (gelen_eposta, "bagli_kutu")):
+            with self.subTest(yer=ad):
+                konu = f"Kilitlenen {ad}"
+                self.kutu = FrappeKutusu(ileti("aday01@ornek.test", konu, To=ORTAK))
+                with patch.object(hedef, ad, side_effect=frappe.QueryDeadlockError):
+                    self.oku()
+                self.assertEqual(frappe.db.count("Communication", {"subject": konu}), 0)
+                # E-postanın ham hâli Frappe'nin hata tablosunda da durmaz.
+                self.assertEqual(frappe.db.count("Unhandled Email", {"email_account": self.hesap}), 0)
+                self.assertFalse(self.kutu.okundu)
+                self.oku()
+                self.assertEqual(frappe.db.count("Communication", {"subject": konu}), 1)
+                self.assertTrue(self.kutu.okundu)
 
 
 class TestKancalar(BaglantiTesti):

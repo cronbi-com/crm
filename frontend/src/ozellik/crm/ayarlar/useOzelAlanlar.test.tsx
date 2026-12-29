@@ -94,7 +94,13 @@ describe('useOzelAlanlar', () => {
   it('alanı düzenler, kapatır ve açar', async () => {
     const kayit = ciz();
     const ilk = await bekle(kayit, (x) => x.durum === 'hazir');
-    await act(() => ilk.duzenle('calisan_sayisi', { etiket: 'Personel sayısı', zorunlu: true }));
+    await act(() =>
+      ilk.duzenle(
+        'calisan_sayisi',
+        { etiket: 'Personel sayısı', zorunlu: true },
+        ilk.alanlar[0]?.surum ?? '',
+      ),
+    );
     const duzenlendi = await bekle(kayit, (x) => x.alanlar[0]?.etiket === 'Personel sayısı');
     expect(duzenlendi.sonuc).toBe('Alanı kaydettiniz.');
     expect(duzenlendi.alanlar[0]?.cumle).toBe('Sayı alanı. Doldurmak zorunlu.');

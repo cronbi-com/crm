@@ -290,8 +290,10 @@ class TestOturumsuzErisim(BaglantiTesti):
     IMZALI_UCLAR = (("POST", r"sohbet/urunler"),)
 
     def ornek_yol(self, desen: str) -> str:
+        # Seçenekli alanda ilk seçenek yazılır. Örneğin `(?P<tur>adaylar|firsatlar)` yerine `adaylar`.
+        secili = re.sub(r"\(\?P<\w+>([a-z-]+)\|[^)]*\)", r"\1", desen)
         for ornek in self.ORNEKLER:
-            yol = re.sub(r"\(\?P<\w+>[^)]*\)", ornek, desen)
+            yol = re.sub(r"\(\?P<\w+>[^)]*\)", ornek, secili)
             if re.fullmatch(desen, yol):
                 return yol
         self.fail(f"Örnek yol kurulamadı: {desen}")

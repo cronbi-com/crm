@@ -229,7 +229,7 @@ export type EpostaAyarAlanlari = Record<string, string>;
 export interface EpostaGonderimKaydi {
   kod: string;
   durum: 'kuyrukta' | 'gonderildi' | 'teslim' | 'hata';
-  neden?: 'kuyruk' | 'adres' | 'belirsiz';
+  neden?: 'kuyruk' | 'adres' | 'belirsiz' | 'silindi';
   zaman: string;
   /** Gönderimin sıraya girdiği an (ms). Sonuç bu andan kısa süre sonra yazılır. */
   an?: number;

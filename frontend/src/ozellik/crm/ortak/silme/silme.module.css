@@ -1,0 +1,128 @@
+/* Silme penceresi, silme bildirimi, kaydın iki düğmesi ve satırın işleri. */
+
+.soru {
+  margin: 0;
+  color: var(--sp-renk-baslik);
+  font-size: var(--sp-yazi-govde);
+  font-weight: var(--sp-agirlik-kalin);
+  overflow-wrap: anywhere;
+}
+
+.parcalar {
+  margin: 0;
+  padding-inline-start: var(--sp-bosluk-b5);
+  color: var(--sp-renk-metin);
+  font-size: var(--sp-yazi-govde);
+}
+
+/* İki düğme eşit genişliktedir. Silme sağdadır, yanlışlıkla basılmasın diye arada boşluk vardır. */
+.kararlar {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--sp-bosluk-b3);
+  inline-size: 100%;
+}
+
+.kararlar > * {
+  inline-size: 100%;
+}
+
+.satirIsleri {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-bosluk-b2);
+}
+
+/*
+ * Bildirim üst çubuğun altında, kartların ve tabloların üstünde durur.
+ * Çubuğun yüksekliğini `useUstCubukPayi` ölçer. Panelin içindeki modülde çubuk panelindir.
+ */
+.bildirim {
+  position: sticky;
+  inset-block-start: calc(var(--ust-cubuk, 0px) + var(--sp-bosluk-b1));
+  z-index: 2;
+  container-type: inline-size;
+  margin-block-end: var(--sp-bosluk-b4);
+  padding: var(--sp-bosluk-b2) var(--sp-bosluk-b2) var(--sp-bosluk-b2) var(--sp-bosluk-b4);
+  border-radius: var(--sp-yaricap-buyuk);
+  background: var(--sp-renk-yuzey);
+  box-shadow: var(--sp-golge-acilir);
+}
+
+.bildirimIci {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--sp-bosluk-b1) var(--sp-bosluk-b2);
+  align-items: center;
+}
+
+.bildirimMetni {
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
+.kapat {
+  grid-row: 1;
+  grid-column: 2;
+}
+
+/* Kutu genişse cümle ve düğmeler tek satırdadır. Ölçü ekranın değil, kutunun genişliğidir. */
+@container (min-width: 40rem) {
+  .bildirimIci {
+    grid-template-columns: minmax(0, 1fr) auto auto;
+  }
+
+  .kapat {
+    grid-column: 3;
+  }
+}
+
+/* Kaydın iki düğmesi adın yanındadır. Yer yoksa adın hemen altına iner ve satırı paylaşır. */
+.yonetim {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-bosluk-b1);
+  min-inline-size: 0;
+}
+
+.yonetim:has([data-bicim='esit']) {
+  flex-basis: 100%;
+}
+
+/* Listedeki satırın düğmeleri. Kartın görünmez bağlantısının üstünde durur. */
+.satir {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex: none;
+  gap: var(--sp-bosluk-b2);
+  align-items: center;
+  margin-inline-start: auto;
+}
+
+.notFormu {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-bosluk-b2);
+  min-inline-size: 0;
+}
+
+/*
+ * Düğmelerin dokunma alanı tamdır. Notta yazı düğmelerin çevresinden akar ve altlarına girmez.
+ * Dört kısa not telefon ekranına sığar. Alttaki pay odak çizgisinindir.
+ */
+.yaziDugmeleri {
+  display: inline-flex;
+  gap: var(--sp-bosluk-b2);
+  float: inline-end;
+  margin-block-end: var(--sp-bosluk-b1);
+  margin-inline-start: auto;
+  padding-inline-start: var(--sp-bosluk-b2);
+}
+
+.gecmisAlti {
+  display: flex;
+  gap: var(--sp-bosluk-b2);
+  align-items: center;
+  min-inline-size: 0;
+}

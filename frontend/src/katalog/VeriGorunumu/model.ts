@@ -53,6 +53,11 @@ export interface VeriModeli<T> {
   satirAnahtari: (satir: T) => string;
   /** Satırın açtığı adres. Adresi olmayan satır bağlantı olmaz. */
   satirBaglantisi?: (satir: T) => string | undefined;
+  /**
+   * Satırın düğmeleri. Örneğin düzenleme ve silme. Tabloda sağda sabit durur, yana kaysa da görünür.
+   * Satır listesinde bağlantının dışındadır. Düğmeye basmak satırın sayfasını açmaz.
+   */
+  satirEylemleri?: { baslik: string; ciz: (satir: T) => ReactNode } | undefined;
   /** Verilirse her satırın başında bir seçim kutusu durur. */
   secim?: VeriSecimi<T>;
 }

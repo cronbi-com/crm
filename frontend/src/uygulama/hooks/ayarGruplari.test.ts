@@ -22,6 +22,7 @@ describe('ayar grupları', () => {
     expect(kimlikler('operasyon')).toEqual([
       'crm-urunler',
       'crm-otomatik-kurallar',
+      'crm-silinenler',
       'crm-destek-hazir-yanitlar',
     ]);
     expect(kimlikler('ortak')).toEqual([]);

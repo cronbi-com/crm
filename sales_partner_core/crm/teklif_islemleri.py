@@ -19,6 +19,7 @@ from sales_partner_core.crm.teklif import (
     dogrula,
     firsat_kapali,
     teklif_alanlari,
+    urunleri_kilitle,
 )
 from sales_partner_core.crm.teklif_baglantisi import belgeyi_yenile
 from sales_partner_core.crm.yetki import yazma_izni
@@ -50,6 +51,7 @@ def teklif_duzenle(b: Baglam, kod: str, govde) -> dict:
     # Sıradaki e-posta eski belgeyi taşır. Teklif, sonuç gelmeden değişmez.
     eposta.gonderim_surerken_durdur(belge.firsat, kod)
     sonuc = dogrula(b.proje, govde.get("alanlar"))
+    urunleri_kilitle(sonuc["kalemler"])
     belge.update(teklif_alanlari(b, sonuc))
     # İç tablo. Teklifin fırsatı yukarıda `_teklif` içinde yetki denetiminden geçti.
     belge.save(ignore_permissions=True)

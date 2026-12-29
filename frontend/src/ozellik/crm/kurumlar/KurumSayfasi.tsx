@@ -16,6 +16,10 @@ import { Gecmis, KayitSayfasi } from '../ortak/KayitSayfasi';
 import { NotGunlugu } from '../ortak/NotGunlugu';
 import { FormCekmecesi } from '../ortak/FormCekmecesi';
 import { Bilgiler, Bolum, KayitKarti } from '../ortak/parcalar';
+import { KayitYonetimi } from '../ortak/silme/KayitYonetimi';
+import { useDuzenleme } from '../ortak/silme/useDuzenleme';
+import { useAcilisKaydi } from '../ortak/useAcilisKaydi';
+import { useIzinler } from '../ortak/useIzinler';
 import { KurumunMusterileri } from './KurumunMusterileri';
 import { KurumOzeti } from './KurumListesi';
 import { useKurum, type KurumModeli } from './useKurumlar';
@@ -23,7 +27,18 @@ import type { KurumKarti } from './useKurumlar';
 
 export function KurumIcerigi({ model, kart }: { model: KurumModeli; kart: KurumKarti }) {
   const { t } = useTranslation();
-  const [acik, setAcik] = useState<'ust' | 'duzenle' | null>(null);
+  const [ustAcik, setUstAcik] = useState(false);
+  const duzenleme = useDuzenleme();
+  const izin = useIzinler();
+  const { surum } = kart.kayit;
+  const acilis = useAcilisKaydi(duzenleme.acik && izin.yazabilir, {
+    degerler: model.duzenlemeDegerleri,
+    surum,
+  });
+  const ustAcilis = useAcilisKaydi(ustAcik, {
+    degerler: model.ustKurum ? { ust_kurum_kodu: model.ustKurum.kod } : {},
+    surum,
+  });
   const [ustSonucu, setUstSonucu] = useState<string | null>(null);
   return (
     <>
@@ -66,7 +81,15 @@ export function KurumIcerigi({ model, kart }: { model: KurumModeli; kart: KurumK
           </>
         }
       >
-        <KayitBasi ad={kart.ad}>
+        <KayitBasi
+          ad={kart.ad}
+          yonetim={
+            <KayitYonetimi
+              duzenle={izin.yazabilir ? { etiket: t('crm:kurum.duzenle'), ac: duzenleme.ac } : null}
+              sil={{ tur: 'kurumlar', kod: kart.kod, ad: kart.ad, surum: kart.kayit.surum }}
+            />
+          }
+        >
           <KurumOzeti kart={kart} />
           {CRM_KIPI ? null : <p className={stiller.cumle}>{model.ustKurumCumlesi}</p>}
           {model.ustKurum ? (
@@ -85,37 +108,38 @@ export function KurumIcerigi({ model, kart }: { model: KurumModeli; kart: KurumK
           kayitTuru="kurum"
           kayitKodu={kart.kod}
           ekIslemler={[
-            { kimlik: 'duzenle', etiket: t('crm:kurum.duzenle'), ac: () => setAcik('duzenle') },
             // Frappe CRM üst kurum tutmaz.
             ...(CRM_KIPI
               ? []
-              : [{ kimlik: 'ust', etiket: t('crm:kurum.ustSec'), ac: () => setAcik('ust') }]),
+              : [{ kimlik: 'ust', etiket: t('crm:kurum.ustSec'), ac: () => setUstAcik(true) }]),
           ]}
           ekSonuc={ustSonucu}
         />
         <FormCekmecesi
-          acik={acik === 'duzenle'}
-          kapat={() => setAcik(null)}
+          acik={duzenleme.acik && izin.yazabilir}
+          kapat={duzenleme.kapat}
           baslik={t('crm:kurum.duzenleBasligi')}
-          aciklama={t('crm:kurum.duzenleAciklama')}
+          aciklama={
+            izin.sorumluAtayabilir ? t('crm:kurum.duzenleTemsilci') : t('crm:kurum.duzenleAciklama')
+          }
           form="kurum-duzenle"
-          baslangic={model.duzenlemeDegerleri}
+          acilis={acilis}
           gonderEtiketi={t('crm:kurum.duzenleKaydet')}
           gonder={async (alanlar) => {
-            await model.duzenle(alanlar);
+            await model.duzenle(alanlar, acilis.surum);
             setUstSonucu(t('crm:kurum.duzenlendi'));
           }}
         />
         <FormCekmecesi
-          acik={acik === 'ust'}
-          kapat={() => setAcik(null)}
+          acik={ustAcik}
+          kapat={() => setUstAcik(false)}
           baslik={t('crm:kurum.ustSecBasligi')}
           aciklama={t('crm:kurum.ustSecAciklama')}
           form="kurum-ust"
-          baslangic={model.ustKurum ? { ust_kurum_kodu: model.ustKurum.kod } : {}}
+          acilis={ustAcilis}
           gonderEtiketi={t('crm:kurum.ustKaydet')}
           gonder={async (alanlar) => {
-            await model.ustKurumSec(alanlar);
+            await model.ustKurumSec(alanlar, ustAcilis.surum);
             setUstSonucu(t('crm:kurum.ustKaydedildi'));
           }}
         />

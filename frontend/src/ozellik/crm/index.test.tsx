@@ -43,6 +43,8 @@ describe('CRM girişi ve izinler', () => {
         return HttpResponse.json({
           kayit_yazabilir: true,
           kayit_silebilir: true,
+          kendi_kaydini_silebilir: true,
+          silinenleri_gorebilir: true,
           kayit_birlestirebilir: true,
           teklif_durumu_degistirebilir: true,
           odeme_onaylayabilir: false,

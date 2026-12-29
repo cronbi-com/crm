@@ -21,7 +21,14 @@ export interface IzinModeli {
   satisRaporuGorebilir: boolean;
   /** Kullanıcı dosyadan toplu kayıt ekleyebiliyorsa doğrudur. */
   iceAktarabilir: boolean;
+  /** Kullanıcı görebildiği her kaydı silebiliyorsa doğrudur. */
   silebilir: boolean;
+  /** Kullanıcı kendi notunu, görüşmesini ve açtığı görevi silebiliyorsa doğrudur. */
+  kendiKaydiniSilebilir: boolean;
+  /** Sitede silme kurulu mu? Sunucu söylemediyse `null`. */
+  silmeKurulu: boolean | null;
+  /** Kullanıcı "Silinen kayıtlar" sayfasını açabiliyorsa doğrudur. */
+  silinenleriGorebilir: boolean;
   birlestirebilir: boolean;
   teklifDurumuDegistirebilir: boolean;
   odemeOnaylayabilir: boolean;
@@ -37,6 +44,8 @@ export interface IzinModeli {
 export function useIzinler(): IzinModeli {
   const sorgu = useIzinlerSorgusu();
   const izin = sorgu.data;
+  // Eski sunucuda silme uçları yoktur ve bu alan gelmez. O sunucuda silme düğmesi çizilmez.
+  const silmeUcuVar = (izin?.kendi_kaydini_silebilir as boolean | undefined) !== undefined;
   return {
     hazir: izin !== undefined,
     okunamadi: izin === undefined && sorgu.isError,
@@ -46,7 +55,10 @@ export function useIzinler(): IzinModeli {
     firsatYazabilir: izin?.firsat_yazabilir ?? izin?.kayit_yazabilir ?? false,
     satisRaporuGorebilir: izin?.satis_raporu_gorebilir ?? izin !== undefined,
     iceAktarabilir: izin?.ice_aktarabilir ?? false,
-    silebilir: izin?.kayit_silebilir ?? false,
+    silebilir: silmeUcuVar && (izin?.kayit_silebilir ?? false),
+    kendiKaydiniSilebilir: izin?.kendi_kaydini_silebilir ?? false,
+    silmeKurulu: silmeUcuVar ? (izin?.silme_kurulu ?? null) : null,
+    silinenleriGorebilir: izin?.silinenleri_gorebilir ?? false,
     birlestirebilir: izin?.kayit_birlestirebilir ?? false,
     teklifDurumuDegistirebilir: izin?.teklif_durumu_degistirebilir ?? false,
     odemeOnaylayabilir: izin?.odeme_onaylayabilir ?? false,

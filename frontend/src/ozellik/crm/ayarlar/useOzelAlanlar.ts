@@ -50,12 +50,10 @@ export function useOzelAlanlar() {
     setSonuc(t('crm:ozelAlan.eklendi', { form: formAdi(t, yeni.hedef) }));
   }
 
-  async function duzenle(anahtar: string, alanlar: FormVerisi) {
-    const tanim = tanimlar.find((a) => a.anahtar === anahtar);
-    if (!tanim) return;
+  async function duzenle(anahtar: string, alanlar: FormVerisi, surum: string) {
     setSonuc(null);
     setHata(null);
-    await guncelleme.mutateAsync({ anahtar, istek: { alanlar, surum: tanim.surum } });
+    await guncelleme.mutateAsync({ anahtar, istek: { alanlar, surum } });
     setSonuc(t('crm:ozelAlan.kaydedildi'));
   }
 
@@ -83,6 +81,9 @@ export function useOzelAlanlar() {
 
   const alanKarti = (tanim: OzelAlanTanimi) => ({
     anahtar: tanim.anahtar,
+    surum: tanim.surum,
+    /** Alan silinemiyorsa nedeni. Eski sunucu göndermez, o zaman neden silme penceresinde yazar. */
+    silmeEngeli: tanim.silme_engeli ?? null,
     etiket: tanim.etiket,
     cumle: tanim.cumle,
     seceneklerCumlesi:

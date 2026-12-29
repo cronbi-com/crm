@@ -172,11 +172,17 @@ export function DurumSecici({
           );
         })}
       </ol>
-      {model.kilitli ? (
-        <p className={stiller.aciklama} data-kilitli tabIndex={-1}>
-          {t('crm:durumGrubu.kilitli')}
+      {model.kilit?.giris ? (
+        <p
+          className={stiller.aciklama}
+          data-parca="adim-uyarisi"
+          data-kilitli={model.kilitli || undefined}
+          tabIndex={model.kilitli ? -1 : undefined}
+        >
+          {model.kilit.giris}
         </p>
-      ) : (
+      ) : null}
+      {model.kilitli ? null : (
         <>
           <h3 id={soruKimligi} className={stiller.soru}>
             {model.soru}
@@ -212,6 +218,12 @@ export function DurumSecici({
               <Sorular model={model} aday={aday} />
             </div>
           ) : null}
+          {/* Kapalı adımın yolu seçeneklerin altındadır. Telefonda durumları aşağı itmez. */}
+          {model.kilit?.adimlar.map((cumle) => (
+            <p key={cumle} className={stiller.aciklama} data-parca="adim-acilma">
+              {cumle}
+            </p>
+          ))}
         </>
       )}
       {model.eposta ? (

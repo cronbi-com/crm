@@ -19,6 +19,9 @@ import {
 export type YolGrubu = 'arama' | 'ilgi' | 'tanisma' | 'abonelik';
 export const YOL: readonly YolGrubu[] = ['arama', 'ilgi', 'tanisma', 'abonelik'];
 
+/** Sonraki adımı açan durumun kodu. Kurulum ya da Demo adımında bu durumu katalog `bitirir` ile söyler. */
+const ACAN_DURUM = { arama: 'gorusuldu', ilgi: 'ilgileniyor' } as const;
+
 export const yolGrubuMu = (kod: string): kod is YolGrubu => YOL.some((g) => g === kod);
 
 export function useDurumSecici(aday: Aday, personel: boolean) {
@@ -63,6 +66,60 @@ export function useDurumSecici(aday: Aday, personel: boolean) {
     return YOL.indexOf(kod) <= YOL.indexOf(sira);
   }
 
+  /**
+   * Adımı bekleten koşul. Koşullar sunucunun kuralıdır (`durum_gruplari.adim`):
+   * İlgi "Görüşüldü" ile, Kurulum "İlgileniyor" ile, Abonelik Kurulumu bitiren durumla açılır.
+   * Birden çok koşul eksikse adımı en son açan koşul döner. Kayıtta duran cevap yeniden istenmez.
+   */
+  function bekleten(hedef: YolGrubu): { onceki: YolGrubu; durum: string } | null {
+    const abonelik = seciliDurum('abonelik');
+    const kosullar: { onceki: YolGrubu; acar: (d: DurumGrubu['durumlar'][number]) => boolean }[] = [
+      { onceki: 'arama', acar: (d) => d.kod === ACAN_DURUM.arama },
+      { onceki: 'ilgi', acar: (d) => d.kod === ACAN_DURUM.ilgi },
+      { onceki: 'tanisma', acar: (d) => d.bitirir },
+    ];
+    const eksik = kosullar.slice(0, YOL.indexOf(hedef)).findLast(({ onceki, acar }) => {
+      if (onceki === 'tanisma' && abonelik && !abonelik.kapatir) return false;
+      const secili = seciliDurum(onceki);
+      return !secili || !acar(secili);
+    });
+    const acan = eksik && gruplar.find((g) => g.kod === eksik.onceki)?.durumlar.find(eksik.acar);
+    return eksik && acan ? { onceki: eksik.onceki, durum: acan.ad } : null;
+  }
+
+  /**
+   * Kilitli bütün adımların açma yolu. Adları katalog verir. Kilit yoksa `null` döner.
+   * `giris` yalnız kaydın hâli yolu değiştirdiyse yazar. Sırası gelmeyen adıma ayrı giriş gerekmez.
+   */
+  function kilitBilgisi(): { giris: string | null; adimlar: string[] } | null {
+    if (aramayin && !personel) return { giris: t('crm:durumGrubu.kilitli'), adimlar: [] };
+    const adi = (kod: YolGrubu) => gruplar.find((g) => g.kod === kod)?.ad ?? '';
+    const adimlar = gruplar
+      .filter((g) => !acilir(g.kod))
+      .flatMap((g) => {
+        const adim = g.ad;
+        if (donustu) {
+          return g.kod === 'abonelik'
+            ? t('crm:durumGrubu.acilmaDisinda', {
+                adim,
+                onceki: adi('arama'),
+                durum: seciliDurum('arama')?.ad ?? '',
+              })
+            : t('crm:durumGrubu.acilmaz', { adim });
+        }
+        const kosul = bekleten(g.kod);
+        return kosul
+          ? t('crm:durumGrubu.acilma', { adim, onceki: adi(kosul.onceki), durum: kosul.durum })
+          : [];
+      });
+    if (adimlar.length === 0) return null;
+    let giris: string | null = null;
+    if (aramayin && donustu) giris = t('crm:durumGrubu.aranmazDonustu');
+    else if (aramayin) giris = t('crm:durumGrubu.aranmaz');
+    else if (donustu) giris = t('crm:durumGrubu.donustu');
+    return { giris, adimlar };
+  }
+
   const acikGrup = gruplar.find((g) => g.kod === acikKod) ?? null;
   // Fırsata dönüşen adayda Arama grubunda yalnız "Aramayın" seçilir.
   const durumlar = (acikGrup?.durumlar ?? []).filter(
@@ -86,6 +143,7 @@ export function useDurumSecici(aday: Aday, personel: boolean) {
       acilir: acilir(g.kod),
       bitti: acilir(g.kod) && YOL.indexOf(g.kod) < YOL.indexOf(sira),
     })),
+    kilit: kilitBilgisi(),
     soru: acikGrup?.soru ?? '',
     durumlar,
     kayitli: aday[acikKod],

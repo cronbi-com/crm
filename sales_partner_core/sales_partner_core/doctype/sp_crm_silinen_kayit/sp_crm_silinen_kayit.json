@@ -1,0 +1,155 @@
+{
+ "actions": [],
+ "allow_rename": 0,
+ "autoname": "SLN-.####",
+ "creation": "2026-12-29 12:00:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "tur",
+  "kod",
+  "ad",
+  "proje",
+  "tablo",
+  "belge_adi",
+  "silen",
+  "silen_adi",
+  "zaman",
+  "geri_alindi",
+  "geri_alan",
+  "geri_alma_zamani",
+  "dosyalar",
+  "veri"
+ ],
+ "fields": [
+  {
+   "fieldname": "tur",
+   "fieldtype": "Data",
+   "label": "Tür",
+   "length": 20,
+   "reqd": 1,
+   "in_list_view": 1,
+   "search_index": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "kod",
+   "fieldtype": "Data",
+   "label": "Kod",
+   "reqd": 1,
+   "in_list_view": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "ad",
+   "fieldtype": "Data",
+   "label": "Ad",
+   "length": 255,
+   "in_list_view": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "proje",
+   "fieldtype": "Data",
+   "label": "Proje",
+   "in_list_view": 1,
+   "search_index": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "tablo",
+   "fieldtype": "Data",
+   "label": "Tablo",
+   "reqd": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "belge_adi",
+   "fieldtype": "Data",
+   "label": "Belge",
+   "length": 255,
+   "reqd": 1,
+   "search_index": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "silen",
+   "fieldtype": "Link",
+   "label": "Silen kullanıcı",
+   "options": "User",
+   "reqd": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "silen_adi",
+   "fieldtype": "Data",
+   "label": "Silen",
+   "read_only": 1
+  },
+  {
+   "fieldname": "zaman",
+   "fieldtype": "Datetime",
+   "label": "Silinme zamanı",
+   "reqd": 1,
+   "in_list_view": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "geri_alindi",
+   "fieldtype": "Check",
+   "label": "Geri alındı",
+   "default": "0",
+   "in_list_view": 1,
+   "read_only": 1
+  },
+  {
+   "fieldname": "geri_alan",
+   "fieldtype": "Link",
+   "label": "Geri alan kullanıcı",
+   "options": "User",
+   "read_only": 1
+  },
+  {
+   "fieldname": "geri_alma_zamani",
+   "fieldtype": "Datetime",
+   "label": "Geri alma zamanı",
+   "read_only": 1
+  },
+  {
+   "fieldname": "dosyalar",
+   "fieldtype": "Long Text",
+   "label": "Dosyalar",
+   "description": "Bu kaydın geri gelmesi için gereken dosyalar. Her satır bir dosyadır.",
+   "read_only": 1
+  },
+  {
+   "fieldname": "veri",
+   "fieldtype": "Long Text",
+   "label": "Veri",
+   "description": "Silinen bütün satırlar. Kişisel veri taşır. Kayıt geri alınınca boşalır.",
+   "read_only": 1
+  }
+ ],
+ "links": [],
+ "modified": "2026-12-29 16:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Sales Partner Core",
+ "name": "SP CRM Silinen Kayit",
+ "naming_rule": "Expression (old style)",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "read": 1,
+   "delete": 0,
+   "export": 0,
+   "report": 0,
+   "role": "System Manager"
+  }
+ ],
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": [],
+ "title_field": "ad",
+ "track_changes": 0,
+ "in_create": 1
+}

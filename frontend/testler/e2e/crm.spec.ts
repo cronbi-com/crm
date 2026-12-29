@@ -139,7 +139,7 @@ test.describe('CRM 320 piksel: adaylar', () => {
       page.getByText('Sistem bu adımları kaydın durumuna bakarak önerir.'),
     ).toBeVisible();
     await yerlesimiDenetle(page);
-    await axeDenetle(page);
+    await butunSayfayiDenetle(page);
     await page.getByRole('link', { name: 'Adaylara dönün' }).click();
     await expect(page.locator('h1')).toHaveText('Adaylarım');
   });
@@ -254,18 +254,18 @@ test.describe('CRM 320 piksel: adaylar', () => {
     await expect(notlar).toHaveCount(5);
     await expect(page.getByText('18 Kasım 2026 Çarşamba')).toHaveCount(1);
     const ust = (await not.boundingBox())?.y ?? Number.NaN;
-    const son = await notlar.last().boundingBox();
-    if (!son) throw new Error('Son not yok');
-    // Yazı alanı ve beş kısa not 320 × 568 ekranda çubukların arasına sığar.
+    const son = await notlar.nth(3).boundingBox();
+    if (!son) throw new Error('Dördüncü not yok');
+    // Yazı alanı ve art arda yazılan dört kısa not 320 × 568 ekranda çubukların arasına sığar.
+    // Eskiden beş not sığıyordu. O zaman düğmelerin dokunma alanı not yazısının üstüne biniyordu.
     expect(son.y + son.height - ust).toBeLessThan(430);
 
     // Kalan not düğmenin altında değil, akışın devamında açılır.
     await page.getByRole('button', { name: '1 eski not daha' }).click();
     await expect(notlar).toHaveCount(6);
-    // Alt çubuk kaydırılan sayfada bir düğmeyi yarım örtebilir. Denetim sayfanın başında yapılır.
-    await page.evaluate(() => window.scrollTo(0, 0));
+    // Alt çubuk uzun sayfada bir düğmeyi yarım örtebilir. Sayfa denetimde ekrana bütün sığar.
     await yerlesimiDenetle(page);
-    await axeDenetle(page);
+    await butunSayfayiDenetle(page);
   });
 
   for (const yol of [
@@ -906,7 +906,7 @@ test.describe('CRM 320 piksel: olmazsa olmazlar', () => {
     await expect(gecmis.getByText('Selin Akın kaydı').first()).toBeVisible();
     await expect(gecmis.getByText('Sabah saatlerinde aranmak istiyor.')).toBeVisible();
     await yerlesimiDenetle(page);
-    await axeDenetle(page);
+    await butunSayfayiDenetle(page);
   });
 
   test('mükerrer kayıtlar onayla birleştirilir', async ({ page }) => {
@@ -1827,7 +1827,7 @@ test.describe('CRM 320 piksel: dosya ekleri', () => {
     await expect(page.getByText('Dosya eklediniz.')).toBeVisible();
     expect(await anaDugmeSayisi(page)).toBe(1);
     await yerlesimiDenetle(page);
-    await axeDenetle(page);
+    await butunSayfayiDenetle(page);
 
     await indirmeyiDenetle(
       page,
@@ -2579,7 +2579,12 @@ test.describe('CRM masaüstü: destek talepleri', () => {
 
   test('talep sayfası masaüstünde taşmaz ve erişilebilir', async ({ page }) => {
     await ac(page, '/crm/destek/TLP-0002', { rol: 'sahip', genislik: MASAUSTU });
-    await expect(page.getByRole('combobox', { name: 'Talebin sorumlusu' })).toBeVisible();
+    // Öncelik ve sorumlu, öteki kayıtlardaki gibi üst karttaki düğmeyle değişir.
+    await page.getByRole('button', { name: 'Talebi düzenleyin' }).click();
+    const pencere = page.getByRole('dialog', { name: 'Talebi düzenleyin' });
+    await expect(pencere.getByRole('combobox', { name: 'Talebin sorumlusu' })).toBeVisible();
+    await pencere.getByRole('button', { name: 'Pencereyi kapatın' }).click();
+    await expect(pencere).toBeHidden();
     await expect(page.getByRole('link', { name: '“Akın Mobilya” kurumunu açın' })).toBeVisible();
     await yerlesimiDenetle(page);
     await axeDenetle(page);
@@ -3037,7 +3042,7 @@ test.describe('CRM 320 piksel: izinler', () => {
     await expect(page.getByRole('button', { name: 'Dosya seçin' })).toHaveCount(0);
   });
 
-  test('operasyon kayıt birleştiremez ve dosya silemez ama dosya ekler', async ({ page }) => {
+  test('operasyon kayıt birleştiremez ama dosya ekler ve siler', async ({ page }) => {
     await ac(page, '/crm/mukerrerler', { rol: 'operasyon' });
     await expect(
       page.getByText('Benzer kayıtları yalnız görebilirsiniz. Kayıtları birleştiremezsiniz.'),
@@ -3051,7 +3056,7 @@ test.describe('CRM 320 piksel: izinler', () => {
     await ac(page, '/crm/firsatlar/FRS-0001', { rol: 'operasyon' });
     const dosyalar = page.getByRole('region', { name: 'Dosyalar' });
     await expect(dosyalar.getByRole('button', { name: 'Dosya ekleyin' })).toBeVisible();
-    await expect(dosyalar.getByRole('button', { name: 'Dosyayı silin' })).toHaveCount(0);
+    await expect(dosyalar.getByRole('button', { name: 'Dosyayı silin' }).first()).toBeVisible();
     await expect(page.getByText('Bu kaydı yalnız görebilirsiniz.')).toHaveCount(0);
   });
 });
@@ -4720,7 +4725,7 @@ test.describe('CRM 320 piksel: özel alanların formu', () => {
     await expect(page.getByRole('spinbutton', { name: 'Çalışan sayısı' })).toHaveCount(0);
     await page.goBack();
     await page.getByRole('link', { name: 'Akın Mobilya yıllık paket' }).first().click();
-    await page.getByRole('button', { name: 'Bilgileri düzenleyin' }).click();
+    await page.getByRole('button', { name: 'Fırsatı düzenleyin' }).click();
     await page.getByRole('textbox', { name: 'Rakip firma' }).fill('Yok');
     await page.getByRole('button', { name: 'Bilgileri kaydedin' }).click();
     await expect(page.locator('.ant-drawer-content-wrapper:visible')).toHaveCount(0);

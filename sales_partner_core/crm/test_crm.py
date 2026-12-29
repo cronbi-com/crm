@@ -2413,7 +2413,7 @@ class TestRolMatrisi(CrmTesti):
     KURUMLAR = {"kayit_turu": "kurum", "kaynak_kodu": "KRM-0009", "hedef_kodu": "KRM-0005"}
 
     SALT_OKUR = "Muhasebe rolü bu kaydı değiştiremez. Kaydı yalnız okuyabilir."
-    SILEMEZ = "Operasyon rolü kayıt silemez ve kayıt birleştiremez."
+    SILEMEZ = "Operasyon rolü kayıt birleştiremez."
 
     def reddedilir(self, is_, *girdiler, kod: str = "yetki-yok") -> ApiHatasi:
         hata = self.hata(403, is_, *girdiler)
@@ -2558,13 +2558,14 @@ class TestRolMatrisi(CrmTesti):
         self.b.rol = "muhasebe"
         yetki.yazma_izni(self.b, "teklif-durumu")
         yetki.yazma_izni(self.b, "odeme-karari")
-        for is_ in ("kayit", "birlestir", "ice-aktar", "ek", "ek-sil", "destek", "teklif-ekle"):
+        for is_ in ("kayit", "sil", "kendi-sil", "birlestir", "ice-aktar", "ek", "ek-sil", "destek", "teklif-ekle"):
             self.salt_okur(yetki.yazma_izni, is_)
         self.assertEqual(self.reddedilir(yetki.yazma_izni, "eposta").mesaj, "Muhasebe rolü e-posta gönderemez.")
         self.b.rol = "operasyon"
-        yetki.yazma_izni(self.b, "ek")
-        for is_ in ("birlestir", "ek-sil"):
-            self.assertEqual(self.reddedilir(yetki.yazma_izni, is_, kod="silemez").mesaj, self.SILEMEZ)
+        # Operasyon siler ve geri alır. Birleştirme geri alınamadığı için yasak kalır.
+        for is_ in ("ek", "ek-sil", "sil", "kendi-sil"):
+            yetki.yazma_izni(self.b, is_)
+        self.assertEqual(self.reddedilir(yetki.yazma_izni, "birlestir", kod="silemez").mesaj, self.SILEMEZ)
         for rol in ("sahip", "ag-lideri", "ortak"):
             self.b.rol = rol
             yetki.yazma_izni(self.b, "ek-sil")

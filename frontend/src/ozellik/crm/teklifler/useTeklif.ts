@@ -20,6 +20,7 @@ import {
 } from '../sorgular';
 import { tarayiciPanosu, type PanoyaYaz } from '../ortak/panoyaYaz';
 import { useFirsatIzinleri } from '../ortak/useIzinler';
+import { teklifEngeli } from './duzenlemeEngeli';
 
 export function useTeklif(
   kod: string,
@@ -204,6 +205,9 @@ export function useTeklif(
     sonrakiDurumlar: izin.teklifDurumuDegistirebilir ? (teklif?.sonraki_durumlar ?? []) : [],
     /** Taslak teklif düzenlenir. Gönderilen teklif yalnız kopyalanır. */
     duzenlenebilir: izin.yazabilir && teklif?.durum === 'taslak' && teklif.firsat_acik,
+    /** Yazabilen kullanıcı teklifi neden düzenleyemiyor? Kapanan fırsatın teklifi kopyalanamaz. */
+    duzenlemeEngeli:
+      teklif && izin.yazabilir ? teklifEngeli(t, teklif.durum, teklif.firsat_acik) : null,
     kopyalanabilir: izin.yazabilir && teklif?.firsat_acik === true,
     duzenlemeyeGit: () => void gezin({ to: `/crm/teklifler/${kod}/duzenle` }),
     kopyalamayaGit: () => void gezin({ to: `/crm/teklifler/${kod}/kopyala` }),

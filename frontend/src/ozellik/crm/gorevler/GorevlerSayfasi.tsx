@@ -7,6 +7,7 @@ import { IkincilDugme } from '@/katalog/IkincilDugme';
 import { SekmeGrubu } from '@/katalog/SekmeGrubu';
 import { YukleniyorDurumu } from '@/katalog/YukleniyorDurumu';
 import stiller from '../ortak/crm.module.css';
+import { useGorevFormu } from '../ortak/useGorevFormu';
 import { GorevListesi, IslemDurumu } from '../ortak/GorevListesi';
 import { ListeDuzeni } from '@/katalog/ListeDuzeni';
 import { FiltreBos, FiltreHatasi } from '../ortak/liste/FiltreDurumlari';
@@ -36,6 +37,8 @@ export default function GorevlerSayfasi({ adresKimligi }: { adresKimligi: string
   // Görev listede tamamlanır. Tabloda tamamlama kutusu yoktur.
   const gorunum = useGorunum('/crm/gorevler', GOREV_GORUNUMLERI, false);
   const secilebilen = useMemo(() => model.gorevler.map(secilenGorev), [model.gorevler]);
+  // Form listenin dışındadır. Görev başka gruba geçince ya da listeden çıkınca pencere kapanmaz.
+  const form = useGorevFormu(model.islem, model.gorevler);
   const toplu = useTopluSecim({
     tur: 'gorev',
     denetim: model.denetim,
@@ -142,6 +145,7 @@ export default function GorevlerSayfasi({ adresKimligi }: { adresKimligi: string
               islem={model.islem}
               etiket={grup.baslik}
               kayitBaglantisi
+              formAc={form.ac}
             />
           )}
         </Sayfali>
@@ -160,6 +164,7 @@ export default function GorevlerSayfasi({ adresKimligi }: { adresKimligi: string
           }
           model={model}
           secim={toplu}
+          formAc={form.ac}
         />
       </Suspense>
     );
@@ -260,6 +265,7 @@ export default function GorevlerSayfasi({ adresKimligi }: { adresKimligi: string
     >
       <IslemDurumu sonuc={model.islem.sonuc} hata={model.islem.hata} />
       {govde}
+      {form.pencere}
       <YeniGorevCekmecesi
         acik={formAcik}
         kapat={() => setFormAcik(false)}

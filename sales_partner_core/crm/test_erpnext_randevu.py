@@ -119,6 +119,34 @@ class TestRandevudanGoreve(ErpnextTesti):
         frappe.delete_doc("Appointment", r.name)
         self.assertEqual(frappe.db.get_value("CRM Task", gorev, ["status", "sp_randevu"]), ("Canceled", None))
 
+    def test_epostasiz_adayin_randevusu_iki_ekrandan_da_degisir(self):
+        r = self.kayit()
+        frappe.db.set_value("CRM Lead", r.party, "email", None)
+        frappe.db.set_value("Appointment", r.name, "customer_email", None)
+        gorev = self.gorev(r).name
+        r.reload()
+        r.scheduled_time = "2026-11-20 11:00:00"
+        r.save()
+        self.assertEqual(str(frappe.db.get_value("CRM Task", gorev, "due_date")), "2026-11-20 11:00:00")
+        r.reload()
+        r.status = "Closed"
+        r.save()
+        self.assertEqual(frappe.db.get_value("CRM Task", gorev, "status"), "Canceled")
+        # Görev silinince randevuyu kapatan sistem yolu da e-posta istemez.
+        r.reload()
+        r.status = "Open"
+        r.save()
+        frappe.delete_doc("CRM Task", gorev)
+        self.assertEqual(frappe.db.get_value("Appointment", r.name, "status"), "Closed")
+
+    def test_adaya_bagli_randevuda_oteki_zorunlu_alanlar_kalir(self):
+        r = self.kayit()
+        for alan in ("scheduled_time", "customer_name"):
+            r.reload()
+            r.set(alan, None)
+            with self.assertRaises(frappe.MandatoryError):
+                r.save()
+
     def test_yeniden_acilan_randevunun_gorevi_de_acilir(self):
         r = self.kayit()
         gorev = self.gorev(r).name
@@ -158,6 +186,10 @@ class TestErpnextRandevusu(ErpnextTesti):
             }
         ).insert()
         self.assertEqual((r.appointment_with, bool(r.party), bool(r.calendar_event)), ("Lead", True, True))
+        r.reload()
+        r.customer_email = None
+        with self.assertRaises(frappe.MandatoryError):
+            r.save()
 
 
 class TestCalismaSaatleri(ErpnextTesti):

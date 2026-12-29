@@ -132,6 +132,10 @@
       "baslik": "Kullanıcılar",
       "soru": "Projede kim hangi rolde çalışıyor?"
     },
+    "crm-silinenler": {
+      "baslik": "Silinen kayıtlar",
+      "soru": "Silinen kaydı nasıl geri alırım?"
+    },
     "crm-denetim-kaydi": {
       "baslik": "Denetim kaydı",
       "soru": "Kim, ne zaman, ne yaptı?"
@@ -283,6 +287,7 @@
     "yol": "Müşterinin yolu",
     "bitti": "Bu adım bitti.",
     "kapali": "Bu adım şimdi açılmaz.",
+    "acilma": "Siz {{onceki}} adımında “{{durum}}” durumunu kaydedince {{adim}} adımı açılır.",
     "simdiki": "Şimdiki durum",
     "kilitli": "Müşteri aranmak istemiyor. Kaydı yalnız yönetim yeniden açar.",
     "eposta": "Tanıtım e-postası: {{durum}}",
@@ -303,7 +308,12 @@
       "konu": "İlgisini çeken konu",
       "neden": "Neden",
       "telefon": "Yeni telefon numarası"
-    }
+    },
+    "donustu": "Bu aday fırsata dönüştü. Satışı fırsatın sayfasından sürdürün.",
+    "acilmaDisinda": "Siz {{onceki}} adımında “{{durum}}” dışında bir durum kaydedince {{adim}} adımı açılır.",
+    "acilmaz": "{{adim}} adımı yeniden açılmaz.",
+    "aranmaz": "Müşteri aranmak istemiyor.",
+    "aranmazDonustu": "Müşteri aranmak istemiyor. Bu aday fırsata dönüştü."
   },
   "parca": {
     "dahaFazla": "Daha fazla gösterin ({{sayi}} kayıt kaldı)"
@@ -430,7 +440,12 @@
         "kurum": "çalıştığı kurum",
         "ihtiyac": "ihtiyacı"
       }
-    }
+    },
+    "duzenleAciklama": "Durumu ve satış temsilcisini adayın sayfasından değiştirirsiniz.",
+    "duzenleAciklamaOrtak": "Durumu adayın sayfasından değiştirirsiniz.",
+    "kisiyiAcin": "Kişinin sayfasını açın",
+    "kurumuAcin": "Kurumun sayfasını açın",
+    "donusenDuzenlenmez": "Bu aday fırsata dönüştü ve artık düzenlenmez. Adayın sayfası kişinin ve kurumun bağlantısını gösterir."
   },
   "alan": {
     "kurum": "Kurum",
@@ -552,8 +567,6 @@
     "yarinaAdi": "Yarına erteleyin: {{ad}}",
     "haftaya": "Haftaya",
     "haftayaAdi": "Haftaya erteleyin: {{ad}}",
-    "duzenleyin": "Düzenleyin",
-    "duzenleyinAdi": "Düzenleyin: {{ad}}",
     "geriAl": "Geri alın",
     "geriAlAdi": "Geri alın: {{ad}}",
     "takip": "Sıradaki takip görevini ekleyin",
@@ -597,14 +610,37 @@
     "ekle": "Notu kaydedin",
     "kaydet": "Kaydedin",
     "ipucu": "Enter tuşu da notu kaydeder.",
-    "once": "Önce notunuzu yazın."
+    "once": "Önce notunuzu yazın.",
+    "duzeltAdi": "Notu düzeltin: {{metin}}",
+    "silAdi": "Notu silin: {{metin}}",
+    "metinEtiketi": "Notun metni",
+    "duzeltKaydet": "Notu kaydedin",
+    "duzeltildi": "Notu düzelttiniz.",
+    "eskidi": "Siz yazarken bu not değişti. Yazdığınız kaydedilmedi, kutuda duruyor.",
+    "yeniGetir": "Notun yeni yazısını gösterin",
+    "yeniYazi": "Notun yeni yazısı: “{{metin}}”",
+    "yeniSonra": "Kaydederseniz kutudaki yazı bu yazının yerine geçer.",
+    "neden": {
+      "baskasi": "Başkasının notunu yalnız yazan kişi ya da yönetim düzeltir.",
+      "gorusme": "Görüşme sonucuyla yazılan not değişmez.",
+      "ikisi": "Görüşme sonucuyla yazılan not değişmez, başkasının notunu yalnız yazan kişi ya da yönetim düzeltir."
+    }
   },
   "gecmis": {
     "baslik": "Geçmiş",
     "bos": "Bu kayıtta olay yok.",
     "kayit": "{{ad}} kaydı",
     "gonderen": "Bu e-postayı {{gonderen}} gönderdi.",
-    "konu": "E-postanın konusu “{{konu}}”."
+    "konu": "E-postanın konusu “{{konu}}”.",
+    "duzeltAdi": "Görüşmeyi düzeltin: {{metin}}",
+    "silAdi": "Görüşmeyi silin: {{metin}}",
+    "duzeltBasligi": "Görüşmeyi düzeltin",
+    "duzeltildi": "Görüşmeyi düzelttiniz.",
+    "neden": {
+      "sistem": "Sistemin yazdığı satırlar değişmez ve silinmez.",
+      "baskasi": "Başkasının yazdığı görüşmeyi yalnız yazan kişi ya da yönetim düzeltir.",
+      "ikisi": "Sistemin yazdığı satırlar değişmez, başkasının görüşmesini yalnız yazan kişi ya da yönetim düzeltir."
+    }
   },
   "firsatlar": {
     "ozet": {
@@ -649,6 +685,7 @@
     }
   },
   "firsat": {
+    "duzenle": "Fırsatı düzenleyin",
     "kapanis": "Beklenen kapanış günü {{tarih}}.",
     "kapanisYok": "Beklenen kapanış günü kayıtlı değil.",
     "asamaBasligi": "Satış aşaması",
@@ -708,7 +745,9 @@
       "is": "Fırsatın tutarını seçin.",
       "tutariSecin": "Fırsatın tutarını seçin"
     },
-    "teklifOkunamadi": "Fırsatın teklifleri okunamadı. Aşama değişmedi. Lütfen yeniden deneyin."
+    "teklifOkunamadi": "Fırsatın teklifleri okunamadı. Aşama değişmedi. Lütfen yeniden deneyin.",
+    "duzenleAciklama": "Aşamayı ve satış temsilcisini fırsatın sayfasından değiştirirsiniz.",
+    "duzenleAciklamaOrtak": "Aşamayı fırsatın sayfasından değiştirirsiniz."
   },
   "kisiler": {
     "suzgec": {
@@ -790,7 +829,8 @@
     "duzenleAciklama": "Boş bıraktığınız alanın eski değeri silinir.",
     "duzenleKaydet": "Kişiyi kaydedin",
     "duzenlendi": "Kişinin bilgilerini kaydettiniz.",
-    "telefonaKaydet": "Telefona kaydedin"
+    "telefonaKaydet": "Telefona kaydedin",
+    "duzenleTemsilci": "Boş bıraktığınız alanın eski değeri silinir. Fırsatın satış temsilcisi değişince kişinin temsilcisi de değişir. Satış temsilcisini fırsatın sayfasından seçin."
   },
   "kurumlar": {
     "suzgec": {
@@ -888,7 +928,8 @@
       "baslik": "Müşteri kaydı",
       "eslesme": "Bu kurum satın aldı. Ödemeler ve hakediş müşteri kaydında yazar.",
       "acin": "{{ad}} müşterisini açın, {{kod}}"
-    }
+    },
+    "duzenleTemsilci": "Boş bıraktığınız ek alanın eski değeri silinir. Fırsatın satış temsilcisi değişince kurumun temsilcisi de değişir. Satış temsilcisini fırsatın sayfasından seçin."
   },
   "gorunum": {
     "secim": {
@@ -1013,7 +1054,6 @@
     "baslik": "İşlemler",
     "gorusme": "Görüşme kaydedin",
     "gorev": "Görev ekleyin",
-    "duzenle": "Bilgileri düzenleyin",
     "donustur": "Fırsata dönüştürün",
     "kapat": "Pencereyi kapatın",
     "gorusmeBasligi": "Görüşme kaydı",
@@ -1029,7 +1069,18 @@
     "gorusmeKaydedildi": "Görüşmeyi kaydettiniz.",
     "gorevEklendi": "Görevi eklediniz.",
     "bilgilerKaydedildi": "Bilgileri kaydettiniz.",
-    "semaHatasi": "Form açılamadı."
+    "semaHatasi": "Form açılamadı.",
+    "eskidi": "Siz yazarken bu kayıt değişti. Yazdıklarınız kaydedilmedi, formda duruyor.",
+    "yeniGetir": "Yeni bilgileri getirin",
+    "yeniOkunamadi": "Yeni bilgiler okunamadı. Yazdıklarınız formda duruyor. Biraz sonra yeniden deneyin.",
+    "yeniGeldi": "Kaydın yeni bilgileri geldi.",
+    "yenilenen": "Başkası şu bilgileri değiştirdi: {{alanlar}}. Formda yeni bilgiler yazıyor.",
+    "cakisan": "{{alan}}: Bu bilgiyi başkası da değiştirdi. Kayıtta “{{deger}}” yazıyor. Formda sizin yazdığınız duruyor.",
+    "cakisanBos": "{{alan}}: Başkası bu bilgiyi sildi. Formda sizin yazdığınız duruyor.",
+    "kayittaki": "Kayıttakini kullanın",
+    "kayittakiAdi": "Kayıttakini kullanın: {{alan}}",
+    "yeniSonra": "Bilgilere bakın. Sonra formu kaydedin.",
+    "yeniBulunamadi": "Bu kayıt silindi ya da açık listeden çıktı. Yazdıklarınız kaydedilmedi. Yazınızı kopyalayın ve kaydı yeniden arayın."
   },
   "randevu": {
     "kopyala": "Randevu bağlantısını kopyalayın",
@@ -1480,7 +1531,9 @@
     },
     "kime": "Müşteri {{kurum}}. Fırsat {{firsat}}.",
     "kimeKurumsuz": "Fırsat {{firsat}}.",
-    "epostaSurerken": "Teklifin e-postası gönderiliyor. Gönderim bitince bu düğme açılır."
+    "epostaSurerken": "Teklifin e-postası gönderiliyor. Gönderim bitince bu düğme açılır.",
+    "gonderilirkenDuzenlenmez": "Teklifin e-postası gönderiliyor. Gönderim bitince teklifi düzenleyebilirsiniz.",
+    "firsatiKapali": "Bu teklifin fırsatı kapandı. Kapanan fırsatın teklifi düzenlenmez."
   },
   "eposta": {
     "hazirla": "Tanıtım e-postası hazırlayın",
@@ -1820,7 +1873,8 @@
       "firsat": "fırsat",
       "kurum": "kurum",
       "kisi": "kişi"
-    }
+    },
+    "acikSilinmez": "Açık alan silinmez. Silmek için önce alanı kapatın."
   },
   "anlik": {
     "baslik": "Anlık bildirim",
@@ -2109,7 +2163,6 @@
       "yanitGitti": "Yanıtınızı gönderim sırasına aldık. Sonuç, yanıtın altında yazar. Talep “Yanıtlandı” oldu.",
       "notEklendi": "İç notu eklediniz.",
       "islemBasligi": "İşlemler",
-      "oncelikEtiketi": "Talebin önceliği",
       "sorumluEtiketi": "Talebin sorumlusu",
       "sorumluYok": "Sorumlusu yok",
       "gecis": {
@@ -2119,8 +2172,6 @@
         "kapali": "Talebi kapatın"
       },
       "durumDegisti": "Talebin durumunu “{{durum}}” yaptınız.",
-      "oncelikDegisti": "Talebin önceliğini değiştirdiniz.",
-      "sorumluDegisti": "Talebin sorumlusunu değiştirdiniz.",
       "baglarBasligi": "Bağlı kayıtlar",
       "bagYok": "Bu talep bir kayda bağlı değil.",
       "bag": {
@@ -2129,7 +2180,12 @@
         "firsat": "Fırsat kaydını açın",
         "aday": "Aday kaydını açın"
       },
-      "cozumBitisi": "Çözüm süresinin bittiği an"
+      "cozumBitisi": "Çözüm süresinin bittiği an",
+      "duzenle": "Talebi düzenleyin",
+      "duzenleAciklama": "Konuyu ve mesajları müşteri yazdı. Bu bilgiler değişmez. Yazışma, müşterinin e-posta adresiyle eşleşir. Bu yüzden adres de değişmez. Talebin durumunu sayfadaki düğmelerle değiştirin.",
+      "duzenleKaydet": "Talebi kaydedin",
+      "duzenlendi": "Talebin bilgilerini kaydettiniz.",
+      "sorumluDegisti": "Talebin sorumlusunu başkası da değiştirdi. Yeni sorumlu: {{ad}}."
     },
     "bolum": {
       "baslik": "Destek talepleri",
@@ -2874,5 +2930,73 @@
       "iletisim": "E-posta ve destek",
       "kullanicilar": "Kullanıcılar ve abonelik"
     }
+  },
+  "silme": {
+    "ad": {
+      "aday": "Adayı silin",
+      "firsat": "Fırsatı silin",
+      "kisi": "Kişiyi silin",
+      "kurum": "Kurumu silin",
+      "gorev": "Görevi silin",
+      "teklif": "Teklifi silin",
+      "urun": "Ürünü silin",
+      "talep": "Talebi silin",
+      "not": "Notu silin",
+      "gorusme": "Görüşmeyi silin",
+      "ozelAlan": "Alanı silin"
+    },
+    "duzenleyin": "Düzenleyin",
+    "duzenleyinAdi": "Düzenleyin: {{ad}}",
+    "duzeltin": "Düzeltin",
+    "sil": "Silin",
+    "silinAdi": "Silin: {{ad}}",
+    "vazgec": "Vazgeçin",
+    "islemler": "İşlemler",
+    "islemlerAdi": "İşlemler: {{ad}}",
+    "bakiliyor": "Kayda bağlı bilgilere bakılıyor",
+    "okunamadi": "Kayda bağlı bilgiler okunamadı.",
+    "silinecek": "“{{ad}}” silinecek.",
+    "birlikte": "Bu kayıtla birlikte şunlar da silinecek:",
+    "birlikteEtiketi": "Birlikte silinecekler",
+    "geriAlinir": "Kaydı sonra “Silinen kayıtlar” sayfasından geri alabilirsiniz.",
+    "silindi": "“{{ad}}” silindi.",
+    "geldi": "“{{ad}}” geri alındı.",
+    "geriAl": "Geri alın",
+    "geriAlAdi": "Geri alın: {{ad}}",
+    "kaydiAc": "Kaydı açın",
+    "bildirimiKapat": "Bildirimi kapatın",
+    "hemenGeriAlinir": "Silince “Geri alın” düğmesi görünür. Bu sayfadan çıkınca düğme gider.",
+    "kapat": "Kapatın",
+    "silinmedi": "“{{ad}}” silinmedi.",
+    "nedenAdi": "Neden düzenlenmez: {{ad}}",
+    "yonetimSiler": "Bu kaydı yalnız yönetim siler. Silmeyi yönetim ekibinden isteyin.",
+    "siteKapali": "Bu sitede kayıt silme henüz açık değil. Teknik ekip silmeyi açınca “Silin” düğmesi burada görünür."
+  },
+  "silinenler": {
+    "liste": "Silinen kayıtlar",
+    "suzgecBasligi": "Süzgeç",
+    "turEtiketi": "Kayıt türü",
+    "turKisa": "Tür",
+    "butunTurler": "Bütün türler",
+    "tur": {
+      "adaylar": "Adaylar",
+      "firsatlar": "Fırsatlar",
+      "kisiler": "Kişiler",
+      "kurumlar": "Kurumlar",
+      "gorevler": "Görevler",
+      "teklifler": "Teklifler",
+      "urunler": "Ürünler",
+      "talepler": "Destek talepleri",
+      "notlar": "Notlar",
+      "hareketler": "Görüşmeler",
+      "ozelAlanlar": "Özel alanlar"
+    },
+    "sayi": "{{sayi}} silinen kayıt var.",
+    "yok": "Silinen kayıt yok.",
+    "turdeYok": "Bu türde silinen kayıt yok.",
+    "kim": "{{ad}} sildi. {{tarih}}, saat {{saat}}.",
+    "geriAlinamaz": "Bu kayıt şu an geri alınamaz.",
+    "sayfalar": "Sayfalar",
+    "aciklama": "Silinen kayıt burada durur. Geri aldığınız kayıt notları, görevleri ve dosyalarıyla döner."
   }
 }

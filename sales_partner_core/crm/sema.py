@@ -314,12 +314,7 @@ def form_semasi(form: str, secenekler: dict, ozel_alanlar: dict | list | None = 
             "type": "object",
             "required": ["ad", "kurum_kodu", "tutar", *firsat_zorunlu],
             "properties": {
-                "ad": {"type": "string", "title": "Fırsatın adı", "minLength": 1, "maxLength": 120, "x-sira": 1},
-                "kurum_kodu": secim("Kurum", secenekler.get("kurumlar", []), 2),
-                "kisi_kodu": secim("Görüşülen kişi", secenekler.get("kisiler", []), 3),
-                "tutar": {**_tutar(), "x-sira": 4},
-                "beklenen_kapanis": {**_kapanis(), "x-sira": 5},
-                "ihtiyac": {**_ihtiyac(), "x-sira": 6},
+                **_firsat_alanlari(secenekler),
                 **temsilci_alani(
                     temsilciler,
                     7,
@@ -332,13 +327,9 @@ def form_semasi(form: str, secenekler: dict, ozel_alanlar: dict | list | None = 
         firsat_zorunlu, firsat_alanlari = hedefin_alanlari(ozel_alanlar, "firsat")
         return {
             "type": "object",
-            "required": ["tutar", *firsat_zorunlu],
-            "properties": {
-                "tutar": {**_tutar(), "x-sira": 1},
-                "beklenen_kapanis": {**_kapanis(), "x-sira": 2},
-                "ihtiyac": {**_ihtiyac(), "x-sira": 3},
-                **firsat_alanlari,
-            },
+            # Kurum zorunlu değildir: adaydan dönüşen fırsatın kurumu olmayabilir. Dolu kurum boşaltılamaz.
+            "required": ["ad", "tutar", *firsat_zorunlu],
+            "properties": {**_firsat_alanlari(secenekler), **firsat_alanlari},
         }
     if form in ("kurum", "kurum-duzenle"):
         # Yeni kurumun formunda satış temsilcisi de vardır. Kurumun temsilcisi sonradan bu formla değişmez.
@@ -564,6 +555,14 @@ def form_semasi(form: str, secenekler: dict, ozel_alanlar: dict | list | None = 
         }
     if form == "destek-talep":
         return _destek_talep_semasi(secenekler)
+    if form == "destek-talep-duzenle":
+        # Konuyu ve mesajı müşteri yazdı. Yazışma müşterinin adresiyle eşlenir. Sorumlu kendi yoluyla değişir.
+        alanlar = _destek_talep_semasi(secenekler)["properties"]
+        return {
+            "type": "object",
+            "required": ["kategori"],
+            "properties": {ad: alanlar[ad] for ad in ("kategori", "oncelik", "tur", "kisi_kodu", "kurum_kodu", "firsat_kodu", "aday_kodu")},
+        }
     if form == "destek-yanit":
         return {
             "type": "object",
@@ -698,6 +697,18 @@ def form_semasi(form: str, secenekler: dict, ozel_alanlar: dict | list | None = 
 
 def _kodlu(adlar: dict[str, str]) -> list[dict]:
     return [{"kod": kod, "ad": ad} for kod, ad in adlar.items()]
+
+
+def _firsat_alanlari(secenekler: dict) -> dict:
+    """Yeni fırsat ve fırsat düzenleme formlarının ortak alanları."""
+    return {
+        "ad": {"type": "string", "title": "Fırsatın adı", "minLength": 1, "maxLength": 120, "x-sira": 1},
+        "kurum_kodu": secim("Kurum", secenekler.get("kurumlar", []), 2),
+        "kisi_kodu": secim("Görüşülen kişi", secenekler.get("kisiler", []), 3),
+        "tutar": {**_tutar(), "x-sira": 4},
+        "beklenen_kapanis": {**_kapanis(), "x-sira": 5},
+        "ihtiyac": {**_ihtiyac(), "x-sira": 6},
+    }
 
 
 def _destek_talep_semasi(secenekler: dict) -> dict:

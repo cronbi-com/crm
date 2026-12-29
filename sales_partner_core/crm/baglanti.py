@@ -634,22 +634,28 @@ def _kurulu(tur: str, onbellek) -> bool:
     return True
 
 
-def hatayi_kaydet(nokta: str, baslik: str, ayrinti: str) -> None:
+def hatayi_kaydet(nokta: str, baslik: str, ayrinti: str) -> bool:
     """Yarım yazıyı geri alır ve hata kaydı açar. Bu işlev hata vermez.
 
-    Geri alma noktası araya giren bir kesinleştirmeyle silinmiş olabilir. O durumda işlemin tamamı geri alınır.
+    Yalnız yarım yazı geri alındıysa `True` döner. Geri alma noktası kilitlenmeyle ya da araya giren bir
+    kesinleştirmeyle silinmiş olabilir. O durumda işlemin tamamı geri alınır ve `False` döner.
+    Çağıranın daha önce yazdığı satırlar varsa çağıran `False` yanıtında işi durdurur ve hatayı yeniden verir.
     Hata kaydı da yazılamazsa ayrıntı sunucunun günlük dosyasına yazılır.
     """
-    iz = frappe.get_traceback()
+    iz, yerinde = frappe.get_traceback(), True
     try:
         try:
             frappe.db.rollback(save_point=nokta)
         except Exception:
+            yerinde = False
             frappe.db.rollback()
         frappe.clear_messages()
         frappe.log_error(title=baslik, message=f"{ayrinti}\n\n{iz}")
     except Exception:
+        # Hata kaydı yazılırken kilitlenme çıkmış olabilir. O durumda işlemin tamamı gitmiştir.
+        yerinde = False
         frappe.logger("sales_partner_core").exception("%s. %s", baslik, ayrinti)
+    return yerinde
 
 
 def _uygulamanin_turu(ad, kullanici: str | None) -> str | None:
@@ -915,8 +921,10 @@ def _guvenli(is_, ayrinti: str) -> None:
         is_()
     except Exception as hata:
         # Bilerek geniş yakalama: takvim dış servistir. Hata kaydı açılır, iş yeniden denenmez.
-        hatayi_kaydet(ESITLEME_NOKTASI, "Görev takvime yazılamadı", ayrinti)
+        yerinde = hatayi_kaydet(ESITLEME_NOKTASI, "Görev takvime yazılamadı", ayrinti)
         graph_iznini_denetle(hata)
+        if not yerinde:
+            raise
     finally:
         frappe.flags[BAYRAK] = onceki
 
@@ -970,9 +978,12 @@ def _takvim_isi(tur: str, kullanici: str | None, gorev: str, is_) -> bool:
         return True
     except Exception as hata:
         # Bilerek geniş yakalama: takvim dış servistir. Hata kaydı açılır, öteki takvimin işi sürer.
-        hatayi_kaydet(nokta, "Görev takvime yazılamadı", f"CRM Task: {gorev}. Tür: {tur}")
+        yerinde = hatayi_kaydet(nokta, "Görev takvime yazılamadı", f"CRM Task: {gorev}. Tür: {tur}")
         if kullanici and yetki_hatasi_mi(hata):
             hatali_yap(tur, kullanici)
+        if not yerinde:
+            # Önceki yazılar da geri alınmıştır. İş sürerse CRM'deki eski saat takvime yazılırdı.
+            raise
         return False
 
 
@@ -1371,13 +1382,18 @@ def yorum_eklendi(doc, method=None) -> None:
 
 
 def _takvimden_kapat(gorev: str) -> bool:
-    """Takvimde silinen randevuyu kapatır. Hata takvim eşitlemesini durdurmaz."""
+    """Takvimde silinen randevuyu kapatır. Hata takvim eşitlemesini durdurmaz.
+
+    Kilitlenme bunun dışındadır. Orada Frappe'nin aynı eşitlemede yazdığı satırlar da geri alınmıştır.
+    Hata yükselir, eşitleme yarım kalır ve sonraki eşitleme aynı değişikliği yeniden okur.
+    """
     frappe.db.savepoint(ESITLEME_NOKTASI)
     try:
         return randevuyu_kapat(gorev)
     except Exception:
         # Bilerek geniş yakalama: iş Frappe'nin kendi eşitleme döngüsünün içinde de çalışır.
-        hatayi_kaydet(ESITLEME_NOKTASI, "Takvimde silinen randevu kapatılamadı", f"CRM Task: {gorev}")
+        if not hatayi_kaydet(ESITLEME_NOKTASI, "Takvimde silinen randevu kapatılamadı", f"CRM Task: {gorev}"):
+            raise
         return False
 
 
@@ -1422,7 +1438,8 @@ def microsoft_takviminden_cek(kullanici: str) -> int:
             if yetki_hatasi_mi(hata) or isinstance(hata, (BelirtecYenilenemedi, JobTimeoutException)):
                 raise
             # Bilerek geniş yakalama: bir etkinliğin hatası öteki görevlerin eşitlemesini durdurmaz.
-            hatayi_kaydet(nokta, "Microsoft Takvim okunamadı", f"CRM Task: {g.name}")
+            if not hatayi_kaydet(nokta, "Microsoft Takvim okunamadı", f"CRM Task: {g.name}"):
+                raise
     return degisen
 
 
@@ -1504,6 +1521,9 @@ def baglantiyi_esitle(tur: str, kullanici: str) -> None:
                 if not belirtec(tur, kullanici):
                     return
                 microsoft_takviminden_cek(kullanici)
+                # Takvimden okunan saat yazmadan önce kesinleşir. Yazarken çıkan kilitlenme onu geri alamaz.
+                frappe.db.commit()
+                frappe.db.savepoint(ESITLEME_NOKTASI)
             acik_gorevleri_takvime_yaz(kullanici, tur)
         if not bagli_mi(tur, kullanici):
             # Sağlayıcı izni yazarken geri çevirdi. Eşitleme bitmiş sayılmaz.

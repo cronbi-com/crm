@@ -179,6 +179,7 @@ describe('gezinme modeli', () => {
       'crm-raporlar',
       'crm-kullanicilar',
       'crm-urunler',
+      'crm-silinenler',
       'crm-denetim-kaydi',
       'crm-abonelik',
     ]) {

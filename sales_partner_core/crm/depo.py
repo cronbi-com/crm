@@ -561,8 +561,21 @@ class Depo:
             if kayit:
                 yield s, kayit
 
+    def yazi_bul(self, tur: str, kod) -> dict | None:
+        """Tek görevi, notu ya da olayı koduyla okur: `gorevler`, `notlar`, `hareketler`. Görme kuralı listeyle aynıdır.
+
+        Silme ve düzeltme bir satır ister. Bütün listeyi okumak binlerce adayı da okurdu.
+        """
+        if not isinstance(kod, str) or not kod:
+            return None
+        oku = {"gorevler": self._gorevleri_oku, "notlar": self._notlari_oku, "hareketler": self._hareketleri_oku}[tur]
+        return next((x for x in oku(kod) if x["kod"] == kod), None)
+
     @cached_property
     def gorevler(self) -> list[dict]:
+        return self._gorevleri_oku()
+
+    def _gorevleri_oku(self, kod: str | None = None) -> list[dict]:
         from sales_partner_core.crm.erpnext_randevu import randevu_mu
 
         # Görev ve not bağlı kayıttan süzülür. Aşağıdaki `_bagli` yalnız görülebilen kayıtlarınkini bırakır.
@@ -572,10 +585,10 @@ class Depo:
             fields=[
                 "name", "sp_kod", "title", "due_date", "status", "reference_doctype", "reference_docname",
                 "sp_hatirlatma", "sp_tamamlanma", "sp_durum_gorevi", "sp_durum_grubu", "sp_ms_etkinlik",
-                "creation", "modified",
+                "creation", "modified", "owner",
             ],
             filters={
-                "sp_kod": ("is", "set"),
+                "sp_kod": kod or ("is", "set"),
                 "status": ("!=", "Canceled"),
                 "reference_doctype": ("in", list(KAYIT_TURLERI)),
             },
@@ -596,6 +609,8 @@ class Depo:
                 # Görevin tamamlandığı gün. Sözleşmede yoktur. Alt çizgiyle başlayan alan yanıta çıkmaz.
                 "_tamamlanma": gun(s.sp_tamamlanma) if s.status == "Done" else None,
                 "_ms_takvimde": bool(s.sp_ms_etkinlik),
+                # Görevi açan kullanıcı. Ortak yalnız kendi açtığı görevi siler.
+                "_acan": s.owner,
                 "surum": str(s.modified),
             }
             for s, kayit in self._bagli(satirlar, "reference_doctype", "reference_docname")
@@ -603,11 +618,14 @@ class Depo:
 
     @cached_property
     def notlar(self) -> list[dict]:
+        return self._notlari_oku()
+
+    def _notlari_oku(self, kod: str | None = None) -> list[dict]:
         satirlar = self._kayitlari_oku(
             "FCRM Note",
             None,
-            fields=["name", "sp_kod", "title", "content", "reference_doctype", "reference_docname", "owner", "creation"],
-            filters={"sp_kod": ("is", "set"), "reference_doctype": ("in", list(KAYIT_TURLERI))},
+            fields=["name", "sp_kod", "title", "content", "reference_doctype", "reference_docname", "owner", "creation", "modified"],
+            filters={"sp_kod": kod or ("is", "set"), "reference_doctype": ("in", list(KAYIT_TURLERI))},
         )
         return [
             {
@@ -620,6 +638,7 @@ class Depo:
                 "yazan": s.owner,
                 "tarih": gun(s.creation),
                 "zaman": zaman_metni(s.creation),
+                "surum": str(s.modified),
             }
             for sira, (s, kayit) in enumerate(self._bagli(satirlar, "reference_doctype", "reference_docname"))
         ]
@@ -627,11 +646,17 @@ class Depo:
     @cached_property
     def hareketler(self) -> list[dict]:
         """Görülebilen kayıtların olayları. Liste eskiden yeniye sıralıdır."""
+        return self._hareketleri_oku()
+
+    def _hareketleri_oku(self, kod: str | None = None) -> list[dict]:
         okundu = self._adaylar_okundu()
-        adlar = list({ad for (_, ad) in (self._addan if okundu else self._adaysiz)})
         h = frappe.qb.DocType("SP CRM Hareket")
-        olcut = h.belge_adi.isin(adlar or [""])
-        if not okundu:
+        if kod:
+            # Tek satır okunur. Görme kuralını aşağıda `_bagli` uygular.
+            olcut = h.name == kod
+        else:
+            olcut = h.belge_adi.isin(list({ad for (_, ad) in (self._addan if okundu else self._adaysiz)}) or [""])
+        if not kod and not okundu:
             from sales_partner_core.crm.ozet_sorgulari import Kapsam
 
             # Aday listesi okunmaz. Veritabanı yalnız görülebilen adayların olaylarını verir.
@@ -642,7 +667,7 @@ class Depo:
         # `SP CRM Hareket` bu uygulamanın iç tablosudur. Kullanıcıların bu tabloda izni yoktur.
         # Yetki, olayın bağlı olduğu kayıttan gelir. O kaydı `_bagli` izin denetiminden geçirir.
         alanlar = (
-            "name", "belge_turu", "belge_adi", "tur", "ozet", "ek", "asama", "yapan", "tarih", "creation",
+            "name", "belge_turu", "belge_adi", "tur", "ozet", "ek", "asama", "yapan", "tarih", "creation", "modified",
             "grup", "sonuc", "posta_yonu", "posta_kutusu", "posta_gonderen", "posta_alintisi", "not_metni",
         )  # fmt: skip
         sorgu = frappe.qb.from_(h).select(*(h[alan] for alan in alanlar)).where(olcut)
@@ -666,6 +691,7 @@ class Depo:
                 "grup": s.grup or None,
                 "sonuc": s.sonuc or None,
                 "yapan": s.yapan,
+                "surum": str(s.modified),
                 "tarih": gun(s.tarih),
                 # Olay bağlı bir posta kutusundan düştüyse e-postanın yönü, kutusu, göndereni ve alıntısı.
                 "posta": {

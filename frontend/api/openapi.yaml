@@ -376,6 +376,28 @@ paths:
     $ref: ./paths/crm.yaml#/destek_rapor
   /crm/notlar/{kod}:
     $ref: ./paths/crmHizliKayit.yaml#/not
+  /crm/adaylar/{kod}/silme-onizleme:
+    $ref: ./paths/crm.yaml#/aday_silme_onizleme
+  /crm/firsatlar/{kod}/silme-onizleme:
+    $ref: ./paths/crm.yaml#/firsat_silme_onizleme
+  /crm/kisiler/{kod}/silme-onizleme:
+    $ref: ./paths/crm.yaml#/kisi_silme_onizleme
+  /crm/kurumlar/{kod}/silme-onizleme:
+    $ref: ./paths/crm.yaml#/kurum_silme_onizleme
+  /crm/gorevler/{kod}/silme-onizleme:
+    $ref: ./paths/crm.yaml#/gorev_silme_onizleme
+  /crm/teklifler/{kod}/silme-onizleme:
+    $ref: ./paths/crm.yaml#/teklif_silme_onizleme
+  /crm/urunler/{kod}/silme-onizleme:
+    $ref: ./paths/crm.yaml#/urun_silme_onizleme
+  /crm/destek/talepler/{kod}/silme-onizleme:
+    $ref: ./paths/crm.yaml#/destek_talep_silme_onizleme
+  /crm/hareketler/{kod}:
+    $ref: ./paths/crm.yaml#/hareket
+  /crm/silinenler:
+    $ref: ./paths/crm.yaml#/silinenler
+  /crm/silinenler/{silinen_kod}/geri-al:
+    $ref: ./paths/crm.yaml#/silinen_geri_al
   /crm/hizli-kayit:
     $ref: ./paths/crmHizliKayit.yaml#/hizli_kayit
   /crm/menu-tercihi:
@@ -1527,6 +1549,24 @@ components:
       $ref: ./schemas/crm.yaml#/CrmGrup
     CrmGrupListesi:
       $ref: ./schemas/crm.yaml#/CrmGrupListesi
+    CrmSilinenTuru:
+      $ref: ./schemas/crm.yaml#/CrmSilinenTuru
+    CrmSilmeSonucu:
+      $ref: ./schemas/crm.yaml#/CrmSilmeSonucu
+    CrmBirlikteSilinen:
+      $ref: ./schemas/crm.yaml#/CrmBirlikteSilinen
+    CrmSilmeOnizlemesi:
+      $ref: ./schemas/crm.yaml#/CrmSilmeOnizlemesi
+    CrmNotGuncelleme:
+      $ref: ./schemas/crm.yaml#/CrmNotGuncelleme
+    CrmGorusmeGuncelleme:
+      $ref: ./schemas/crm.yaml#/CrmGorusmeGuncelleme
+    CrmSilinenKayit:
+      $ref: ./schemas/crm.yaml#/CrmSilinenKayit
+    CrmSilinenListesi:
+      $ref: ./schemas/crm.yaml#/CrmSilinenListesi
+    CrmGeriAlmaSonucu:
+      $ref: ./schemas/crm.yaml#/CrmGeriAlmaSonucu
     CrmAdayAdimi:
       $ref: ./schemas/crm.yaml#/CrmAdayAdimi
     CrmDurumGrubuKodu:

@@ -51,6 +51,8 @@ export function useGorevIzleri() {
     hedef: GorevHedefi,
     degisiklik: GorevDegisikligi,
     simdikiTamam: boolean,
+    /** Formun açıldığı andaki sürüm. Verilmezse satırın son sürümü gider. */
+    formSurumu?: string,
   ): Promise<Gorev | null> {
     const eski = izler[hedef.kod];
     if (eski?.bekliyor) return null;
@@ -59,7 +61,7 @@ export function useGorevIzleri() {
     try {
       const gorev = await degistirme.mutateAsync({
         kod: hedef.kod,
-        surum: eski?.gorev?.surum ?? hedef.surum,
+        surum: formSurumu ?? eski?.gorev?.surum ?? hedef.surum,
         degisiklik,
       });
       yaz(hedef.kod, {

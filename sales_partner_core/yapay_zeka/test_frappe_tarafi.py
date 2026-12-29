@@ -573,12 +573,19 @@ class TestHataKaydi(YzTesti):
     """Hata bilerek çıkarılır ve Frappe'nin gerçek hata kaydına yazdırılır. Kayıtta anahtar olmamalıdır."""
 
     def hata_kaydi(self, is_) -> str:
+        """Frappe değişkenleri yalnız geliştirici ayarı açıkken yazar. Test sitenin ayarına bağlı kalmasın diye ayarı açar."""
         try:
             is_()
         except RuntimeError:
-            kayit = frappe.log_error("yapay zekâ gizlilik denemesi")
+            with patch.dict(frappe.conf, {"developer_mode": 0}):
+                sade = frappe.log_error("yapay zekâ gizlilik denemesi").error or ""
+            with patch.dict(frappe.conf, {"developer_mode": 1}):
+                kayit = frappe.log_error("yapay zekâ gizlilik denemesi")
         else:
             self.fail("Hata bekleniyordu.")
+        # Canlı sitede ayar kapalıdır. O kayıtta da anahtar bulunmaz.
+        self.assertIn("RuntimeError", sade)
+        self.assertNotIn(KEY_1, sade)
         metin = kayit.error or ""
         # Kayıt gerçekten değişkenleri içeriyor mu? İçermiyorsa test hiçbir şeyi kanıtlamaz.
         self.assertIn("********", metin)

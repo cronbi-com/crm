@@ -183,9 +183,9 @@ class TestUrunKataloguYalitimi(AyarYalitimTesti):
                 sonuc = self.hata(self.istek(kullanici, "PATCH", f"crm/urunler/{urun['kod']}", govde))
                 self.assertEqual(sonuc[:2], beklenen.get(kullanici, [403, "urun-yonetemez"]), kullanici)
                 self.assertNotIn(GIZLI, sonuc[2], kullanici)
-            # Ürün silinmez. Silme ucu yoktur.
-            durum, _ = self.istek(kullanici, "DELETE", f"crm/urunler/{urun['kod']}")
-            self.assertGreaterEqual(durum, 400, kullanici)
+            sonuc = self.hata(self.istek(kullanici, "DELETE", f"crm/urunler/{urun['kod']}", sorgu={"surum": urun["surum"]}))
+            self.assertEqual(sonuc[0], 403 if kullanici == MUHASEBE else 404, kullanici)
+            self.assertNotIn(GIZLI, sonuc[2], kullanici)
         simdi = frappe.db.get_value("CRM Product", urun["kod"], ["product_name", "standard_rate", "disabled", "modified"])
         self.assertEqual(simdi, once)
         # Olumlu satır: ürünü kendi projesinin sahibi kapatır.

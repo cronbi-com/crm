@@ -22,7 +22,15 @@ export function KisiKartiGorunumu({ kart, secim }: { kart: KisiKarti; secim?: Re
       adres={kart.adres}
       baslik={kart.ad}
       secim={secim}
-      eylemler={<KartEylemleri ad={kart.ad} telefon={kart.kayit.arama_telefonu} />}
+      eylemler={
+        <KartEylemleri
+          ad={kart.ad}
+          telefon={kart.kayit.arama_telefonu}
+          yonetim={{
+            kayit: { tur: 'kisiler', kod: kart.kod, ad: kart.ad, surum: kart.kayit.surum },
+          }}
+        />
+      }
     >
       <p className={stiller.cumle}>{kart.gorevCumlesi}</p>
       <p className={stiller.ikincilCumle}>{kart.firsatCumlesi}</p>

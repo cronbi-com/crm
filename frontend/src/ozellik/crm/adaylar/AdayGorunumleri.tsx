@@ -10,6 +10,7 @@ import { SorguDurumu } from '../firsatlar/gorunumler/SorguDurumu';
 import TakvimGorunumu from '../firsatlar/gorunumler/TakvimGorunumu';
 import ZamanGorunumu from '../firsatlar/gorunumler/ZamanGorunumu';
 import { Bolunmus } from '../ortak/Bolunmus';
+import { adayDuzenleme } from '../ortak/silme/turler';
 import stiller from '../ortak/crm.module.css';
 import { KayitSayfasiGovdesi } from '../ortak/KayitSayfasi';
 import { IsHucresi } from '../ortak/liste/IsHucresi';
@@ -98,6 +99,10 @@ export function AdayKartiGorunumu({
           telefon={kart.aramaTelefonu}
           degistir={degistir}
           kartvizitler={{ kod: kart.kod, kartlar: kart.kayit.kartvizitler }}
+          yonetim={{
+            kayit: { tur: 'adaylar', kod: kart.kod, ad: kart.ad, surum: kart.kayit.surum },
+            duzenle: adayDuzenleme(t, kart.kayit),
+          }}
         />
       }
     >
@@ -140,6 +145,10 @@ function Tablo({
       hucreler={hucreler}
       bekliyor={model.yenileniyor}
       secim={secim.tabloSecimi(kartlar)}
+      islemler={({ kod, kayit }) => ({
+        kayit: { tur: 'adaylar', kod, ad: kayit.ad, surum: kayit.surum },
+        duzenle: adayDuzenleme(t, kayit),
+      })}
       // Telefonda satırın tamamı bağlantıdır. Kartvizit orada "Liste" görünümünden açılır.
       ekSutun={
         !telefonda && kartlar.some((k) => k.kayit.kartvizitler?.length)

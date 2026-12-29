@@ -37,6 +37,7 @@ export type FormAdi =
   | 'ozel-alan-duzenle'
   | 'odeme-bildirimi'
   | 'destek-talep'
+  | 'destek-talep-duzenle'
   | 'destek-yanit'
   | 'hazir-yanit'
   | 'kullanici-davet'
@@ -315,6 +316,41 @@ function ilceVeMerkez(sira: number): Record<string, Alan> {
   };
 }
 
+/** Talep ekleme ve düzenleme formunun ortak alanları. */
+function talepAlanlari(secenekler: {
+  kurumlar: readonly Secenek[];
+  kisiler: readonly Secenek[];
+  firsatlar?: readonly Secenek[];
+  adaylar?: readonly Secenek[];
+}): Record<string, Alan> {
+  return {
+    kategori: secim('Talep hangi konuda?', TALEP_KATEGORILERI, 3),
+    oncelik: { ...secim('Öncelik', TALEP_ONCELIKLERI, 4), default: 'orta' },
+    tur: secim('Talebin türü', TALEP_TURLERI, 5),
+    musteri_eposta: {
+      type: 'string',
+      format: 'email',
+      title: 'Müşterinin e-posta adresi',
+      maxLength: 120,
+      'x-yardim': 'E-postası olan bir kişi ya da aday seçerseniz boş bırakabilirsiniz.',
+      'x-sira': 6,
+    },
+    kisi_kodu: secim('Bağlı kişi', secenekler.kisiler, 7),
+    kurum_kodu: secim('Bağlı kurum', secenekler.kurumlar, 8),
+    firsat_kodu: secim('Bağlı fırsat', secenekler.firsatlar ?? [], 9),
+    aday_kodu: secim('Bağlı aday', secenekler.adaylar ?? [], 10),
+  };
+}
+
+/**
+ * Talebin değişebilen alanları. Konuyu ve mesajı müşteri yazdı.
+ * Yazışma müşterinin adresiyle eşlenir. Bu yüzden üçü de formda yoktur.
+ */
+function talepDuzenleAlanlari(secenekler: Parameters<typeof talepAlanlari>[0]) {
+  const alanlar = talepAlanlari(secenekler);
+  return Object.fromEntries(Object.entries(alanlar).filter(([ad]) => ad !== 'musteri_eposta'));
+}
+
 /** Aday ekleme ve düzenleme formunun ortak alanları. */
 const ADAY_ALANLARI: Record<string, Alan> = {
   ad: { type: 'string', title: 'Ad ve soyad', minLength: 1, maxLength: 100, 'x-sira': 1 },
@@ -405,22 +441,14 @@ function temelSema(
             'x-yardim': 'Müşterinin sorusunu ya da sorununu yazın.',
             'x-sira': 2,
           },
-          kategori: secim('Talep hangi konuda?', TALEP_KATEGORILERI, 3),
-          oncelik: { ...secim('Öncelik', TALEP_ONCELIKLERI, 4), default: 'orta' },
-          tur: secim('Talebin türü', TALEP_TURLERI, 5),
-          musteri_eposta: {
-            type: 'string',
-            format: 'email',
-            title: 'Müşterinin e-posta adresi',
-            maxLength: 120,
-            'x-yardim': 'E-postası olan bir kişi ya da aday seçerseniz boş bırakabilirsiniz.',
-            'x-sira': 6,
-          },
-          kisi_kodu: secim('Bağlı kişi', secenekler.kisiler, 7),
-          kurum_kodu: secim('Bağlı kurum', secenekler.kurumlar, 8),
-          firsat_kodu: secim('Bağlı fırsat', secenekler.firsatlar ?? [], 9),
-          aday_kodu: secim('Bağlı aday', secenekler.adaylar ?? [], 10),
+          ...talepAlanlari(secenekler),
         },
+      };
+    case 'destek-talep-duzenle':
+      return {
+        type: 'object',
+        required: ['kategori'],
+        properties: talepDuzenleAlanlari(secenekler),
       };
     case 'destek-yanit':
       return {
@@ -626,13 +654,17 @@ function temelSema(
         },
       };
     case 'firsat-duzenle':
+      // Aşama ve satış temsilcisi kendi yoluyla değişir. Kurumsuz eski fırsat da düzenlenebilir.
       return {
         type: 'object',
-        required: ['tutar', ...firsatOzel.required],
+        required: ['ad', 'tutar', ...firsatOzel.required],
         properties: {
-          tutar: { ...TUTAR, 'x-sira': 1 },
-          beklenen_kapanis: { ...KAPANIS, 'x-sira': 2 },
-          ihtiyac: { ...IHTIYAC, 'x-sira': 3 },
+          ad: { type: 'string', title: 'Fırsatın adı', minLength: 1, maxLength: 120, 'x-sira': 1 },
+          kurum_kodu: secim('Kurum', secenekler.kurumlar, 2),
+          kisi_kodu: secim('Görüşülen kişi', secenekler.kisiler, 3),
+          tutar: { ...TUTAR, 'x-sira': 4 },
+          beklenen_kapanis: { ...KAPANIS, 'x-sira': 5 },
+          ihtiyac: { ...IHTIYAC, 'x-sira': 6 },
           ...firsatOzel.properties,
         },
       };

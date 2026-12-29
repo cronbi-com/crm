@@ -111,6 +111,8 @@ export type NotKaydi = {
   tarih: string;
   /** Notun saati. Örnek: `14:05`. */
   saat: string;
+  /** Hiç düzeltilmeyen notta yoktur. O zaman sürüm 1 sayılır. */
+  surum?: string;
 };
 export type HareketKaydi = {
   kod: string;
@@ -144,6 +146,8 @@ export type HareketKaydi = {
   /** Teklifin kabul, ret ya da düzeltme kararı. */
   karar?: { teklif: string; durum: string; duzeltme?: boolean };
   tarih: string;
+  /** Hiç düzeltilmeyen olayda yoktur. O zaman sürüm 1 sayılır. */
+  surum?: string;
 };
 
 export const ASAMALAR: ReadonlyArray<

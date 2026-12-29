@@ -13,12 +13,13 @@ import {
   useTalepGuncelle,
   useTalepSorgusu,
   useTalepUstlen,
+  type FormVerisi,
   type KayitTuru,
   type Talep,
   type TalepDurumu,
   type TalepMesaji,
 } from '../sorgular';
-import { oncelikAdi, ONCELIKLER, talepKarti, zamanCumlesi } from './model';
+import { talepKarti, zamanCumlesi } from './model';
 import { useYanit } from './useYanit';
 
 const SORUMLU_YOK = 'yok';
@@ -35,23 +36,50 @@ export function useTalep(kod: string) {
   const [hata, setHata] = useState<string | null>(null);
   const talep = veri?.talep;
 
+  const [duzenlemeSonucu, setDuzenlemeSonucu] = useState<string | null>(null);
+
   function basla() {
+    setDuzenlemeSonucu(null);
     setSonuc(null);
     setHata(null);
   }
   const basarisiz = (h: unknown) => setHata(hataMesaji(h) ?? t('crm:durum.islemHatasi'));
   const yanit = useYanit(kod, veri, { basla, sonuc: setSonuc, hata: basarisiz });
 
-  function degistir(
-    istek: { durum?: TalepDurumu; oncelik?: Talep['oncelik']; sorumlu_kodu?: string | null },
-    basari: (yeni: Talep) => string,
-  ) {
+  function degistir(istek: { durum?: TalepDurumu }, basari: (yeni: Talep) => string) {
     if (!talep || guncelleme.isPending) return;
     basla();
     guncelleme.mutate(
       { kod: talep.kod, istek: { ...istek, surum: talep.surum } },
       { onSuccess: (yeni) => setSonuc(basari(yeni.talep)), onError: basarisiz },
     );
+  }
+
+  /**
+   * Formdaki bilgileri ve sorumluyu tek istekte kaydeder. Hata olursa pencere açık kalır ve nedeni yazar.
+   * Kullanıcı sorumluya dokunmadıysa istek sorumluyu taşımaz. Yoksa başkasının seçimi geri dönerdi.
+   */
+  async function duzenle(
+    alanlar: FormVerisi,
+    sorumlu: string | null,
+    surum: string,
+  ): Promise<void> {
+    if (!talep) throw new Error('Talep yok.');
+    basla();
+    setUstlenmeSonucu(null);
+    // Tür istekte hep yazar, boşsa `null` gider ve sunucu türü kaldırır. Anahtar yoksa tür yerinde kalır.
+    // Kapatılmış tür formda görünmez. Kullanıcı görmediği türü silmesin diye o zaman anahtar gitmez.
+    const { tur, ...oteki } = alanlar;
+    const gizliTur = !tur && talep.tur_adi !== null && !veri?.form_degerleri?.tur;
+    await guncelleme.mutateAsync({
+      kod: talep.kod,
+      istek: {
+        alanlar: gizliTur ? oteki : { ...oteki, tur: tur || null },
+        ...(sorumlu === null ? {} : { sorumlu_kodu: sorumlu === SORUMLU_YOK ? null : sorumlu }),
+        surum,
+      },
+    });
+    setDuzenlemeSonucu(t('crm:destek.talep.duzenlendi'));
   }
 
   /** Geçiş düğmesinin metni. Her anahtar açık yazılır. Çeviri denetimi böyle ister. */
@@ -170,16 +198,12 @@ export function useTalep(kod: string) {
     durumAciklamasi: durumAciklamasi(),
     durumDegistir: (durum: TalepDurumu) =>
       degistir({ durum }, (yeni) => t('crm:destek.talep.durumDegisti', { durum: yeni.durum_adi })),
-    oncelikSecenekleri: ONCELIKLER.map((oncelik) => ({
-      value: oncelik,
-      label: oncelikAdi(t, oncelik),
-    })),
-    oncelikDegistir: (deger: string) => {
-      const oncelik = ONCELIKLER.find((o) => o === deger);
-      if (oncelik && oncelik !== talep?.oncelik) {
-        degistir({ oncelik }, () => t('crm:destek.talep.oncelikDegisti'));
-      }
-    },
+    duzenle,
+    /** Düzenleme formunun ilk değerleri. Sunucu hazırlar. */
+    duzenlemeDegerleri: veri?.form_degerleri,
+    surum: talep?.surum ?? '',
+    duzenlemeSonucu,
+    duzenlemeBasla: () => setDuzenlemeSonucu(null),
     /** Atanabilecek kişiler. Kullanıcı atama yapamıyorsa liste boştur. */
     sorumluSecenekleri:
       veri && veri.sorumlular.length > 0
@@ -189,10 +213,6 @@ export function useTalep(kod: string) {
           ]
         : [],
     seciliSorumlu: talep?.sorumlu_kodu ?? SORUMLU_YOK,
-    sorumluDegistir: (deger: string) =>
-      degistir({ sorumlu_kodu: deger === SORUMLU_YOK ? null : deger }, () =>
-        t('crm:destek.talep.sorumluDegisti'),
-      ),
     degisiyor: guncelleme.isPending,
     yanitlanabilir: veri?.yanitlanabilir ?? false,
     /** "Yanıt yazın" bölümü: iki sekme, dosyalar ve gönderme. */

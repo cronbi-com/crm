@@ -164,6 +164,8 @@ describe('CRM örnek API: fırsatın özel alanları', () => {
       { anahtar: 'rakip', etiket: 'Rakip', deger: 'A firması' },
     ]);
     expect(yeni.data?.firsat.form_degerleri).toEqual({
+      ad: 'Deneme fırsatı',
+      kurum_kodu: 'KRM-0001',
       tutar: 1000,
       karar_gunu: '2026-12-01',
       rakip: 'a_firmasi',
@@ -180,7 +182,13 @@ describe('CRM örnek API: fırsatın özel alanları', () => {
     ornekRolSec('ortak');
     const ilk = await firsat('FRS-0001');
     expect(ilk?.ozel_alanlar).toEqual([]);
+    const baglar = {
+      ad: 'Akın Mobilya yıllık paket',
+      kurum_kodu: 'KRM-0001',
+      kisi_kodu: 'KSI-0001',
+    };
     expect(ilk?.form_degerleri).toEqual({
+      ...baglar,
       tutar: 96000,
       beklenen_kapanis: '2026-11-30',
       ihtiyac: 'Üç mağaza için yıllık paket istiyor.',
@@ -199,7 +207,7 @@ describe('CRM örnek API: fırsatın özel alanları', () => {
       yazildi.data?.firsat.surum ?? '',
     );
     expect(bosaltildi.data?.firsat.ozel_alanlar).toEqual([]);
-    expect(bosaltildi.data?.firsat.form_degerleri).toEqual({ tutar: 96000 });
+    expect(bosaltildi.data?.firsat.form_degerleri).toEqual({ ...baglar, tutar: 96000 });
   });
 
   it('zorunlu özel alan fırsat formunda zorunlu olur', async () => {

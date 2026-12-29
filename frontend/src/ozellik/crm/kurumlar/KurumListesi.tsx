@@ -8,6 +8,7 @@ import { TutarCumlesi } from '@/katalog/TutarCumlesi';
 import { TUTAR } from '../firsatlar/FirsatPanosu';
 import stiller from '../ortak/crm.module.css';
 import { ListeSayfasi } from '../ortak/ListeSayfasi';
+import { KartEylemleri } from '../ortak/kart/KartEylemleri';
 import { KayitKarti } from '../ortak/parcalar';
 import { KartListesi } from '../ortak/Sayfali';
 import { SecimKutusu } from '../ortak/toplu/TopluAraclar';
@@ -158,6 +159,15 @@ export default function KurumListesi({ adresKimligi }: { adresKimligi: string })
             adres={kart.adres}
             baslik={kart.ad}
             secim={secim.acik ? <SecimKutusu secim={secim} kayit={kart.kayit} /> : null}
+            eylemler={
+              <KartEylemleri
+                ad={kart.ad}
+                telefon={null}
+                yonetim={{
+                  kayit: { tur: 'kurumlar', kod: kart.kod, ad: kart.ad, surum: kart.kayit.surum },
+                }}
+              />
+            }
           >
             <KurumOzeti kart={kart} />
           </KayitKarti>

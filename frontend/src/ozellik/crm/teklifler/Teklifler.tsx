@@ -3,11 +3,16 @@ import { useTranslation } from 'react-i18next';
 import { DurumEtiketi } from '@/katalog/DurumEtiketi';
 import { SorguDurumu } from '../firsatlar/gorunumler/SorguDurumu';
 import stiller from '../ortak/crm.module.css';
+import { KartEylemleri } from '../ortak/kart/KartEylemleri';
 import { TEKLIF_ETIKETI } from '../ortak/model';
 import { Bolum, KayitKarti } from '../ortak/parcalar';
 import { useFirsatIzinleri } from '../ortak/useIzinler';
 import { useTekliflerSorgusu } from '../sorgular';
+import { teklifEngeli } from './duzenlemeEngeli';
 import { TeklifTutari } from './Paketler';
+
+/** Satır düğmesinin beklediği biçim. Engel yoksa kaydın kendi sayfası formla açılır. */
+const engelliDuzenleme = (engel: string | null) => (engel ? { engel } : undefined);
 
 /**
  * Fırsatın teklifleri ve "Teklif hazırlayın" bağlantısı.
@@ -45,6 +50,22 @@ export function Teklifler({
                   kod={teklif.kod}
                   adres={`/crm/teklifler/${teklif.kod}`}
                   baslik={t('crm:teklif.kod', { kod: teklif.kod })}
+                  eylemler={
+                    <KartEylemleri
+                      ad={t('crm:teklif.kod', { kod: teklif.kod })}
+                      telefon={null}
+                      yonetim={{
+                        kayit: {
+                          tur: 'teklifler',
+                          kod: teklif.kod,
+                          ad: t('crm:teklif.kod', { kod: teklif.kod }),
+                          surum: teklif.surum,
+                        },
+                        // Yalnız açık fırsatın taslağı düzenlenir. Gönderilen teklif kopyalanır.
+                        duzenle: engelliDuzenleme(teklifEngeli(t, teklif.durum, acik)),
+                      }}
+                    />
+                  }
                 >
                   <div className={stiller.etiketler}>
                     <DurumEtiketi durum={TEKLIF_ETIKETI[teklif.durum]} metin={teklif.durum_adi} />

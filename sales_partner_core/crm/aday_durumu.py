@@ -180,7 +180,11 @@ def _gorev_ac(
     randevu_turu: str | None = None,
     durum_gorevi: bool = True,
 ) -> None:
-    """Adaya görev açar. `durum_gorevi` yanlışsa görevi durum seçimi açmamıştır ve sonraki durum onu kapatmaz."""
+    """Adaya görev açar. `durum_gorevi` yanlışsa görevi durum seçimi açmamıştır ve sonraki durum onu kapatmaz.
+
+    Aday kilitlenir. Aday o sırada silindiyse 404 döner ve görev açılmaz.
+    """
+    kayitlar.ust_kaydi_kilitle("CRM Lead", a["_ad"])
     frappe.get_doc(
         {
             "doctype": "CRM Task",
@@ -333,7 +337,7 @@ def eposta_durumunu_yaz(aday_adi: str, durum: str, yalniz: tuple[str, ...] | Non
 
     Kaydın sürümü değişmez. Kaydı o an düzenleyen kişi "kayıt değişti" uyarısı almaz.
     """
-    if yalniz is not None and frappe.db.get_value("CRM Lead", aday_adi, "sp_eposta_durumu") not in yalniz:
+    if yalniz is not None and frappe.db.get_value("CRM Lead", aday_adi, "sp_eposta_durumu", for_update=True) not in yalniz:
         return
     frappe.db.set_value("CRM Lead", aday_adi, "sp_eposta_durumu", durum, update_modified=False)
 

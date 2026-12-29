@@ -7,6 +7,7 @@ import { SecimDugmesi } from '@/katalog/SecimDugmesi';
 import { useYerlesim } from '@/uygulama/hooks/useYerlesim';
 import { SatirKartDugmesi } from '../kartvizit/KartDugmesi';
 import { telefonBaglantisi } from '../model';
+import { SatirIslemleri, type SatirIslemleriOzellikleri } from '../silme/SatirIslemleri';
 import stiller from './kart.module.css';
 
 /** Kartın durumunu, aşamasını ya da sütununu değiştiren düğme. */
@@ -25,6 +26,8 @@ export interface KartEylemleriOzellikleri {
   degistir?: KartDegisimi | undefined;
   /** Kaydın kartvizitleri. Satırla gelir, ayrı istek atılmaz. */
   kartvizitler?: Pick<ComponentProps<typeof SatirKartDugmesi>, 'kod' | 'kartlar'>;
+  /** Kaydı karttan düzenleme ve silme. Her kartta sağ alttadır. */
+  yonetim?: SatirIslemleriOzellikleri | undefined;
 }
 
 /** Karttan arama bağlantısı. Yalnız telefonda ve aranabilir numara varken çizilir. */
@@ -63,17 +66,27 @@ export function KartDegistirDugmesi({ ad, degistir }: { ad: string; degistir: Ka
  * Kartın altındaki eylemler. Arama solda, seçim sağdadır. Sıra bütün kartlarda aynıdır.
  * Eylemler kart bağlantısının kardeşidir. Kartın geri kalanı yine kaydı açar.
  */
-export function KartEylemleri({ ad, telefon, degistir, kartvizitler }: KartEylemleriOzellikleri) {
+export function KartEylemleri({
+  ad,
+  telefon,
+  degistir,
+  kartvizitler,
+  yonetim,
+}: KartEylemleriOzellikleri) {
   const telefonda = useYerlesim() === 'telefon';
   const aranir = telefonda && telefonBaglantisi(telefon) !== null;
-  if (!aranir && !degistir && !kartvizitler?.kartlar?.length) return null;
+  const baskaEylem = aranir || degistir !== undefined || Boolean(kartvizitler?.kartlar?.length);
+  if (!baskaEylem && !yonetim) return null;
   return (
     <div className={stiller.eylemler}>
-      <EylemSatiri>
-        {aranir ? <KartAraDugmesi ad={ad} telefon={telefon} /> : null}
-        {degistir ? <KartDegistirDugmesi ad={ad} degistir={degistir} /> : null}
-        {kartvizitler?.kartlar?.length ? <SatirKartDugmesi ad={ad} {...kartvizitler} /> : null}
-      </EylemSatiri>
+      {baskaEylem ? (
+        <EylemSatiri>
+          {aranir ? <KartAraDugmesi ad={ad} telefon={telefon} /> : null}
+          {degistir ? <KartDegistirDugmesi ad={ad} degistir={degistir} /> : null}
+          {kartvizitler?.kartlar?.length ? <SatirKartDugmesi ad={ad} {...kartvizitler} /> : null}
+        </EylemSatiri>
+      ) : null}
+      {yonetim ? <SatirIslemleri {...yonetim} /> : null}
     </div>
   );
 }

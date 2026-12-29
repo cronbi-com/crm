@@ -421,6 +421,13 @@
   padding-inline-start: var(--sp-bosluk-b6);
 }
 
+/* Yan yana iki kayıt bağlantısı. Yer yoksa alt alta iner. */
+.kayitBaglantilari {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--sp-bosluk-b4);
+}
+
 .kayitBaglantisi {
   display: inline-flex;
   align-items: center;

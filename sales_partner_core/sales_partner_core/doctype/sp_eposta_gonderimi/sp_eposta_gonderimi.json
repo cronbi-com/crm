@@ -106,7 +106,8 @@
    "fieldname": "teklif",
    "fieldtype": "Link",
    "label": "Teklif",
-   "options": "SP CRM Teklif"
+   "options": "SP CRM Teklif",
+   "search_index": 1
   },
   {
    "fieldname": "gonderim_yolu",
@@ -232,7 +233,7 @@
  ],
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-12-26 17:00:00.000000",
+ "modified": "2026-12-29 17:00:00.000000",
  "modified_by": "Administrator",
  "module": "Sales Partner Core",
  "name": "SP Eposta Gonderimi",

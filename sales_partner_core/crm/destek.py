@@ -41,13 +41,24 @@ from sales_partner_core.bicim import gun_metni, kucuk
 from sales_partner_core.crm import bildirim, denetim, destek_ekleri, eposta, eposta_sonucu, kurulum, sayfalama
 from sales_partner_core.crm import eposta_sablonu as sablon
 from sales_partner_core.crm.depo import Depo, simdi, tr_anahtar
-from sales_partner_core.crm.kayitlar import acik_alanlar, eslesme_yok, hareket_yaz, nesne, surum_eski
+from sales_partner_core.crm.kayitlar import (
+    acik_alanlar,
+    bag_gorunmuyor,
+    duzenleme_formu,
+    eslesme_yok,
+    hareket_yaz,
+    kaydi_kilitle,
+    nesne,
+    surum_eski,
+    ust_kaydi_kilitle,
+)
 from sales_partner_core.crm.sabitler import (
     HELPDESK_DURUMLARI,
     HELPDESK_ONCELIKLERI,
     OKUMA_SINIRI,
     SLA_YAKLASMA_DAKIKA,
     SLA_YAKLASMA_ORANI,
+    TABLOLAR,
     TALEP_DURUM_ADLARI,
     TALEP_DURUMU_TURDEN,
     TALEP_GECISLERI,
@@ -474,6 +485,7 @@ class Talepler:
                     "oncelik_adi": TALEP_ONCELIK_ADLARI[oncelik],
                     "kategori": kategori,
                     "kategori_adi": TALEP_KATEGORI_ADLARI[kategori],
+                    "_tur": s.ticket_type or None,
                     "tur_adi": (TALEP_TURU_ADLARI.get(s.ticket_type) or s.ticket_type) if s.ticket_type else None,
                     "musteri_adi": musteri_adi,
                     "musteri_eposta": adres,
@@ -862,6 +874,7 @@ def _ayrinti(t: Talepler, satir: dict) -> dict:
     return {
         "talep": acik_alanlar(satir),
         "aciklama": aciklama,
+        "form_degerleri": _form_degerleri(satir),
         "akis": akis,
         "sonraki_durumlar": list(TALEP_GECISLERI[satir["durum"]]) if yazabilir else [],
         # Kapalı talebe yanıt yazılmaz ama iç not yazılır. Bu yüzden form kapalı talepte de açıktır.
@@ -1039,8 +1052,10 @@ def _hareket(d: Depo, satir: dict, ek: str) -> None:
     Hedef, talebin kendi bağ alanından gelir. Kullanıcı o kaydı göremese de olay yazılır.
     Böylece kaydın sahibi talebin açıldığını ve çözüldüğünü görür.
     """
-    for tur, alan in (("kisi", "_kisi"), ("kurum", "_kurum"), ("firsat", "_firsat"), ("aday", "_aday")):
-        if satir.get(alan):
+    # Kilit sırası bütün uçlarda aynıdır: fırsat, aday, kurum, kişi.
+    for tur, alan in (("firsat", "_firsat"), ("aday", "_aday"), ("kurum", "_kurum"), ("kisi", "_kisi")):
+        # Bağlı kayıt o sırada silindiyse yalnız o kaydın olayı yazılmaz. Talep yine açılır ya da çözülür.
+        if satir.get(alan) and kaydi_kilitle(TABLOLAR[tur], satir[alan]):
             hareket_yaz(d, tur, {"_ad": satir[alan]}, {"tur": "destek", "ek": ek, "ozet": satir["konu"]})
 
 
@@ -1143,6 +1158,81 @@ def talep_guncelle(b: Baglam, kod: str, govde) -> dict:
     return _yeniden_oku(b, kod)
 
 
+# Talebin bağları: kayıt türü, formdaki alan, tablodaki alan, cümledeki adı ve denetimdeki adı.
+# Sıra kilit sırasıdır ve fırsatınkiyle aynıdır: fırsat, aday, kurum, kişi.
+BAGLAR = (
+    ("firsat", "firsat_kodu", "sp_firsat", "fırsatı", "fırsatını"),
+    ("aday", "aday_kodu", "sp_aday", "adayı", "adayını"),
+    ("kurum", "kurum_kodu", "sp_kurum", "kurumu", "kurumunu"),
+    ("kisi", "kisi_kodu", "sp_kisi", "kişiyi", "kişisini"),
+)
+MUSTERI_YAZDI = "Konuyu ve mesajı müşteri yazdığı için bu bilgiler değişmez."
+ADRES_DEGISMEZ = "Yazışma bu adresle eşlendiği için müşterinin e-posta adresi değişmez."
+ADRESTEN = "Bu müşterinin e-posta adresi kayıtlı bir {} ait olduğu için alan boş kalamaz."
+
+
+def _form_degerleri(satir: dict) -> dict:
+    """`destek-talep-duzenle` formunun ilk değerleri. Görülmeyen bağın kodu satırda zaten boştur."""
+    degerler = {alan: satir[alan] for alan in ("kategori", "oncelik", *(b[1] for b in BAGLAR)) if satir[alan]}
+    if _acik_tur(satir["_tur"]):
+        degerler["tur"] = satir["_tur"]
+    return degerler
+
+
+def _acik_tur(tur: str | None) -> str | None:
+    """Kapatılan tür formun listesinde yoktur. Form o türü taşımaz ve talebin türü yerinde kalır."""
+    return tur if tur and frappe.db.get_value("HD Ticket Type", tur, "disabled") == 0 else None
+
+
+def _talep_alanlari(t: Talepler, satir: dict, gelen) -> dict:
+    """`destek-talep-duzenle` formundan yalnız değişen alanlar. Boşaltılan bağ `None` ile gelir."""
+    from sales_partner_core.crm.kayitlar import secenekler as kayit_secenekleri
+
+    gelen = nesne(gelen)
+    if "aciklama" in gelen:
+        aciklama = html_duz_metin(frappe.db.get_value(TALEP, satir["_ad"], "description"))
+        if metni_temizle(gelen["aciklama"]) != metni_temizle(aciklama):
+            raise ApiHatasi(409, "alan-degismez", MUSTERI_YAZDI)
+    for ad, neden in (("konu", MUSTERI_YAZDI), ("musteri_eposta", ADRES_DEGISMEZ)):
+        if ad in gelen and (gelen[ad] or None) != (satir[ad] or None):
+            raise ApiHatasi(409, "alan-degismez", neden)
+    sema = form_semasi("destek-talep-duzenle", {**kayit_secenekleri(t.d), **secenekler(t.d)})
+    kodlar = {alan: (satir[alan],) for _, alan, *_ in BAGLAR}
+    alanlar = duzenleme_formu(sema, gelen, {**kodlar, "tur": (satir["_tur"], _acik_tur(satir["_tur"]))})
+    if "tur" not in gelen:
+        # Türü yalnız açık `null` kaldırır. Bu alanı tanımayan eski ekran türü silmez.
+        alanlar.pop("tur", None)
+    if "kisi_kodu" in alanlar and "kurum_kodu" not in alanlar and satir["kurum_kodu"]:
+        # Kurum eski kişiden geliyor olabilir. Kişi değişince formda yazan kurum talebe yazılır ve yerinde kalır.
+        kisi = t.d.bul("kisi", alanlar["kisi_kodu"])
+        if (kisi["kurum_kodu"] if kisi else None) != satir["kurum_kodu"] and not frappe.db.get_value(TALEP, satir["_ad"], "sp_kurum"):
+            alanlar["kurum_kodu"] = satir["kurum_kodu"]
+    return {ad: deger for ad, deger in alanlar.items() if ad not in ("kategori", "oncelik") or deger != satir[ad]}
+
+
+def _baglari_yaz(t: Talepler, satir: dict, belge, yeni: dict[str, dict | None]) -> None:
+    """Talebin bağlarını değiştirir. Kullanıcının görmediği bağı bozmaz.
+
+    Boş bağın yerine ekranda başka kayıt görünecekse bağ kaldırılmaz. Kullanıcı o alanı boşaltamaz.
+    """
+    for tur, _, sutun, *_ in BAGLAR:
+        if tur not in yeni:
+            continue
+        kayit, eski = yeni[tur], belge.get(sutun)
+        if eski and (TABLOLAR[tur], eski) not in t._addan:
+            raise bag_gorunmuyor()
+        if not kayit and tur in ("kisi", "aday") and t._eslesen(tur, satir["musteri_eposta"]):
+            raise ApiHatasi(409, "bag-kaldirilamaz", ADRESTEN.format("kişiye" if tur == "kisi" else "adaya"))
+        if not kayit and tur == "kurum":
+            kisi = yeni["kisi"] if "kisi" in yeni else t.d.bul("kisi", satir["kisi_kodu"])
+            if kisi and t.d.bul("kurum", kisi["kurum_kodu"]):
+                raise ApiHatasi(409, "bag-kaldirilamaz", "Bağlı kişinin kurumu olduğu için bu alan boş kalamaz.")
+        belge.set(sutun, kayit["_ad"] if kayit else None)
+        if tur == "kisi":
+            # Helpdesk boş kişiyi müşterinin adresinden yeniden bulur.
+            belge.contact = kayit["_ad"] if kayit else None
+
+
 def talebi_ata(b: Baglam, kod: str, sorumlu_kodu: str, surum: str) -> None:
     """Toplu işlemin tek kaydı. Kurallar `talep_guncelle` ile aynıdır. Yalnız o talep okunur ve ayrıntı dönmez."""
     kurulu_olmali()
@@ -1161,7 +1251,7 @@ def _talebi_degistir(t: Talepler, kod: str, govde) -> None:
     durum = govde.get("durum")
     oncelik = govde.get("oncelik")
     sorumlu_var = "sorumlu_kodu" in govde
-    if durum is None and oncelik is None and not sorumlu_var:
+    if durum is None and oncelik is None and not sorumlu_var and govde.get("alanlar") is None:
         raise ApiHatasi(400, "alan-eksik", "Değişecek bilgiyi gönderin.")
     if durum is not None and (not isinstance(durum, str) or durum not in TALEP_DURUM_ADLARI):
         raise ApiHatasi(400, "durum-gecersiz", "Durum listedeki durumlardan biri olmalı.")
@@ -1179,6 +1269,13 @@ def _talebi_degistir(t: Talepler, kod: str, govde) -> None:
         yeni_sorumlu = kodlar.get(sorumlu_kodu) if isinstance(sorumlu_kodu, str) else None
         if sorumlu_kodu is not None and not yeni_sorumlu:
             raise ApiHatasi(400, "sorumlu-gecersiz", "Sorumlu listedeki kişilerden biri olmalı.")
+    alanlar = _talep_alanlari(t, satir, govde["alanlar"]) if govde.get("alanlar") is not None else {}
+    oncelik = alanlar.get("oncelik", oncelik)
+    baglar = {tur: t.d.bul(tur, alanlar[alan]) if alanlar[alan] else None for tur, alan, *_ in BAGLAR if alan in alanlar}
+    for tur, bagli in baglar.items():
+        if bagli:
+            # Bağlanan kayıt bu sırada silinemez.
+            ust_kaydi_kilitle(TABLOLAR[tur], bagli["_ad"])
     durum_degisti = bool(durum) and durum != satir["durum"]
     oncelik_degisti = bool(oncelik) and oncelik != satir["oncelik"]
     sorumlu_degisti = yeni_sorumlu != eski_sorumlu
@@ -1202,9 +1299,32 @@ def _talebi_degistir(t: Talepler, kod: str, govde) -> None:
             belge.priority = HELPDESK_ONCELIKLERI[oncelik]
             olay = f"önceliği “{TALEP_ONCELIK_ADLARI[oncelik]}” yaptı."
             olaylar.append((f"{b.ad} {olay}", f"“{konu}” adlı destek talebinin {olay}"))
-        if durum_degisti or oncelik_degisti or sorumlu_degisti:
+        if "kategori" in alanlar:
+            belge.sp_kategori = alanlar["kategori"]
+            ad = TALEP_KATEGORI_ADLARI[alanlar["kategori"]]
+            olaylar.append((f"{b.ad} kategoriyi “{ad}” yaptı.", f"“{konu}” adlı destek talebinin kategorisini “{ad}” yaptı."))
+        eski_tur = belge.ticket_type or None
+        if "tur" in alanlar:
+            belge.ticket_type = alanlar["tur"]
+        _baglari_yaz(t, satir, belge, baglar)
+        for tur, _, _, belirtme, iyelik in BAGLAR:
+            if tur in baglar:
+                bagli = baglar[tur]
+                # Talebi gören herkes akışı okur. Bağlanan kaydın adı yalnız denetim kaydına yazılır.
+                olaylar.append(
+                    (
+                        f"{b.ad} bağlı {belirtme} {'değiştirdi' if bagli else 'kaldırdı'}.",
+                        f"“{konu}” adlı destek talebinin bağlı {iyelik} " + (f"“{bagli['ad']}” yaptı." if bagli else "kaldırdı."),
+                    )
+                )
+        if durum_degisti or oncelik_degisti or sorumlu_degisti or alanlar:
             # Kayıt yalnız sorumlu değişse de kaydedilir. Böylece sürüm değişir.
             belge.save()
+        # Tür boşalırsa Helpdesk varsayılan türü yazar. Olay kaydedilen türü söyler.
+        yeni_tur = belge.ticket_type or None
+        if yeni_tur != eski_tur:
+            olay = f"“{TALEP_TURU_ADLARI.get(yeni_tur, yeni_tur)}” yaptı." if yeni_tur else "kaldırdı."
+            olaylar.append((f"{b.ad} talebin türünü {olay}", f"“{konu}” adlı destek talebinin türünü {olay}"))
         if sorumlu_degisti:
             sorumlu_yaz(satir["_ad"], yeni_sorumlu, b.kullanici, f"Destek talebi {satir['kod']}: {konu}")
             ad = t.d.kisi_rehberi.ad(yeni_sorumlu) if yeni_sorumlu else None
@@ -1218,6 +1338,13 @@ def _talebi_degistir(t: Talepler, kod: str, govde) -> None:
             )
         for cumle, _ in olaylar:
             olay_yaz(satir["_ad"], b.kullanici, cumle)
+    if baglar:
+        # Yeni bağlar okunur. Aynı istekte çözülen talebin olayı yeni bağlı kayıtlara yazılır.
+        satir = Talepler(Depo(b), [satir["_ad"]]).bul(kod)
+        if not satir:
+            raise ApiHatasi(
+                409, "talep-gorunmez-olur", "Bu bağ değişirse talebi artık göremeyeceğiniz için değişikliği yöneticinizden isteyin."
+            )
     for _, ne in olaylar:
         denetim.denetim_yaz(b, "kayit-degisikligi", ne, kayit)
     if sorumlu_degisti and yeni_sorumlu:

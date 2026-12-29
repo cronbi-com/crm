@@ -257,6 +257,11 @@ def _sorumlunun_dolu_saatleri(a: dict, gunu: datetime.date) -> list[tuple]:
         return _dolu_araliklar(a["_sahip"], a["_ad"], bas, bas + datetime.timedelta(days=1))
 
 
+def saat_dolu_mu(sahip: str, an: datetime.datetime) -> bool:
+    """Temsilcinin bu saatte başka işi var mı? Bütün adayların randevusu sayılır."""
+    return _cakisir(an, _sorumlunun_dolu_saatleri({"_sahip": sahip, "_ad": ""}, an.date()))
+
+
 def gunun_bos_saatleri(b: Baglam, kod: str, tarih: str | None) -> dict:
     """Temsilcinin “Planlandı” seçerken gördüğü saatler. Adayın sorumlusunun takvimine bakılır."""
     yazma_izni(b, "kayit")

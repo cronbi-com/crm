@@ -27,7 +27,16 @@ export function TalepKartiGorunumu({
       baslik={kart.konu}
       seviye={seviye}
       suruklenir={suruklenir}
-      eylemler={<KartEylemleri ad={kart.konu} telefon={null} degistir={degistir} />}
+      eylemler={
+        <KartEylemleri
+          ad={kart.konu}
+          telefon={null}
+          degistir={degistir}
+          yonetim={{
+            kayit: { tur: 'destek/talepler', kod: kart.kod, ad: kart.konu, surum: kart.surum },
+          }}
+        />
+      }
     >
       <p className={stiller.ikincilCumle}>{kart.musteriCumlesi}</p>
       <div className={stiller.etiketler}>

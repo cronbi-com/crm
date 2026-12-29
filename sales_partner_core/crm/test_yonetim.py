@@ -9,6 +9,7 @@ Dosya yükleme ve indirme gerçek yönlendiriciden geçirilir. Öteki testler i�
 """
 
 import os
+from unittest.mock import patch
 
 import frappe
 
@@ -25,6 +26,7 @@ from sales_partner_core.crm import (
     kayitlar,
     mukerrer,
     ozel_alan,
+    silme_deposu,
     teklif,
     yetki,
     yonetim,
@@ -312,7 +314,7 @@ class TestDosyaEkleri(YonetimTesti):
         durum, govde, _ = sinama.cagir("POST", "crm/ekler", form={"kayit_turu": "kurum", "kayit_kodu": "KRM-0001"})
         self.assertEqual([durum, govde], [400, {"kod": "dosya-yok", "mesaj": "Bir dosya seçin."}])
 
-    def test_muhasebe_dosya_ekleyemez_operasyon_ve_baska_ortak_silemez(self):
+    def test_muhasebe_dosya_ekleyemez_operasyon_ve_sorumlu_siler(self):
         self.ol(MUHASEBE)
         liste = ekler.ek_listesi(self.b, "firsat", "FRS-0001")["ekler"]
         self.assertEqual([len(liste), liste[0]["silinebilir"]], [1, False])
@@ -323,9 +325,9 @@ class TestDosyaEkleri(YonetimTesti):
             )
         self.ol(OPERASYON)
         self.assertTrue(self.ekle("firsat", "FRS-0001")["siz"])
-        self.assertFalse(ekler.ek_listesi(self.b, "firsat", "FRS-0001")["ekler"][0]["silinebilir"])
-        hata = self.hata(403, ekler.ek_sil, "EKL-0001")
-        self.assertEqual([hata.kod, hata.mesaj], ["silemez", "Operasyon rolü kayıt silemez ve kayıt birleştiremez."])
+        self.assertTrue(all(e["silinebilir"] for e in ekler.ek_listesi(self.b, "firsat", "FRS-0001")["ekler"]))
+        ekler.ek_sil(self.b, "EKL-0001")
+        self.hata(404, ekler.ek_indir, "EKL-0001")
         # Kaydın sorumlusu dosyayı siler.
         self.ol(LIDER)
         self.assertTrue(ekler.ek_listesi(self.b, "kurum", "KRM-0005")["ekler"][0]["silinebilir"])
@@ -559,7 +561,12 @@ class TestKullanicilar(YonetimTesti):
         # Kaynak: ön yüzün sözleşme notu, 7. paket. Daveti Frappe'nin karşılama e-postası gönderir.
         adres = "davetli.kisi@ornek.test"
         once = frappe.db.count("Email Queue Recipient", {"recipient": adres})
-        veri = self.davet(ad="Davetli Kişi", eposta=adres, rol="operasyon")
+        # Sitede giden posta hesabı yoksa Frappe daveti sessizce atlar. Kapalı posta ayarı kuyruğu hesapsız da yazar.
+        # Frappe bulduğu hesabı istek boyunca saklar. Kapalı hesap öteki testlere kalmasın.
+        frappe.local.outgoing_email_account = {}
+        self.addCleanup(setattr, frappe.local, "outgoing_email_account", {})
+        with patch.dict(frappe.conf, {"mute_emails": 1}):
+            veri = self.davet(ad="Davetli Kişi", eposta=adres, rol="operasyon")
         self.assertEqual(veri["durum"], "bekliyor")
         frappe.set_user("Administrator")
         self.assertEqual(frappe.db.count("Email Queue Recipient", {"recipient": adres}), once + 1)
@@ -1026,6 +1033,8 @@ class TestIzinler(YonetimTesti):
         "hakedis_gorebilir": True,
         "ice_aktarabilir": True,
         "kayit_silebilir": True,
+        "kendi_kaydini_silebilir": True,
+        "silinenleri_gorebilir": True,
         "kayit_birlestirebilir": True,
         "teklif_durumu_degistirebilir": True,
         "odeme_onaylayabilir": True,
@@ -1037,6 +1046,8 @@ class TestIzinler(YonetimTesti):
     }
     ORTAK_IZINLERI = {
         **HEPSI,
+        "kayit_silebilir": False,
+        "silinenleri_gorebilir": False,
         "odeme_onaylayabilir": False,
         "ayar_yonetebilir": False,
         "hazir_yanit_yonetebilir": False,
@@ -1053,6 +1064,8 @@ class TestIzinler(YonetimTesti):
             "hakedis_gorebilir": True,
             "ice_aktarabilir": False,
             "kayit_silebilir": False,
+            "kendi_kaydini_silebilir": False,
+            "silinenleri_gorebilir": False,
             "kayit_birlestirebilir": False,
             "teklif_durumu_degistirebilir": True,
             "odeme_onaylayabilir": True,
@@ -1064,7 +1077,6 @@ class TestIzinler(YonetimTesti):
         },
         OPERASYON: {
             **HEPSI,
-            "kayit_silebilir": False,
             "kayit_birlestirebilir": False,
             "odeme_onaylayabilir": False,
             "ayar_yonetebilir": False,
@@ -1082,10 +1094,19 @@ class TestIzinler(YonetimTesti):
         for kullanici, beklenen in self.TABLO.items():
             frappe.set_user(kullanici)
             durum, govde, _ = sinama.cagir("GET", "crm/izinler")
-            self.assertEqual([durum, govde], [200, beklenen], kullanici)
+            self.assertEqual([durum, govde], [200, {**beklenen, "silme_kurulu": True}], kullanici)
         frappe.set_user("Guest")
         durum, govde, _ = sinama.cagir("GET", "crm/izinler")
         self.assertEqual([durum, govde["kod"]], [401, "oturum-yok"])
+
+    def test_silme_tablosu_yoksa_ekran_nedenini_bilir(self):
+        """Rolü silemeyen kullanıcı ile kurulumu bitmemiş site ekranda ayrılır."""
+        silme_izinleri = ("kayit_silebilir", "kendi_kaydini_silebilir", "silinenleri_gorebilir")
+        with patch.object(silme_deposu, "hazir", return_value=False):
+            for kullanici, beklenen in self.TABLO.items():
+                frappe.set_user(kullanici)
+                _, govde, _ = sinama.cagir("GET", "crm/izinler")
+                self.assertEqual(govde, {**beklenen, **dict.fromkeys(silme_izinleri, False), "silme_kurulu": False}, kullanici)
 
     def test_izin_yazma_ucunun_karariyla_aynidir(self):
         # Ekranın gösterdiği düğme ile sunucunun kararı birbirini tutar.
@@ -1093,7 +1114,8 @@ class TestIzinler(YonetimTesti):
             "kayit_yazabilir": ("kayit", "ek", "destek"),
             "firsat_yazabilir": ("teklif-ekle",),
             "ice_aktarabilir": ("ice-aktar",),
-            "kayit_silebilir": ("ek-sil",),
+            # `kayit_silebilir` kayda göre karar verir. Kapsamı `test_silme.py` dosyasındadır.
+            "kendi_kaydini_silebilir": ("kendi-sil", "ek-sil"),
             "kayit_birlestirebilir": ("birlestir",),
             "teklif_durumu_degistirebilir": ("teklif-durumu",),
         }

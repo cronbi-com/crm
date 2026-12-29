@@ -62,7 +62,11 @@ describe('useUrunler', () => {
     expect(eklendi.sonuc).toBe('Ürünü eklediniz. Ürün artık teklif formunda görünür.');
     const kod = eklendi.urunler.find((u) => u.ad === 'Ek modül')?.kod ?? '';
     await act(() =>
-      eklendi.duzenle(kod, { ad: 'Ek modül', birim_fiyat: 6000, kdv_yuzdesi: 20, ozellikler: 'A' }),
+      eklendi.duzenle(
+        kod,
+        { ad: 'Ek modül', birim_fiyat: 6000, kdv_yuzdesi: 20, ozellikler: 'A' },
+        eklendi.urunler.find((u) => u.kod === kod)?.surum ?? '',
+      ),
     );
     const sonra = await bekle(kayit, (x) => x.sonuc === 'Ürünü kaydettiniz.');
     expect(sonra.urunler.find((u) => u.kod === kod)?.ozellikler).toEqual(['A']);

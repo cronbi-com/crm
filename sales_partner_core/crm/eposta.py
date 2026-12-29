@@ -55,7 +55,7 @@ from sales_partner_core.crm import teklif_belgesi as belge_sablonu
 from sales_partner_core.crm import aday_durumu, denetim, durum_gruplari, eposta_ekleri, eposta_sonucu, posta_sunucusu, randevu
 from sales_partner_core.crm.depo import Depo, zaman_metni  # noqa: F401 - `destek.py` zamanı buradan okur
 from sales_partner_core.crm.eposta_resmi import resimleri_ayir
-from sales_partner_core.crm.kayitlar import hareket_yaz, musteriye_kurum_adi, nesne, surum_eski
+from sales_partner_core.crm.kayitlar import hareket_yaz, musteriye_kurum_adi, nesne, surum_eski, ust_kaydi_kilitle
 from sales_partner_core.crm.sabitler import HAZIR_METIN_PROJELERI, TABLOLAR
 from sales_partner_core.crm.sema import AYAR_BOLUMLERI, form_semasi, semayla_dogrula
 from sales_partner_core.crm.teklif import fiyatlari_dogrula, suresi_doldu, suresi_doldu_mu, teklif_bul
@@ -1203,6 +1203,17 @@ def mailgun_isini_ac(gonderim: str) -> None:
     )
 
 
+def _onden_pdf(b: Baglam, govde) -> tuple[str, bytes] | None:
+    """Frappe kuyruğuyla gidecek teklifin belgesi ve PDF'i. Mailgun yolunda PDF'i arka plan işi üretir."""
+    if nesne(govde).get("tur") != "teklif":
+        return None
+    ayar = ayar_belgesi(b.proje)
+    if not hazir_mi(ayar) or ayar.gonderim_yolu == "mailgun-api" or not eposta_hesabi(ayar.eposta_hesabi, b.proje):
+        return None
+    belge_html = hazirla(b, govde)["onizleme"]["belge_html"]
+    return belge_html, pdf_uret(belge_html)
+
+
 def gonder(b: Baglam, govde, anahtar: str | None = None) -> dict:
     yazma_izni(b, "eposta")
     if nesne(govde).get("tur") == "teklif":
@@ -1212,7 +1223,11 @@ def gonder(b: Baglam, govde, anahtar: str | None = None) -> dict:
     onceki = _onceki_gonderim(b, metin(anahtar) or None)
     # Yinelenen istek yeni e-posta ve yeni bağlantı üretmez. Yalnız içeriği önceki gönderimle karşılaştırılır.
     # Aşağıdaki denetimlerden biri düşerse yönlendirici yeni bağlantıyı da geri alır.
+    # PDF birkaç saniye sürer. Hiçbir satır kilitlenmeden önce üretilir.
+    pdf = _onden_pdf(b, govde) if onceki is None else None
+    # Teklif bu satırda kilitlenir ve sürümü yeniden denetlenir. PDF üretilirken değişen teklif gitmez, istek 409 alır.
     hazir = hazirla(b, govde, gidiyor=onceki is None)
+    hazir["pdf"] = pdf
     if hazir["tur"] == "kisa":
         yazilar = sablon.yazilar(hazir["girdi"])
         if not yazilar["kisa:konu"]:
@@ -1251,6 +1266,8 @@ def gonder(b: Baglam, govde, anahtar: str | None = None) -> dict:
     d = hazir["d"]
     teklif = hazir["teklif"]
     tablo = TABLOLAR[hazir["kayit_turu"]]
+    # Kayıt o sırada silindiyse 404 döner. Silinen kayda gönderim ve ileti satırı yazılmaz.
+    ust_kaydi_kilitle(tablo, hazir["kayit"]["_ad"])
     kayit = frappe.get_doc(
         {
             "doctype": GONDERIM_TABLOSU,
@@ -1361,7 +1378,10 @@ def _frappe_kuyruguna_al(
     onizleme = hazir["onizleme"]
     ekler = [{"fid": ad} for ad in dosyalar or []]
     if hazir["teklif"]:
-        ekler.append({"fname": onizleme["ekler"][0]["ad"], "fcontent": pdf_uret(onizleme["belge_html"])})
+        belge_html, pdf = hazir.get("pdf") or (None, b"")
+        # Belge bu arada değiştiyse eski PDF gitmez. Örnek: ortak koşullar ayarlardan değişti.
+        icerik = pdf if belge_html == onizleme["belge_html"] else pdf_uret(onizleme["belge_html"])
+        ekler.append({"fname": onizleme["ekler"][0]["ad"], "fcontent": icerik})
     ekler += [{"fname": ad, "fcontent": icerik} for ad, icerik, _ in eposta_ekleri.icerikler(kayit)]
     kurucu = Kurucu(
         recipients=[onizleme["alici_adresi"]],
@@ -1402,6 +1422,9 @@ def _frappe_kuyruguna_al(
 def mailgun_ile_gonder(gonderim: str) -> None:
     """Arka plan işi. E-postayı Mailgun'ın HTTP adresine gönderir. İş yeniden çalışırsa ikinci kez göndermez."""
     ayni_anda_yazmaya_izin_ver()
+    # Kayıt silindiyse gönderim satırı da silinmiştir. O e-posta gitmez.
+    if not frappe.db.get_value(GONDERIM_TABLOSU, gonderim, "name", for_update=True):
+        return
     kayit = frappe.get_doc(GONDERIM_TABLOSU, gonderim, for_update=True)
     if kayit.durum != "kuyrukta" or kayit.saglayici_kimligi:
         return

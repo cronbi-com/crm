@@ -115,12 +115,11 @@ export function useKurum(kod: string) {
       : t('crm:kurum.ustKurumYok'),
     altKurumlar: sorgu.data?.alt_kurumlar ?? [],
     /** Üst kurumu değiştirir. Boş seçim bağı kaldırır. Döngüyü sunucu engeller. */
-    ustKurumSec: async (alanlar: FormVerisi) => {
-      if (!kurum) return;
+    ustKurumSec: async (alanlar: FormVerisi, surum: string) => {
       const secilen = alanlar.ust_kurum_kodu;
       await guncelle.mutateAsync({
         ust_kurum_kodu: typeof secilen === 'string' && secilen !== '' ? secilen : null,
-        surum: kurum.surum,
+        surum,
       });
     },
     /** Düzenleme formunun ilk değerleri. Sunucu hazırlar. Özel alanların ham değerleri de içindedir. */
@@ -131,9 +130,8 @@ export function useKurum(kod: string) {
       deger: alan.deger,
     })),
     /** Kurumun bilgilerini değiştirir. Çekmecedeki form çağırır. Hata fırlarsa çekmece açık kalır. */
-    duzenle: async (alanlar: FormVerisi) => {
-      if (!kurum) return;
-      await guncelle.mutateAsync({ alanlar, surum: kurum.surum });
+    duzenle: async (alanlar: FormVerisi, surum: string) => {
+      await guncelle.mutateAsync({ alanlar, surum });
     },
     durum: sayfaDurumu(gecerli, sorgu),
     hataMesaji: hataMesaji(sorgu.error),
