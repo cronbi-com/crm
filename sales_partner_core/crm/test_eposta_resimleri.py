@@ -87,6 +87,19 @@ class TestEpostaResimleri(unittest.TestCase):
                 self.assertEqual("https://ornek.test/a.png" in html, kisi_yazdi)
                 self.assertIn('src="cid:7"', html)
 
+    def test_aciklamasiz_resim_iz_birakir(self):
+        for resim, beklenen in (
+            ('<a href="https://ornek.test"><img src="https://ornek.test/a.png"></a>', ">Resim</a>"),
+            ('<picture><source srcset="https://ornek.test/b.png"><img src="https://ornek.test/b.png" alt="Afiş"></picture>', "Bakın Afiş</p>"),
+            ('<img src="https://ornek.test/p.png" width="1" height="1">', "Bakın </p>"),
+            ('<img src="https://ornek.test/s.png" alt="">', "Bakın </p>"),
+        ):
+            with self.subTest(resim=resim):
+                parca = {"baslik": "", "govde": f"<p>Bakın {resim}</p>", "alt": "", "sistem": True}
+                html, _ = eposta_kabugu.kabuga_koy({"proje": "segika", "ad": "Segika"}, "Konu", parca, False)
+                resimleri_denetle(self, html)
+                self.assertIn(beklenen, html)
+
     def test_web_sayfasinda_logo_svg_cizimidir(self):
         """Tarayıcı SVG'yi gösterir. SVG her ekranda keskindir."""
         html = eposta_sablonu.logo_html({"proje": "segika", "kisa": True}, sayfa=True)

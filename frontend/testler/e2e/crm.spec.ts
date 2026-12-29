@@ -1276,12 +1276,19 @@ test.describe('CRM 320 piksel: e-posta', () => {
         document.body.append(deneme);
       });
       await new Promise((bitti) => setTimeout(bitti, 300));
-      const resim = deneme.contentDocument?.querySelectorAll('img').length;
+      const adresler = [...(deneme.contentDocument?.querySelectorAll('img') ?? [])].map(
+        (oge) => oge.getAttribute('src') ?? '',
+      );
+      const resim = adresler.filter((adres) => adres === 'x').length;
+      // Logo e-postanın içindedir. Ondan başka resim olmamalıdır.
+      const disari = adresler.filter(
+        (adres) => adres !== 'x' && !adres.startsWith('data:image/png;base64,'),
+      );
       const bicim = deneme.contentDocument?.compatMode;
       deneme.remove();
-      return { resim, bicim, sizdi: (window as { sizdi?: number }).sizdi ?? null };
+      return { resim, disari, bicim, sizdi: (window as { sizdi?: number }).sizdi ?? null };
     });
-    expect(kural).toEqual({ resim: 1, bicim: 'CSS1Compat', sizdi: null });
+    expect(kural).toEqual({ resim: 1, disari: [], bicim: 'CSS1Compat', sizdi: null });
   });
 
   test('uzun adres telefonda e-postayı yana taşırmaz', async ({ page }) => {
