@@ -538,7 +538,7 @@ def kabuga_koy(
     ust = sablon.logo_html(g) if marka["proje"] else sablon.kacis(marka["ad"] or "")
     kucuk = f"font-size:16px;line-height:25px;color:{r['soluk']}"
     satirlar = [
-        sablon.satir(r, ust, f"font-size:20px;line-height:28px;font-weight:bold;color:{r['murekkep']};padding:24px 24px 16px;border-bottom:1px solid {r['cizgi']}")
+        sablon.satir(r, ust, f"font-size:20px;line-height:28px;font-weight:bold;color:{r['murekkep']};{sablon.LOGO_DOLGUSU + ' 4px' if marka['proje'] else 'padding:24px 24px 16px'};border-bottom:1px solid {r['cizgi']}")
         if ust
         else "",
         sablon.satir(r, ic.decode_contents(), f"{sablon.govde(r)};padding:24px 24px 12px"),

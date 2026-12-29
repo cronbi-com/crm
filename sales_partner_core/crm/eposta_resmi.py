@@ -55,7 +55,7 @@ def resimleri_ekle(ileti: Message, icerik_yaz) -> bool:
                 degisti = True
                 iliskili = kap
                 if kap.get_content_type() != "multipart/related":
-                    iliskili = MIMEMultipart("related", policy=ileti.policy)
+                    iliskili = MIMEMultipart("related", type="text/html", policy=ileti.policy)
                     iliskili.attach(bolum)
                     kap.get_payload()[sira] = iliskili
                 for ad, veri in resimler.items():

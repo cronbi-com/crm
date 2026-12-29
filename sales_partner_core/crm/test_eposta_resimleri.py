@@ -9,6 +9,7 @@ Bu dosya CRM'in kendi şablonlarını dener. Sistem e-postalarını `test_sistem
 
 import base64
 import email
+import io
 import json
 import os
 import re
@@ -16,6 +17,7 @@ import unittest
 from email import policy
 
 from bs4 import BeautifulSoup
+from PIL import Image
 
 from sales_partner_core.crm import eposta, eposta_kabugu, eposta_resmi, eposta_sablonu
 
@@ -114,6 +116,19 @@ class TestEpostaResimleri(unittest.TestCase):
                 html, _ = eposta_kabugu.kabuga_koy({"proje": "segika", "ad": "Segika"}, "Konu", parca, False)
                 resimleri_denetle(self, html)
                 self.assertIn(beklenen, html)
+
+    def test_logo_beyaz_zeminde_durur(self):
+        """Logonun yazısı koyudur. Koyu modda okunması için beyaz zemin ve boşluk resmin içindedir."""
+        for proje, olcu in (("segika", (144, 56)), ("istoc", (116, 56)), ("thoptan", (162, 56))):
+            with self.subTest(proje=proje):
+                html = eposta_sablonu.logo_html({"proje": proje, "kisa": True})
+                resim = Image.open(io.BytesIO(base64.b64decode(re.search(r"base64,([^\"]+)", html)[1]))).convert("RGBA")
+                en, boy = resim.size
+                self.assertEqual((en // 2, boy // 2), olcu)
+                self.assertIn(f'width="{olcu[0]}" height="{olcu[1]}"', html)
+                self.assertEqual(resim.getpixel((0, 0))[3], 0)
+                for kutu in ((16, 0, en - 16, 24), (16, boy - 24, en - 16, boy), (0, 16, 30, boy - 16)):
+                    self.assertEqual(resim.crop(kutu).getcolors(), [((kutu[2] - kutu[0]) * (kutu[3] - kutu[1]), (255,) * 4)])
 
     def test_iletideki_resim_ek_parca_olur(self):
         logo = eposta_sablonu.logo_html({"proje": "segika", "kisa": True})

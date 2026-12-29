@@ -609,6 +609,15 @@ class TestHataYolu(SistemEpostasi):
                 once, sonra = self.kancadan_gecir(html, "Fiyat listesi")
             self.assertEqual(once, sonra)
 
+    def test_logo_ek_parca_olamazsa_eposta_yine_gider(self):
+        from sales_partner_core.crm import eposta_kabugu
+
+        html = '<html><body><!--sp-govde--><p>Merhaba</p><!--/sp-govde--></body></html>'
+        with patch.object(eposta_kabugu, "resimleri_ekle", side_effect=RuntimeError("deneme")), patch.object(frappe, "log_error", side_effect=RuntimeError("günlük")):
+            _, sonra = self.kancadan_gecir(html, "Fiyat listesi")
+        self.assertIn("Merhaba", gorunen(self.coz(sonra)["html"]))
+        self.assertIn('data-bolum="logo"', self.coz(sonra)["html"])
+
     def test_bozuk_yazi_boyutu(self):
         from sales_partner_core.crm.eposta_kabugu import _boyut
 

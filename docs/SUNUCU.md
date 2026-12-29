@@ -1464,7 +1464,7 @@ Logo e-postaya PNG resmi olarak girer. Resim, e-postanın gizli bir ek parçası
 - Şablon resmi HTML'in içine yazar, çünkü ekrandaki önizleme CID resmini gösteremez.
 - E-posta giderken `crm/eposta_resmi.py` resmi ek parçaya çevirir. Frappe kuyruğu ve Mailgun yolu aynı işlevi kullanır.
 - HTML'in içinde kalan resme Outlook uyarı verir. Gmail ve SOGo o resmi göstermez.
-- Resim görünmezse yerinde marka adı yazar.
+- Resim görünmezse yerinde marka adı yazar. Safari ailesi bu yazı yerine boş çerçeve gösterir.
 - Resim ve çizim projenin `eposta.json` dosyasındaki `logo` alanındadır. Web sayfaları çizimi kullanır.
 
 Projenin tasarımı projenin `eposta.json` dosyasındadır. `renk` ve `tasarim` alanları bu dosyada durur.

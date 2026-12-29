@@ -459,16 +459,22 @@ def baslik_bilgisi(g: dict) -> dict:
 LOGO_RESMI = re.compile(r'<img src="data:image/png;base64,[^"]*" width="\d+" height="\d+" alt="([^"]*)"[^>]*>')
 
 
+# Logo resminin kendi boşluğu yanlarda 16, üstte ve altta 12 pikseldir. Hücre o kadar az boşluk bırakır.
+# Böylece logo yazıyla aynı hizada başlar.
+LOGO_DOLGUSU = "padding:12px 8px"
+
+
 def logo_html(g: dict, sayfa: bool = False) -> str:
     """Logo. E-postada PNG resmidir, web sayfasında SVG çizimidir.
 
     Resim burada HTML'in içindedir, çünkü önizleme bu HTML'i gösterir. E-posta giderken resim ek parça olur (`eposta_resmi`).
+    Boşluk ve köşesi yuvarlak beyaz zemin resmin içindedir. Koyu modda logo böyle okunur.
     Resim görünmezse yerinde marka adı (`alt`) yazar. Ekran okuyucu adı bir kez okur.
     Windows'taki Outlook CSS ölçüsüne bakmaz. `width` ve `height` yazılmazsa logoyu iki kat büyük gösterir.
     """
     r, baslik = renkler(g), baslik_bilgisi(g)
     logo = baslik["logo"]
-    en, boy = logo["en"], logo["boy"]
+    en, boy = (logo["en"], logo["boy"]) if sayfa else (logo["resim_en"], logo["resim_boy"])
     ek = f";{logo['yazi_stili']}" if logo["yazi_stili"] else ""
     yazi = f"{r['yazi']};font-size:28px;line-height:{boy}px;font-weight:bold;white-space:nowrap{ek}"
     if sayfa:
@@ -632,12 +638,12 @@ def sablon_ici(g: dict) -> str:
         (anahtar, y[anahtar]) for anahtar in ("talep-tesekkuru", yazi_bul(y, "giris")[0], "firma-cumlesi") if anahtar in y
     ]
     slogan = slogan_html(g)
-    ust_cizgi = f"16px;border-bottom:{bicim.get('ust_cizgi') or '1px solid ' + r['cizgi']}"
+    ust_cizgi = f"4px;border-bottom:{bicim.get('ust_cizgi') or '1px solid ' + r['cizgi']}"
     return (
         satir(
             r,
             logo_html(g),
-            f"padding:24px 24px {'8px' if slogan else ust_cizgi}",
+            f"{LOGO_DOLGUSU} {'0' if slogan else ust_cizgi}",
         )
         + slogan
         + (

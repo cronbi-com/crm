@@ -435,7 +435,7 @@ function sablonIci(g: EpostaGirdisi, y: Yazilar): string {
   const ust = aliciSatirlari(g.alici);
   const girisler = ['talep-tesekkuru', y.bul('giris'), 'firma-cumlesi'].filter(y.var);
   return (
-    satir(logoHtml(), `padding:24px 24px 16px;border-bottom:1px solid ${RENK.cizgi}`) +
+    satir(logoHtml(), `padding:12px 8px 4px;border-bottom:1px solid ${RENK.cizgi}`) +
     (ust.length
       ? satir(
           ust.map(kacis).join('<br>'),
