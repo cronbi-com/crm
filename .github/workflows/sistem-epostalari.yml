@@ -49,6 +49,6 @@ jobs:
       - name: Testleri çalıştırın
         run: |
           cd "$RUNNER_TEMP/bench"
-          for ad in test_sistem_epostalari test_giris_sayfalari test_parola_sayfasi; do
+          for ad in test_eposta_resimleri test_sistem_epostalari test_giris_sayfalari test_parola_sayfasi; do
             bench --site deneme.localhost run-tests --skip-before-tests --module "sales_partner_core.crm.$ad"
           done

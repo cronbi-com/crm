@@ -141,7 +141,7 @@ class TestIstocTanitimTasarimi(GercekSiteTesti):
         html, metin = yanit["html"], yanit["duz_metin"]
         # Sıra: logo, slogan, giriş, kartlar, iki platform, kapanış, düğme, ikinci bağlantı, imza.
         sira = [
-            '<svg xmlns="http://www.w3.org/2000/svg" width="159" height="39"',
+            '<img src="data:image/png;base64,',
             ">connect to istoc.com</a>",
             "Size iki platformumuzu kısaca tanıtmak istiyoruz.",
             "Toptan alıcıyla doğrudan buluşun.",
@@ -218,7 +218,7 @@ class TestIstocTanitimTasarimi(GercekSiteTesti):
         kuyruk = frappe.db.get_value("SP Eposta Gonderimi", yanit["kod"], "kuyruk_kaydi")
         ileti = email.message_from_string(frappe.db.get_value("Email Queue", kuyruk, "message"), policy=policy.default)
         # E-posta standardı satırı CRLF ile bitirir. Karşılaştırma satır sonuna bakmaz.
-        html = ileti.get_body(("html",)).get_content().replace("\r\n", "\n").replace("<!--email_open_check-->", "")
+        html = ileti.get_body(("html",)).get_content().replace("\r\n", "\n")
         self.assertEqual(html.strip(), onizleme["html"].strip())
         self.assertNotIn("Sent via", ileti.as_string())
 

@@ -204,7 +204,7 @@ def sp_sayfa_bilgisi() -> dict:
     return {
         "marka": marka["ad"] or "",
         "renk": renk,
-        "logo": sablon.logo_html(g) if marka["proje"] else sablon.kacis(marka["ad"] or ""),
+        "logo": sablon.logo_html(g, sayfa=True) if marka["proje"] else sablon.kacis(marka["ad"] or ""),
         "logo_resmi": _logo_resmi(marka["proje"]),
         "simge": _simge(marka["ad"], renk["yesil"]),
         "telefon": iletisim.get("telefon"),

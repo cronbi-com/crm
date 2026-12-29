@@ -41,8 +41,6 @@ GECIS_YOLU = "/gecis"
 PAROLA_YOLU = "/update-password"
 # `crm/kisa_yol.py` listesinde olmayan bir işlev düz metinde bu biçimde yazar. Geçiş sayfası onu uzun yola çevirir.
 YONTEM_YOLU, KISA_YONTEM_YOLU = "/api/method/frappe.", "/islem/"
-ACILMA = "<!--email_open_check-->"
-ACILMA_METNI = "<!--email_open_check_text-->"
 AYRILMA = "<!--unsubscribe_url-->"
 ALICILAR = "<!--cc_message-->"
 # Frappe masaüstündeki kaydın adresi, CRM'de kendi ekranını açar: tablo ve ekranın adresi.
@@ -402,10 +400,8 @@ def iletiyi_duzenle(ham: str, kisi: str | None, markayi_bul, alicilar: str = "")
         konu = urun_adini_degistir(cevir(eski_konu, marka["ad"]), marka["ad"]) if parca["sistem"] and kisi is None else eski_konu
     if not kisi_yazdi:
         gondereni_duzelt(ileti, marka["ad"], parca["sistem"])
-    yeni_html, yeni_metin = kabuga_koy(marka, konu, parca, kisi_yazdi, ayrilma=AYRILMA in html, acilma=ACILMA in html, alicilar=alicilar if ALICILAR in html else "")
+    yeni_html, yeni_metin = kabuga_koy(marka, konu, parca, kisi_yazdi, ayrilma=AYRILMA in html, alicilar=alicilar if ALICILAR in html else "")
     if metin_bolumu is not None:
-        if ACILMA_METNI in metin_bolumu.get_content():
-            yeni_metin += f"\n{ACILMA_METNI}\n"
         icerik_yaz(metin_bolumu, yeni_metin, "plain")
     icerik_yaz(html_bolumu, yeni_html, "html")
     if konu != eski_konu:
@@ -512,7 +508,7 @@ def ayikla(html: str, kisi_yazdi: bool = False) -> dict | None:
 
 
 def kabuga_koy(
-    marka: dict, konu: str, parca: dict, kisi_yazdi: bool = False, ayrilma: bool = False, acilma: bool = False, alicilar: str = ""
+    marka: dict, konu: str, parca: dict, kisi_yazdi: bool = False, ayrilma: bool = False, alicilar: str = ""
 ) -> tuple[str, str]:
     """Gövdeyi projenin kabuğuna koyar. Tam HTML belgesini ve düz metni döner."""
     g = {"proje": marka["proje"], "kisa": True}
@@ -521,6 +517,8 @@ def kabuga_koy(
     sistem = parca.get("sistem", False)
     ic = govdeyi_duzenle(parca["baslik"] + parca["govde"], r, marka["ad"], adresler, kisi_yazdi, sistem, parca.get("kisi", ""))
     alt = govdeyi_duzenle(parca["alt"], r, marka["ad"], adresler, kisi_yazdi, False) if parca["alt"].strip() else None
+    if alt:
+        resmi_yaziya_cevir(alt)
     ust = sablon.logo_html(g) if marka["proje"] else sablon.kacis(marka["ad"] or "")
     kucuk = f"font-size:16px;line-height:25px;color:{r['soluk']}"
     satirlar = [
@@ -541,7 +539,7 @@ def kabuga_koy(
         '<!doctype html>\n<html lang="tr"><head><meta charset="utf-8"><meta name="viewport" '
         f'content="width=device-width, initial-scale=1"><title>{sablon.kacis(konu)}</title></head>'
         f'<body style="margin:0;padding:0;background-color:{r["zemin"]}">'
-        f"{sablon.tablo(r, ''.join(satirlar))}{chr(10) + ACILMA + chr(10) if acilma else ''}</body></html>"
+        f"{sablon.tablo(r, ''.join(satirlar))}</body></html>"
     )
     son = [duz_metin(ic, adresler), duz_metin(alt, adresler) if alt else "", "--\n" + iletisim_metni(marka) if iletisim_metni(marka) else ""]
     if alicilar:
@@ -739,6 +737,18 @@ def govdeyi_duzenle(html: str, r: dict, marka: str | None, adresler: Adresler, k
         if alinti.find_all("p"):
             alinti.find_all("p")[-1]["style"] = "margin:0"
     return belge
+
+
+def resmi_yaziya_cevir(belge: BeautifulSoup) -> None:
+    """Hesabın alt yazısındaki resmin yerine açıklamasını yazar. Resim dışarıdan yüklenseydi alıcı uyarı görürdü."""
+    for oge in belge.find_all(["img", "image", "picture", "source", "video", "audio", "iframe", "object", "embed"]):
+        if not oge.decomposed:
+            oge.replace_with(oge.get("alt") or oge.get_text(" ", strip=True))
+    for oge in belge.find_all(True):
+        for ad in ("background", "src", "srcset", "poster"):
+            del oge[ad]
+        if "url(" in (oge.get("style") or ""):
+            oge["style"] = ";".join(p for p in oge["style"].split(";") if "url(" not in p)
 
 
 def cumleleri_cevir(belge: BeautifulSoup, marka: str | None, tablo: str = "eposta", haric: set[str] = frozenset()) -> None:

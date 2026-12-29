@@ -45,6 +45,7 @@ from sales_partner_core.crm import (
     yetki,
     yollar,
 )
+from sales_partner_core.crm.test_eposta_resimleri import resimleri_denetle
 from sales_partner_core.crm.yetki import Kisiler, crm_baglami, satis_ekibi_var
 from sales_partner_core.yapay_zeka.cekirdek.sinama import ag_kilidini_kur
 
@@ -1544,6 +1545,9 @@ class TestEpostaGonderimi(EpostaTesti):
         )
         self.assertEqual(kayit.iletisim_kaydi, iletisim.name)
         self.assertIn("Sayın Ayşe Korkmaz,", iletisim.content)
+        # Yazışma kaydında logo resmi yerine marka adı durur. Resim kalsaydı Frappe her e-postada yeni bir dosya açardı.
+        self.assertNotRegex(iletisim.content, "<img|<!--")
+        self.assertFalse(frappe.db.exists("File", {"attached_to_doctype": "Communication", "attached_to_name": iletisim.name}))
 
     def test_teklif_epostasina_pdf_eklenir_ve_teklif_gidince_gonderildi_olur(self):
         alanlar = {"para_birimi": "TRY", "kalemler": [{"urun_kodu": "URN-0001", "miktar": 1}]}
@@ -1898,8 +1902,7 @@ class TestEpostaMetniVeTaslagi(EpostaTesti):
 
     def test_logo_epostanin_icindedir_disaridan_resim_istenmez(self):
         html = eposta.onizle(self.b, tanitim("ADY-0001"))["html"]
-        self.assertNotIn("<img", html)
-        self.assertEqual(html.count("<svg "), 1)
+        resimleri_denetle(self, html)
 
     def test_imzanin_bos_satiri_yalniz_duzenleme_ekraninda_gorunur(self):
         self.ayar_yaz(imza_telefonu="")

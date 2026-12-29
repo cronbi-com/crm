@@ -19,6 +19,7 @@ from bs4 import BeautifulSoup, Comment
 from jinja2 import meta
 
 from sales_partner_core.crm import adres, eposta_sablonu
+from sales_partner_core.crm.test_eposta_resimleri import resimleri_denetle
 
 EKRAN = "https://crm.ornek.test"
 ALICI = "ayse.davet@ornek.test"
@@ -34,6 +35,8 @@ INGILIZCE = re.compile(
 PARCALAR = {"standard", "auth_email", "email_footer", "email_header", "macros", "print_link", "newsletter"}
 # Depo ve üretim e-postaları. CRM kullanıcısına gitmezler. Çevirileri ERPNext'indir. Marka onlarda da aranır.
 YALNIZ_MARKA = {"reorder_item", "daily_project_summary"}
+# ERPNext bu e-postaya çalışanın fotoğrafını ek olarak koyar. Resim dışarıdan yüklenmez.
+RESIM_EKLEYEN = "daily_project_summary"
 # İçinde sisteme özgü bir cümle olmayan şablonlar. Kişinin yazısından ayrılamazlar, bu yüzden gönderen adı hesabın adı kalır.
 AYRILAMAYAN = {*YALNIZ_MARKA, "appointment_confirmed", "confirm_appointment", "notification", "energy_points_summary"}
 # Frappe'nin kendi kabına benzeyen ama uygulamanın tanımadığı bir kap.
@@ -154,7 +157,7 @@ class SistemEpostasi(unittest.TestCase):
         bolum = {p.get_content_type(): p.get_content() for p in ileti.walk() if not p.is_multipart()}
         return {"konu": ileti["Subject"], "html": bolum["text/html"], "metin": bolum["text/plain"], "kimden": str(ileti["From"]), "yanit": str(ileti["Reply-To"] or "")}
 
-    def denetle(self, e: dict, ingilizce: bool = True, logo: int = 1) -> None:
+    def denetle(self, e: dict, ingilizce: bool = True, logo: int = 1, resimler: bool = True) -> None:
         site = frappe.utils.get_url().split("//")[1].split(":")[0]
         for yer, yazi in (("konu", e["konu"]), ("html", gorunen(e["html"])), ("metin", e["metin"]), ("kimden", e["kimden"]), ("yanıt", e["yanit"])):
             self.assertNotRegex(yazi, YASAK, yer)
@@ -163,7 +166,8 @@ class SistemEpostasi(unittest.TestCase):
                 self.assertNotRegex(re.sub(r"https?://\S+|\S+@\S+", "", yazi), INGILIZCE, yer)
         self.assertNotRegex(e["html"], r"(?i)(alt|title)=\"[^\"]*(frappe|erpnext)|frappe\.io|frappeframework|/assets/(frappe|erpnext)/")
         self.assertEqual(e["html"].count('data-bolum="logo"'), logo)
-        self.assertEqual(e["html"].lower().count("<svg"), logo)
+        if resimler:
+            resimleri_denetle(self, e["html"], logo)
 
     def kancadan_gecir(self, html: str, konu: str = "Örnek konu", metin: str = "Sent via ERPNext", baslik: dict | None = None) -> tuple:
         """Hazır bir iletiyi kuyruğa yazar. Kaydın önceki ve sonraki iletisini döner."""
@@ -328,7 +332,7 @@ class TestButunSablonlar(SistemEpostasi):
                     frappe.db.delete("Email Queue")
                     frappe.sendmail(recipients=[ALICI], subject="Örnek konu", template=ad, args=sahte_girdi(ad), with_container=True)
                     e = self.son()
-                    self.denetle(e, ingilizce=ad not in YALNIZ_MARKA)
+                    self.denetle(e, ingilizce=ad not in YALNIZ_MARKA, resimler=ad != RESIM_EKLEYEN)
                     if ad not in AYRILAMAYAN:
                         self.assertEqual(e["kimden"], "Segika <sistem@ornek.test>")
 
@@ -344,7 +348,7 @@ class TestButunSablonlar(SistemEpostasi):
                     frappe.local.lang = dil
                     frappe.db.delete("Email Queue")
                     frappe.sendmail(recipients=[ALICI], subject="Örnek konu", template=ad, args=sahte_girdi(ad), with_container=True, communication=kayit.name)
-                    self.denetle(self.son(), ingilizce=ad not in YALNIZ_MARKA)
+                    self.denetle(self.son(), ingilizce=ad not in YALNIZ_MARKA, resimler=ad != RESIM_EKLEYEN)
 
     def test_frappenin_butun_kaplari_projenin_kabina_doner(self):
         """Frappe'nin kendi kap dosyası okunur. Böylece uygulamanın ezmediği yeni bir kap denenmiş olur."""
@@ -378,7 +382,8 @@ class TestButunSablonlar(SistemEpostasi):
         self.denetle(e)
         self.assertIn("Toplantı saat 10.00’da.", gorunen(e["html"]))
         self.assertIn("Takvimi açın", e["metin"])
-        self.assertIn("<!--email_open_check-->", e["html"])
+        # Frappe bu yorumun yerine dışarıdan yüklenen gizli bir resim koyar.
+        self.assertNotIn("email_open_check", e["html"])
 
 
 class TestGenelEposta(SistemEpostasi):
@@ -640,7 +645,8 @@ class TestTasima(SistemEpostasi):
         for govde in (html, metin):
             adresler.add(re.search(r"https?://[^\s\"/]+/baglanti/ayril\?[^\s\"]+_signature=\w+", govde.replace("&amp;", "&"))[0])
             self.assertNotIn("api/method", govde)
-            self.assertNotIn("<!--", govde)
+            # Yalnız logonun Outlook koşulu kalır.
+            self.assertNotIn("<!--", re.sub(r"<!--\[if !mso\]><!-->|<!--<!\[endif\]-->", "", govde))
         self.assertEqual(len(adresler), 1)
         self.abonelik_kapanir(adresler.pop())
 

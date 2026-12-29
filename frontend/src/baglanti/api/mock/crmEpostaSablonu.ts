@@ -340,14 +340,15 @@ const dugmeHtml = (y: Yazilar) =>
   );
 
 /**
- * Logo. SVG çizimi e-postanın içindedir, dışarıdan resim istenmez.
- * Gmail, Outlook ve Yahoo gömülü SVG'yi siler. O zaman altındaki yazı logonun yerine geçer.
- * SVG çizilince yazı kutunun dışında kalır ve görünmez.
+ * Logo. PNG resmi e-postanın içindedir, dışarıdan resim istenmez.
+ * SOGo, Gmail, Outlook ve Yahoo gömülü SVG'yi siler. Bu yüzden e-postaya SVG konmaz.
+ * Gmail ve eski Outlook gömülü PNG'yi de göstermez. O zaman altındaki yazı logonun yerine geçer.
+ * Resme `width` ve `height` yazılmaz. Yazılırsa resim görünmeyince yerinde boş çerçeve kalır.
  */
 const logoHtml = () =>
   `<div data-bolum="logo" style="height:${LOGO.boy}px;overflow:hidden">` +
   `<a href="${SITE_ADRESI}/" style="display:block;text-decoration:none">` +
-  `<svg xmlns="http://www.w3.org/2000/svg" width="${LOGO.en}" height="${LOGO.boy}" viewBox="${LOGO.kutu}" aria-hidden="true" style="display:block">${LOGO.cizim}</svg>` +
+  `<!--[if !mso]><!--><img src="data:image/png;base64,${LOGO.resim}" alt="" style="display:block;max-width:${LOGO.en}px;max-height:${LOGO.boy}px;border:0"><!--<![endif]-->` +
   `<span style="display:block;${YAZI};font-size:28px;line-height:${LOGO.boy}px;font-weight:bold;white-space:nowrap">${LOGO.yazi.map((p) => `<span style="color:${p.renk}">${kacis(p.metin)}</span>`).join('')}</span></a></div>`;
 
 type ImzaAlani = keyof typeof IMZA_IPUCLARI;

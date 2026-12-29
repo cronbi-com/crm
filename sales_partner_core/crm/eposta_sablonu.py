@@ -455,22 +455,37 @@ def baslik_bilgisi(g: dict) -> dict:
     return ortak if g.get("teklif") or g.get("kisa") else {**ortak, **bicim.get("tanitim_basligi", {})}
 
 
-def logo_html(g: dict) -> str:
-    """Logo. SVG çizimi e-postanın içindedir, dışarıdan resim istenmez.
+# `logo_html` işlevinin e-postaya koyduğu resim.
+LOGO_RESMI = re.compile(r'<!--\[if !mso\]><!--><img src="data:image/png;base64,[^>]*><!--<!\[endif\]-->')
 
-    Gmail, Outlook ve Yahoo gömülü SVG'yi siler. O zaman altındaki yazı logonun yerine geçer.
-    SVG çizilince yazı kutunun dışında kalır ve görünmez. Kutunun yüksekliği logonun yüksekliğidir.
+
+def logo_html(g: dict, sayfa: bool = False) -> str:
+    """Logo. E-postada PNG resmi e-postanın içindedir, dışarıdan resim istenmez. Web sayfasında logo SVG çizimidir.
+
+    SOGo, Gmail, Outlook ve Yahoo gömülü SVG'yi siler. Bu yüzden e-postaya SVG konmaz.
+    Gmail ve eski Outlook gömülü PNG'yi de göstermez. O zaman altındaki yazı logonun yerine geçer.
+    Resme `width` ve `height` yazılmaz. Yazılırsa resim görünmeyince yerinde boş çerçeve kalır.
+    Resim görününce yazı kutunun dışında kalır ve görünmez. Kutunun yüksekliği logonun yüksekliğidir.
     """
     r, baslik = renkler(g), baslik_bilgisi(g)
     logo = baslik["logo"]
     en, boy = logo["en"], logo["boy"]
     yazi = "".join(f'<span style="color:{renk}">{kacis(parca)}</span>' for parca, renk in logo["yazi"])
     ek = f";{logo['yazi_stili']}" if logo["yazi_stili"] else ""
+    if sayfa:
+        resim = (
+            f'<svg xmlns="http://www.w3.org/2000/svg" width="{en}" height="{boy}" viewBox="{logo["kutu"]}" aria-hidden="true" '
+            f'style="display:block">{logo["cizim"]}</svg>'
+        )
+    else:
+        resim = (
+            f'<!--[if !mso]><!--><img src="data:image/png;base64,{logo["resim"]}" alt="" '
+            f'style="display:block;max-width:{en}px;max-height:{boy}px;border:0"><!--<![endif]-->'
+        )
     return (
         f'<div data-bolum="logo" style="height:{boy}px;overflow:hidden">'
         f'<a href="{baslik["site_adresi"]}/" style="display:block;text-decoration:none">'
-        f'<svg xmlns="http://www.w3.org/2000/svg" width="{en}" height="{boy}" viewBox="{logo["kutu"]}" aria-hidden="true" '
-        f'style="display:block">{logo["cizim"]}</svg>'
+        f"{resim}"
         f'<span style="display:block;{r["yazi"]};font-size:28px;line-height:{boy}px;font-weight:bold;white-space:nowrap{ek}">'
         f"{yazi}</span></a></div>"
     )

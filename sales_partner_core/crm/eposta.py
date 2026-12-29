@@ -1290,7 +1290,8 @@ def gonder(b: Baglam, govde, anahtar: str | None = None) -> dict:
             "communication_medium": "Email",
             "sent_or_received": "Sent",
             "subject": onizleme["konu"],
-            "content": sablon.eposta_tablosu(hazir["girdi"]),
+            # Frappe bu alandaki gömülü resmi her e-postada yeni bir dosyaya çevirir. Kayıtta logo yerine marka adı kalır.
+            "content": sablon.LOGO_RESMI.sub("", sablon.eposta_tablosu(hazir["girdi"])),
             "text_content": onizleme["duz_metin"],
             "sender": gonderen_adresi,
             "sender_full_name": gonderen_adi,
@@ -1323,14 +1324,16 @@ def gonder(b: Baglam, govde, anahtar: str | None = None) -> dict:
 
 
 def _tam_belge(html: str) -> str:
-    """Kuyruğa giren HTML belgesi. Frappe okundu işaretini `email_open_check` yorumunun yerine koyar."""
-    isaret = "<!--email_open_check-->"
+    """Kuyruğa giren HTML belgesi.
+
+    Belgeye Frappe'nin `email_open_check` yorumu konmaz. Frappe o yorumun yerine dışarıdan yüklenen gizli bir resim koyar.
+    """
     if "</body>" in html:
-        return html.replace("</body>", f"{isaret}</body>")
+        return html
     return (
         '<!doctype html>\n<html lang="tr"><head><meta charset="utf-8"><meta name="viewport" '
         'content="width=device-width, initial-scale=1"></head><body style="font-family:Roboto,Arial,Helvetica,sans-serif;'
-        f'font-size:16px;line-height:26px">{html}{isaret}</body></html>'
+        f'font-size:16px;line-height:26px">{html}</body></html>'
     )
 
 
@@ -1446,6 +1449,8 @@ def mailgun_ile_gonder(gonderim: str) -> None:
                 "text": kayit.duz_metin,
                 "h:Reply-To": kayit.yanit_adresi,
                 "v:sp_gonderim": kayit.name,
+                # Mailgun açılmayı izlerse e-postaya dışarıdan yüklenen gizli bir resim ekler.
+                "o:tracking-opens": "no",
             },
             files=dosyalar or None,
             timeout=MAILGUN_SURESI,
