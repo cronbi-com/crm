@@ -14,6 +14,10 @@ import { FormCekmecesi } from '../ortak/FormCekmecesi';
 import { Gecmis, KayitSayfasi } from '../ortak/KayitSayfasi';
 import { NotGunlugu } from '../ortak/NotGunlugu';
 import { AddressBookIcon } from '@/tasarim/simge';
+import { KayitYonetimi } from '../ortak/silme/KayitYonetimi';
+import { useDuzenleme } from '../ortak/silme/useDuzenleme';
+import { useAcilisKaydi } from '../ortak/useAcilisKaydi';
+import { useIzinler } from '../ortak/useIzinler';
 import { IslemDurumu } from '../ortak/GorevListesi';
 import { Bilgiler, Bolum, useIletisim } from '../ortak/parcalar';
 import type { Kisi } from '../sorgular';
@@ -23,7 +27,12 @@ import { useKisi, type KisiModeli } from './useKisiler';
 export function KisiIcerigi({ model, kisi }: { model: KisiModeli; kisi: Kisi }) {
   const { t } = useTranslation();
   const kart = useKisiKarti(kisi.kod);
-  const [duzenleAcik, setDuzenleAcik] = useState(false);
+  const duzenleme = useDuzenleme();
+  const izin = useIzinler();
+  const acilis = useAcilisKaydi(duzenleme.acik && izin.yazabilir, {
+    degerler: model.duzenlemeDegerleri,
+    surum: kisi.surum,
+  });
   const [duzenlemeSonucu, setDuzenlemeSonucu] = useState<string | null>(null);
   const iletisim = useIletisim({
     telefon: model.telefon,
@@ -74,6 +83,12 @@ export function KisiIcerigi({ model, kisi }: { model: KisiModeli; kisi: Kisi }) 
       >
         <KayitBasi
           ad={kisi.ad}
+          yonetim={
+            <KayitYonetimi
+              duzenle={izin.yazabilir ? { etiket: t('crm:kisi.duzenle'), ac: duzenleme.ac } : null}
+              sil={{ tur: 'kisiler', kod: kisi.kod, ad: kisi.ad, surum: kisi.surum }}
+            />
+          }
           ana={iletisim.ana}
           eylemler={[
             ...iletisim.eylemler,
@@ -97,7 +112,7 @@ export function KisiIcerigi({ model, kisi }: { model: KisiModeli; kisi: Kisi }) 
           {model.telefon === null ? (
             <p className={stiller.ikincilCumle}>{t('crm:kisi.telefonYok')}</p>
           ) : null}
-          <IslemDurumu sonuc={kart.sonuc} hata={kart.hata} />
+          <IslemDurumu sonuc={kart.sonuc ?? duzenlemeSonucu} hata={kart.hata} />
         </KayitBasi>
 
         {/* Not, görüşme sürerken yazılır. Bu yüzden kaydın hemen altındadır. */}
@@ -105,24 +120,19 @@ export function KisiIcerigi({ model, kisi }: { model: KisiModeli; kisi: Kisi }) 
           <NotGunlugu notlar={model.notlar} islem={model.notIslemi} />
         </Bolum>
 
-        <KayitIslemleri
-          kayitTuru="kisi"
-          kayitKodu={kisi.kod}
-          ekIslemler={[
-            { kimlik: 'duzenle', etiket: t('crm:kisi.duzenle'), ac: () => setDuzenleAcik(true) },
-          ]}
-          ekSonuc={duzenlemeSonucu}
-        />
+        <KayitIslemleri kayitTuru="kisi" kayitKodu={kisi.kod} />
         <FormCekmecesi
-          acik={duzenleAcik}
-          kapat={() => setDuzenleAcik(false)}
+          acik={duzenleme.acik && izin.yazabilir}
+          kapat={duzenleme.kapat}
           baslik={t('crm:kisi.duzenleBasligi')}
-          aciklama={t('crm:kisi.duzenleAciklama')}
+          aciklama={
+            izin.sorumluAtayabilir ? t('crm:kisi.duzenleTemsilci') : t('crm:kisi.duzenleAciklama')
+          }
           form="kisi-duzenle"
-          baslangic={model.duzenlemeDegerleri}
+          acilis={acilis}
           gonderEtiketi={t('crm:kisi.duzenleKaydet')}
           gonder={async (alanlar) => {
-            await model.duzenle(alanlar);
+            await model.duzenle(alanlar, acilis.surum);
             setDuzenlemeSonucu(t('crm:kisi.duzenlendi'));
           }}
         />

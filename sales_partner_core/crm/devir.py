@@ -16,6 +16,7 @@ import frappe
 from sales_partner_core.baglam import ApiHatasi, Baglam, kayit_yok
 from sales_partner_core.crm import baglanti
 from sales_partner_core.crm.denetim import denetim_yaz
+from sales_partner_core.crm.denetim_degerleri import fark
 from sales_partner_core.crm.depo import Depo
 from sales_partner_core.crm.sabitler import TABLOLAR
 from sales_partner_core.crm.yetki import izin_gerekli
@@ -36,6 +37,11 @@ def yeni_sorumlu(d: Depo, kod) -> str:
     return kullanici
 
 
+def sorumlu_farki(d: Depo, eski: str | None, yeni: str) -> list[dict]:
+    """Denetim satırındaki değişiklik. Sorumlusu olmayan kaydın eski değeri boştur."""
+    return fark("Satış temsilcisi", d.kisi_rehberi.ad(eski) if eski else None, d.kisi_rehberi.ad(yeni))
+
+
 def _sahibi_yaz(d: Depo, tur: str, kayit: dict, belge, yeni: str) -> None:
     from sales_partner_core.crm.kayitlar import hareket_yaz
 
@@ -48,7 +54,8 @@ def _sahibi_yaz(d: Depo, tur: str, kayit: dict, belge, yeni: str) -> None:
         baglanti.sahip_degisti(belge)
     ad = d.kisi_rehberi.ad(yeni)
     hareket_yaz(d, tur, kayit, {"tur": "atama", "ek": ad})
-    denetim_yaz(d.b, "kayit-degisikligi", f"“{kayit['ad']}” adlı {BELIRTME[tur]} {ad} adlı sorumluya atadı.", kayit)
+    ne = f"“{kayit['ad']}” adlı {BELIRTME[tur]} {ad} adlı sorumluya atadı."
+    denetim_yaz(d.b, "kayit-degisikligi", ne, kayit, degisiklikler=sorumlu_farki(d, kayit["_sahip"], yeni))
 
 
 def _baglilari_devret(d: Depo, f: dict, yeni: str) -> None:

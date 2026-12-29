@@ -52,6 +52,16 @@ def randevu_mu(gorev) -> bool:
     )
 
 
+def acik_mi(gorev) -> bool:
+    """Görev silinirse kapanacak bir randevu var mı? ERPNext yoksa randevu yalnız görevdedir."""
+    if gorev.get("status") in ("Done", "Canceled"):
+        return False
+    if randevu_mu(gorev):
+        return True
+    ad = gorev.get(ALAN)
+    return bool(ad) and kurulu() and frappe.db.get_value(TABLO, ad, "status") not in (None, "Closed")
+
+
 # --- Görevden randevuya -------------------------------------------------------------------
 
 
@@ -70,7 +80,11 @@ def randevuyu_birak(doc, method=None) -> None:
 
 
 def _guvenli(is_, gorev: str) -> None:
-    """ERPNext'in hatası CRM kaydını durdurmaz. Yarım yazı geri alınır ve hata kaydı açılır."""
+    """ERPNext'in hatası CRM kaydını durdurmaz. Yarım yazı geri alınır ve hata kaydı açılır.
+
+    Veritabanı kilitlenmesi bunun dışındadır. Kilitlenmede veritabanı bütün işlemi geri alır.
+    Hata yutulsaydı silme ve geri alma bunu bilmeden sürer, kayıt kaybolurdu.
+    """
     from sales_partner_core.crm.baglanti import hatayi_kaydet
 
     onceki = frappe.flags.get(BAYRAK)
@@ -78,9 +92,13 @@ def _guvenli(is_, gorev: str) -> None:
     frappe.db.savepoint(NOKTA)
     try:
         is_()
+    except (frappe.QueryDeadlockError, frappe.QueryTimeoutError):
+        raise
     except Exception:
         # Bilerek geniş yakalama: ERPNext'in ve öteki uygulamaların kancaları da bu kayıtta çalışır.
-        hatayi_kaydet(NOKTA, "Randevu ERPNext'e yazılamadı", f"CRM Task: {gorev}")
+        if not hatayi_kaydet(NOKTA, "Randevu ERPNext'e yazılamadı", f"CRM Task: {gorev}"):
+            # Görevin kendisi de geri alınmıştır.
+            raise
     finally:
         frappe.flags[BAYRAK] = onceki
 

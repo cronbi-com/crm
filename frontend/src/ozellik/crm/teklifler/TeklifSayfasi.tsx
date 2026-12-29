@@ -17,6 +17,7 @@ import { GonderimSonucu } from '../ortak/gonderim/GonderimSonucu';
 import { KayitSayfasi } from '../ortak/KayitSayfasi';
 import { TEKLIF_ETIKETI } from '../ortak/model';
 import { Bolum } from '../ortak/parcalar';
+import { KayitYonetimi } from '../ortak/silme/KayitYonetimi';
 import type { Teklif, TeklifDurumu } from '../sorgular';
 import { FirsatOnerisi } from './FirsatOnerisi';
 import { fiyatEngeli, FiyatsizUyarisi, tutarCumlesi, useEngelMetinleri } from './Paketler';
@@ -64,9 +65,34 @@ function Icerik({ teklif, model }: { teklif: Teklif; model: TeklifModeli }) {
   return (
     <>
       <section className={stiller.yuzey} aria-label={t('crm:teklif.kod', { kod: teklif.kod })}>
-        <h2 className={stiller.kayitAdi}>{t('crm:teklif.kod', { kod: teklif.kod })}</h2>
-        <div className={stiller.etiketler}>
+        <div className={stiller.kayitBasligi}>
+          <h2 className={stiller.kayitAdi}>{t('crm:teklif.kod', { kod: teklif.kod })}</h2>
           <DurumEtiketi durum={TEKLIF_ETIKETI[teklif.durum]} metin={teklif.durum_adi} />
+          <KayitYonetimi
+            duzenle={
+              model.duzenlenebilir
+                ? {
+                    etiket: t('crm:teklif.duzenle'),
+                    ac: model.duzenlemeyeGit,
+                    engel: model.epostaSirada ? t('crm:teklif.gonderilirkenDuzenlenmez') : null,
+                  }
+                : model.duzenlemeEngeli
+                  ? {
+                      etiket: t('crm:teklif.duzenle'),
+                      ac: model.duzenlemeyeGit,
+                      engel: model.duzenlemeEngeli,
+                    }
+                  : null
+            }
+            silinmez={teklif.durum !== 'taslak'}
+            sil={{
+              tur: 'teklifler',
+              kod: teklif.kod,
+              ad: t('crm:teklif.kod', { kod: teklif.kod }),
+              surum: teklif.surum,
+              donus: `/crm/firsatlar/${teklif.firsat_kodu}`,
+            }}
+          />
         </div>
         <div className={stiller.cumleler}>
           <p className={stiller.cumle}>{t('crm:teklif.musteri', { kurum: teklif.kurum_adi })}</p>
@@ -98,11 +124,6 @@ function Icerik({ teklif, model }: { teklif: Teklif; model: TeklifModeli }) {
         ) : null}
         {model.kopyalanabilir ? (
           <EylemSatiri>
-            {model.duzenlenebilir ? (
-              <IkincilDugme disabled={model.epostaSirada} onClick={model.duzenlemeyeGit}>
-                {t('crm:teklif.duzenle')}
-              </IkincilDugme>
-            ) : null}
             <IkincilDugme onClick={model.kopyalamayaGit}>{t('crm:teklif.kopyala')}</IkincilDugme>
           </EylemSatiri>
         ) : null}

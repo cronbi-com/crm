@@ -12,8 +12,20 @@
 .eylemler {
   position: relative;
   z-index: 1;
+  display: flex;
   flex: 1 0 100%;
+  gap: var(--sp-bosluk-b2);
+  align-items: flex-end;
   min-inline-size: 0;
+}
+
+.eylemler:empty {
+  display: none;
+}
+
+/* Kartın kendi düğmeleri kalan yeri alır. Düzenleme ve silme sağda kalır. */
+.eylemler > [data-bicim] {
+  flex: 1 1 0;
 }
 
 /* Seçenekler tek sütundadır. Her seçenek tam genişlikte ve parmakla basılacak kadar yüksektir. */

@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { CRM_KIPI } from '@/baglanti/kip';
 import { adresEtkinMi } from '@/baglanti/kip';
 import { DisaAktar } from '../ortak/DisaAktar';
+import { adayDuzenleme } from '../ortak/silme/turler';
 import { BilgiKutusu } from '@/katalog/BilgiKutusu';
 import { BosDurum } from '@/katalog/BosDurum';
 import { DurumEtiketi } from '@/katalog/DurumEtiketi';
@@ -18,6 +19,7 @@ import { useYerlesim } from '@/uygulama/hooks/useYerlesim';
 import stiller from '../ortak/crm.module.css';
 import { ADIM_ETIKETI } from '../ortak/model';
 import { IsBilgisi, KayitKarti } from '../ortak/parcalar';
+import { KartEylemleri } from '../ortak/kart/KartEylemleri';
 import { useKartCekmecesi } from '../ortak/kart/useKartCekmecesi';
 import { KartListesi } from '../ortak/Sayfali';
 import { FiltreBos, FiltreHatasi } from '../ortak/liste/FiltreDurumlari';
@@ -80,6 +82,16 @@ function Liste({ model, secim }: { model: AdayListesiModeli; secim: TopluSecim }
               adres={kart.adres}
               baslik={kart.ad}
               secim={kutu}
+              eylemler={
+                <KartEylemleri
+                  ad={kart.ad}
+                  telefon={null}
+                  yonetim={{
+                    kayit: { tur: 'adaylar', kod: kart.kod, ad: kart.ad, surum: kart.kayit.surum },
+                    duzenle: adayDuzenleme(t, kart.kayit),
+                  }}
+                />
+              }
             >
               <p className={stiller.ikincilCumle}>{kart.kurumAdi}</p>
               <div className={stiller.etiketler}>

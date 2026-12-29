@@ -42,7 +42,14 @@ export function FirsatKartiGorunumu({
       baslik={kart.ad}
       seviye={seviye}
       suruklenir={suruklenir}
-      eylemler={<KartEylemleri ad={kart.ad} telefon={kart.aramaTelefonu} degistir={degistir} />}
+      eylemler={
+        <KartEylemleri
+          ad={kart.ad}
+          telefon={kart.aramaTelefonu}
+          degistir={degistir}
+          yonetim={{ kayit: { tur: 'firsatlar', kod: kart.kod, ad: kart.ad, surum: kart.surum } }}
+        />
+      }
     >
       <p className={stiller.ikincilCumle}>
         {t('crm:firsatlar.kart.kurum', { kurum: kart.kurumAdi })}

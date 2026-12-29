@@ -37,6 +37,7 @@ export const SAYFA_YUKLEYICILERI: Readonly<Record<string, SayfaYukleyici>> = {
   'crm-ozel-alanlar': () => import('./ayarlar/OzelAlanlarSayfasi'),
   'crm-urunler': () => import('./ayarlar/UrunlerSayfasi'),
   'crm-kullanicilar': () => import('./ayarlar/KullanicilarSayfasi'),
+  'crm-silinenler': () => import('./ayarlar/SilinenKayitlarSayfasi'),
   'crm-denetim-kaydi': () => import('./ayarlar/DenetimKaydiSayfasi'),
   'crm-abonelik': () => import('./ayarlar/AbonelikSayfasi'),
   'crm-baglantilar': () => import('./ayarlar/BaglantilarSayfasi'),

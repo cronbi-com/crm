@@ -9,6 +9,7 @@ from unittest.mock import patch
 
 from sales_partner_core.crm import eposta, eposta_sablonu, teklif_belgesi
 from sales_partner_core.crm.test_crm import SAHIP
+from sales_partner_core.crm.test_eposta_resimleri import resimleri_denetle
 from sales_partner_core.crm.test_gercek_site import GercekSiteTesti
 
 
@@ -48,7 +49,8 @@ class TestThoptan(GercekSiteTesti):
 
     def test_teklif_epostasi_ve_belgesi_thoptan_adini_tasir(self):
         yanit = self.onizle(tur="teklif", kayit_turu="firsat", kayit_kodu="FRS-0001", teklif_kodu="TKL-0001", alanlar={})
-        self.assertIn('viewBox="0 0 408.2 100"', yanit["html"])
+        resimleri_denetle(self, yanit["html"])
+        self.assertIn('alt="Thoptan"', yanit["html"])
         self.assertNotIn("segika", yanit["duz_metin"].lower())
         belge = yanit["belge_html"]
         self.assertIn("Neden Thoptan?", belge)

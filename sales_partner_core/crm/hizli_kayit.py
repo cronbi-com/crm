@@ -3,7 +3,7 @@
 Uçlar şunlardır:
 - `GET crm/hizli-kayit`: hazır not cümleleri, randevu türleri ve kişinin son seçtiği kaynak.
 - `POST crm/adaylar/<kod>/randevu`: arama, ziyaret, demo ya da kurulum randevusu verir.
-- `DELETE crm/notlar/<kod>`: kişinin bugün yazdığı kendi notunu geri alır.
+- `DELETE crm/notlar/<kod>`: yanlış dokunulan hazır notu siler. Kuralı `silme.py` dosyasındadır.
 - Aday, not ve dosya ekleyen uçlar burada tekrar koruması alır: `istek_tekrari.py`.
 
 Hazır cümlelerin tek kaynağı `veri/hazir_notlar.json` dosyasıdır.
@@ -117,24 +117,6 @@ def ek_ekle(
     return istek_tekrari.bir_kez(b, "ek", istek_tekrari.oku(anahtar), yap, oku)
 
 
-# --- Notu geri alma ------------------------------------------------------------------------
-
-
-def not_geri_al(b: Baglam, kod: str) -> None:
-    """Yanlış dokunulan hazır not silinir. Yalnız kişinin bugün yazdığı kendi notu geri alınır."""
-    yazma_izni(b, "kayit")
-    d = Depo(b)
-    not_ = _gorunen_not(d, kod)
-    if not_["yazan"] != b.kullanici:
-        raise ApiHatasi(403, "not-baskasinin", "Yalnız kendi yazdığınız notu geri alabilirsiniz.")
-    if not_["tarih"] != frappe.utils.nowdate() and not_["tarih"] != d.bugun:
-        raise ApiHatasi(409, "not-eski", "Bu not bugün yazılmadı. Yalnız bugünkü notu geri alabilirsiniz.")
-    kayit = d.bul(not_["kayit_turu"], not_["kayit_kodu"])
-    # Notu kişinin kendisi yazdı ve yazma izni yukarıda denetlendi. Frappe satış rolüne not silme izni vermez.
-    frappe.delete_doc("FCRM Note", not_["_ad"], ignore_permissions=True)
-    denetim_yaz(b, "kayit-degisikligi", f"“{kayit['ad']}” kaydındaki kendi notunu geri aldı.", kayit)
-
-
 # --- Randevu -------------------------------------------------------------------------------
 
 
@@ -185,6 +167,8 @@ def _randevuyu_yaz(b: Baglam, kod: str, tur: str, tarih: str, saat: str) -> None
         govde = {"grup": grup, "durum": durum, "cevaplar": {"tarih": tarih, "saat": saat}, "surum": a["surum"]}
         aday_durumu.durum_yaz(b, kod, govde, randevu_turu=tur)
         return
+    # Silme de önce adayı, sonra görevlerini kilitler.
+    kayitlar.ust_kaydi_kilitle("CRM Lead", a["_ad"])
     gelecek_randevulari_iptal_et(a["_ad"], tur)
     aday_durumu._gorev_ac(a, f"{BASLIKLAR[tur]} Saat {saat}.", tarih, saat, randevu_turu=tur, durum_gorevi=False)
     kayitlar.hareket_yaz(

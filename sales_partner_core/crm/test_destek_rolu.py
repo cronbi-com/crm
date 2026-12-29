@@ -216,12 +216,16 @@ class TestYazma(DestekTesti):
     def toplu(self, tur: str, islem: str, degerler: dict) -> dict:
         return {"kayit_turu": tur, "islem": islem, "degerler": degerler, "kayitlar": [{"kod": self.kodlar[tur], "surum": "x"}]}
 
-    def test_hizli_not_yazilir_ve_geri_alinir_ortak_kutu_kapali(self):
+    def test_hizli_not_yazilir_duzeltilir_ama_silinmez_ortak_kutu_kapali(self):
         govde = {"kayit_turu": "aday", "kayit_kodu": self.kodlar["aday"], "metin": "Müşteri aradı."}
         durum, yeni = self.istek(self.destek2, "POST", "crm/notlar", govde)
         self.assertEqual(durum, 201, metin(yeni))
         kod = yeni["kod"] if "kod" in yeni else yeni["not"]["kod"]
-        self.assertEqual(self.istek(self.destek2, "DELETE", f"crm/notlar/{kod}")[0], 204)
+        # Bu rol kendi notunu düzeltir. Not silmek yönetimin ve satış ekibinin işidir.
+        self.assertEqual([yeni["duzenlenebilir"], yeni["silinebilir"]], [True, False])
+        duzeltme = {"metin": "Müşteri iki kez aradı.", "surum": yeni["surum"]}
+        self.assertEqual(self.olur("PATCH", f"crm/notlar/{kod}", duzeltme)["metin"], "Müşteri iki kez aradı.")
+        self.olmaz("DELETE", f"crm/notlar/{kod}")
         self.olur("GET", "crm/hizli-kayit")
         # Kişi kendi posta kutusunu bağlayabilir. Projenin ortak kutusu bir ayardır ve bu role kapalıdır.
         self.assertEqual([k["tur"] for k in self.olur("GET", "crm/posta-kutusu")["kutular"]], ["kisisel"])
@@ -262,6 +266,10 @@ class TestYazma(DestekTesti):
     def test_silme_birlestirme_aktarma_ve_yonetim_yoktur(self):
         ek = self.olur("POST", "crm/ekler", form={"kayit_turu": "aday", "kayit_kodu": self.kodlar["aday"], "dosya": ("a.txt", b"x")})
         self.olmaz("DELETE", f"crm/ekler/{ek['kod']}")
+        for yol in (f"crm/adaylar/{self.kodlar['aday']}", f"crm/destek/talepler/{self.kodlar['talep']}", "crm/notlar/NOT-1", "crm/hareketler/HRK-1"):
+            self.olmaz("DELETE", yol)
+        self.olmaz("GET", "crm/silinenler")
+        self.olmaz("POST", "crm/silinenler/SLN-1/geri-al", {})
         self.olmaz("POST", "crm/birlestir", {"tur": "aday", "kalan": "A", "birlesen": "B"})
         benzer = {"form": "aday", "alanlar": {}, "kayit_turu": "aday", "kayit_kodu": self.kodlar["aday"]}
         self.olmaz("POST", "crm/benzer/karsilastir", benzer)
@@ -309,7 +317,7 @@ class TestYazma(DestekTesti):
     def test_izin_yaniti(self):
         izin = self.olur("GET", "crm/izinler")
         self.assertEqual(
-            {ad for ad, deger in izin.items() if deger is True}, {"kayit_yazabilir", "hazir_yanit_yonetebilir"}, izin
+            {ad for ad, deger in izin.items() if deger is True}, {"kayit_yazabilir", "hazir_yanit_yonetebilir", "silme_kurulu"}, izin
         )
         self.assertEqual(ROL_ADLARI["destek"], "Müşteri desteği")
         self.assertEqual({frozenset(t) for t in yetki.ROL_IZINLERI.values()}, {frozenset(yetki.ROL_IZINLERI["sahip"])})

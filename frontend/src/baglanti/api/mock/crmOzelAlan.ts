@@ -7,7 +7,8 @@
  * - Alanın sabit adını sunucu üretir. Aynı formda aynı adla ikinci alan açılmaz.
  * - Sabit ad bütün formlarda tektir. Ad başka formda kullanılıyorsa sabit ada formun adı eklenir.
  * - Seçim alanı en az 2 seçenek ister. Eski seçeneğin kodu değişmez. Böylece kayıtlı değer bozulmaz.
- * - Alan silinmez, kapatılır. Kapalı alanın değerleri kayıtta kalır.
+ * - Alan önce kapatılır. Kapalı alanın değerleri kayıtta kalır. Hiçbir kayıtta dolu olmayan
+ *   kapalı alan silinir (`crmSilme.ts`).
  */
 import { http, HttpResponse, type HttpHandler } from 'msw';
 import { crmDeposu, denetimYaz, sahipBaglami, sonrakiSurum, SURUM_ESKI } from './crm';
@@ -106,6 +107,16 @@ function secenekleriOku(
   });
 }
 
+/** Kayıtlarda dolu olan alan silinmez. Listede ve silme ucunda aynı cümle yazar. */
+export function doluAlanEngeli(anahtar: string): string | null {
+  const depo = crmDeposu();
+  const kayitlar = [...depo.adaylar, ...depo.firsatlar, ...depo.kisiler, ...depo.kurumlar];
+  const dolu = kayitlar.filter((k) => k.ozel?.[anahtar] !== undefined).length;
+  return dolu > 0
+    ? `Bu alan ${dolu} kayıtta dolu. Alan silinirse bilgi kaybolur. Alanı kapalı bırakın.`
+    : null;
+}
+
 function tanimSatiri(a: OzelAlanKaydi): Sema<'CrmOzelAlanTanimi'> {
   return {
     hedef: a.hedef,
@@ -118,6 +129,7 @@ function tanimSatiri(a: OzelAlanKaydi): Sema<'CrmOzelAlanTanimi'> {
     zorunlu: a.zorunlu,
     etkin: a.etkin,
     cumle: `${OZEL_ALAN_TUR_ADLARI[a.tur]} alanı. Doldurmak zorunlu${a.zorunlu ? '' : ' değil'}.`,
+    silme_engeli: a.etkin ? null : doluAlanEngeli(a.anahtar),
     surum: a.surum,
   };
 }

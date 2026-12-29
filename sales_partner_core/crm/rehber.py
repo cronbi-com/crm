@@ -32,6 +32,7 @@ from sales_partner_core.bicim import json_kaydi
 from sales_partner_core.baglam import ApiHatasi, Baglam
 from sales_partner_core.crm import baglanti
 from sales_partner_core.crm.denetim import denetim_yaz
+from sales_partner_core.crm.denetim_degerleri import form_farklari
 from sales_partner_core.crm.depo import Depo, sade, simdi
 from sales_partner_core.crm.rehber_saglayici import SAGLAYICILAR, RehberMesgul
 from sales_partner_core.crm.takvim_aboneligi import _kacir, _katla, _sahibi_olarak
@@ -357,6 +358,7 @@ class _Esitleme:
         Kişi bu sırada CRM'de değiştiyse ya da CRM kaydı yazamadıysa `None` döner. Sonraki eşitleme yeniden dener.
         """
         from sales_partner_core.crm.kayitlar import kisi_bilgilerini_yaz
+        from sales_partner_core.crm.sema import form_semasi
 
         if not self.crm_yazilir:
             return {}
@@ -376,14 +378,21 @@ class _Esitleme:
             kisi_bilgilerini_yaz(belge, gecerli)
             belge.save()
             ad = gecerli.get("ad") or k["ad"]
+            form = form_semasi("kisi-duzenle", {})["properties"]
             denetim_yaz(
-                self.b, "kayit-degisikligi", f"“{ad}” adlı kişinin bilgilerini rehberinden güncelledi.", {"kod": k["kod"], "ad": ad}
+                self.b,
+                "kayit-degisikligi",
+                f"“{ad}” adlı kişinin bilgilerini rehberinden güncelledi.",
+                {"kod": k["kod"], "ad": ad},
+                degisiklikler=form_farklari({alan: form[alan] for alan in gecerli}, k, gecerli),
             )
         except JobTimeoutException:
             raise
         except Exception:
             # Bilerek geniş yakalama: bir kişinin hatası öteki kişilerin eşitlemesini durdurmaz.
-            baglanti.hatayi_kaydet(NOKTA, "Rehberdeki değişiklik CRM'e yazılamadı", f"Kişi: {k['kod']}")
+            if not baglanti.hatayi_kaydet(NOKTA, "Rehberdeki değişiklik CRM'e yazılamadı", f"Kişi: {k['kod']}"):
+                # Önceki kişilerin yazıları da geri alındı. Eşitleme durur, sonraki eşitleme baştan okur.
+                raise
             return None
         finally:
             frappe.flags[BAYRAK] = onceki

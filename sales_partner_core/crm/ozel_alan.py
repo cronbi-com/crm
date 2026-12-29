@@ -7,7 +7,8 @@ Kural ön yüzün örnek API'sindeki kuraldır. Kaynak: `crmOzelAlan.ts`.
 - Alanın sabit adını sunucu üretir. Aynı formda aynı adla ikinci alan açılmaz.
 - Sabit ad bütün formlarda tektir. Ad başka formda kullanılıyorsa sabit ada formun kodu eklenir.
 - Seçim alanı en az 2 seçenek ister. Eski seçeneğin kodu değişmez. Böylece kayıtlı değer bozulmaz.
-- Alan silinmez, kapatılır. Kapalı alanın değerleri kayıtta kalır.
+- Kullanılmayan alan kapatılır. Kapalı alanın değerleri kayıtta kalır.
+- Kapalı ve hiçbir kayıtta dolu olmayan alan silinebilir: `silme.py`. Silinen alanın sabit adı yeniden kullanılmaz.
 
 Tanımlar `SP CRM Ozel Alan` tablosunda durur. Değerler kaydın `sp_ozel` alanında JSON olarak durur.
 Bu alan aday, fırsat, kurum ve kişi kaydında vardır.
@@ -23,8 +24,9 @@ import frappe
 
 from sales_partner_core.baglam import ApiHatasi, Baglam, kayit_yok
 from sales_partner_core.bicim import gun_metni, kucuk, json_kaydi
-from sales_partner_core.crm import denetim
+from sales_partner_core.crm import denetim, silme_deposu
 from sales_partner_core.crm.kayitlar import nesne, surum_eski
+from sales_partner_core.crm.sabitler import TABLOLAR
 from sales_partner_core.crm.sema import OZEL_ALAN_HEDEF_ADLARI, OZEL_ALAN_TUR_ADLARI, form_semasi, semayla_dogrula
 from sales_partner_core.crm.yetki import sahip_baglami, varsayilan_proje
 
@@ -63,7 +65,9 @@ def _secenekler(deger) -> list[dict]:
 def butun_anahtarlar() -> set[str]:
     """Sitedeki bütün sabit adlar. Sabit ad kaydın adıdır ve bütün projelerde tektir."""
     # Sistem işi: yalnız sabit ad okunur. Yanıta başka projenin alanı çıkmaz.
-    return set(frappe.get_all(TABLO, pluck="name", limit=5000))
+    # Silinen alan geri alınabilir. Sabit adı dolu sayılır.
+    silinenler = [s.kod for s in silme_deposu.silinenleri_oku({"tur": "ozel-alanlar"}, ["kod"])]
+    return {*frappe.get_all(TABLO, pluck="name", limit=5000), *silinenler}
 
 
 def tanimlar(proje: str | None) -> list[dict]:
@@ -205,7 +209,31 @@ def secenekleri_oku(metin, eskiler: list[dict]) -> list[dict]:
     return sonuc
 
 
-def tanim_satiri(t: dict) -> dict:
+def silme_engelleri(liste: list[dict]) -> dict[str, str]:
+    """Kapalı ve dolu alanların neden silinemediği. Anahtar alanın sabit adıdır. Boş ve açık alan sözlükte yoktur.
+
+    Tablo form başına bir kez okunur, alan başına okunmaz. Bir formda kapalı alan yoksa tablosu hiç okunmaz.
+    Cümle silme ucunun `alan-dolu` cümlesiyle aynıdır: `silme.py`.
+    """
+    engeller = {}
+    for hedef in HEDEF_ADLARI:
+        kapali = [t["anahtar"] for t in liste if t["hedef"] == hedef and not t["etkin"]]
+        if not kapali:
+            continue
+        # Sistem işi: yalnız dolu kayıtların sayısı okunur. Sabit ad harf, rakam ve alt çizgiden oluşur.
+        # Bozuk JSON `null` verir ve sayılmaz.
+        sayimlar = ", ".join(["sum(json_contains_path(sp_ozel, 'one', %s))"] * len(kapali))
+        sayilar = frappe.db.sql(
+            f"select {sayimlar} from `tab{TABLOLAR[hedef]}` where sp_ozel is not null and sp_ozel != ''",
+            tuple(f'$."{anahtar}"' for anahtar in kapali),
+        )[0]
+        for anahtar, sayi in zip(kapali, sayilar, strict=True):
+            if sayi:
+                engeller[anahtar] = f"Bu alan {int(sayi)} kayıtta dolu. Alan silinirse bilgi kaybolur. Alanı kapalı bırakın."
+    return engeller
+
+
+def tanim_satiri(t: dict, engeller: dict[str, str]) -> dict:
     return {
         "hedef": t["hedef"],
         "hedef_adi": HEDEF_ADLARI[t["hedef"]],
@@ -217,6 +245,7 @@ def tanim_satiri(t: dict) -> dict:
         "zorunlu": t["zorunlu"],
         "etkin": t["etkin"],
         "cumle": f"{TUR_ADLARI[t['tur']]} alanı. Doldurmak zorunlu{'' if t['zorunlu'] else ' değil'}.",
+        "silme_engeli": engeller.get(t["anahtar"]),
         "surum": t["surum"],
     }
 
@@ -224,6 +253,7 @@ def tanim_satiri(t: dict) -> dict:
 def ozel_alan_listesi(b: Baglam) -> dict:
     sahip_baglami(b)
     hepsi = tanimlar(b.proje)
+    engeller = silme_engelleri(hepsi)
     # Alanlar kayıt türüne göre gruplanır. Alanı olmayan grup da listededir.
     gruplar = []
     for hedef, ad in HEDEF_ADLARI.items():
@@ -234,7 +264,7 @@ def ozel_alan_listesi(b: Baglam) -> dict:
                 "hedef": hedef,
                 "hedef_adi": ad,
                 "cumle": f"{ad} formunda açık özel alan yok." if acik == 0 else f"{ad} formunda {acik} özel alan açık.",
-                "alanlar": [tanim_satiri(t) for t in grup],
+                "alanlar": [tanim_satiri(t, engeller) for t in grup],
             }
         )
     acik = len([t for t in hepsi if t["etkin"]])
@@ -245,8 +275,9 @@ def ozel_alan_listesi(b: Baglam) -> dict:
     }
 
 
-def _bul(b: Baglam, anahtar: str) -> dict:
-    return next(t for t in tanimlar(b.proje) if t["anahtar"] == anahtar)
+def _satir(b: Baglam, anahtar: str) -> dict:
+    t = next(t for t in tanimlar(b.proje) if t["anahtar"] == anahtar)
+    return tanim_satiri(t, silme_engelleri([t]))
 
 
 def ozel_alan_ekle(b: Baglam, govde) -> dict:
@@ -288,7 +319,7 @@ def ozel_alan_ekle(b: Baglam, govde) -> dict:
         # Sistem işi: tanımı yalnız işletme sahibi ekler. Rolü yukarıdaki `sahip_baglami` denetledi.
     ).insert(ignore_permissions=True)
     denetim.denetim_yaz(b, "ayar", f"“{etiket}” adlı özel alanı ekledi.")
-    return tanim_satiri(_bul(b, anahtar))
+    return _satir(b, anahtar)
 
 
 def ozel_alan_guncelle(b: Baglam, anahtar: str, govde) -> dict:
@@ -334,4 +365,4 @@ def ozel_alan_guncelle(b: Baglam, anahtar: str, govde) -> dict:
     if govde.get("alanlar") is None:
         yapilan = "açtı" if belge.etkin else "kapattı"
     denetim.denetim_yaz(b, "ayar", f"“{belge.etiket}” adlı özel alanı {yapilan}.")
-    return tanim_satiri(_bul(b, anahtar))
+    return _satir(b, anahtar)

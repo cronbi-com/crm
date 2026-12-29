@@ -493,6 +493,14 @@ CrmNot:
       type: string
       format: date-time
       description: Notun yazıldığı an. Aynı gün yazılan notlar saatiyle ayrılır.
+    duzenlenebilir:
+      type: boolean
+      description: Kullanıcı bu notu düzeltebiliyorsa doğrudur. Eski sunucu göndermez.
+    silinebilir:
+      type: boolean
+      description: Kullanıcı bu notu silebiliyorsa doğrudur. Eski sunucu göndermez.
+    surum:
+      $ref: ../openapi.yaml#/components/schemas/CrmSurum
 CrmYeniNot:
   type: object
   description: Bir kayda eklenecek not.
@@ -578,6 +586,14 @@ CrmHareket:
     kayit_adi:
       type: string
       description: Olayın bağlı olduğu kaydın adı.
+    duzenlenebilir:
+      type: boolean
+      description: Kullanıcı bu görüşmeyi düzeltebiliyorsa doğrudur. Eski sunucu göndermez.
+    silinebilir:
+      type: boolean
+      description: Kullanıcı bu görüşmeyi silebiliyorsa doğrudur. Eski sunucu göndermez.
+    surum:
+      $ref: ../openapi.yaml#/components/schemas/CrmSurum
 CrmOneri:
   type: object
   description: >-
@@ -1877,6 +1893,7 @@ CrmFormAdi:
     - ozel-alan
     - ozel-alan-duzenle
     - destek-talep
+    - destek-talep-duzenle
     - destek-yanit
     - hazir-yanit
     - odeme-bildirimi
@@ -4692,6 +4709,11 @@ CrmOzelAlanTanimi:
     cumle:
       type: string
       description: Alanı anlatan cümle.
+    silme_engeli:
+      type: [string, 'null']
+      description: >-
+        Kapalı alan silinemiyorsa nedenini yazan cümle. Örneğin alanda bilgi vardır. Alan
+        silinebiliyorsa `null` gelir. Eski sunucu bu alanı göndermez.
     surum:
       $ref: ../openapi.yaml#/components/schemas/CrmSurum
 CrmOzelAlanGrubu:
@@ -5122,6 +5144,12 @@ CrmTalepAyrintisi:
     aciklama:
       type: string
       description: Müşterinin ilk mesajı.
+    form_degerleri:
+      type: object
+      description: >-
+        `destek-talep-duzenle` formunun ilk değerleri. Yalnız değeri olan ve kullanıcının
+        görebildiği alanlar gelir.
+      additionalProperties: true
     akis:
       type: array
       description: Yazışma akışı. Eski satır önce gelir.
@@ -5145,10 +5173,20 @@ CrmTalepAyrintisi:
         $ref: ../openapi.yaml#/components/schemas/CrmSecenek
 CrmTalepGuncelleme:
   type: object
-  description: Talebin durumunu, önceliğini ya da sorumlusunu değiştirir.
+  description: >-
+    Talebin durumunu, önceliğini, sorumlusunu ya da bilgilerini değiştirir. Konu ve mesajlar
+    müşterinin yazısıdır, bu uçla değişmez.
   required:
     - surum
   properties:
+    alanlar:
+      description: >-
+        `destek-talep-duzenle` formunun bütün alanları. Gelmeyen bağ kaldırılır. Kullanıcının
+        göremediği bağ yerinde kalır. `tur` boş gelirse talebin türü kalkar, hiç gelmezse yerinde kalır. Öncelik de bu formdadır. İstek aynı anda `sorumlu_kodu`
+        taşıyabilir. Konu, mesaj ve müşterinin e-posta adresi değişmez, farklı değer gelirse
+        409 `alan-degismez` döner. Kaldırılamayan bağ 409 `bag-kaldirilamaz` döner.
+      allOf:
+        - $ref: ../openapi.yaml#/components/schemas/CrmFormVerisi
     durum:
       $ref: ../openapi.yaml#/components/schemas/CrmTalepDurumu
     oncelik:
@@ -5547,6 +5585,7 @@ CrmDenetimEylemi:
     - kayit-ekleme
     - kayit-degisikligi
     - birlestirme
+    - silme
     - ice-aktarma
     - disa-aktarma
     - eposta
@@ -5567,6 +5606,7 @@ CrmDenetimKaydi:
     - kayit_kodu
     - kayit_adi
     - kayit_baglantisi
+    - degisiklikler
   properties:
     kod:
       type: string
@@ -5602,6 +5642,32 @@ CrmDenetimKaydi:
         - type: 'null'
       description: >-
         Satırın açtığı kayıt. Kayıt silindiyse, birleştirildiyse ya da görülemiyorsa boştur.
+    degisiklikler:
+      type: array
+      description: Bu işlemde değişen bilgiler. Değişiklik yoksa liste boştur.
+      items:
+        $ref: ../openapi.yaml#/components/schemas/CrmDenetimDegisikligi
+CrmDenetimDegisikligi:
+  type: object
+  description: Değişen bir bilginin adı, eski değeri ve yeni değeri. Değerler okunacak hâldedir.
+  required:
+    - alan
+    - eski
+    - yeni
+  properties:
+    alan:
+      type: string
+      description: Bilginin ekranda yazan adı.
+    eski:
+      oneOf:
+        - type: string
+        - type: 'null'
+      description: İşlemden önceki değer. Boş değer null olur. Uzun metni sunucu kısaltır.
+    yeni:
+      oneOf:
+        - type: string
+        - type: 'null'
+      description: İşlemden sonraki değer. Boş değer null olur. Uzun metni sunucu kısaltır.
 CrmDenetimBaglantisi:
   type: object
   description: Denetim satırının açtığı kaydın türü ve kodu.
@@ -6563,6 +6629,8 @@ CrmIzinler:
     - sorumlu_atayabilir
     - urun_yonetebilir
     - kural_yonetebilir
+    - kendi_kaydini_silebilir
+    - silinenleri_gorebilir
   properties:
     kayit_yazabilir:
       type: boolean
@@ -6587,7 +6655,9 @@ CrmIzinler:
         göremez. Bütün hakediş uçları bu role 403 döner.
     kayit_silebilir:
       type: boolean
-      description: Kullanıcı kayda eklenen dosyayı silebiliyorsa doğrudur.
+      description: >-
+        Kullanıcı görebildiği her kaydı silebiliyor ve geri alabiliyorsa doğrudur. İşletme sahibi ve
+        operasyon rolü için doğrudur. Dosyanın silinip silinmeyeceğini dosya satırı söyler.
     kayit_birlestirebilir:
       type: boolean
       description: Kullanıcı mükerrer kişi ve kurum kayıtlarını birleştirebiliyorsa doğrudur.
@@ -6623,6 +6693,19 @@ CrmIzinler:
       description: >-
         Kullanıcı otomatik kuralları görebiliyor ve değiştirebiliyorsa doğrudur. İşletme sahibi ve
         operasyon rolü için doğrudur.
+    kendi_kaydini_silebilir:
+      type: boolean
+      description: >-
+        Kullanıcı kendi yazdığı notu ve görüşmeyi, kendisinin açtığı görevi silebiliyorsa doğrudur.
+    silinenleri_gorebilir:
+      type: boolean
+      description: Kullanıcı "Silinen kayıtlar" sayfasını açabiliyorsa doğrudur.
+    silme_kurulu:
+      type: boolean
+      description: >-
+        Silinen kayıtları saklayan tablo bu sitede kuruluysa doğrudur. Kurulu değilse üç silme izni de
+        yanlış gelir. Ekran bu alanla rolü silemeyen kullanıcıyı kurulumu bitmemiş siteden ayırır.
+        Eski sunucu bu alanı göndermez.
 CrmAnlikBildirim:
   type: object
   description: Kullanıcının anlık bildirim durumu.
@@ -7697,3 +7780,185 @@ CrmAdayKonusu:
     ucretli_sayisi:
       type: integer
       description: Bu adaylardan ödeme yapan aday sayısı.
+CrmSilinenTuru:
+  type: string
+  description: Silinen kaydın türü. Değer, silme adresindeki tür adıdır.
+  enum:
+    - adaylar
+    - firsatlar
+    - kisiler
+    - kurumlar
+    - gorevler
+    - teklifler
+    - urunler
+    - destek/talepler
+    - notlar
+    - hareketler
+    - ozel-alanlar
+CrmSilmeSonucu:
+  type: object
+  description: Silinen kaydın bilgisi. `silinen_kod` geri alma isteğinde kullanılır.
+  required:
+    - silinen_kod
+    - tur
+    - ad
+    - cumle
+  properties:
+    silinen_kod:
+      type: string
+      description: Silme işleminin kodu.
+      examples:
+        - SLN-0001
+    tur:
+      $ref: ../openapi.yaml#/components/schemas/CrmSilinenTuru
+    ad:
+      type: string
+      description: Silinen kaydın adı.
+    cumle:
+      type: string
+      description: Silinenleri söyleyen cümle. Sunucu yazar.
+      examples:
+        - “Örnek Mobilya” adlı aday silindi.
+CrmBirlikteSilinen:
+  type: object
+  description: Kayıtla birlikte silinecek parçaların türü ve sayısı.
+  required:
+    - ad
+    - sayi
+  properties:
+    ad:
+      type: string
+      description: Parçanın adı.
+      examples:
+        - not
+    sayi:
+      type: integer
+      minimum: 1
+      description: Kaç parça silineceği.
+CrmSilmeOnizlemesi:
+  type: object
+  description: Kayıt silinirse ne olacağı.
+  required:
+    - silinebilir
+    - engel
+    - birlikte_silinecekler
+    - cumle
+  properties:
+    silinebilir:
+      type: boolean
+      description: Kullanıcı bu kaydı şimdi silebiliyorsa doğrudur.
+    engel:
+      type:
+        - string
+        - 'null'
+      description: Kaydın neden silinemediği ve ne yapılacağı. Kayıt silinebiliyorsa boştur.
+    birlikte_silinecekler:
+      type: array
+      description: Kayıtla birlikte silinecek parçalar. Parça yoksa liste boştur.
+      items:
+        $ref: ../openapi.yaml#/components/schemas/CrmBirlikteSilinen
+    cumle:
+      type: string
+      description: Ne olacağını söyleyen cümle.
+CrmNotGuncelleme:
+  type: object
+  description: Notun yeni metni.
+  required:
+    - metin
+    - surum
+  properties:
+    metin:
+      type: string
+      minLength: 1
+      maxLength: 1000
+      description: Notun yeni metni.
+    surum:
+      $ref: ../openapi.yaml#/components/schemas/CrmSurum
+CrmGorusmeGuncelleme:
+  type: object
+  description: Görüşmenin yeni bilgileri.
+  required:
+    - alanlar
+    - surum
+  properties:
+    alanlar:
+      type: object
+      description: >-
+        `gorusme` formunun değerleri. Form bütün alanlarıyla gelir.
+      additionalProperties: true
+    surum:
+      $ref: ../openapi.yaml#/components/schemas/CrmSurum
+CrmSilinenKayit:
+  type: object
+  description: Silinen bir kayıt.
+  required:
+    - silinen_kod
+    - tur
+    - tur_adi
+    - ad
+    - silen_adi
+    - silinme_zamani
+    - geri_alinabilir
+    - engel
+  properties:
+    silinen_kod:
+      type: string
+      description: Silme işleminin kodu.
+    tur:
+      $ref: ../openapi.yaml#/components/schemas/CrmSilinenTuru
+    tur_adi:
+      type: string
+      description: Türün ekranda yazan adı.
+      examples:
+        - Aday
+    ad:
+      type: string
+      description: Silinen kaydın adı.
+    silen_adi:
+      type: string
+      description: Kaydı silen kişinin adı.
+    silinme_zamani:
+      type: string
+      format: date-time
+      description: Kaydın silindiği an.
+    geri_alinabilir:
+      type: boolean
+      description: Kayıt şimdi geri alınabiliyorsa doğrudur.
+    engel:
+      type:
+        - string
+        - 'null'
+      description: Kaydın neden geri alınamadığı ve ne yapılacağı. Kayıt geri alınabiliyorsa boştur.
+CrmSilinenListesi:
+  type: object
+  description: Silinen kayıtların bir sayfası.
+  required:
+    - satirlar
+    - toplam
+  properties:
+    satirlar:
+      type: array
+      description: Bu sayfadaki kayıtlar. Yeni silinen önce gelir.
+      items:
+        $ref: ../openapi.yaml#/components/schemas/CrmSilinenKayit
+    toplam:
+      type: integer
+      minimum: 0
+      description: Süzgece uyan bütün kayıtların sayısı.
+CrmGeriAlmaSonucu:
+  type: object
+  description: Geri gelen kaydın türü ve kodu.
+  required:
+    - tur
+    - kod
+  properties:
+    cumle:
+      type: string
+      description: >-
+        Ne olduğunu söyleyen cümle. Saati geçen ya da dolan randevu açılmadıysa bunu da yazar. Eski
+        sunucu bu alanı göndermez.
+    tur:
+      $ref: ../openapi.yaml#/components/schemas/CrmSilinenTuru
+    kod:
+      type: string
+      description: Kaydın kodu. Silinmeden önceki kodla aynıdır.

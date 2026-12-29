@@ -26,13 +26,13 @@ hizli_kayit:
       '404':
         $ref: ../openapi.yaml#/components/responses/Bulunamadi
 not:
-  delete:
-    operationId: crmNotGeriAl
+  patch:
+    operationId: crmNotGuncelle
     tags:
       - crm
-    summary: Kullanıcının bugün yazdığı kendi notunu geri alır.
+    summary: Notu düzeltir.
     description: >-
-      Başkasının notu için sunucu 403 döner. Bugünden önce yazılan not için 409 döner.
+      Notu yazan kişi, sahip ve operasyon düzeltir. Sürüm eskiyse sunucu 409 döner ve not değişmez.
     security:
       - frappeOturumu: []
         csrfBelirteci: []
@@ -43,12 +43,69 @@ not:
         description: Notun kodu.
         schema:
           type: string
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../openapi.yaml#/components/schemas/CrmNotGuncelleme
     responses:
-      '204':
-        description: Not silindi. Yanıtın gövdesi yoktur.
+      '200':
+        description: Başarılı yanıt.
         headers:
           X-Ornek-Veri:
             $ref: ../openapi.yaml#/components/headers/OrnekVeri
+        content:
+          application/json:
+            schema:
+              $ref: ../openapi.yaml#/components/schemas/CrmNot
+      '400':
+        $ref: ../openapi.yaml#/components/responses/GecersizIstek
+      '401':
+        $ref: ../openapi.yaml#/components/responses/Yetkisiz
+      '403':
+        $ref: ../openapi.yaml#/components/responses/Yasak
+      '404':
+        $ref: ../openapi.yaml#/components/responses/Bulunamadi
+      '409':
+        $ref: ../openapi.yaml#/components/responses/Cakisma
+  delete:
+    operationId: crmNotSil
+    tags:
+      - crm
+    summary: Notu siler.
+    description: >-
+      Sahip ve operasyon her notu siler. Ortak ve ağ lideri yalnız kendi yazdığı notu siler. Silinen not geri alınabilir.
+    security:
+      - frappeOturumu: []
+        csrfBelirteci: []
+    parameters:
+      - name: kod
+        in: path
+        required: true
+        description: Notun kodu.
+        schema:
+          type: string
+      - name: surum
+        in: query
+        required: false
+        description: >-
+          Ekrandaki notun sürümü. Sürüm eskiyse sunucu 409 `surum-eski` döner. Hızlı kayıt ekranı
+          az önce yazdığı notu geri alırken sürüm göndermez.
+        schema:
+          $ref: ../openapi.yaml#/components/schemas/CrmSurum
+    responses:
+      '200':
+        description: Başarılı yanıt.
+        headers:
+          X-Ornek-Veri:
+            $ref: ../openapi.yaml#/components/headers/OrnekVeri
+        content:
+          application/json:
+            schema:
+              $ref: ../openapi.yaml#/components/schemas/CrmSilmeSonucu
+      '400':
+        $ref: ../openapi.yaml#/components/responses/GecersizIstek
       '401':
         $ref: ../openapi.yaml#/components/responses/Yetkisiz
       '403':

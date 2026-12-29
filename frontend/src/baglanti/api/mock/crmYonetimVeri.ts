@@ -278,12 +278,17 @@ export type DenetimKaydi = {
   cumle: string;
   kayit_kodu: string | null;
   kayit_adi: string | null;
+  /** Değişen bilgiler. Yoksa sunucu boş liste gönderir. */
+  degisiklikler?: readonly DenetimDegisikligi[];
 };
+
+export type DenetimDegisikligi = Sema<'CrmDenetimDegisikligi'>;
 
 export const DENETIM_EYLEM_ADLARI: Readonly<Record<DenetimEylemi, string>> = {
   'kayit-ekleme': 'Kayıt ekleme',
   'kayit-degisikligi': 'Kayıt değişikliği',
   birlestirme: 'Kayıt birleştirme',
+  silme: 'Silme ve geri alma',
   'ice-aktarma': 'İçe aktarma',
   'disa-aktarma': 'Dışa aktarma',
   eposta: 'E-posta gönderimi',
@@ -316,6 +321,7 @@ export const PROJE_PERSONEL_DENETIMI: Record<Proje, readonly Omit<DenetimKaydi, 
       cumle: 'Kerem Polat “Gül Aydın” adlı adayı Seda Özdemir adlı sorumluya atadı.',
       kayit_kodu: 'ADY-0005',
       kayit_adi: 'Gül Aydın',
+      degisiklikler: [{ alan: 'Satış temsilcisi', eski: 'Zeynep Doğan', yeni: 'Seda Özdemir' }],
     },
   ],
   segika: [

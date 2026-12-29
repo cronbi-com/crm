@@ -178,9 +178,9 @@ export function useGorevler() {
       tut(gorev);
       satirIslemi.ertele(gorev, gun);
     },
-    duzenle: (gorev, alanlar) => {
+    duzenle: (gorev, alanlar, surum) => {
       tut(gorev);
-      return satirIslemi.duzenle(gorev, alanlar);
+      return satirIslemi.duzenle(gorev, alanlar, surum);
     },
     sonuc: eklenen ? t('crm:gorevler.eklendi', { ad: eklenen }) : satirIslemi.sonuc,
   };

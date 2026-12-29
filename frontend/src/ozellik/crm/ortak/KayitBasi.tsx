@@ -7,6 +7,8 @@ export interface KayitBasiOzellikleri {
   ad: string;
   /** Adın yanındaki durum etiketi. */
   durum?: ReactNode;
+  /** Kaydın düzenleme ve silme düğmeleri: `KayitYonetimi`. Adın yanındadır. */
+  yonetim?: ReactNode;
   /** Sayfanın ana düğmesi. Telefonda alt çubuğa taşınır. */
   ana?: ReactNode;
   /** Kaydın sık yapılan işleri. Telefonda tek satır karo olur. En çok dört tanedir. */
@@ -17,14 +19,22 @@ export interface KayitBasiOzellikleri {
 
 /**
  * Bütün kayıt sayfalarının üst kartı. Sıra her kayıtta aynıdır:
- * ad ve durum, kısa bilgi, eylemler. Aday, fırsat, kişi ve kurum bu tek kalıbı kullanır.
+ * ad ve durum, düzenleme ve silme, kısa bilgi, eylemler. Aday, fırsat, kişi ve kurum bu tek kalıbı kullanır.
  */
-export function KayitBasi({ ad, durum, ana, eylemler = [], children }: KayitBasiOzellikleri) {
+export function KayitBasi({
+  ad,
+  durum,
+  yonetim,
+  ana,
+  eylemler = [],
+  children,
+}: KayitBasiOzellikleri) {
   return (
     <section className={stiller.yuzey} aria-label={ad} data-parca="kayit-basi">
       <div className={stiller.kayitBasligi}>
         <h2 className={stiller.kayitAdi}>{ad}</h2>
         {durum}
+        {yonetim}
       </div>
       {children}
       <EylemSatiri yer="kayit" eylemler={eylemler}>

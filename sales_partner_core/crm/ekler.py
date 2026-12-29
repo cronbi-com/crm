@@ -6,7 +6,8 @@ Kural ön yüzün örnek API'sindeki kuraldır. Kaynak: `crmEkler.ts`.
 - Dosya adı temizlenir: klasör yolu, denetim karakteri ve yasak işaret atılır.
 - Dosya eklenince kaydın geçmişine yazılır. Talebin kayıt geçmişi yoktur, talepte geçmişe yazılmaz.
 - Kullanıcı kaydı göremiyorsa dosya da bulunamadı sayılır.
-- Dosyayı kaydın sorumlusu ya da yönetim ekibi siler. Muhasebe ve operasyon dosya silemez.
+- Dosyayı kaydın sorumlusu ya da yönetim ekibi siler. Muhasebe ve müşteri desteği dosya silemez.
+- Silinmiş bir kaydın hâlâ ihtiyacı olan dosya diskten kalkmaz: `silme_deposu.py`.
 
 Dosyanın baytları Frappe'nin `File` kaydında durur. Dosya gizlidir ve bağlı kayda eklenir.
 Böylece dosya Frappe CRM ekranında da kaydın ekleri arasında görünür.
@@ -39,9 +40,9 @@ from PIL import Image
 
 from sales_partner_core.baglam import ApiHatasi, Baglam, kayit_yok, yetki_yok
 from sales_partner_core.bicim import _tr_bicim
-from sales_partner_core.crm import bildirim, denetim
+from sales_partner_core.crm import bildirim, denetim, silme_deposu
 from sales_partner_core.crm.depo import Depo, gun
-from sales_partner_core.crm.kayitlar import hareket_yaz
+from sales_partner_core.crm.kayitlar import hareket_yaz, ust_kaydi_kilitle
 from sales_partner_core.crm.sabitler import OKUMA_SINIRI, TABLOLAR
 from sales_partner_core.crm.yetki import izinler, yazma_izni
 
@@ -170,7 +171,7 @@ def silebilir(b: Baglam, sahip: str | None) -> bool:
 
     Kayıt zaten görünen kayıttır. Bu yüzden yönetim ekibi için ek kapsam denetimi gerekmez.
     """
-    if not izinler(b)["kayit_silebilir"]:
+    if not izinler(b)["kendi_kaydini_silebilir"]:
         return False
     return b.personel or b.kullanici == sahip
 
@@ -394,6 +395,9 @@ def _dosyayi_sil(d: Depo, dosya: str, kayit: dict) -> None:
     if kalan:
         # Frappe, bağlı kayıt silinince dosyayı da siler. Bu yüzden dosya kalan kayda bağlanır.
         frappe.db.set_value("File", dosya, {"attached_to_doctype": kalan.belge_turu, "attached_to_name": kalan.belge_adi})
+    elif silinen := silme_deposu.silinen_kaydin_dosyasi(dosya):
+        # Silinmiş bir kayıt geri alınınca bu dosyayı yine gösterecek.
+        silme_deposu.dosyayi_cope_bagla(dosya, silinen)
     elif frappe.db.exists("File", dosya):
         frappe.delete_doc("File", dosya, ignore_permissions=True)
 
@@ -436,6 +440,7 @@ def ek_ekle(b: Baglam, kayit_turu, kayit_kodu, dosya_adi: str | None, icerik: by
     if uzanti == "pdf":
         pdf_denetle(icerik)
     kart_alanlari, hedefler, eskiler = _kart_hazirla(d, kayit, kart, icerik) if kart is not None else ({}, [], [])
+    ust_kaydi_kilitle(kayit["_tablo"], kayit["_ad"])
     dosya = frappe.get_doc(
         {
             "doctype": "File",

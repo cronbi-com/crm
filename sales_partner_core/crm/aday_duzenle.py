@@ -12,13 +12,14 @@ Kurallar şunlardır:
 from sales_partner_core.baglam import ApiHatasi, Baglam
 from sales_partner_core.crm import bolge, kayitlar, ozel_alan
 from sales_partner_core.crm.denetim import denetim_yaz
+from sales_partner_core.crm.denetim_degerleri import form_farklari
 from sales_partner_core.crm.depo import Depo, sade
-from sales_partner_core.crm.sema import ILETISIM_EKSIK
+from sales_partner_core.crm.sema import ILETISIM_EKSIK, form_semasi
 
 FORM = "aday-duzenle"
 ARAMAYIN = "Bu müşteri aranmak istemiyor. Bilgilerini yalnız yönetim değiştirir."
 DONUSTU = "Bu aday fırsata dönüştü. Bilgileri kişinin ve kurumun sayfasından değiştirin."
-# Formdaki alan -> denetim cümlesindeki adı. Değerin kendisi denetim kaydına yazılmaz.
+# Formdaki alan -> denetim cümlesindeki adı. Cümle değeri taşımaz. Değer satırın `degisiklikler` alanındadır.
 ALAN_ADLARI = {
     "ad": "ad",
     "kurum_adi": "kurum",
@@ -120,10 +121,12 @@ def duzenle(b: Baglam, kod: str, govde: dict) -> dict:
     belge.sp_ozel = ozel
     belge.save()
     adlar = [ALAN_ADLARI[ad] for ad in degisenler] + (["ek alanlar"] if ozel_degisti else [])
+    eski = kayitlar.eski_form(FORM, a, a["ozel"])
     denetim_yaz(
         b,
         "kayit-degisikligi",
         f"“{alanlar['ad']}” adlı adayın bilgilerini değiştirdi. Değişen bilgiler: {', '.join(adlar)}.",
         {"kod": a["kod"], "ad": alanlar["ad"]},
+        degisiklikler=form_farklari(form_semasi(FORM, {}, d.ozel_gruplari)["properties"], eski, alanlar),
     )
     return kayitlar.aday_getir(b, kod)

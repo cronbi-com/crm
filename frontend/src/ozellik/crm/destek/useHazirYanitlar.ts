@@ -41,6 +41,7 @@ export function useHazirYanitlar() {
     tekrarDene: () => void sorgu.refetch(),
     yanitlar: liste.map((y) => ({
       kod: y.kod,
+      surum: y.surum,
       baslik: y.baslik,
       icerik: y.icerik,
       konuCumlesi: konuCumlesi(y.kategori),
@@ -52,8 +53,8 @@ export function useHazirYanitlar() {
       } as FormVerisi,
     })),
     /** Çekmecedeki form bu işlevi çağırır. Kod yoksa ekler. Hata fırlarsa çekmece açık kalır. */
-    kaydet: async (kod: string | null, alanlar: FormVerisi) => {
-      const yanit = liste.find((y) => y.kod === kod) ?? null;
+    kaydet: async (kod: string | null, alanlar: FormVerisi, surum: string) => {
+      const yanit = kod === null ? null : { kod, surum };
       setSonuc(null);
       setHata(null);
       await kaydetme.mutateAsync({ yanit, alanlar });

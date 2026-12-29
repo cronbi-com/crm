@@ -28,6 +28,7 @@ from sales_partner_core.yapay_zeka import yollar as yapay_zeka_yollari
 from sales_partner_core.yetkiler import ekran_yetkileri
 
 ORNEK_VERI_BASLIGI = "X-Ornek-Veri"
+KAYIT_MESGUL = "Bu kaydı şu anda başka biri değiştiriyor. Biraz sonra yeniden deneyin."
 
 
 def taslak_hazir_olmali() -> None:
@@ -89,6 +90,11 @@ def calistir(is_) -> Response:
     except ApiHatasi as h:
         frappe.db.rollback()
         return hata_yaniti(h)
+    except (frappe.QueryDeadlockError, frappe.QueryTimeoutError):
+        # İki istek aynı kayıtları ters sırayla kilitledi ya da kilit çok bekledi. Hiçbir satır yazılmadı.
+        frappe.db.rollback()
+        frappe.clear_messages()
+        return hata_yaniti(ApiHatasi(409, "kayit-mesgul", KAYIT_MESGUL))
 
 
 # ---------------------------------------------------------------------------

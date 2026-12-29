@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { YukleniyorDurumu } from '@/katalog/YukleniyorDurumu';
 import { ayarSayfasiMi } from '@/uygulama/hooks/ayarGruplari';
 import { GeriBaglantisi } from './ortak/parcalar';
+import { SilmeYuzeyi } from './ortak/silme/SilmeYuzeyi';
 import { useIzinler } from './ortak/useIzinler';
 import { SAYFA_YUKLEYICILERI } from './sayfalar';
 
@@ -58,6 +59,8 @@ function OturumluSayfa({ adresKimligi }: { adresKimligi: string }) {
   if (!cevapGeldi && !acildi) return <YukleniyorDurumu />;
   return (
     <Suspense fallback={<YukleniyorDurumu bicim="sayfa" />}>
+      {/* Silme onayı ve "Geri alın" bildirimi bütün sayfalarda aynıdır. */}
+      <SilmeYuzeyi />
       {/* Ayar ekranları "Ayarlar" sayfasından açılır. Dönüş yolu hepsinde aynı yerdedir. */}
       {ayarSayfasiMi(adresKimligi) ? (
         <GeriBaglantisi adres="/crm/ayarlar" metin={t('crm:ayarlar.geri')} />

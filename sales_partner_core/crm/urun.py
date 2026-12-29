@@ -3,7 +3,8 @@
 Kural ön yüzün örnek API'sindeki kuraldır. Kaynak: `crmUrun.ts`.
 - Oturumu açık her kullanıcı kataloğu okur. Kapalı ürün de listededir.
 - Ürünü yalnız işletme sahibi ve operasyon rolü ekler ve değiştirir. İzin `/crm/izinler` ucundadır.
-- Ürün silinmez, kapatılır. Kapalı ürün yeni teklifte seçilemez.
+- Teklifte kullanılan ürün silinmez, kapatılır. Kapalı ürün yeni teklifte seçilemez.
+- Hiçbir teklifte kullanılmayan ürünü silme ucu siler: `silme.py`. Silinen ürünün kodu başka ürüne verilmez.
 - Kayıtlı teklif ürünün o günkü adını, fiyatını ve özelliklerini saklar. Ürün değişince teklif değişmez.
 
 Ürünler Frappe CRM'in `CRM Product` tablosundadır. Fiyatlar Türk lirasıdır ve KDV hariçtir.
@@ -25,7 +26,8 @@ import frappe
 
 from sales_partner_core.baglam import ApiHatasi, Baglam, kayit_yok
 from sales_partner_core.bicim import kucuk, kurussuz_tutar_metni
-from sales_partner_core.crm import denetim
+from sales_partner_core.crm import denetim, silme_deposu
+from sales_partner_core.crm.denetim_degerleri import fark, form_farklari
 from sales_partner_core.crm.kayitlar import nesne, surum_eski
 from sales_partner_core.crm.sabitler import OKUMA_SINIRI
 from sales_partner_core.crm.sema import form_semasi, semayla_dogrula
@@ -168,8 +170,11 @@ def _sonraki_kod(proje: str) -> str:
     """
     # Sistem işi: yalnız kodlar ve projeleri okunur. Kullanıcıya yalnız yeni ürünün kodu döner.
     satirlar = frappe.get_all(TABLO, fields=["name", "sp_proje"], limit=OKUMA_SINIRI)
-    dolu = {s.name for s in satirlar}
-    kendi = [int(e.group(1)) for s in satirlar if projesinde(s.sp_proje, proje) and (e := _KOD.match(s.name))]
+    # Silinen ürün geri alınabilir. Kodu dolu sayılır.
+    silinenler = silme_deposu.silinenleri_oku({"tur": "urunler"}, ["kod", "proje"])
+    dolu = {s.name for s in satirlar} | {s.kod for s in silinenler}
+    kodlar = [s.name for s in satirlar if projesinde(s.sp_proje, proje)] + [s.kod for s in silinenler if s.proje == proje]
+    kendi = [int(e.group(1)) for kod in kodlar if (e := _KOD.match(kod))]
     numara = max(kendi, default=0) + 1
     while f"{KOD_ONEKI}-{numara:04d}" in dolu:
         numara += 1
@@ -205,7 +210,8 @@ def urun_ekle(b: Baglam, govde) -> dict:
 def urun_guncelle(b: Baglam, kod: str, govde) -> dict:
     _yonetici(b)
     # Liste yalnız çağıranın projesinin ürünlerini taşır. Başka projenin ürünü bulunamaz.
-    if not any(u["kod"] == kod for u in urunler(b.proje)):
+    eski = next((u for u in urunler(b.proje) if u["kod"] == kod), None)
+    if not eski:
         raise kayit_yok()
     govde = nesne(govde)
     etkin = govde.get("etkin")
@@ -226,5 +232,10 @@ def urun_guncelle(b: Baglam, kod: str, govde) -> dict:
     yapilan = "değiştirdi"
     if not alanlar:
         yapilan = "kapattı" if belge.disabled else "açtı"
-    denetim.denetim_yaz(b, "ayar", f"“{belge.product_name}” adlı ürünü {yapilan}.")
+    farklar = []
+    if alanlar:
+        yeni = {**alanlar, "ozellikler": "\n".join(alanlar["ozellikler"])}
+        farklar = form_farklari(form_semasi("urun", {})["properties"], urun_satiri(eski)["form_degerleri"], yeni)
+    farklar += fark("Ürünün durumu", *("Açık" if acik else "Kapalı" for acik in (eski["etkin"], not belge.disabled)))
+    denetim.denetim_yaz(b, "ayar", f"“{belge.product_name}” adlı ürünü {yapilan}.", degisiklikler=farklar)
     return _satir(b, kod)

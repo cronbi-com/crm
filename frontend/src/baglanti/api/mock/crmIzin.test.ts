@@ -44,6 +44,9 @@ const HEPSI: Sema<'CrmIzinler'> = {
   sorumlu_atayabilir: true,
   urun_yonetebilir: true,
   kural_yonetebilir: true,
+  kendi_kaydini_silebilir: true,
+  silinenleri_gorebilir: true,
+  silme_kurulu: true,
 };
 
 const TABLO: Record<Rol, Sema<'CrmIzinler'>> = {
@@ -63,10 +66,12 @@ const TABLO: Record<Rol, Sema<'CrmIzinler'>> = {
     sorumlu_atayabilir: false,
     urun_yonetebilir: false,
     kural_yonetebilir: false,
+    kendi_kaydini_silebilir: false,
+    silinenleri_gorebilir: false,
+    silme_kurulu: true,
   },
   operasyon: {
     ...HEPSI,
-    kayit_silebilir: false,
     kayit_birlestirebilir: false,
     odeme_onaylayabilir: false,
     ayar_yonetebilir: false,
@@ -86,6 +91,9 @@ const TABLO: Record<Rol, Sema<'CrmIzinler'>> = {
     sorumlu_atayabilir: false,
     urun_yonetebilir: false,
     kural_yonetebilir: false,
+    kendi_kaydini_silebilir: false,
+    silinenleri_gorebilir: false,
+    silme_kurulu: true,
   },
   'ag-lideri': {
     ...HEPSI,
@@ -95,6 +103,8 @@ const TABLO: Record<Rol, Sema<'CrmIzinler'>> = {
     sorumlu_atayabilir: false,
     urun_yonetebilir: false,
     kural_yonetebilir: false,
+    kayit_silebilir: false,
+    silinenleri_gorebilir: false,
   },
   ortak: {
     ...HEPSI,
@@ -104,6 +114,8 @@ const TABLO: Record<Rol, Sema<'CrmIzinler'>> = {
     sorumlu_atayabilir: false,
     urun_yonetebilir: false,
     kural_yonetebilir: false,
+    kayit_silebilir: false,
+    silinenleri_gorebilir: false,
   },
 };
 

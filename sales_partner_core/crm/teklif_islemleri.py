@@ -10,15 +10,19 @@ import math
 import frappe
 
 from sales_partner_core.baglam import ApiHatasi, Baglam
-from sales_partner_core.bicim import kurus
+from sales_partner_core.bicim import kurus, kurussuz_tutar_metni, para_metni, sayi_metni
 from sales_partner_core.crm import denetim, eposta
+from sales_partner_core.crm.denetim_degerleri import fark, form_farklari
 from sales_partner_core.crm.depo import Depo
 from sales_partner_core.crm.kayitlar import acik_mi, eslesme_yok, hareket_yaz, kilitli_belge, nesne, surum_eski
+from sales_partner_core.crm.sema import form_semasi
 from sales_partner_core.crm.teklif import (
     _teklif,
     dogrula,
     firsat_kapali,
+    kalemleri_oku,
     teklif_alanlari,
+    urunleri_kilitle,
 )
 from sales_partner_core.crm.teklif_baglantisi import belgeyi_yenile
 from sales_partner_core.crm.yetki import yazma_izni
@@ -30,6 +34,23 @@ def _kilitli_teklif(kod: str, surum):
     if surum != str(belge.modified):
         raise surum_eski()
     return belge
+
+
+def _kalem_metni(k: dict) -> str:
+    """Kalemin denetim satırındaki hâli. Fiyat ürün listesindeki lira fiyatıdır."""
+    parcalar = [f"{k['miktar']} adet {k['urun_adi']}", f"birim fiyatı {kurussuz_tutar_metni(k['birim_fiyat'])}"]
+    if k["iskonto_orani"]:
+        parcalar.append(f"iskontosu yüzde {sayi_metni(k['iskonto_orani'] * 100)}")
+    if k["kapsam"]:
+        parcalar.append(f"kapsamı {k['kapsam']}")
+    return ", ".join(parcalar)
+
+
+def _duzenleme_farklari(onceki: dict, eski_kalemler: list[dict], sonuc: dict) -> list[dict]:
+    """Taslakta değişen alanlar. Kalem listesi tek değer olarak yazılır, her satırda bir kalem vardır."""
+    eski = {**onceki, "kalemler": "\n".join(_kalem_metni(k) for k in eski_kalemler)}
+    yeni = {**sonuc, "gecerlilik_tarihi": sonuc["gecerlilik"], "kalemler": "\n".join(_kalem_metni(k) for k in sonuc["kalemler"])}
+    return form_farklari(form_semasi("teklif", {})["properties"], eski, yeni)
 
 
 def teklif_duzenle(b: Baglam, kod: str, govde) -> dict:
@@ -50,12 +71,18 @@ def teklif_duzenle(b: Baglam, kod: str, govde) -> dict:
     # Sıradaki e-posta eski belgeyi taşır. Teklif, sonuç gelmeden değişmez.
     eposta.gonderim_surerken_durdur(belge.firsat, kod)
     sonuc = dogrula(b.proje, govde.get("alanlar"))
+    farklar = _duzenleme_farklari(onceki, kalemleri_oku([kod]).get(kod, []), sonuc)
+    urunleri_kilitle(sonuc["kalemler"])
     belge.update(teklif_alanlari(b, sonuc))
     # İç tablo. Teklifin fırsatı yukarıda `_teklif` içinde yetki denetiminden geçti.
     belge.save(ignore_permissions=True)
     belgeyi_yenile(b, Depo(b), kod)
     denetim.denetim_yaz(
-        b, "kayit-degisikligi", f"{kod} numaralı teklifi düzenledi.", {"kod": kod, "ad": f"{kod} numaralı teklif"}
+        b,
+        "kayit-degisikligi",
+        f"{kod} numaralı teklifi düzenledi.",
+        {"kod": kod, "ad": f"{kod} numaralı teklif"},
+        degisiklikler=farklar,
     )
     return _teklif(Depo(b), kod)
 
@@ -118,5 +145,7 @@ def firsata_isle(b: Baglam, kod: str, govde) -> dict:
         f"“{f['ad']}” adlı fırsatı {kod} numaralı teklifle “{asama['ad']}” aşamasına taşıdı"
         + (" ve tutarını güncelledi." if degisti else ". Fırsatın tutarını değiştirmedi."),
         f,
+        degisiklikler=fark("Aşama", d.asama_haritasi[f["asama"]]["ad"], asama["ad"])
+        + fark("Tutar (₺)", para_metni(f["tutar"]), para_metni(tutar)),
     )
     return _teklif(Depo(b), kod)

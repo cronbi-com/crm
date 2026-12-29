@@ -1779,6 +1779,13 @@ export interface DenetimSuzgeci {
   sayfa: number;
 }
 
+/** İki süzgeç aynı kayıtları mı istiyor? Sayfaya bakılmaz. */
+const ayniSuzgec = (a: DenetimSuzgeci, b: DenetimSuzgeci | undefined) =>
+  a.eylem === b?.eylem &&
+  a.kullanici === b.kullanici &&
+  a.ilkGun === b.ilkGun &&
+  a.sonGun === b.sonGun;
+
 /**
  * Denetim kaydının bir sayfası. Süzmeyi ve sayfalamayı sunucu yapar.
  * Yeni sayfa gelene kadar eski sayfa ekranda kalır. Böylece liste boşalıp dolmaz.
@@ -1801,7 +1808,11 @@ export function useDenetimKaydiSorgusu(suzgec: DenetimSuzgeci) {
       });
       return dolu(data);
     },
-    placeholderData: keepPreviousData,
+    // Yalnız sayfa değişince eski satırlar durur. Süzgeç değişince durmaz: yeni süzgecin sonucu sanılırdı.
+    placeholderData: (onceki, oncekiSorgu) =>
+      ayniSuzgec(suzgec, oncekiSorgu?.queryKey[2] as DenetimSuzgeci | undefined)
+        ? onceki
+        : undefined,
     retry: false,
   });
 }

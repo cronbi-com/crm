@@ -10,6 +10,7 @@ Tek projeli sitede yalnız müşteri desteği ve muhasebe rolüne uygulanır. O 
 - Bu iki rol bazı kayıtları yalnız okur. Hesaplarında ise yazabilen bir Frappe rolü vardır: `Sales Manager`.
   Rolün yasağını bu uygulamanın uçları bilir, Frappe'nin genel adresleri bilmez.
 - Tek projeli sitede okumanın açık kaldığı istekler `okuma_istegi` işlevindedir.
+- Aynı sitede bu iki rol ayrı adresteki ekrana OAuth ile girer. Açık adresler `OAUTH_GIRIS_YOLLARI` değeridir.
 - Proje kullanıcısı yalnız izinli listedeki Frappe işlevlerini çağırır. Liste `IZINLI_UCLAR` ve `IZINLI_ONEKLER` değerleridir.
 - Frappe'nin genel veri adresleri proje kullanıcısına kapalıdır: `/api/resource`, `/api/v2/document`, `/api/v2/doctype`.
 - Sayfa adresleri de izin listesidir. Liste `IZINLI_SAYFALAR` ve `IZINLI_SAYFA_ONEKLERI` değerleridir.
@@ -247,6 +248,17 @@ OKUMA_UCLARI = frozenset(
         "crm.fcrm.doctype.crm_fields_layout.crm_fields_layout.get_sidepanel_sections",
     )
 )  # fmt: skip
+# Ayrı adresteki ekranın girişi. Tek projeli sitede kısıtlı rol yalnız bu üç adresi açar. Hiçbiri CRM kaydına dokunmaz.
+# `authorize` ve `approve` tarayıcıdaki oturumla, `openid_profile` ekranın belirteciyle çağrılır.
+# `get_token` ve `revoke_token` listede yoktur: ekran onları çerezsiz ve belirteçsiz çağırır, o istek misafirindir.
+OAUTH_GIRIS_YOLLARI = {
+    f"/api/method/frappe.integrations.oauth2.{ad}": neden
+    for ad, neden in {
+        "authorize": "Ekrana dönüş kodu verir. Adresi OAuth istemcisinin kayıtlı dönüş adresleriyle karşılaştırır.",
+        "approve": "İzin sayfasındaki onay düğmesi. İstemcide “Skip Authorization” kapalıysa çalışır.",
+        "openid_profile": "Belirtecin sahibinin kendi adını ve e-postasını verir.",
+    }.items()
+}
 # Ekip panelinin kapalı modüllerdeki okuma işlevleri adından tanınır. Aynı modüllerin yazan işlevleri kapalı kalır.
 TRADEHUB_OKUMA_ADLARI = ("get_", "list_", "search_", "crm_get_", "crm_list_", "crm_search_", "dashboard_kpis", "helpdesk_dashboard_kpis")
 # Adı okuma gibi görünen ama kayıt yazan işlev. Mesajı okundu yapar.
@@ -1108,6 +1120,17 @@ def okuma_istegi(cozum: dict) -> bool:
     return True
 
 
+def oauth_girisi(cozum: dict) -> bool:
+    """İstek ayrı adresteki ekranın giriş adımı mı? Yalnız tek projeli sitedeki kısıtlı roller için sorulur.
+
+    Adres birebir tutmalı ve istek başka hiçbir işlevi anmamalıdır.
+    """
+    yol = getattr(getattr(frappe.local, "request", None), "path", "") or ""
+    if cozum["kapali"] or cozum["yem"] or cozum["gizli_islev"] or yol not in OAUTH_GIRIS_YOLLARI:
+        return False
+    return cozum["adlar"] == [yol.rpartition("/")[2]]
+
+
 def _rolu(kullanici: str) -> str | None:
     """Kullanıcının bu uygulamadaki rolü. Kural `yetki.crm_baglami` ile aynıdır."""
     # Sistem işi: profil tablosu iç eşlemedir. Yanıta yalnız kuralın kararı çıkar.
@@ -1139,7 +1162,7 @@ def _kural_disi(kullanici: str, cozum: dict) -> bool:
         return True
     if cok_projeli_mi():
         return not kapsam(kullanici)[0]
-    return okuma_istegi(cozum) or not kisitli_rol_mu(kullanici)
+    return okuma_istegi(cozum) or oauth_girisi(cozum) or not kisitli_rol_mu(kullanici)
 
 
 def _rol_kararini_unut() -> None:
@@ -1157,6 +1180,7 @@ def istek_denetle() -> None:
     """`auth_hooks` kancası. Çok projeli sitede proje kullanıcısı yalnız izinli işlevleri ve adresleri açar.
 
     Tek projeli sitede kural yalnız müşteri desteği ve muhasebe rolündedir. O rollerin okuma isteği orada geçer.
+    Ayrı adresteki ekranın giriş adımları da geçer. Liste `OAUTH_GIRIS_YOLLARI` değeridir.
 
     Frappe bu kancayı her istekte, çerez, API anahtarı ve belirteç doğrulamasından sonra çağırır.
     Kanca önce isteğe bakar. İzinli istekte hiçbir sorgu çalışmaz. Tek istisna bir tabloya dosya bağlayan

@@ -168,6 +168,17 @@ export function VeriTablosu<T extends object>({
     });
   }
 
+  const { satirEylemleri } = model;
+  if (satirEylemleri) {
+    sutunlar.push({
+      key: 'satir-eylemleri',
+      title: <span className={stiller.gizli}>{satirEylemleri.baslik}</span>,
+      onHeaderCell: () => ({ className: stiller.dugmeHucresi }),
+      onCell: () => ({ className: stiller.dugmeHucresi }),
+      render: (_: unknown, satir: T) => satirEylemleri.ciz(satir),
+    });
+  }
+
   // AI düğmesi son sütundadır. Sütun başlığı yalnız ekran okuyucu içindir.
   if (dugmeSutunuVar) {
     sutunlar.push({

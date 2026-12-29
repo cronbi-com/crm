@@ -211,12 +211,13 @@ class TestYeniAday(BenzerTesti):
         self.assertIn("atama", [h["tur"] for h in self.al(SAHIP, f"crm/adaylar/{self.hedef['kod']}")["hareketler"]])
         self.assertTrue(frappe.db.exists("SP CRM Bildirim", {"alici": YENI_SORUMLU, "tur": "atama", "kayit_kodu": self.hedef["kod"]}))
 
-    def test_denetim_kaydi_alan_adlarini_yazar_degerleri_yazmaz(self):
+    def test_denetim_cumlesi_alan_adlarini_degisiklikler_degerleri_yazar(self):
         self.isle(self.istek_govdesi(eposta="derya@ornek.test"))
         satir = self.al(SAHIP, "crm/denetim-kaydi")["kayitlar"][0]
         self.assertEqual([satir["eylem"], satir["kayit_kodu"]], ["birlestirme", self.hedef["kod"]])
         self.assertIn("E-posta", satir["cumle"])
         self.assertNotIn("derya@ornek.test", satir["cumle"])
+        self.assertIn("derya@ornek.test", [x["yeni"] for x in satir["degisiklikler"] if x["alan"] == "E-posta"])
 
 
 class TestTurlerArasi(BenzerTesti):
@@ -275,6 +276,17 @@ class TestTurlerArasi(BenzerTesti):
         self.isle(govde, LIDER, secimler={"sehir": YENI})
         yeni = self.al(LIDER, "crm/kurumlar/KRM-0005")["kurum"]
         self.assertEqual([yeni[ad] for ad in BOLGE], list(BOLGE.values()))
+
+    def test_yeni_kurumun_ilcesi_ayni_sehirdeki_kuruma_eklenir(self):
+        kurum = self.al(LIDER, "crm/kurumlar/KRM-0005")["kurum"]
+        yer = {"sp_sehir": "İstanbul", "sp_ilce": None, "sp_is_merkezi": None}
+        frappe.db.set_value("CRM Organization", {"sp_kod": "KRM-0005"}, yer, update_modified=False)
+        govde = self.istek_govdesi(kurum, "kurum", "kurum", ad=kurum["ad"], sektor=kurum["sektor"], sehir="İstanbul", ilce="Bağcılar")
+        self.assertEqual(self.karsilastirma(govde, LIDER)["cakisanlar"], [])
+        self.isle(govde, LIDER)
+        self.assertEqual(self.bolge("KRM-0005", "kurumlar", "kurum", LIDER), ["İstanbul", "Bağcılar", None])
+        degisen = self.al(SAHIP, "crm/denetim-kaydi")["kayitlar"][0]["degisiklikler"]
+        self.assertEqual(degisen, [{"alan": "Bölge", "eski": "İstanbul", "yeni": "İstanbul, Bağcılar"}])
 
     def test_kurum_ile_kisi_birlesmez(self):
         govde = self.istek_govdesi({"kod": "KSI-0006"}, "kurum", "kisi", ad="Kurum", sektor="Gıda", sehir="Bursa")

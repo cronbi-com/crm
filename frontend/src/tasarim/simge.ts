@@ -45,6 +45,7 @@ export { LockSimpleIcon } from '@phosphor-icons/react/dist/csr/LockSimple';
 export { HeartIcon } from '@phosphor-icons/react/dist/csr/Heart';
 export { HourglassMediumIcon } from '@phosphor-icons/react/dist/csr/HourglassMedium';
 export { IdentificationBadgeIcon } from '@phosphor-icons/react/dist/csr/IdentificationBadge';
+export { InfoIcon } from '@phosphor-icons/react/dist/csr/Info';
 export { LinkIcon } from '@phosphor-icons/react/dist/csr/Link';
 export { ListChecksIcon } from '@phosphor-icons/react/dist/csr/ListChecks';
 export { MagnifyingGlassIcon } from '@phosphor-icons/react/dist/csr/MagnifyingGlass';
@@ -90,3 +91,4 @@ export { ArrowCounterClockwiseIcon } from '@phosphor-icons/react/dist/csr/ArrowC
 export { MagnifyingGlassMinusIcon } from '@phosphor-icons/react/dist/csr/MagnifyingGlassMinus';
 export { MagnifyingGlassPlusIcon } from '@phosphor-icons/react/dist/csr/MagnifyingGlassPlus';
 export { FloppyDiskIcon } from '@phosphor-icons/react/dist/csr/FloppyDisk';
+export { DotsThreeVerticalIcon } from '@phosphor-icons/react/dist/csr/DotsThreeVertical';

@@ -26,7 +26,15 @@ function Kart({ kart, seviye }: { kart: KisiKarti; seviye?: 3 | 4 }) {
       adres={kart.adres}
       baslik={kart.ad}
       seviye={seviye}
-      eylemler={<KartEylemleri ad={kart.ad} telefon={kart.kayit.arama_telefonu} />}
+      eylemler={
+        <KartEylemleri
+          ad={kart.ad}
+          telefon={kart.kayit.arama_telefonu}
+          yonetim={{
+            kayit: { tur: 'kisiler', kod: kart.kod, ad: kart.ad, surum: kart.kayit.surum },
+          }}
+        />
+      }
     >
       <p className={stiller.cumle}>{kart.gorevCumlesi}</p>
       <p className={stiller.ikincilCumle}>{kart.firsatCumlesi}</p>
@@ -77,6 +85,9 @@ export default function KisiGorunumleri({
             satirlar={gorunen}
             secim={secim.tabloSecimi(gorunen.map((kart) => kart.kayit))}
             hucreler={HUCRELER}
+            islemler={({ kod, kayit }) => ({
+              kayit: { tur: 'kisiler', kod, ad: kayit.ad, surum: kayit.surum },
+            })}
             bekliyor={model.yenileniyor}
           />
         )}

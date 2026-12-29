@@ -6,6 +6,7 @@ import { GrupPanosu } from '../ortak/GrupPanosu';
 import { IsCizelgesi } from '../ortak/IsCizelgesi';
 import { KayitSayfasiGovdesi } from '../ortak/KayitSayfasi';
 import { ListeHunisi } from '../ortak/ListeHunisi';
+import { KartEylemleri } from '../ortak/kart/KartEylemleri';
 import { KayitKarti } from '../ortak/parcalar';
 import { KayitTablosu, type Hucreler } from '../ortak/liste/KayitTablosu';
 import { KartListesi, Sayfali } from '../ortak/Sayfali';
@@ -20,7 +21,21 @@ import { useKurum, type KurumKarti, type KurumListesiModeli } from './useKurumla
 
 function Kart({ kart, seviye }: { kart: KurumKarti; seviye?: 3 | 4 }) {
   return (
-    <KayitKarti kod={kart.kod} adres={kart.adres} baslik={kart.ad} seviye={seviye}>
+    <KayitKarti
+      kod={kart.kod}
+      adres={kart.adres}
+      baslik={kart.ad}
+      seviye={seviye}
+      eylemler={
+        <KartEylemleri
+          ad={kart.ad}
+          telefon={null}
+          yonetim={{
+            kayit: { tur: 'kurumlar', kod: kart.kod, ad: kart.ad, surum: kart.kayit.surum },
+          }}
+        />
+      }
+    >
       <KurumOzeti kart={kart} />
     </KayitKarti>
   );
@@ -68,6 +83,9 @@ export default function KurumGorunumleri({
             satirlar={gorunen}
             secim={secim.tabloSecimi(gorunen.map((kart) => kart.kayit))}
             hucreler={HUCRELER}
+            islemler={({ kod, kayit }) => ({
+              kayit: { tur: 'kurumlar', kod, ad: kayit.ad, surum: kayit.surum },
+            })}
             bekliyor={model.yenileniyor}
           />
         )}

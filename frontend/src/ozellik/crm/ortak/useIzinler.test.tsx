@@ -74,14 +74,30 @@ describe('useIzinler', () => {
     });
   });
 
-  it('operasyon yazar ama silemez ve birleştiremez, ortak kendi kaydına yazar', async () => {
+  it('operasyon yazar, siler ve geri alır ama birleştiremez, ortak kendi kaydına yazar', async () => {
     const operasyon = await bekle(ciz('operasyon'), (x) => x.hazir);
     expect(operasyon).toMatchObject({
       yazabilir: true,
-      silebilir: false,
+      silebilir: true,
+      silinenleriGorebilir: true,
       birlestirebilir: false,
       sorumluAtayabilir: true,
       saltOkur: false,
+    });
+  });
+
+  it('eski sunucuda silme ucu yoktur, sahip de silme düğmesi görmez', async () => {
+    sunucu.use(
+      http.get('*/api/v1/crm/izinler', () =>
+        HttpResponse.json({ kayit_yazabilir: true, kayit_silebilir: true }),
+      ),
+    );
+    const m = await bekle(ciz('sahip'), (x) => x.hazir);
+    expect(m).toMatchObject({
+      yazabilir: true,
+      silebilir: false,
+      kendiKaydiniSilebilir: false,
+      silinenleriGorebilir: false,
     });
   });
 

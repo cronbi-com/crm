@@ -96,6 +96,9 @@ class TestKayitKisileri(KartTesti):
         self.assertEqual([(k["ad"], k["ana"]) for k in kisiler], [("Ela Kartlı", True), (YENI["ad"], False)])
         aday = self.ayrinti()
         self.assertEqual({a: aday["aday"][a] for a in ELA}, ELA)
+        degisen = {x["alan"]: (x["eski"], x["yeni"]) for x in self.oku("crm/denetim-kaydi", kullanici=SAHIP)["kayitlar"][0]["degisiklikler"]}
+        self.assertEqual(degisen["Ad ve soyad"], (YENI["ad"], ELA["ad"]))
+        self.assertIn(ELA["telefon"], [yeni for _, yeni in degisen.values()])
         self.assertEqual([n["metin"] for n in aday["notlar"]], ["Fiyat sordu."])
         self.assertEqual([k["kisi"]["ad"] for k in self.kartlar()], [YENI["ad"], "Ela Kartlı"])
         # Aynı istek yeniden gelirse kişiler geri dönmez.

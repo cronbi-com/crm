@@ -53,7 +53,11 @@ def _sema(b: Baglam, tur: str, kayitli: bool) -> dict:
     form = crm_veri.DUZENLEME_FORMU[tur] if kayitli else crm_veri.YENI_KAYIT_FORMU.get(tur)
     if not form:
         raise ApiHatasi(400, "kayit-gerekli", "Bu kayıt türünde öneri için kaydın kodu gerekir.")
-    return kayitlar.sema_getir(b, form)["sema"]
+    sema = kayitlar.sema_getir(b, form)["sema"]
+    if form == "firsat-duzenle":
+        # Kayıtlı fırsatın kurumu ve kişisi önerilmez. Böylece müşteri listesi sağlayıcıya gitmez.
+        sema["properties"] = {ad: tanim for ad, tanim in sema["properties"].items() if ad not in ("kurum_kodu", "kisi_kodu")}
+    return sema
 
 
 def _yazilanlar(sema: dict, degerler) -> dict:

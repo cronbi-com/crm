@@ -19,6 +19,7 @@ from sales_partner_core.baglam import ApiHatasi, Baglam
 from sales_partner_core.bicim import gun_metni
 from sales_partner_core.crm import bildirim, durum_gruplari, kayitlar
 from sales_partner_core.crm.denetim import denetim_yaz
+from sales_partner_core.crm.denetim_degerleri import fark
 from sales_partner_core.crm.depo import Depo, simdi
 from sales_partner_core.crm.yetki import yazma_izni
 
@@ -180,7 +181,11 @@ def _gorev_ac(
     randevu_turu: str | None = None,
     durum_gorevi: bool = True,
 ) -> None:
-    """Adaya görev açar. `durum_gorevi` yanlışsa görevi durum seçimi açmamıştır ve sonraki durum onu kapatmaz."""
+    """Adaya görev açar. `durum_gorevi` yanlışsa görevi durum seçimi açmamıştır ve sonraki durum onu kapatmaz.
+
+    Aday kilitlenir. Aday o sırada silindiyse 404 döner ve görev açılmaz.
+    """
+    kayitlar.ust_kaydi_kilitle("CRM Lead", a["_ad"])
     frappe.get_doc(
         {
             "doctype": "CRM Task",
@@ -227,6 +232,20 @@ def _ozet(b: Baglam, cevap: dict) -> str | None:
     if cevap["telefon"]:
         cumleler.append("Yeni numara yazıldı.")
     return " ".join(cumleler) or None
+
+
+def durum_farklari(proje: str | None, eski: dict, yeni: dict) -> list[dict]:
+    """Değişen durum gruplarının denetim satırındaki hâli. Bir seçim öteki grupları da değiştirebilir."""
+    basliklar = {
+        **{g: durum_gruplari.grup(proje, g)["ad"] for g in durum_gruplari.ELLE_SECILENLER},
+        "konu": "İlgisini çeken konu",
+        "neden": "Müşterinin nedeni",
+    }
+    farklar = []
+    for alan, baslik in basliklar.items():
+        adlar = durum_gruplari.adlar(proje, alan)
+        farklar += fark(baslik, *(adlar.get(g.get(alan)) for g in (eski, yeni)))
+    return farklar
 
 
 def _denetle(b: Baglam, a: dict, grup: str, durum: str) -> None:
@@ -302,10 +321,11 @@ def durum_yaz(b: Baglam, kod: str, govde, musteri_randevusu: str | None = None, 
         olay["ozet"] = " ".join(c for c in (ozet, takip_cumlesi) if c) or None
         olay["not_metni"] = ek_bilgi.get("not")
     kayitlar.hareket_yaz(d, "aday", a, olay)
+    ne = f"“{a['ad']}” adlı adayın {grup['ad']} durumunu “{durum['ad']}” yaptı."
     if musteri_randevusu:
-        denetim_yaz(b, "kayit-degisikligi", f"“{a['ad']}” adlı aday kendi bağlantısından randevu aldı.", a)
-    else:
-        denetim_yaz(b, "kayit-degisikligi", f"“{a['ad']}” adlı adayın {grup['ad']} durumunu “{durum['ad']}” yaptı.", a)
+        ne = f"“{a['ad']}” adlı aday kendi bağlantısından randevu aldı."
+    farklar = durum_farklari(b.proje, a, yeni) + fark("Telefon", a["telefon"], cevap["telefon"] or a["telefon"])
+    denetim_yaz(b, "kayit-degisikligi", ne, a, degisiklikler=farklar)
     if frappe.flags.sp_toplu_islem:
         # Toplu işlem ayrıntıyı kullanmaz. Okuma atlanır.
         return {}
@@ -333,7 +353,7 @@ def eposta_durumunu_yaz(aday_adi: str, durum: str, yalniz: tuple[str, ...] | Non
 
     Kaydın sürümü değişmez. Kaydı o an düzenleyen kişi "kayıt değişti" uyarısı almaz.
     """
-    if yalniz is not None and frappe.db.get_value("CRM Lead", aday_adi, "sp_eposta_durumu") not in yalniz:
+    if yalniz is not None and frappe.db.get_value("CRM Lead", aday_adi, "sp_eposta_durumu", for_update=True) not in yalniz:
         return
     frappe.db.set_value("CRM Lead", aday_adi, "sp_eposta_durumu", durum, update_modified=False)
 

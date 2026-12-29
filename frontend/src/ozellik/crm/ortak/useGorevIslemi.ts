@@ -6,6 +6,7 @@ import { useGorevIzleri } from '@/uygulama/hooks/useGorevIzleri';
 import type { GorevDegisikligi } from '@/uygulama/hooks/useGorevYazma';
 import { useNotEkle, type FormVerisi, type Gorev, type KayitTuru } from '../sorgular';
 import { hataMesaji } from './model';
+import { useYaziSilmeYetkisi } from './silme/useSilmeYetkisi';
 import { useIzinler } from './useIzinler';
 
 /**
@@ -25,11 +26,11 @@ export function useGorevIslemi() {
     return iz?.bekliyor ? iz.tamam : gorev.durum === 'tamamlandi';
   };
 
-  async function gonder(gorev: Gorev, degisiklik: GorevDegisikligi) {
+  async function gonder(gorev: Gorev, degisiklik: GorevDegisikligi, formSurumu?: string) {
     if (!yazabilir) return null;
     setSonuc(null);
     setHata(null);
-    return degistir(gorev, degisiklik, tamamMi(gorev));
+    return degistir(gorev, degisiklik, tamamMi(gorev), formSurumu);
   }
 
   function yap(gorev: Gorev, degisiklik: GorevDegisikligi, cumle: (yeni: Gorev) => string) {
@@ -53,8 +54,8 @@ export function useGorevIslemi() {
         t('crm:gorevler.gunuDegisti', { tarih: tarih(yeni.bitis_tarihi) }),
       ),
     /** Formdaki bilgileri yazar. Hata formda gösterilir. */
-    duzenle: async (gorev: Gorev, alanlar: FormVerisi) => {
-      await gonder(gorev, { alanlar });
+    duzenle: async (gorev: Gorev, alanlar: FormVerisi, surum: string) => {
+      await gonder(gorev, { alanlar }, surum);
       setSonuc(t('crm:gorevler.duzenlendi'));
     },
     /** Biten görevin kaydına sıradaki takip görevini ekler. Hata formda gösterilir. */
@@ -95,6 +96,7 @@ export function useNotIslemi(kayitTuru: KayitTuru, kayitKodu: string) {
   const { t } = useTranslation();
   const ekleme = useNotEkle(kayitTuru, kayitKodu);
   const { yazabilir } = useIzinler();
+  const silmeAcik = useYaziSilmeYetkisi();
   const { oturum } = useOturum();
   const [taslak, setTaslak] = useState('');
   const [sonuc, setSonuc] = useState<string | null>(null);
@@ -124,6 +126,8 @@ export function useNotIslemi(kayitTuru: KayitTuru, kayitKodu: string) {
   return {
     /** Kullanıcı not yazabiliyorsa doğrudur. İzni sunucu verir. */
     yazabilir,
+    /** Silmesi kapalı sitede notun silme düğmesi çizilmez. */
+    silmeAcik,
     /** Notu yazacak kişi. Yazı alanının solunda resmi durur. */
     ben: { ad: oturum?.kullanici.ad ?? '', resim: oturum?.kullanici.resim ?? null },
     taslak,

@@ -54,6 +54,9 @@ function Tablo({
       hucreler={hucreler}
       bekliyor={model.yenileniyor}
       secim={secim.tabloSecimi(kartlar)}
+      islemler={({ kod, kayit }) => ({
+        kayit: { tur: 'destek/talepler', kod, ad: kayit.konu, surum: kayit.surum },
+      })}
     />
   );
 }

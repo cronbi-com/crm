@@ -81,7 +81,7 @@ test.describe('müşteri desteği rolü, 320 piksel', () => {
       page.getByText('Fırsatı değiştiremezsiniz. Not, görev ve dosya ekleyebilirsiniz.'),
     ).toBeVisible();
     await expect(page.getByRole('button', { name: 'Kaybedildi yapın' })).toHaveCount(0);
-    await expect(page.getByRole('button', { name: 'Bilgileri düzenleyin' })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Fırsatı düzenleyin' })).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Görev ekleyin' }).first()).toBeVisible();
     expect(await yatayTasma(page)).toBeNull();
     await resim(page, 'firsat');

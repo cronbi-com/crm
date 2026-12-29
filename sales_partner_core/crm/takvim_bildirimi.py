@@ -191,6 +191,8 @@ def etkinligi_oku(kullanici: str, etkinlik: str) -> None:
             baglanti.graph_iznini_denetle(hata)
             return
         baglanti._durumu_yaz(TUR, kullanici, {baglanti.ESITLEME_ALANI: baglanti.simdi()})
+    # Okunan saat, dış servise yeniden gidilmeden önce kesinleşir. Sonraki hata onu geri alamaz.
+    frappe.db.commit()
     # Süre azaldıysa istek burada da uzatılır.
     aboneligi_sagla(kullanici)
 

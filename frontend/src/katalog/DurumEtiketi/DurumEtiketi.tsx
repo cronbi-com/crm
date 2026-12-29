@@ -4,6 +4,7 @@ import {
   CloseCircleOutlined,
   DisconnectOutlined,
   EditOutlined,
+  FileTextOutlined,
   FolderOpenOutlined,
   HourglassOutlined,
   LockOutlined,
@@ -30,7 +31,8 @@ export type EtiketDurumu =
   | 'kapandi'
   | 'uyari'
   | 'bagli-degil'
-  | 'kurulmadi';
+  | 'kurulmadi'
+  | 'kayit';
 
 export interface DurumEtiketiOzellikleri {
   durum: EtiketDurumu;
@@ -57,6 +59,7 @@ const DURUMLAR: Record<
   uyari: { ikon: WarningOutlined, ton: 'uyari' },
   'bagli-degil': { ikon: DisconnectOutlined, ton: 'notr' },
   kurulmadi: { ikon: MinusCircleOutlined, ton: 'notr' },
+  kayit: { ikon: FileTextOutlined, ton: 'notr' },
 };
 
 /** Çeviri anahtarları düz yazılır. Böylece çeviri denetimi her anahtarı görür. */
@@ -84,6 +87,8 @@ function durumSozu(t: TFunction, durum: EtiketDurumu): string {
       return t('katalog:durum.bagliDegil');
     case 'kurulmadi':
       return t('katalog:durum.kurulmadi');
+    case 'kayit':
+      return t('katalog:durum.kayit');
   }
 }
 

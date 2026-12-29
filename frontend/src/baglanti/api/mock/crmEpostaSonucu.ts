@@ -36,6 +36,12 @@ export const NEDENLER = {
     adim: 'Müşterinin e-posta adresini denetleyin. Sonra yeniden gönderin.',
     yeniden: true,
   },
+  silindi: {
+    cumle: CUMLELER.hata,
+    neden: 'Kayıt silinince bekleyen e-posta durdu.',
+    adim: 'E-posta hâlâ gerekliyse yeniden gönderin.',
+    yeniden: true,
+  },
   belirsiz: {
     cumle: 'E-postanın gidip gitmediğini bilmiyoruz.',
     neden: 'E-posta hizmetinden yanıt gelmedi.',

@@ -5,6 +5,7 @@
  * Süzgeç seçeneklerini ve her satırın cümlesini de sunucu verir.
  */
 import { useNavigate, useSearch } from '@tanstack/react-router';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { Sema } from '@/baglanti/api';
 import { tarih } from '@/uygulama/bicim';
@@ -47,6 +48,16 @@ function satirAdresi({ tur, kod }: Sema<'CrmDenetimBaglantisi'>): string {
   return tur === 'teklif' ? `/crm/teklifler/${kod}` : kayitAdresi(tur, kod);
 }
 
+/**
+ * Satırda değişen bilgiler. Ekran sunucudan önce güncellenebilir.
+ * Eski sunucu bu alanı göndermez. O zaman liste boş olur ve satır eskisi gibi görünür.
+ */
+function degisiklikleriOku({
+  degisiklikler,
+}: Partial<Sema<'CrmDenetimKaydi'>>): Sema<'CrmDenetimDegisikligi'>[] {
+  return degisiklikler ?? [];
+}
+
 export function useDenetimKaydi() {
   const { t } = useTranslation();
   const arama: Record<string, unknown> = useSearch({ strict: false });
@@ -65,6 +76,9 @@ export function useDenetimKaydi() {
     sayfa,
   });
   const veri = sorgu.data;
+  // Süzgeç, yeni liste beklenirken ve hata olunca da yerinde durur. Seçeneklerini son yanıt verir.
+  const [sonYanit, sonYanitiAyarla] = useState(veri);
+  if (veri && veri !== sonYanit) sonYanitiAyarla(veri);
 
   const git = (degisen: Partial<Suzgec>) =>
     void gezin({ to: ADRES, search: aramaKur({ ...suzgec, ...degisen }, 1) });
@@ -73,12 +87,18 @@ export function useDenetimKaydi() {
     durum: sayfaDurumu(true, sorgu),
     hataMesaji: hataMesaji(sorgu.error),
     tekrarDene: () => void sorgu.refetch(),
+    /** Süzgeçler çizilebilir mi? İlk yanıt gelmeden seçenekler bilinmez. */
+    seceneklerVar: sonYanit !== undefined,
+    /** Sayfa değişti ve yeni satırlar bekleniyor. O sırada eski satırlar durur. */
+    guncelleniyor: sorgu.isPlaceholderData,
     /** Kaç kayıt bulunduğunu ve hangi sayfada olunduğunu söyleyen sunucu cümlesi. */
     cumle: veri?.cumle ?? '',
     satirlar: (veri?.kayitlar ?? []).map((kayit) => ({
       kod: kayit.kod,
       cumle: kayit.cumle,
       eylemAdi: kayit.eylem_adi,
+      /** Etiketin ikonu. Sunucu silmeyi ve geri almayı aynı türle yazar. İkon ikisine de uyar. */
+      eylemDurumu: kayit.eylem === 'silme' ? ('kayit' as const) : ('taslak' as const),
       zamanCumlesi: t('crm:denetim.zaman', {
         tarih: tarih(kayit.zaman.slice(0, 10)),
         saat: kayit.zaman.slice(11, 16),
@@ -95,14 +115,15 @@ export function useDenetimKaydi() {
               metin: t('crm:denetim.kaydiAcin', { ad: kayit.kayit_adi }),
             }
           : null,
+      degisiklikler: degisiklikleriOku(kayit),
     })),
     eylemSecenekleri: [
       { value: HEPSI, label: t('crm:denetim.butunEylemler') },
-      ...(veri?.eylemler ?? []).map((s) => ({ value: s.kod, label: s.ad })),
+      ...(sonYanit?.eylemler ?? []).map((s) => ({ value: s.kod, label: s.ad })),
     ],
     kullaniciSecenekleri: [
       { value: HEPSI, label: t('crm:denetim.butunKullanicilar') },
-      ...(veri?.kullanicilar ?? []).map((s) => ({ value: s.kod, label: s.ad })),
+      ...(sonYanit?.kullanicilar ?? []).map((s) => ({ value: s.kod, label: s.ad })),
     ],
     secili: {
       eylem: suzgec.eylem ?? HEPSI,

@@ -433,7 +433,7 @@ def birlestir(b: Baglam, govde) -> dict:
         # Sistem işi: başka sorumlunun kişisi de bu kuruma bağlı olabilir. Silinen kurumun adı hiçbir kişide kalmaz.
         frappe.db.set_value("Contact", {"company_name": kaynak.belge.name}, "company_name", hedef.belge.name, update_modified=False)
     _kodla_baglilari_tasi(tur, kaynak, hedef)
-    _secimi_yaz(b, tur, kaynak, hedef, alanlar, secim, izinsiz)
+    kalan = _secimi_yaz(b, tur, kaynak, hedef, alanlar, secim, izinsiz)
     if tur == "kurum" and secim["ad"] is kaynak:
         kurumu_adlandir(hedef.belge.name, kaynak.belge.name, izinsiz)
 
@@ -443,6 +443,7 @@ def birlestir(b: Baglam, govde) -> dict:
         "birlestirme",
         f"iki {TUR_ADLARI[tur]} kaydını “{ad}” adlı kayıtta birleştirdi. Silinen kaydın kodu {kaynak.kod}.",
         {"kod": hedef.kod, "ad": ad},
+        degisiklikler=ba.farklar(d, alanlar, hedef, secim, kalan),
     )
     yeni_sahip = secim["sorumlu"].satir["_sahip"] if "sorumlu" in secim else None
     if yeni_sahip and yeni_sahip != hedef.satir["_sahip"]:
@@ -450,8 +451,8 @@ def birlestir(b: Baglam, govde) -> dict:
     return {"kayit_turu": tur, "kayit_kodu": hedef.kod}
 
 
-def _secimi_yaz(b: Baglam, tur: str, kaynak: ba.Kayit, hedef: ba.Kayit, alanlar: list, secim: dict, izinsiz: bool) -> None:
-    """Seçilen bilgileri kalan kayda yazar. Kaynak silindikten sonra çalışır: iki kayıtta aynı e-posta sorun olmaz."""
+def _secimi_yaz(b: Baglam, tur: str, kaynak: ba.Kayit, hedef: ba.Kayit, alanlar: list, secim: dict, izinsiz: bool):
+    """Seçilen bilgileri kalan kayda yazar ve kaydedilen belgeyi döner. Kaynak silindikten sonra çalışır: iki kayıtta aynı e-posta sorun olmaz."""
     belge = frappe.get_doc(TABLOLAR[tur], hedef.belge.name, for_update=True)
     # İki kayıtta yazma izni birleştirmeden önce denetlendi. Sorumlu değişince kullanıcı kaydı artık yazamayabilir.
     belge.flags.ignore_permissions = izinsiz
@@ -471,3 +472,4 @@ def _secimi_yaz(b: Baglam, tur: str, kaynak: ba.Kayit, hedef: ba.Kayit, alanlar:
         if belge.sp_ust_kurum in (kaynak.belge.name, belge.name) or ust_zincirinde_mi(Depo(b), belge.sp_ust_kurum, belge.name):
             belge.sp_ust_kurum = None
     belge.save()
+    return belge

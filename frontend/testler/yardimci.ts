@@ -65,6 +65,40 @@ export async function yatayTasma(
   return olcu.kaydirmaGenisligi > olcu.pencereGenisligi ? olcu : null;
 }
 
+/**
+ * Yazıyı gerçekten iki katına çıkarır ve büyüyen değişkenlerin sayısını döndürür.
+ * Yazı tokenları pikseldir. Kök yazı boyutunu değiştirmek bu yüzden hiçbir yazıyı büyütmez.
+ */
+export async function yaziyiIkiKatinaCikar(page: Page): Promise<number> {
+  return page.evaluate(() => {
+    const aranan = /^--(sp-yazi-|ant-.*font-size)/;
+    const adlar = new Set([...document.documentElement.style].filter((ad) => aranan.test(ad)));
+    const gez = (kurallar: CSSRuleList) => {
+      for (const kural of kurallar) {
+        if (kural instanceof CSSStyleRule) {
+          for (const ad of kural.style) if (aranan.test(ad)) adlar.add(ad);
+        }
+        if ('cssRules' in kural) gez(kural.cssRules as CSSRuleList);
+      }
+    };
+    for (const stil of document.styleSheets) gez(stil.cssRules);
+    const kaynaklar = [
+      document.documentElement,
+      ...document.querySelectorAll('[class*="css-var"]'),
+    ].map((oge) => getComputedStyle(oge));
+    const satirlar = [...adlar].flatMap((ad) => {
+      const boyut = kaynaklar
+        .map((stil) => /^([\d.]+)(px|rem)$/.exec(stil.getPropertyValue(ad).trim()))
+        .find((x) => x !== null);
+      return boyut ? [`${ad}: ${Number(boyut[1]) * 2}${boyut[2]} !important`] : [];
+    });
+    const etiket = document.createElement('style');
+    etiket.textContent = `* { ${satirlar.join('; ')} }`;
+    document.head.append(etiket);
+    return satirlar.length;
+  });
+}
+
 export interface KucukMetin {
   etiket: string;
   metin: string;

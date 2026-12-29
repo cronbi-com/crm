@@ -109,7 +109,7 @@ def _duzeltme(b: Baglam, durum: str, musteri_onayladi: bool, firsat_kapali: bool
 def karari_duzelt(b: Baglam, kod: str, govde) -> dict:
     """Yanlış yazılan kabul ya da ret kararını gerekçeyle değiştirir."""
     from sales_partner_core.crm.kayitlar import hareket_yaz, nesne, surum_eski
-    from sales_partner_core.crm.teklif import _teklif, paketi_dogrula, secim_cumlesi
+    from sales_partner_core.crm.teklif import _teklif, durum_farklari, paketi_dogrula, secim_cumlesi
     from sales_partner_core.crm.teklif_baglantisi import kabul_alanlari
     from sales_partner_core.crm.teklif_islemleri import _kilitli_teklif
 
@@ -138,6 +138,7 @@ def karari_duzelt(b: Baglam, kod: str, govde) -> dict:
         raise ApiHatasi(400, "durum-gecersiz", "Durum listedeki durumlardan biri olmalı.")
     onceki = belge.durum
     paket = paketi_dogrula(belge.sunum, len(belge.kalemler), govde.get("paket")) if durum == "kabul" else 0
+    farklar = durum_farklari(belge.kalemler, (onceki, belge.secilen_paket), (durum, paket))
     belge.durum = durum
     belge.secilen_paket = paket
     if durum == "kabul":
@@ -152,6 +153,7 @@ def karari_duzelt(b: Baglam, kod: str, govde) -> dict:
         "kayit-degisikligi",
         f"{kod} numaralı teklifin kararını “{TEKLIF_DURUM_ADLARI[onceki]}” iken “{TEKLIF_DURUM_ADLARI[durum]}” yaptı.{secim} Gerekçe: {gerekce}",
         {"kod": kod, "ad": f"{kod} numaralı teklif"},
+        degisiklikler=farklar,
     )
     cumle = f"{kod} numaralı teklifin kararı düzeltildi. Yeni durum “{TEKLIF_DURUM_ADLARI[durum]}”.{secim}"
     bildirim.bildirim_ekle(b, firsat["_sahip"], "teklif", cumle, "teklif", kod)

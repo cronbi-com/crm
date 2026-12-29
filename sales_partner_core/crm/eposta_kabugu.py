@@ -29,6 +29,7 @@ from frappe.utils.password import encrypt
 from sales_partner_core.crm import eposta_sablonu as sablon
 from sales_partner_core.crm.adres import ON_YUZ_AYARI, on_yuz_adresi, sakli_backend_adresi
 from sales_partner_core.crm.eposta import hazir_metin_var, metin_projesi
+from sales_partner_core.crm.eposta_resmi import resimleri_ekle
 from sales_partner_core.crm.kisa_yol import AYRILMA_YOLU, kisalt
 from sales_partner_core.crm.proje_izni import cok_projeli_mi, profil_projesi
 from sales_partner_core.crm.yetki import kullanicinin_projesi
@@ -41,8 +42,6 @@ GECIS_YOLU = "/gecis"
 PAROLA_YOLU = "/update-password"
 # `crm/kisa_yol.py` listesinde olmayan bir işlev düz metinde bu biçimde yazar. Geçiş sayfası onu uzun yola çevirir.
 YONTEM_YOLU, KISA_YONTEM_YOLU = "/api/method/frappe.", "/islem/"
-ACILMA = "<!--email_open_check-->"
-ACILMA_METNI = "<!--email_open_check_text-->"
 AYRILMA = "<!--unsubscribe_url-->"
 ALICILAR = "<!--cc_message-->"
 # Frappe masaüstündeki kaydın adresi, CRM'de kendi ekranını açar: tablo ve ekranın adresi.
@@ -316,6 +315,18 @@ def kuyruga_girerken(doc, method=None) -> None:
     """`Email Queue` kaydı yazılmadan önce çalışır. Hiçbir hata e-postayı durdurmaz: o zaman özgün ileti gider."""
     if not doc.message:
         return
+    kabugu_koy(doc)
+    try:
+        ileti = iletiyi_coz(doc.message)[0]
+        if resimleri_ekle(ileti, icerik_yaz):
+            doc.message = ileti.as_string()
+    except Exception:  # noqa: BLE001 - resim eklenemezse e-posta yine gitmelidir
+        with suppress(Exception):
+            frappe.log_error(title="E-posta resmi eklenemedi", message=frappe.get_traceback())
+
+
+def kabugu_koy(doc) -> None:
+    """İletiyi projenin kabuğuyla yeniden yazar."""
     ozgun = doc.message
     kisi = None
     try:
@@ -402,10 +413,8 @@ def iletiyi_duzenle(ham: str, kisi: str | None, markayi_bul, alicilar: str = "")
         konu = urun_adini_degistir(cevir(eski_konu, marka["ad"]), marka["ad"]) if parca["sistem"] and kisi is None else eski_konu
     if not kisi_yazdi:
         gondereni_duzelt(ileti, marka["ad"], parca["sistem"])
-    yeni_html, yeni_metin = kabuga_koy(marka, konu, parca, kisi_yazdi, ayrilma=AYRILMA in html, acilma=ACILMA in html, alicilar=alicilar if ALICILAR in html else "")
+    yeni_html, yeni_metin = kabuga_koy(marka, konu, parca, kisi_yazdi, ayrilma=AYRILMA in html, alicilar=alicilar if ALICILAR in html else "")
     if metin_bolumu is not None:
-        if ACILMA_METNI in metin_bolumu.get_content():
-            yeni_metin += f"\n{ACILMA_METNI}\n"
         icerik_yaz(metin_bolumu, yeni_metin, "plain")
     icerik_yaz(html_bolumu, yeni_html, "html")
     if konu != eski_konu:
@@ -512,7 +521,7 @@ def ayikla(html: str, kisi_yazdi: bool = False) -> dict | None:
 
 
 def kabuga_koy(
-    marka: dict, konu: str, parca: dict, kisi_yazdi: bool = False, ayrilma: bool = False, acilma: bool = False, alicilar: str = ""
+    marka: dict, konu: str, parca: dict, kisi_yazdi: bool = False, ayrilma: bool = False, alicilar: str = ""
 ) -> tuple[str, str]:
     """Gövdeyi projenin kabuğuna koyar. Tam HTML belgesini ve düz metni döner."""
     g = {"proje": marka["proje"], "kisa": True}
@@ -521,10 +530,15 @@ def kabuga_koy(
     sistem = parca.get("sistem", False)
     ic = govdeyi_duzenle(parca["baslik"] + parca["govde"], r, marka["ad"], adresler, kisi_yazdi, sistem, parca.get("kisi", ""))
     alt = govdeyi_duzenle(parca["alt"], r, marka["ad"], adresler, kisi_yazdi, False) if parca["alt"].strip() else None
+    if not kisi_yazdi:
+        # Kişinin kendi yazdığı e-postadaki resim kişinindir, yerinde kalır.
+        resmi_yaziya_cevir(ic, yedek="Resim")
+    if alt:
+        resmi_yaziya_cevir(alt)
     ust = sablon.logo_html(g) if marka["proje"] else sablon.kacis(marka["ad"] or "")
     kucuk = f"font-size:16px;line-height:25px;color:{r['soluk']}"
     satirlar = [
-        sablon.satir(r, ust, f"font-size:20px;line-height:28px;font-weight:bold;color:{r['murekkep']};padding:24px 24px 16px;border-bottom:1px solid {r['cizgi']}")
+        sablon.satir(r, ust, f"font-size:20px;line-height:28px;font-weight:bold;color:{r['murekkep']};{sablon.LOGO_DOLGUSU + ' 4px' if marka['proje'] else 'padding:24px 24px 16px'};border-bottom:1px solid {r['cizgi']}")
         if ust
         else "",
         sablon.satir(r, ic.decode_contents(), f"{sablon.govde(r)};padding:24px 24px 12px"),
@@ -541,7 +555,7 @@ def kabuga_koy(
         '<!doctype html>\n<html lang="tr"><head><meta charset="utf-8"><meta name="viewport" '
         f'content="width=device-width, initial-scale=1"><title>{sablon.kacis(konu)}</title></head>'
         f'<body style="margin:0;padding:0;background-color:{r["zemin"]}">'
-        f"{sablon.tablo(r, ''.join(satirlar))}{chr(10) + ACILMA + chr(10) if acilma else ''}</body></html>"
+        f"{sablon.tablo(r, ''.join(satirlar))}</body></html>"
     )
     son = [duz_metin(ic, adresler), duz_metin(alt, adresler) if alt else "", "--\n" + iletisim_metni(marka) if iletisim_metni(marka) else ""]
     if alicilar:
@@ -739,6 +753,26 @@ def govdeyi_duzenle(html: str, r: dict, marka: str | None, adresler: Adresler, k
         if alinti.find_all("p"):
             alinti.find_all("p")[-1]["style"] = "margin:0"
     return belge
+
+
+def resmi_yaziya_cevir(belge: BeautifulSoup, yedek: str = "") -> None:
+    """Dışarıdan yüklenen resmin yerine açıklamasını yazar. Resim yüklenseydi alıcı uyarı görürdü.
+
+    E-postanın kendi içindeki resim (`data:`) ve ek olarak giden resim (`cid:`, `embed`) kalır.
+    Açıklaması olmayan resmin yerine `yedek` yazılır. Alıcı orada bir resim olduğunu böyle anlar.
+    """
+    for oge in belge.find_all(["img", "image", "picture", "source", "video", "audio", "iframe", "object", "embed"]):
+        icinde = str(oge.get("src") or "").startswith(("cid:", "data:image/png;base64,")) or oge.has_attr("embed")
+        if not oge.decomposed and not icinde:
+            resim = oge.find("img") or oge
+            # Bir piksellik resim okundu işaretidir. `alt=""` ise süs demektir.
+            sessiz = resim.name != "img" or resim.has_attr("alt") or "1" in (resim.get("width"), resim.get("height"))
+            oge.replace_with(resim.get("alt") or oge.get_text(" ", strip=True) or ("" if sessiz else yedek))
+    for oge in belge.find_all(True):
+        for ad in ("background", "srcset", "poster") if oge.name == "img" else ("background", "src", "srcset", "poster"):
+            del oge[ad]
+        if "url(" in (oge.get("style") or ""):
+            oge["style"] = ";".join(p for p in oge["style"].split(";") if "url(" not in p)
 
 
 def cumleleri_cevir(belge: BeautifulSoup, marka: str | None, tablo: str = "eposta", haric: set[str] = frozenset()) -> None:

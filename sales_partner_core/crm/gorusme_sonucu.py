@@ -57,6 +57,8 @@ def _kaydet(b: Baglam, kod: str, govde: dict) -> dict:
     d = Depo(b)
     a = kayitlar.bul_ya_da_404(d, "aday", kod)
     bilgi = _oku(b, govde, d.bugun)
+    # Silme de önce adayı, sonra görevlerini kilitler. Silinen adaya görüşme yazılmaz.
+    kayitlar.ust_kaydi_kilitle("CRM Lead", a["_ad"])
     if bilgi["tamamlanan_gorev"]:
         _gorevi_tamamla(b, d, kod, bilgi["tamamlanan_gorev"])
     if govde.get("durum"):

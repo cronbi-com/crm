@@ -37,7 +37,14 @@
 .eylemler {
   position: relative;
   z-index: 1;
+  display: flex;
+  gap: var(--sp-bosluk-b2);
+  align-items: flex-end;
   margin-block-start: var(--sp-bosluk-b2);
+}
+
+.eylemler > [data-bicim] {
+  flex: 1 1 0;
 }
 
 .eylemler:empty {

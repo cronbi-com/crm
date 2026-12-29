@@ -14,6 +14,8 @@ import re
 import frappe
 
 from sales_partner_core.baglam import ApiHatasi, Baglam
+from sales_partner_core.bicim import json_kaydi
+from sales_partner_core.crm import denetim_degerleri
 from sales_partner_core.crm.depo import simdi, tr_anahtar
 from sales_partner_core.crm.sabitler import DENETIM_EYLEM_ADLARI
 from sales_partner_core.crm.yetki import Kisiler, sahip_baglami
@@ -27,15 +29,28 @@ GUN_DESENI = re.compile(r"\d{4}-\d{2}-\d{2}", re.ASCII)
 YAPAY_ZEKA_ALANLARI = ("kayit_turu", "yz_ozellik", "yz_kaynak", "yz_neden", "yz_saglayici", "yz_model", "yz_girdi_belirtec", "yz_cikti_belirtec")
 
 
-def denetim_yaz(b: Baglam, eylem: str, ne: str, kayit: dict | None = None, ek: dict | None = None) -> None:
+def denetim_yaz(
+    b: Baglam,
+    eylem: str,
+    ne: str,
+    kayit: dict | None = None,
+    ek: dict | None = None,
+    degisiklikler: list[dict] | None = None,
+    eski_eylem: str | None = None,
+) -> None:
     """Denetim kaydına bir satır yazar.
 
     `ne` cümlenin kişiden sonraki kısmıdır. Örnek: `“Ayşe Korkmaz” adlı aday kaydını ekledi.`
     `kayit` bağlı kaydın kodunu ve adını taşır: `{"kod": ..., "ad": ...}`.
     `ek` satırın öteki alanlarıdır. Yapay zekâ isteği bu alanları yazar: `yapay_zeka/denetim.py`.
+    `degisiklikler` değişen alanların eski ve yeni değeridir. Listeyi `denetim_degerleri.py` işlevleri kurar.
+    Ayar değişikliğinde, parolada ve bağlantı anahtarında değer verilmez.
+    `eski_eylem` tür sitede henüz yoksa yazılır. Yayından sonra `bench migrate` çalışmadıysa yeni tür satırı durdururdu.
     """
     if eylem not in DENETIM_EYLEM_ADLARI:
         raise ValueError(f"Tanınmayan denetim eylemi: {eylem}")
+    if eski_eylem and eylem not in (frappe.get_meta(TABLO).get_options("eylem") or "").split("\n"):
+        eylem = eski_eylem
     frappe.get_doc(
         {
             "doctype": TABLO,
@@ -47,6 +62,7 @@ def denetim_yaz(b: Baglam, eylem: str, ne: str, kayit: dict | None = None, ek: d
             "cumle": f"{b.ad} {ne}",
             "kayit_kodu": kayit["kod"] if kayit else None,
             "kayit_adi": kayit["ad"] if kayit else None,
+            "degisiklikler": json_kaydi(denetim_degerleri.sinirla(degisiklikler)) if degisiklikler else None,
             **(ek or {}),
         }
         # `SP CRM Denetim` iç tablodur. Satırı sunucu yazar. Kullanıcıların tabloda yazma izni yoktur.
@@ -67,11 +83,13 @@ def denetim_satiri(s, yapay_zeka: dict | None = None, baglanti: dict | None = No
         "zaman": zaman_metni(s.zaman),
         "yapan_adi": s.yapan_adi,
         "eylem": s.eylem,
-        "eylem_adi": DENETIM_EYLEM_ADLARI[s.eylem],
+        # Kod eski sürüme dönerse tabloda tanınmayan tür kalabilir. O satır listeyi durdurmaz, türün kodu yazar.
+        "eylem_adi": DENETIM_EYLEM_ADLARI.get(s.eylem, s.eylem),
         "cumle": s.cumle,
         "kayit_kodu": s.kayit_kodu or None,
         "kayit_adi": s.kayit_adi or None,
         "kayit_baglantisi": baglanti,
+        "degisiklikler": denetim_degerleri.oku(s.get("degisiklikler")),
         "yapay_zeka": yapay_zeka,
     }
 
@@ -133,10 +151,12 @@ def denetim_listesi(
     sayfa_sayisi = max(1, math.ceil(toplam / SAYFA_BOYUTU))
     istenen = int(sayfa) if isinstance(sayfa, str) and sayfa.isdigit() and int(sayfa) > 0 else 1
     simdiki = min(sayfa_sayisi, istenen)
+    # Yayından sonra `bench migrate` çalışmadıysa sütun yoktur. Liste o zaman da açılır.
+    deger_alani = ["degisiklikler"] if frappe.get_meta(TABLO).has_field("degisiklikler") else []
     satirlar = frappe.get_all(
         TABLO,
         filters=kosullar,
-        fields=["name", "zaman", "yapan_adi", "eylem", "cumle", "kayit_kodu", "kayit_adi", *YAPAY_ZEKA_ALANLARI],
+        fields=["name", "zaman", "yapan_adi", "eylem", "cumle", "kayit_kodu", "kayit_adi", *deger_alani, *YAPAY_ZEKA_ALANLARI],
         order_by="zaman desc, creation desc, name desc",
         limit_start=(simdiki - 1) * SAYFA_BOYUTU,
         limit=SAYFA_BOYUTU,

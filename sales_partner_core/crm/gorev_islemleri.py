@@ -18,10 +18,13 @@ import frappe
 
 from sales_partner_core.baglam import ApiHatasi
 from sales_partner_core.bicim import gun_metni
+from sales_partner_core.crm.denetim_degerleri import fark, form_farklari
 from sales_partner_core.crm.depo import Depo
 from sales_partner_core.crm.erpnext_randevu import randevu_mu
+from sales_partner_core.crm.sema import form_semasi
 
 ERTELEMELER = {"yarin": 1, "haftaya": 7}
+DURUM_ADLARI = {"acik": "Açık", "tamamlandi": "Tamamlandı"}
 GOREV_GRUPLARI = ("gecikti", "bugun", "sonra", "tamamlandi")
 ISTEK_ALANLARI = ("durum", "grup", "ertele", "bitis_tarihi", "alanlar")
 KAPALI_ADAY_DURUMLARI = ("donustu", "kayip")
@@ -103,11 +106,15 @@ def istegi_oku(d: Depo, g: dict, govde: dict, simdiki_grup: str) -> Degisim:
     return Degisim(durum)
 
 
-def uygula(d: Depo, g: dict, belge, istek: Degisim) -> list[str]:
-    """Kilitli göreve değişikliği yazar. Denetim kaydına yazılacak cümle parçalarını döner. Değişen yoksa liste boştur."""
+def uygula(d: Depo, g: dict, belge, istek: Degisim) -> list[tuple[str, list[dict]]]:
+    """Kilitli göreve değişikliği yazar. Değişen yoksa liste boştur.
+
+    Denetim kaydının satırlarını döner: cümle parçası ve değişen alanların eski ve yeni değeri.
+    """
     from sales_partner_core.crm import bildirim
 
-    yapilan: list[str] = []
+    yapilan: list[tuple[str, list[dict]]] = []
+    form = form_semasi("gorev", {})["properties"]
     gun_degisti = istek.gun is not None and istek.gun != g["bitis_tarihi"]
     bilgi_degisti = (istek.baslik is not None and istek.baslik != g["baslik"]) or (
         istek.hatirlatma is not None and istek.hatirlatma != g["hatirlatma"]
@@ -122,15 +129,19 @@ def uygula(d: Depo, g: dict, belge, istek: Degisim) -> list[str]:
         belge.status = "Done" if istek.durum == "tamamlandi" else "Todo"
         # Sunucu tamamlanma gününü saklar. Yeniden açılan görevde gün silinir.
         belge.sp_tamamlanma = d.bugun if istek.durum == "tamamlandi" else None
-        yapilan.append("görevini tamamladı." if istek.durum == "tamamlandi" else "görevini yeniden açtı.")
+        ne = "görevini tamamladı." if istek.durum == "tamamlandi" else "görevini yeniden açtı."
+        yapilan.append((ne, fark("Görevin durumu", DURUM_ADLARI[g["durum"]], DURUM_ADLARI[istek.durum])))
     if gun_degisti:
         an = frappe.utils.get_datetime(belge.due_date) if belge.due_date else None
         belge.due_date = f"{istek.gun} {an:%H:%M:%S}" if an else f"{istek.gun} 00:00:00"
-        yapilan.append(f"görevinin gününü {gun_metni(istek.gun)} yaptı.")
+        gunu = {"bitis_tarihi": form["bitis_tarihi"]}
+        yapilan.append((f"görevinin gününü {gun_metni(istek.gun)} yaptı.", form_farklari(gunu, g, {"bitis_tarihi": istek.gun})))
     if bilgi_degisti:
         belge.title = istek.baslik
         belge.sp_hatirlatma = 1 if istek.hatirlatma else 0
-        yapilan.append("görevinin bilgilerini değiştirdi.")
+        bilgiler = {ad: form[ad] for ad in ("baslik", "hatirlatma")}
+        yeni = {"baslik": istek.baslik, "hatirlatma": istek.hatirlatma}
+        yapilan.append(("görevinin bilgilerini değiştirdi.", form_farklari(bilgiler, g, yeni)))
     if yapilan:
         belge.save()
     if istek.durum == "tamamlandi" and g["durum"] != "tamamlandi":

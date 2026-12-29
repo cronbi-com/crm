@@ -22,6 +22,7 @@ from sales_partner_core.baglam import ApiHatasi, Baglam, kayit_yok
 from sales_partner_core.crm import ekler, istek_tekrari, kayitlar
 from sales_partner_core.crm.arama_numarasi import arama_telefonu, aranmaz
 from sales_partner_core.crm.denetim import denetim_yaz
+from sales_partner_core.crm.denetim_degerleri import form_farklari
 from sales_partner_core.crm.depo import Depo, sade
 from sales_partner_core.crm.sabitler import TABLOLAR
 from sales_partner_core.crm.sema import form_semasi, semayla_dogrula
@@ -271,7 +272,14 @@ def ana_kisi_yap(b: Baglam, kod: str, anahtar: str | None, govde) -> dict:
         eski, _ = _bul_ya_da_ac(d, {alan: a[alan] or None for alan in ALANLAR}, a["_sahip"], None)
         _bagla("aday", a, eski)
         ekler.ana_karti_degistir(a, eski, kisi.name)
-        denetim_yaz(b, "kayit-degisikligi", f"“{a['ad']}” yerine “{yeni['ad']}” adlı kişiyi ana kişi yaptı.", {**a, "ad": yeni["ad"]})
+        form = form_semasi("aday-duzenle", {})["properties"]
+        denetim_yaz(
+            b,
+            "kayit-degisikligi",
+            f"“{a['ad']}” yerine “{yeni['ad']}” adlı kişiyi ana kişi yaptı.",
+            {**a, "ad": yeni["ad"]},
+            degisiklikler=form_farklari({alan: form[alan] for alan in ALANLAR}, a, yeni),
+        )
         return kod, oku(kod)
 
     def oku(_) -> dict:

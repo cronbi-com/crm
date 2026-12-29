@@ -11,6 +11,7 @@ Testler işlevleri oturumdaki kullanıcıyla çağırır. Böylece Frappe'nin iz
 Her test kendi yazdığını geri alır.
 """
 
+import email
 import hashlib
 import hmac
 import io
@@ -18,6 +19,7 @@ import json
 import os
 import re
 import time
+from email import policy
 from unittest.mock import MagicMock, patch
 
 import frappe
@@ -45,6 +47,7 @@ from sales_partner_core.crm import (
     yetki,
     yollar,
 )
+from sales_partner_core.crm.test_eposta_resimleri import resimleri_denetle
 from sales_partner_core.crm.yetki import Kisiler, crm_baglami, satis_ekibi_var
 from sales_partner_core.yapay_zeka.cekirdek.sinama import ag_kilidini_kur
 
@@ -1535,6 +1538,8 @@ class TestEpostaGonderimi(EpostaTesti):
         self.assertEqual(kuyruk.message_id, kayit.mesaj_kimligi)
         self.assertIn("Reply-To: seda.ozdemir.istoc@localhost.test", kuyruk.message)
         self.assertIn("X-Mailgun-Variables", kuyruk.message)
+        ileti = email.message_from_string(kuyruk.message, policy=policy.default)
+        resimleri_denetle(self, ileti.get_body(("html",)).get_content(), ileti=ileti)
         alicilar = frappe.get_all("Email Queue Recipient", filters={"parent": kuyruk.name}, pluck="recipient")
         self.assertEqual(alicilar, ["aday01@ornek.test"])
         iletisim = frappe.get_doc("Communication", kuyruk.communication)
@@ -1544,6 +1549,9 @@ class TestEpostaGonderimi(EpostaTesti):
         )
         self.assertEqual(kayit.iletisim_kaydi, iletisim.name)
         self.assertIn("Sayın Ayşe Korkmaz,", iletisim.content)
+        # Yazışma kaydında logo resmi yerine marka adı durur. Resim kalsaydı Frappe her e-postada yeni bir dosya açardı.
+        self.assertNotRegex(iletisim.content, "<img|<!--")
+        self.assertFalse(frappe.db.exists("File", {"attached_to_doctype": "Communication", "attached_to_name": iletisim.name}))
 
     def test_teklif_epostasina_pdf_eklenir_ve_teklif_gidince_gonderildi_olur(self):
         alanlar = {"para_birimi": "TRY", "kalemler": [{"urun_kodu": "URN-0001", "miktar": 1}]}
@@ -1689,6 +1697,11 @@ class TestEpostaGonderimi(EpostaTesti):
         self.assertEqual(veri["h:Reply-To"], "seda.ozdemir.istoc@localhost.test")
         self.assertEqual(veri["v:sp_gonderim"], sonuc["kod"])
         self.assertTrue(veri["html"].startswith("<!doctype html>"))
+        # Logo Mailgun'a ayrı dosya olarak gider. HTML'deki adres dosyanın adıdır.
+        self.assertNotIn("data:image", veri["html"])
+        (tur, (ad, icerik, icerik_turu)) = cagri.kwargs["files"][-1]
+        self.assertEqual([tur, icerik[:4], icerik_turu], ["inline", b"\x89PNG", "image/png"])
+        self.assertEqual(re.findall(r'src="([^"]+)"', veri["html"]), [f"cid:{ad}"])
         ek_adi, ek_icerigi, ek_turu = cagri.kwargs["files"][0][1]
         self.assertEqual([ek_adi, ek_icerigi[:5], ek_turu], ["Teklif-TKL-0001.pdf", b"%PDF-", "application/pdf"])
         ek = pdf_bilgisi(ek_icerigi)
@@ -1896,10 +1909,9 @@ class TestEpostaMetniVeTaslagi(EpostaTesti):
         # Eski ekranın form alanları da aynı sınırı taşır.
         self.hata(400, eposta.onizle, tanitim("ADY-0001", konu="x" * 121))
 
-    def test_logo_epostanin_icindedir_disaridan_resim_istenmez(self):
+    def test_onizlemede_logo_gorunur_disaridan_resim_istenmez(self):
         html = eposta.onizle(self.b, tanitim("ADY-0001"))["html"]
-        self.assertNotIn("<img", html)
-        self.assertEqual(html.count("<svg "), 1)
+        resimleri_denetle(self, html)
 
     def test_imzanin_bos_satiri_yalniz_duzenleme_ekraninda_gorunur(self):
         self.ayar_yaz(imza_telefonu="")
@@ -2401,7 +2413,7 @@ class TestRolMatrisi(CrmTesti):
     KURUMLAR = {"kayit_turu": "kurum", "kaynak_kodu": "KRM-0009", "hedef_kodu": "KRM-0005"}
 
     SALT_OKUR = "Muhasebe rolü bu kaydı değiştiremez. Kaydı yalnız okuyabilir."
-    SILEMEZ = "Operasyon rolü kayıt silemez ve kayıt birleştiremez."
+    SILEMEZ = "Operasyon rolü kayıt birleştiremez."
 
     def reddedilir(self, is_, *girdiler, kod: str = "yetki-yok") -> ApiHatasi:
         hata = self.hata(403, is_, *girdiler)
@@ -2546,13 +2558,14 @@ class TestRolMatrisi(CrmTesti):
         self.b.rol = "muhasebe"
         yetki.yazma_izni(self.b, "teklif-durumu")
         yetki.yazma_izni(self.b, "odeme-karari")
-        for is_ in ("kayit", "birlestir", "ice-aktar", "ek", "ek-sil", "destek", "teklif-ekle"):
+        for is_ in ("kayit", "sil", "kendi-sil", "birlestir", "ice-aktar", "ek", "ek-sil", "destek", "teklif-ekle"):
             self.salt_okur(yetki.yazma_izni, is_)
         self.assertEqual(self.reddedilir(yetki.yazma_izni, "eposta").mesaj, "Muhasebe rolü e-posta gönderemez.")
         self.b.rol = "operasyon"
-        yetki.yazma_izni(self.b, "ek")
-        for is_ in ("birlestir", "ek-sil"):
-            self.assertEqual(self.reddedilir(yetki.yazma_izni, is_, kod="silemez").mesaj, self.SILEMEZ)
+        # Operasyon siler ve geri alır. Birleştirme geri alınamadığı için yasak kalır.
+        for is_ in ("ek", "ek-sil", "sil", "kendi-sil"):
+            yetki.yazma_izni(self.b, is_)
+        self.assertEqual(self.reddedilir(yetki.yazma_izni, "birlestir", kod="silemez").mesaj, self.SILEMEZ)
         for rol in ("sahip", "ag-lideri", "ortak"):
             self.b.rol = rol
             yetki.yazma_izni(self.b, "ek-sil")

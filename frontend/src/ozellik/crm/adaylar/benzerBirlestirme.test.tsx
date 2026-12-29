@@ -442,8 +442,12 @@ describe('düzenlenen aday bu arada değişirse', () => {
     expect(kayit(YENI)).toMatchObject({ sehir: 'İzmir', surum: '2' });
     // Bu düğme de formun açıldığı andaki sürümü gönderir. Başkasının değişikliği silinmez.
     await userEvent.click(within(cekmece).getByRole('button', { name: 'Yine de kaydedin' }));
-    expect(await within(cekmece).findByText(/siz bakarken değişti/, {}, BEKLE)).toBeVisible();
+    expect(
+      await within(cekmece).findByText(/Siz yazarken bu kayıt değişti/, {}, BEKLE),
+    ).toBeVisible();
     expect(kayit(YENI)).toMatchObject({ sehir: 'İzmir', surum: '2' });
+    expect(within(cekmece).queryByRole('button', { name: 'Yine de kaydedin' })).toBeNull();
+    expect(within(cekmece).getByRole('button', { name: /Yeni bilgileri getirin$/ })).toBeVisible();
   }, 60_000);
 
   it('uyarıdan sonra değişirse sunucu geri çevirir, düğme kalkar', async () => {

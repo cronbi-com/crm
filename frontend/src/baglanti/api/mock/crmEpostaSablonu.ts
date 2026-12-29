@@ -340,15 +340,14 @@ const dugmeHtml = (y: Yazilar) =>
   );
 
 /**
- * Logo. SVG çizimi e-postanın içindedir, dışarıdan resim istenmez.
- * Gmail, Outlook ve Yahoo gömülü SVG'yi siler. O zaman altındaki yazı logonun yerine geçer.
- * SVG çizilince yazı kutunun dışında kalır ve görünmez.
+ * Logo. Önizleme bu HTML'i gösterir, bu yüzden resim HTML'in içindedir. E-posta giderken sunucu resmi ek parça yapar.
+ * Resim görünmezse yerinde marka adı (`alt`) yazar.
+ * Windows'taki Outlook CSS ölçüsüne bakmaz. `width` ve `height` yazılmazsa logoyu iki kat büyük gösterir.
  */
 const logoHtml = () =>
-  `<div data-bolum="logo" style="height:${LOGO.boy}px;overflow:hidden">` +
-  `<a href="${SITE_ADRESI}/" style="display:block;text-decoration:none">` +
-  `<svg xmlns="http://www.w3.org/2000/svg" width="${LOGO.en}" height="${LOGO.boy}" viewBox="${LOGO.kutu}" aria-hidden="true" style="display:block">${LOGO.cizim}</svg>` +
-  `<span style="display:block;${YAZI};font-size:28px;line-height:${LOGO.boy}px;font-weight:bold;white-space:nowrap">${LOGO.yazi.map((p) => `<span style="color:${p.renk}">${kacis(p.metin)}</span>`).join('')}</span></a></div>`;
+  `<div data-bolum="logo"><a href="${SITE_ADRESI}/" style="display:block;text-decoration:none">` +
+  `<img src="data:image/png;base64,${LOGO.resim}" width="${LOGO.en}" height="${LOGO.boy}" alt="Segika" ` +
+  `style="display:block;border:0;${YAZI};font-size:28px;line-height:${LOGO.boy}px;font-weight:bold;white-space:nowrap;color:${LOGO.yazi[0].renk}"></a></div>`;
 
 type ImzaAlani = keyof typeof IMZA_IPUCLARI;
 
@@ -436,7 +435,7 @@ function sablonIci(g: EpostaGirdisi, y: Yazilar): string {
   const ust = aliciSatirlari(g.alici);
   const girisler = ['talep-tesekkuru', y.bul('giris'), 'firma-cumlesi'].filter(y.var);
   return (
-    satir(logoHtml(), `padding:24px 24px 16px;border-bottom:1px solid ${RENK.cizgi}`) +
+    satir(logoHtml(), `padding:12px 8px 4px;border-bottom:1px solid ${RENK.cizgi}`) +
     (ust.length
       ? satir(
           ust.map(kacis).join('<br>'),

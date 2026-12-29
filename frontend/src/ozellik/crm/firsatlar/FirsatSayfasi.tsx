@@ -21,6 +21,9 @@ import { KayitGecisi } from '../ortak/KayitGecisi';
 import { Gecmis, KayitSayfasi, Oneriler } from '../ortak/KayitSayfasi';
 import { NotGunlugu } from '../ortak/NotGunlugu';
 import { Bilgiler, Bolum, IsBilgisi } from '../ortak/parcalar';
+import { KayitYonetimi } from '../ortak/silme/KayitYonetimi';
+import { useAcilisKaydi } from '../ortak/useAcilisKaydi';
+import { useDuzenleme } from '../ortak/silme/useDuzenleme';
 import { SorumluSecimi } from '../ortak/SorumluSecimi';
 import type { Firsat } from '../sorgular';
 import { FirsatinTeklifi } from '../teklifler/FirsatinTeklifi';
@@ -120,14 +123,20 @@ function Ozet({
 export function FirsatIcerigi({ model, firsat }: { model: FirsatModeli; firsat: Firsat }) {
   const { t } = useTranslation();
   const gezin = useNavigate();
-  const [acik, setAcik] = useState<'duzenle' | 'kayip' | null>(null);
+  const [kayipAcik, setKayipAcik] = useState(false);
+  const duzenleme = useDuzenleme();
+  // İlk değerleri sunucu hazırlar. Şirketin fırsat için tanımladığı alanlar da içindedir.
+  const acilis = useAcilisKaydi(duzenleme.acik && model.izin.yazabilir, {
+    degerler: firsat.form_degerleri,
+    surum: firsat.surum,
+  });
   // Bu aşamanın işi tekliftir. Teklif bu yüzden üst karttadır.
   const temsilciSecilir = model.izin.sorumluAtayabilir && model.sorumlular.length > 0;
   const teklifAsamasi = firsat.asama === 'teklif' && adresEtkinMi('crm-teklif');
   const eylem = useFirsatEylemleri({
     model,
     firsat,
-    kayipSor: () => setAcik('kayip'),
+    kayipSor: () => setKayipAcik(true),
     teklifHazirla: teklifAsamasi
       ? () => void gezin({ to: `/crm/firsatlar/${firsat.kod}/teklif` })
       : null,
@@ -177,6 +186,15 @@ export function FirsatIcerigi({ model, firsat }: { model: FirsatModeli; firsat: 
         <KayitBasi
           ad={firsat.ad}
           durum={<DurumEtiketi durum={model.asamaEtiketi} metin={firsat.asama_adi} />}
+          yonetim={
+            <KayitYonetimi
+              duzenle={
+                model.izin.yazabilir ? { etiket: t('crm:firsat.duzenle'), ac: duzenleme.ac } : null
+              }
+              silinmez={firsat.asama === 'kazanildi'}
+              sil={{ tur: 'firsatlar', kod: firsat.kod, ad: firsat.ad, surum: firsat.surum }}
+            />
+          }
           ana={eylem.ana}
           eylemler={eylem.eylemler}
         >
@@ -213,7 +231,7 @@ export function FirsatIcerigi({ model, firsat }: { model: FirsatModeli; firsat: 
               <p className={stiller.cumle}>{t('crm:firsat.kaybedildi')}</p>
             ) : null}
           </div>
-          <FirsatKarari model={model} firsat={firsat} kayipSor={() => setAcik('kayip')} />
+          <FirsatKarari model={model} firsat={firsat} kayipSor={() => setKayipAcik(true)} />
           {teklifAsamasi ? <FirsatinTeklifi firsatKodu={firsat.kod} /> : null}
           {model.kabulTeklifi ? (
             <p className={stiller.cumle}>
@@ -261,15 +279,6 @@ export function FirsatIcerigi({ model, firsat }: { model: FirsatModeli; firsat: 
           kayitKodu={firsat.kod}
           kapali={!firsat.acik}
           ekIslemler={[
-            ...(model.izin.yazabilir
-              ? [
-                  {
-                    kimlik: 'duzenle',
-                    etiket: t('crm:islem.duzenle'),
-                    ac: () => setAcik('duzenle'),
-                  },
-                ]
-              : []),
             ...(adresEtkinMi('crm-eposta-firsat')
               ? [
                   {
@@ -282,18 +291,22 @@ export function FirsatIcerigi({ model, firsat }: { model: FirsatModeli; firsat: 
           ]}
         />
         <FormCekmecesi
-          acik={acik === 'duzenle'}
-          kapat={() => setAcik(null)}
+          acik={duzenleme.acik && model.izin.yazabilir}
+          kapat={duzenleme.kapat}
           baslik={t('crm:islem.duzenleBasligi')}
+          aciklama={
+            model.izin.sorumluAtayabilir
+              ? t('crm:firsat.duzenleAciklama')
+              : t('crm:firsat.duzenleAciklamaOrtak')
+          }
           form="firsat-duzenle"
-          // İlk değerleri sunucu hazırlar. Şirketin fırsat için tanımladığı alanlar da içindedir.
-          baslangic={firsat.form_degerleri}
+          acilis={acilis}
           gonderEtiketi={t('crm:islem.duzenleKaydet')}
-          gonder={model.duzenle}
+          gonder={(alanlar) => model.duzenle(alanlar, acilis.surum)}
         />
         <FormCekmecesi
-          acik={acik === 'kayip'}
-          kapat={() => setAcik(null)}
+          acik={kayipAcik}
+          kapat={() => setKayipAcik(false)}
           baslik={t('crm:islem.kayipBasligi')}
           aciklama={t('crm:firsat.kayipAciklama')}
           form="kayip"

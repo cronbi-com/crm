@@ -118,7 +118,7 @@ function gorunenKayit(b: Baglam, tur: unknown, kod: unknown): BagliKayit | null 
  * Kayıt zaten görünen kayıttır. Bu yüzden personel için ek kapsam denetimi gerekmez.
  */
 function silebilir(b: Baglam, sahip: string | null): boolean {
-  if (!izinler(b).kayit_silebilir) return false;
+  if (!izinler(b).kendi_kaydini_silebilir) return false;
   return b.personel || b.ortakKodu === sahip;
 }
 

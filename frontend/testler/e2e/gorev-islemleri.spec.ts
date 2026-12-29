@@ -95,7 +95,14 @@ for (const genislik of [ILK_GENISLIK, MASAUSTU]) {
       page.getByRole('list', { name: 'Sonraki günler' }).getByText('Numune gönderin.'),
     ).toBeVisible();
 
-    await gecikenler.getByRole('button', { name: `Düzenleyin: ${GOREV}` }).click();
+    // Telefonda düzenleme ve silme tek düğmededir. Geniş ekranda ikisi de satırdadır.
+    const islemler = gecikenler.getByRole('button', { name: `İşlemler: ${GOREV}` });
+    if (await islemler.isVisible()) {
+      await islemler.click();
+      await page.getByRole('button', { name: 'Düzenleyin', exact: true }).click();
+    } else {
+      await gecikenler.getByRole('button', { name: `Düzenleyin: ${GOREV}` }).click();
+    }
     const duzenle = page.getByRole('dialog', { name: 'Görevi düzenleyin' });
     await duzenle.getByRole('textbox', { name: /^Görev(?!in)/ }).fill('Yeni fiyatı gönderin.');
     // Çekmece kayarken basılan düğme elin altından gider ve tıklama kaybolur.

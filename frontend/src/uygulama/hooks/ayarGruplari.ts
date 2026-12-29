@@ -25,6 +25,7 @@ export const AYAR_GRUPLARI: readonly AyarGrubu[] = [
       'crm-ozel-alanlar',
       'crm-otomatik-kurallar',
       'crm-yardim-kisileri',
+      'crm-silinenler',
       YAPAY_ZEKA,
     ],
   },

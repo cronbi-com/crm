@@ -212,3 +212,8 @@ export function dosyaIndir(dosya: Blob, ad: string): void {
   baglanti.click();
   URL.revokeObjectURL(adres);
 }
+
+/** Uzun notun ve görüşmenin kısa adı. Düğmenin adında ve silme onayında yazar. */
+export function kisalt(metin: string, enCok = 60): string {
+  return metin.length > enCok ? `${metin.slice(0, enCok - 1).trimEnd()}…` : metin;
+}

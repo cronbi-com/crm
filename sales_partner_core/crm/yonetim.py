@@ -23,6 +23,7 @@ import frappe
 
 from sales_partner_core.baglam import PERSONEL, ApiHatasi, Baglam, kayit_yok
 from sales_partner_core.crm import anlik_bildirim, denetim
+from sales_partner_core.crm.denetim_degerleri import fark
 from sales_partner_core.crm.depo import tr_anahtar
 from sales_partner_core.crm.kayitlar import nesne, surum_eski
 from sales_partner_core.crm.sabitler import ROL_ADLARI
@@ -264,7 +265,9 @@ def kullanici_guncelle(b: Baglam, kod: str, govde) -> dict:
         raise sinir_doldu(sinir["sinir"])
     if yeni_rol != k["rol"]:
         profil.rol = yeni_rol
-        denetim.denetim_yaz(b, "kullanici", f"{k['ad']} adlı kullanıcının rolünü “{ROL_ADLARI[yeni_rol]}” yaptı.")
+        farklar = fark("Rolü", ROL_ADLARI[k["rol"]], ROL_ADLARI[yeni_rol])
+        ne = f"{k['ad']} adlı kullanıcının rolünü “{ROL_ADLARI[yeni_rol]}” yaptı."
+        denetim.denetim_yaz(b, "kullanici", ne, degisiklikler=farklar)
     if yeni_durum != k["durum"] and (yeni_durum == "kapali") != (k["durum"] == "kapali"):
         hesap = frappe.get_doc("User", k["_kullanici"])
         hesap.enabled = 0 if yeni_durum == "kapali" else 1
@@ -272,7 +275,8 @@ def kullanici_guncelle(b: Baglam, kod: str, govde) -> dict:
         if yeni_durum == "kapali":
             anlik_bildirim.hesap_kapandi(hesap.name)
         yapilan = "kapattı" if yeni_durum == "kapali" else "açtı"
-        denetim.denetim_yaz(b, "kullanici", f"{k['ad']} adlı kullanıcının hesabını {yapilan}.")
+        farklar = fark("Hesabın durumu", DURUM_ADLARI[k["durum"]], DURUM_ADLARI[yeni_durum])
+        denetim.denetim_yaz(b, "kullanici", f"{k['ad']} adlı kullanıcının hesabını {yapilan}.", degisiklikler=farklar)
     # Sürüm her yazmada değişir. Böylece ekran eski sürümle ikinci kez yazamaz.
     profil.save(ignore_permissions=True)
     return kullanici_satiri(b, next(x for x in proje_kullanicilari(b) if x["_ad"] == k["_ad"]))

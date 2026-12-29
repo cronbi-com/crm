@@ -199,6 +199,17 @@ glance, and the owner must grasp the first viewport in 5 seconds.
 - Motion: central tokens only, default `cubic-bezier(.65, 0, .35, 1)`, positive two-way
   durations, `prefers-reduced-motion` honoured, state/ARIA/focus update immediately, no
   `transition: all`.
+- Edit and delete sit in one place on every CRM record page: `KayitYonetimi`, in the top card beside
+  the record name. On a phone they are visible without scrolling. List rows use `SatirIslemleri`.
+  When an action is not possible, the reason and the next step are written in its place (`engel`).
+  Do not add a second edit or delete button elsewhere, and do not build another confirm window:
+  call `silmeIste` from `src/ozellik/crm/ortak/silme/depo.ts`. The window shows the server's
+  `silme-onizleme` answer first. A blocked delete shows the reason instead of the button.
+  Gate: `testler/e2e/kayit-silme.spec.ts`.
+- A form that edits an existing record keeps its values and `surum` together from the moment it opens.
+  Use `useAcilisKaydi` and pass `acilis` to `FormCekmecesi`. Never send the record's live `surum`:
+  a background refetch would silently overwrite someone else's change.
+  Gate: `src/ozellik/crm/ortak/eskiKayit.test.tsx`.
 
 ## 6. Turkish text rules
 

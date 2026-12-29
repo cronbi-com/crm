@@ -1,6 +1,5 @@
 import { Link } from '@tanstack/react-router';
 import { Checkbox } from 'antd';
-import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { EylemSatiri } from '@/katalog/EylemSatiri';
 import { IkincilDugme } from '@/katalog/IkincilDugme';
@@ -8,8 +7,10 @@ import { PhoneIcon } from '@/tasarim/simge';
 import { telefonBaglantisi } from '@/uygulama/bicim';
 import type { Gorev } from '../sorgular';
 import stiller from './crm.module.css';
-import { FormCekmecesi } from './FormCekmecesi';
 import { isZamaniCumlesi } from './model';
+import { SatirIslemleri } from './silme/SatirIslemleri';
+import { useSilmeYetkisi } from './silme/useSilmeYetkisi';
+import { useGorevFormu, type GorevFormIstegi } from './useGorevFormu';
 import type { GorevIslemi } from './useGorevIslemi';
 
 /** Görevin bağlı olduğu kaydın adresi. */
@@ -36,16 +37,29 @@ function GorevEylemleri({
   gorev,
   islem,
   ac,
+  silebilir,
 }: {
   gorev: Gorev;
   islem: GorevIslemi;
-  ac: (form: { tur: 'duzenle' | 'takip'; gorev: Gorev }) => void;
+  silebilir: boolean;
+  ac: (istek: GorevFormIstegi) => void;
 }) {
   const { t } = useTranslation();
   const ad = gorev.baslik;
   const ara = telefonBaglantisi(gorev.arama_telefonu);
-  if (islem.tamamMi(gorev)) {
-    if (!islem.geriAlinabilir(gorev)) return null;
+  const tamam = islem.tamamMi(gorev);
+  // Öteki listelerdeki aynı iki düğme. Biten görev de düzenlenir, sunucu ve pano da böyledir.
+  const satirIslemleri =
+    islem.yazabilir || silebilir ? (
+      <SatirIslemleri
+        kayit={{ tur: 'gorevler', kod: gorev.kod, ad, surum: gorev.surum }}
+        duzenle={islem.yazabilir ? () => ac({ tur: 'duzenle', gorev }) : null}
+      />
+    ) : null;
+  if (tamam) {
+    if (!islem.geriAlinabilir(gorev)) {
+      return satirIslemleri ? <div className={stiller.gorevEylemleri}>{satirIslemleri}</div> : null;
+    }
     return (
       <div className={stiller.gorevEylemleri}>
         <EylemSatiri>
@@ -65,10 +79,11 @@ function GorevEylemleri({
             {t('crm:gorevler.geriAl')}
           </IkincilDugme>
         </EylemSatiri>
+        {satirIslemleri}
       </div>
     );
   }
-  if (!ara && !islem.yazabilir) return null;
+  if (!ara && !islem.yazabilir && !silebilir) return null;
   const ertelenir = islem.yazabilir && gorev.ertelenebilir;
   return (
     <div className={stiller.gorevEylemleri}>
@@ -98,15 +113,8 @@ function GorevEylemleri({
             {t('crm:gorevler.haftaya')}
           </IkincilDugme>
         ) : null}
-        {islem.yazabilir ? (
-          <IkincilDugme
-            aria-label={t('crm:gorevler.duzenleyinAdi', { ad })}
-            onClick={() => ac({ tur: 'duzenle', gorev })}
-          >
-            {t('crm:gorevler.duzenleyin')}
-          </IkincilDugme>
-        ) : null}
       </EylemSatiri>
+      {satirIslemleri}
     </div>
   );
 }
@@ -118,6 +126,8 @@ export interface GorevListesiOzellikleri {
   kayitBaglantisi?: boolean;
   /** Listenin erişilebilir adı. */
   etiket: string;
+  /** Formu sayfa tutuyorsa onu açan işlev. Verilmezse liste kendi formunu çizer. */
+  formAc?: (istek: GorevFormIstegi) => void;
 }
 
 /**
@@ -132,12 +142,11 @@ export function GorevListesi({
   islem,
   kayitBaglantisi = false,
   etiket,
+  formAc,
 }: GorevListesiOzellikleri) {
   const { t } = useTranslation();
-  const [form, setForm] = useState<{ tur: 'duzenle' | 'takip'; gorev: Gorev } | null>(null);
-  /** Çekmece kapanırken içeriği silinmesin diye son form ayrı durur. */
-  const [sonForm, setSonForm] = useState(form);
-  if (form && form !== sonForm) setSonForm(form);
+  const silebilir = useSilmeYetkisi('gorevler');
+  const kendiFormu = useGorevFormu(islem, gorevler);
   return (
     <>
       <ul className={stiller.gorevler} aria-label={etiket}>
@@ -193,38 +202,17 @@ export function GorevListesi({
                   </Link>
                 ) : null}
               </div>
-              <GorevEylemleri gorev={gorev} islem={islem} ac={setForm} />
+              <GorevEylemleri
+                gorev={gorev}
+                islem={islem}
+                ac={formAc ?? kendiFormu.ac}
+                silebilir={silebilir}
+              />
             </li>
           );
         })}
       </ul>
-      <FormCekmecesi
-        acik={form !== null}
-        kapat={() => setForm(null)}
-        baslik={
-          sonForm?.tur === 'takip'
-            ? t('crm:gorevler.form.takipBaslik')
-            : t('crm:gorevler.form.duzenleBaslik')
-        }
-        aciklama={sonForm?.tur === 'takip' ? t('crm:gorevler.form.takipAciklama') : undefined}
-        form="gorev"
-        baslangic={
-          sonForm?.tur === 'duzenle'
-            ? {
-                baslik: sonForm.gorev.baslik,
-                bitis_tarihi: sonForm.gorev.bitis_tarihi,
-                hatirlatma: sonForm.gorev.hatirlatma,
-              }
-            : undefined
-        }
-        gonderEtiketi={
-          sonForm?.tur === 'takip' ? t('crm:gorevler.form.ekle') : t('crm:gorevler.form.kaydet')
-        }
-        gonder={async (alanlar) => {
-          if (!form) return;
-          await (form.tur === 'takip' ? islem.takipEkle : islem.duzenle)(form.gorev, alanlar);
-        }}
-      />
+      {formAc ? null : kendiFormu.pencere}
     </>
   );
 }

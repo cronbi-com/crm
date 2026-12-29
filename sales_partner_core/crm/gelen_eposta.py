@@ -42,6 +42,7 @@ from rq.timeouts import JobTimeoutException
 from sales_partner_core.baglam import PERSONEL, ApiHatasi
 from sales_partner_core.crm import aday_durumu, baglanti, bildirim, eposta
 from sales_partner_core.crm.depo import bugun
+from sales_partner_core.crm.kayitlar import kaydi_kilitle
 from sales_partner_core.crm.sabitler import KAYIT_TURLERI, OKUMA_SINIRI, SIRKET_KUTULARI
 from sales_partner_core.crm.yetki import varsayilan_proje
 
@@ -54,7 +55,7 @@ ALINTI_EN_UZUN = 200
 TALEP = "HD Ticket"
 GERI_ALMA_NOKTASI = "sp_gelen_eposta"
 OZET_EN_UZUN = 140
-# Bu hatalar e-postanın kusuru değildir. Şirket kutusunda e-posta atlanmaz, sonraki çekmede yeniden okunur.
+# Bu hatalar e-postanın kusuru değildir. E-posta hiçbir kutuda atlanmaz, sonraki çekmede yeniden okunur.
 GECICI_HATALAR = (frappe.QueryDeadlockError, frappe.QueryTimeoutError)
 # Talep açıldıktan sonraki bu kadar saniye içinde gelen e-posta, talebi açan ilk e-posta sayılır.
 ILK_EPOSTA_SURESI = 60
@@ -77,6 +78,9 @@ def iletisim_eklenecek(doc, method=None) -> None:
     except JobTimeoutException:
         raise
     except Exception as hata:
+        if gecici_mi(hata):
+            _yeniden_okut(doc)
+            raise
         # Kutunun bağlı olup olmadığı bilinmiyor. Bu hesap başka bir hesap olabilir, bu yüzden e-postası engellenmez.
         _hatayi_kaydet("Gelen e-postanın kutusu bulunamadı", doc, hata)
         return
@@ -87,6 +91,9 @@ def iletisim_eklenecek(doc, method=None) -> None:
     except Exception as hata:
         if kutu["tur"] in SIRKET_KUTULARI:
             # Bu kutuyu `posta_kutusu.py` okur. Hatayı o karşılar ve e-postayı gerekirse yeniden dener.
+            raise
+        if gecici_mi(hata):
+            _yeniden_okut(doc)
             raise
         # Hata Frappe'ye çıkarsa Frappe e-postanın tamamını hata tablosuna yazar. Bu yüzden e-posta atlanır.
         _hatayi_kaydet("Gelen e-postanın kaydı bulunamadı", doc, hata)
@@ -119,9 +126,10 @@ def gecici_mi(hata: BaseException | None) -> bool:
 def iletisim_eklendi(doc, method=None) -> None:
     """`Communication` kancası (`after_insert`). Müşterinin gelen e-postasını işler.
 
-    Kanca hata vermez. E-posta alımı bu modülün hatası yüzünden durmamalıdır.
-    Şirket kutusunda iki hata yükselir: geçici veritabanı hatası ve işin süre sınırı. O kutuyu `posta_kutusu.py` okur,
-    e-postayı geri alır ve sonra yeniden okur. Hata burada yutulursa yanıt geçmişe hiç yazılmaz.
+    E-posta alımı bu modülün hatası yüzünden durmamalıdır. Bu yüzden iki hata dışında kanca hata vermez.
+    Geçici veritabanı hatası her kutuda yükselir. Kilitlenmede veritabanı e-postanın kaydını da geri almıştır.
+    Hata yutulsaydı e-posta kaybolurdu. Şirket kutusunu `posta_kutusu.py` yeniden okur, ötekini `_yeniden_okut` okutur.
+    İşin süre sınırı yalnız şirket kutusunda yükselir.
     """
     if not _musteri_epostasi(doc):
         return
@@ -130,7 +138,12 @@ def iletisim_eklendi(doc, method=None) -> None:
         yaniti_isle(doc)
     except Exception as hata:
         kutu = (doc.flags.get("sp_cozum") or {}).get("kutu")
-        if kutu and kutu["tur"] in SIRKET_KUTULARI and (isinstance(hata, JobTimeoutException) or gecici_mi(hata)):
+        sirket_kutusu = bool(kutu) and kutu["tur"] in SIRKET_KUTULARI
+        if gecici_mi(hata):
+            if not sirket_kutusu:
+                _yeniden_okut(doc)
+            raise
+        if sirket_kutusu and isinstance(hata, JobTimeoutException):
             raise
         # Bilerek geniş yakalama: kanca Frappe'nin e-posta alımının içinde çalışır.
         # Buradaki hata e-postanın kaydını da geri alırdı. Yarım yazı geri alınır, ayrıntı hata kaydına yazılır.
@@ -143,6 +156,36 @@ def iletisim_eklendi(doc, method=None) -> None:
             # Geri alma noktası kilitlenme sonrası silinmiş olabilir. Hata kaydı da başka uygulamaların kancasından geçer.
             # İkisi de hata verirse ayrıntı sunucunun günlük dosyasına yazılır. Kanca yine hata vermez.
             frappe.logger("sales_partner_core").exception("Gelen e-posta işlenemedi. Communication: %s", doc.name)
+
+
+def _yeniden_okut(doc) -> None:
+    """Frappe e-postayı işlemeden önce sunucuda "okundu" yapar ve bir daha okumaz. Arka plan işi bu işareti kaldırır.
+
+    İş hemen sıraya girer. Hata yükselince işlem geri alınır, kesinleşmeyi bekleyen iş hiç çalışmazdı.
+    """
+    if doc.flags.in_receive and doc.get("uid"):
+        frappe.enqueue("sales_partner_core.crm.gelen_eposta.yeniden_okut", hesap=doc.email_account, numara=str(doc.uid))
+
+
+def yeniden_okut(hesap: str, numara: str) -> None:
+    """Arka plan işi. E-postayı sunucuda "okunmadı" yapar. Frappe'nin sıradaki çekmesi e-postayı yeniden okur.
+
+    Yalnız "okunmamışları oku" kuralıyla çalışan tek klasörlü hesapta iş yapar. `baglanti.py` kutuyu böyle kurar.
+    """
+    belge = frappe.get_doc("Email Account", hesap)
+    if not (belge.enable_incoming and belge.use_imap and belge.email_sync_option == "UNSEEN" and len(belge.imap_folder) == 1):
+        return
+    sunucu = belge.get_incoming_server(in_receive=True)
+    if not sunucu or not getattr(sunucu, "imap", None):
+        return
+    try:
+        sunucu.imap.select(f'"{belge.imap_folder[0].folder_name}"')
+        durum, _ = sunucu.imap.uid("STORE", numara, "-FLAGS", "(\\SEEN)")
+    finally:
+        sunucu.imap.logout()
+    if durum == "OK":
+        # Frappe hata veren e-postanın ham hâlini saklar. E-posta yeniden okunacağı için o kopya gerekmez.
+        frappe.db.delete("Unhandled Email", {"email_account": hesap, "uid": numara})
 
 
 def _gelen_eposta(doc) -> bool:
@@ -514,12 +557,17 @@ def _gonderenden(doc, adres: str, ortak_proje: str | None = None) -> list[dict]:
 
 
 def _yaz(doc, hedef: dict, kutu: dict | None = None, adres: str | None = None) -> None:
+    if hedef["tur"] == "aday":
+        # Müşteri yanıt verdiyse e-posta gitmiştir. Bekleyen gönderimin sonucu yanıttan önce işlenir.
+        # Gönderen iş de önce gönderimi, sonra adayı kilitler. Aday önce kilitlenseydi iki iş birbirini kilitlerdi.
+        eposta.bekleyenleri_isle("aday", hedef["ad"])
+    if not kaydi_kilitle(hedef["tablo"], hedef["ad"]):
+        # Kayıt az önce silindi. Silinen kayda olay ve bildirim yazılmaz.
+        return
     if hedef["gecmise_yaz"]:
         gonderen = f"{hedef['musteri']} ({adres})" if adres else hedef["musteri"]
         _gecmise_yaz(doc, hedef, kutu, "gelen", gonderen)
     if hedef["tur"] == "aday":
-        # Müşteri yanıt verdiyse e-posta gitmiştir. Bekleyen gönderimin sonucu yanıttan önce işlenir.
-        eposta.bekleyenleri_isle("aday", hedef["ad"])
         # Yanıt tanıtım e-postasınadır. Tanıtım e-postası gitmemiş adayın durumu değişmez.
         aday_durumu.eposta_durumunu_yaz(hedef["ad"], "yanit-geldi", yalniz=("gonderildi", "ulasmadi"))
     if hedef.get("talebi_ac"):

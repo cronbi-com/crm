@@ -86,17 +86,6 @@ describe('hızlı kayıt', () => {
     expect([data?.aday.unvan, data?.aday.sehir]).toEqual(['Müdür', 'Bursa']);
   });
 
-  it('kişi yalnız kendi bugünkü notunu geri alır', async () => {
-    ornekRolSec('ortak');
-    const kod = (await notYaz()).data?.kod ?? '';
-    const sil = (k: string) => api.DELETE('/crm/notlar/{kod}', { params: { path: { kod: k } } });
-    ornekRolSec('sahip');
-    expect(await reddi(sil(kod))).toEqual([403, 'not-baskasinin']);
-    ornekRolSec('ortak');
-    await sil(kod);
-    expect(await reddi(sil(kod))).toEqual([404, 'kayit-yok']);
-  });
-
   it('ziyaret saati doldurur ve durumu değiştirmez, aynı istek dolu demez', async () => {
     ornekRolSec('ortak');
     const aday = () => crmDeposu().adaylar.find((a) => a.kod === KOD);

@@ -1097,6 +1097,53 @@ class TestKancaninSinirlari(FrappeYoluTesti):
             with self.assertRaises(frappe.PermissionError):
                 self.frappe_istegi(DESTEK, "/api/resource/CRM Deal")
 
+    OAUTH = "frappe.integrations.oauth2"
+    # Ayrı adresteki ekranın girişinde oturumla ya da belirteçle açılan adresler ve yöntemleri.
+    GIRIS_ISTEKLERI = (("authorize", "GET"), ("approve", "POST"), ("openid_profile", "GET"))
+
+    def test_tek_projeli_sitede_destek_ve_muhasebe_ayri_adresteki_ekrana_girer(self):
+        self.tek_projeye_indir()
+        sorgu = {"client_id": "x", "redirect_uri": "https://ekran.ornek.test/giris", "response_type": "code", "scope": "all openid"}
+        for kullanici in self.kisitlilar():
+            for ad, yontem in self.GIRIS_ISTEKLERI:
+                istek = {"yol": f"/api/method/{self.OAUTH}.{ad}", "sorgu": sorgu, "yontem": yontem}
+                self.assertIsNone(self.frappe_istegi(kullanici, **istek), f"{kullanici} {istek}")
+
+    def test_oauth_girisi_baska_hicbir_adresi_acmaz(self):
+        self.tek_projeye_indir()
+        yetki = f"/api/method/{self.OAUTH}.authorize"
+        kapalilar = [
+            # Belirteci ekran çerezsiz ister. O istekte kullanıcı misafirdir, bu yüzden oturuma açılmaz.
+            *({"yol": f"/api/method/{self.OAUTH}.{ad}", "form": {}} for ad in ("get_token", "revoke_token", "introspect_token", "register_client", "olmayan")),
+            {"yol": f"/api/method/{self.OAUTH}"},
+            {"yol": f"/api/method/{self.OAUTH}.get_oauth_server"},
+            {"yol": f"{yetki}x"},
+            {"yol": f"{yetki}/ek"},
+            {"yol": "/api/method/frappe.oauth.authorize"},
+            {"yol": "/api/resource/OAuth Client", "form": {}},
+            {"yol": "/api/resource/OAuth Client/ad", "govde": {"skip_authorization": 1}, "yontem": "PUT"},
+            # Giriş adresiyle birlikte başka işlev çalıştıran istekler.
+            {"yol": yetki, "sorgu": {"cmd": "frappe.client.set_value"}},
+            {"yol": yetki, "form": {"cmd": "frappe.client.delete"}},
+            {"yol": yetki, "govde": {"cmd": ["frappe.client.delete"]}},
+            {"yol": yetki, "sorgu": {"run_method": "x"}},
+            {"yol": "/api/method/frappe.ping", "sorgu": {"cmd": f"{self.OAUTH}.authorize"}},
+            {"yol": "/api/resource/CRM Deal", "sorgu": {"cmd": f"{self.OAUTH}.authorize"}, "form": {}},
+            # Ekranın kullanmadığı çağrı biçimleri.
+            {"yol": "/", "form": {"cmd": f"{self.OAUTH}.approve"}},
+            {"yol": f"/api/v2/method/{self.OAUTH}.approve", "form": {}},
+        ]
+        for kullanici in self.kisitlilar():
+            for istek in kapalilar:
+                with self.assertRaises(frappe.PermissionError, msg=f"{kullanici} {istek}"):
+                    self.frappe_istegi(kullanici, **istek)
+
+    def test_cok_projeli_sitede_oauth_adresleri_kapali_kalir(self):
+        for kullanici in (DESTEK, MUHASEBE, ORTAK, self.sahip2, self.ortak2):
+            for ad, yontem in self.GIRIS_ISTEKLERI:
+                with self.assertRaises(frappe.PermissionError, msg=f"{kullanici} {ad}"):
+                    self.frappe_istegi(kullanici, f"/api/method/{self.OAUTH}.{ad}", yontem=yontem)
+
     def test_okuma_listesindeki_her_islev_sitede_vardir(self):
         """Listede yazım hatası kalmaz. Kurulu olmayan uygulamanın işlevi atlanır."""
         # Frappe 16 bu işlevlerin adını değiştirdi. Her sürümde eski ya da yeni ad vardır.

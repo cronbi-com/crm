@@ -5,6 +5,8 @@ Kabul edilen teklif, kullanıcı onay verince fırsatın tutarını ve aşaması
 İstekler gerçek yönlendiriciden geçer.
 """
 
+import json
+
 import frappe
 
 from sales_partner_core.crm.test_crm import LIDER, MUHASEBE, ORTAK, SAHIP, teklif_postasi
@@ -45,6 +47,10 @@ class TeklifIslemiTesti(BaglantiTesti):
         kod, yanit, _ = self.istek("PATCH", f"crm/teklifler/{t['kod']}", {"durum": durum, "surum": t["surum"], **ek})
         self.assertEqual(kod, beklenen, yanit)
         return yanit
+
+    def son_degisiklikler(self, kod: str) -> list:
+        ham = frappe.get_all("SP CRM Denetim", filters={"kayit_kodu": kod}, pluck="degisiklikler", order_by="creation desc, name desc", limit=1)
+        return json.loads(ham[0])
 
     def taslak(self, firsat: str = "FRS-0001", **ek) -> dict:
         durum, yanit, _ = self.istek("POST", "crm/teklifler", {"firsat_kodu": firsat, "alanlar": alanlar(**ek)})
@@ -185,6 +191,8 @@ class TestFirsataIsleme(TeklifIslemiTesti):
         firsat = self.firsat()
         # Fırsatın tutarı KDV hariçtir. Hakediş bu tutardan hesaplanır.
         self.assertEqual([firsat["tutar"], firsat["asama"]], [kdv_haric, "kazanildi"])
+        asama, tutar = self.son_degisiklikler("FRS-0001")
+        self.assertEqual([asama["alan"], tutar["alan"], tutar["eski"]], ["Aşama", "Tutar (₺)", "80.000 ₺"])
         # Aynı istek ikinci kez gelirse fırsat yeniden değişmez.
         self.assertEqual(self.hata(self.isle(t))[:2], [409, "firsat-kapali"])
 
@@ -283,6 +291,13 @@ class TestSecenekliTeklif(TeklifIslemiTesti):
         self.assertEqual([t["durum"], t["secilen_paket"]], ["kabul", 2])
         cumle = frappe.get_all("SP CRM Denetim", filters={"kayit_kodu": t["kod"]}, pluck="cumle", order_by="creation desc, name desc", limit=1)[0]
         self.assertIn("Seçilen paket: Mağaza paketi (yıllık).", cumle)
+        self.assertEqual(
+            self.son_degisiklikler(t["kod"]),
+            [
+                {"alan": "Teklifin durumu", "eski": "Gönderildi", "yeni": "Kabul edildi"},
+                {"alan": "Seçilen paket", "eski": None, "yeni": "Mağaza paketi (yıllık)"},
+            ],
+        )
 
     def test_ret_paket_istemez_ve_toplam_teklif_paketi_yok_sayar(self):
         t = self.durum_yaz(self.secenekli_teklif(), "red", paket=2)
