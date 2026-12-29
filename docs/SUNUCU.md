@@ -2691,6 +2691,9 @@ Sayfalı istek iki adımda çalışır. Kod `crm/liste_sayfalari.py` dosyasında
 
 - Böylece sayfadaki satır, sayfasız listedeki satırın aynısıdır.
 - Arama ve sıralama dizinde, bellekte yapılır. Arama metni hiçbir sorguya yazılmaz.
+- Aday dizini yalnız filtrenin, aramanın ve sıralamanın baktığı sütunları okur. Uzun metinleri okumaz.
+- Aday listesinin özet sayılarını veritabanı sayar.
+- İlçe ve iş merkezi seçimine uymayan adayı veritabanı eler. Son kararı yine bellekteki kural verir.
 - Destek talepleri bu yolu kullanmaz. Talep listesi eski işlevden gelir ve sayfası o listeden kesilir.
 
 5.100 adaylı denemenin sonuçları şunlardır. Ölçüm 23 Aralık 2026 Çarşamba günü yapıldı.

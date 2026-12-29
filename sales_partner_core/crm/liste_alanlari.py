@@ -209,6 +209,11 @@ class ListeSuzgeci:
     siralar: list
     bugun: str
 
+    def kullanilan_alanlar(self) -> set[str]:
+        """Filtrenin ve sıralamanın baktığı alanlar."""
+        kurallar = self.kosul["kurallar"] if self.kosul else []
+        return {ad for ad, _ in self.siralar} | {k["alan"] for x in kurallar for k in x.get("kurallar", [x])}
+
     def uygula(self, satirlar: list[dict]) -> list[dict]:
         """Satırları süzer ve sıralar. Sıralama seçilmediyse satırlar geldikleri sırada kalır."""
         degerler = [x for x in map(suzulen_degerler, satirlar) if liste_suzgeci.uyar(self.kosul, x, self.bugun)]
