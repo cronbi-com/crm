@@ -35,6 +35,7 @@ import { bolgeOku } from './crmBolge';
 import {
   alanlar as kayitAlanlari,
   alanYaniti,
+  birlesenFarklari,
   birlesenYazilir,
   degerleriYaz,
   donustu,
@@ -379,6 +380,7 @@ function yeniKaydiIsle(b: Baglam, h: Hazirlik, secimler: unknown): OrnekYanit {
       bilgiler ? `Yazılan bilgiler: ${bilgiler}.` : 'Kayıttaki bilgiler değişmedi.'
     }`,
     { kod, ad },
+    birlesenFarklari(yazilan, gelenler, secimler),
   );
   if (sahip !== eskiSahip) {
     bildirimEkle(b, sahip, {

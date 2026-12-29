@@ -17,6 +17,8 @@ import { kabuluSabitle } from './crmBaglantiKaydi';
 import {
   DURUM_ADLARI,
   gorunenFirsat,
+  kararDegerleri,
+  kararFarklari,
   paketiDogrula,
   secimCumlesi,
   teklifSatiri,
@@ -100,6 +102,7 @@ export const crmTeklifKarariIsleyicileri: HttpHandler[] = [
     const paket = secilen.durum === 'kabul' ? paketiDogrula(teklif, govde.paket) : null;
     if (paket instanceof Response) return paket;
     const onceki = teklif.durum;
+    const eski = kararDegerleri(teklif);
     if (secilen.durum === 'kabul') kabuluSabitle(b, teklif, firsat);
     else Object.assign(teklif, { kabul_belgesi: null, kabul_tarihi: null });
     teklif.durum = secilen.durum;
@@ -115,6 +118,7 @@ export const crmTeklifKarariIsleyicileri: HttpHandler[] = [
       'kayit-degisikligi',
       `${teklif.kod} numaralı teklifin kararını “${DURUM_ADLARI[onceki]}” iken “${secilen.ad}” yaptı.${secimCumlesi(teklif)} Gerekçe: ${gerekce}`,
       { kod: teklif.kod, ad: `${teklif.kod} numaralı teklif` },
+      kararFarklari(eski, kararDegerleri(teklif)),
     );
     bildirimEkle(b, firsat.sahip_kodu, {
       tur: 'teklif',

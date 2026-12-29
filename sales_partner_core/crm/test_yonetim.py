@@ -729,16 +729,18 @@ class TestDenetimKaydi(EpostaTesti, YonetimTesti):
                 "kayit_baglantisi": {"tur": "aday", "kod": "ADY-0005"},
                 # Yalnız yapay zekâ isteğinin satırında doludur.
                 "yapay_zeka": None,
+                # Örnek satır eski ve yeni değer taşımaz.
+                "degisiklikler": [],
             },
         )
         self.assertEqual(
             [e["kod"] for e in veri["eylemler"]],
             [
-                "kayit-ekleme", "kayit-degisikligi", "birlestirme", "ice-aktarma", "disa-aktarma", "eposta",
+                "kayit-ekleme", "kayit-degisikligi", "birlestirme", "silme", "ice-aktarma", "disa-aktarma", "eposta",
                 "dosya", "ayar", "kullanici", "odeme", "yapay-zeka",
             ],
         )
-        self.assertEqual(veri["eylemler"][6], {"kod": "dosya", "ad": "Dosya ekleme ve silme"})
+        self.assertEqual(veri["eylemler"][7], {"kod": "dosya", "ad": "Dosya ekleme ve silme"})
         self.assertEqual(
             veri["kullanicilar"],
             [

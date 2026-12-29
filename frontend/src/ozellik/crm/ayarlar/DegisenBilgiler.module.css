@@ -1,0 +1,135 @@
+/*
+ * Denetim satırında değişen bilgiler. Kutu ve çizgi yoktur, ayrımı boşluk ve yazı kurar.
+ * 320 pikselde etiket solda, değer sağdadır. Yazı çok büyükse değer etiketin altına iner.
+ * Geniş alanda bilginin adı, eski değer ve yeni değer yan yana durur.
+ */
+.kap {
+  min-inline-size: 0;
+}
+
+.liste {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-bosluk-b3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.bilgi {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--sp-bosluk-b1) var(--sp-bosluk-b5);
+  min-inline-size: 0;
+}
+
+/* Düğme değerlerin üstündedir. Metin açılınca ve kapanınca düğmenin yeri değişmez. */
+.baslik {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--sp-bosluk-b2);
+  min-inline-size: 0;
+}
+
+.alan {
+  margin: 0;
+  color: var(--sp-renk-baslik);
+  font-size: var(--sp-yazi-govde);
+  line-height: var(--sp-satir-govde);
+  font-weight: var(--sp-agirlik-orta);
+  overflow-wrap: break-word;
+}
+
+.degerler {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--sp-bosluk-b1) var(--sp-bosluk-b5);
+  min-inline-size: 0;
+  margin: 0;
+}
+
+/* Değere en az 10rem kalmazsa değer etiketin altına iner. Büyütülen yazıda da böyledir. */
+.deger {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--sp-bosluk-b3);
+  align-items: baseline;
+  min-inline-size: 0;
+}
+
+.deger dt {
+  flex: none;
+  min-inline-size: 5.5rem;
+  color: var(--sp-renk-metin-ikincil);
+  font-size: var(--sp-yazi-taban);
+  line-height: var(--sp-satir-govde);
+}
+
+/* Uzun e-posta ve adres satıra sığmazsa bölünür. Sayfa yana kaymaz. */
+.deger dd {
+  flex: 1 1 10rem;
+  min-inline-size: 0;
+  margin: 0;
+  color: var(--sp-renk-metin);
+  font-size: var(--sp-yazi-govde);
+  line-height: var(--sp-satir-govde);
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+.not {
+  margin: 0;
+  color: var(--sp-renk-metin-ikincil);
+  font-size: var(--sp-yazi-govde);
+  line-height: var(--sp-satir-govde);
+}
+
+/* Boş değer gerçek bir değer sanılmasın diye ikincil renkle yazılır. Anlamı "Boş" yazısı taşır. */
+.deger dd[data-bos='evet'] {
+  color: var(--sp-renk-metin-ikincil);
+}
+
+.dugme {
+  max-inline-size: 100%;
+}
+
+.baslik .dugme {
+  margin-block-end: var(--sp-bosluk-b1);
+}
+
+.kap > .dugme {
+  margin-block-start: var(--sp-bosluk-b3);
+}
+
+/* Boşluk listenin içindedir. Bölüm kapalıyken yer tutmaz. */
+.kalan .liste {
+  padding-block-start: var(--sp-bosluk-b3);
+}
+
+@container (min-width: 52rem) {
+  .kap {
+    grid-column: 2 / -1;
+  }
+
+  .bilgi {
+    grid-template-columns: 14rem minmax(0, 1fr);
+  }
+
+  .not {
+    grid-column: 2;
+  }
+
+  .degerler {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .deger {
+    flex-flow: column nowrap;
+    align-items: stretch;
+  }
+
+  .deger dd {
+    flex: none;
+  }
+}

@@ -27,6 +27,7 @@ import frappe
 from sales_partner_core.baglam import ApiHatasi, Baglam, kayit_yok
 from sales_partner_core.bicim import kucuk, kurussuz_tutar_metni
 from sales_partner_core.crm import denetim, silme_deposu
+from sales_partner_core.crm.denetim_degerleri import fark, form_farklari
 from sales_partner_core.crm.kayitlar import nesne, surum_eski
 from sales_partner_core.crm.sabitler import OKUMA_SINIRI
 from sales_partner_core.crm.sema import form_semasi, semayla_dogrula
@@ -209,7 +210,8 @@ def urun_ekle(b: Baglam, govde) -> dict:
 def urun_guncelle(b: Baglam, kod: str, govde) -> dict:
     _yonetici(b)
     # Liste yalnız çağıranın projesinin ürünlerini taşır. Başka projenin ürünü bulunamaz.
-    if not any(u["kod"] == kod for u in urunler(b.proje)):
+    eski = next((u for u in urunler(b.proje) if u["kod"] == kod), None)
+    if not eski:
         raise kayit_yok()
     govde = nesne(govde)
     etkin = govde.get("etkin")
@@ -230,5 +232,10 @@ def urun_guncelle(b: Baglam, kod: str, govde) -> dict:
     yapilan = "değiştirdi"
     if not alanlar:
         yapilan = "kapattı" if belge.disabled else "açtı"
-    denetim.denetim_yaz(b, "ayar", f"“{belge.product_name}” adlı ürünü {yapilan}.")
+    farklar = []
+    if alanlar:
+        yeni = {**alanlar, "ozellikler": "\n".join(alanlar["ozellikler"])}
+        farklar = form_farklari(form_semasi("urun", {})["properties"], urun_satiri(eski)["form_degerleri"], yeni)
+    farklar += fark("Ürünün durumu", *("Açık" if acik else "Kapalı" for acik in (eski["etkin"], not belge.disabled)))
+    denetim.denetim_yaz(b, "ayar", f"“{belge.product_name}” adlı ürünü {yapilan}.", degisiklikler=farklar)
     return _satir(b, kod)

@@ -22,6 +22,7 @@ import frappe
 from sales_partner_core.baglam import ApiHatasi, Baglam, kayit_yok
 from sales_partner_core.bicim import _tr_bicim, _yuvarla, kucuk
 from sales_partner_core.crm import bildirim, denetim, eposta_sonucu, sayfalama, teklif_karari
+from sales_partner_core.crm.denetim_degerleri import fark
 from sales_partner_core.crm.depo import Depo, gun
 from sales_partner_core.crm.kayitlar import acik_mi, gorunen_ad, hareket_yaz, nesne, surum_eski, ust_kaydi_kilitle
 from sales_partner_core.crm.sabitler import OKUMA_SINIRI, PARA_BIRIMLERI, TEKLIF_DURUM_ADLARI, TEKLIF_GECISLERI
@@ -206,6 +207,14 @@ def secim_cumlesi(kalemler: list, sira: int) -> str:
     secilen = kalemler[sira - 1]
     kapsam = f" Kapsamı: {secilen.kapsam.rstrip('.')}." if secilen.kapsam else ""
     return f" Seçilen paket: {secilen.urun_adi}.{kapsam}"
+
+
+def durum_farklari(kalemler: list, eski: tuple[str, int], yeni: tuple[str, int]) -> list[dict]:
+    """Teklifin değişen durumu ve seçilen paketi. `eski` ve `yeni` durumun kodunu ve paketin sırasını taşır."""
+    durumlar, paketler = zip(eski, yeni)
+    return fark("Teklifin durumu", *(TEKLIF_DURUM_ADLARI[x] for x in durumlar)) + fark(
+        "Seçilen paket", *(kalemler[sira - 1].urun_adi if sira else None for sira in paketler)
+    )
 
 
 def dogrula(proje: str | None, alanlar) -> dict:
@@ -669,6 +678,7 @@ def teklif_guncelle(b: Baglam, kod: str, govde) -> dict:
             eposta.gonderim_surerken_durdur(belge.firsat, kod)
         # Paket ile durum aynı kilitte ve aynı yazıda değişir.
         paket = paketi_dogrula(belge.sunum, len(belge.kalemler), govde.get("paket")) if durum == "kabul" else 0
+        farklar = durum_farklari(belge.kalemler, (belge.durum, belge.secilen_paket), (durum, paket))
         belge.durum = durum
         belge.secilen_paket = paket
         if durum == "kabul":
@@ -681,6 +691,7 @@ def teklif_guncelle(b: Baglam, kod: str, govde) -> dict:
             "kayit-degisikligi",
             f"{kod} numaralı teklifin durumunu “{TEKLIF_DURUM_ADLARI[durum]}” yaptı.{secim}",
             {"kod": kod, "ad": f"{kod} numaralı teklif"},
+            degisiklikler=farklar,
         )
         if durum in teklif_karari.KARARLAR:
             firsat = d.bul("firsat", onceki["firsat_kodu"])

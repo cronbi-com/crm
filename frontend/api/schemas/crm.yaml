@@ -5585,6 +5585,7 @@ CrmDenetimEylemi:
     - kayit-ekleme
     - kayit-degisikligi
     - birlestirme
+    - silme
     - ice-aktarma
     - disa-aktarma
     - eposta
@@ -5605,6 +5606,7 @@ CrmDenetimKaydi:
     - kayit_kodu
     - kayit_adi
     - kayit_baglantisi
+    - degisiklikler
   properties:
     kod:
       type: string
@@ -5640,6 +5642,32 @@ CrmDenetimKaydi:
         - type: 'null'
       description: >-
         Satırın açtığı kayıt. Kayıt silindiyse, birleştirildiyse ya da görülemiyorsa boştur.
+    degisiklikler:
+      type: array
+      description: Bu işlemde değişen bilgiler. Değişiklik yoksa liste boştur.
+      items:
+        $ref: ../openapi.yaml#/components/schemas/CrmDenetimDegisikligi
+CrmDenetimDegisikligi:
+  type: object
+  description: Değişen bir bilginin adı, eski değeri ve yeni değeri. Değerler okunacak hâldedir.
+  required:
+    - alan
+    - eski
+    - yeni
+  properties:
+    alan:
+      type: string
+      description: Bilginin ekranda yazan adı.
+    eski:
+      oneOf:
+        - type: string
+        - type: 'null'
+      description: İşlemden önceki değer. Boş değer null olur. Uzun metni sunucu kısaltır.
+    yeni:
+      oneOf:
+        - type: string
+        - type: 'null'
+      description: İşlemden sonraki değer. Boş değer null olur. Uzun metni sunucu kısaltır.
 CrmDenetimBaglantisi:
   type: object
   description: Denetim satırının açtığı kaydın türü ve kodu.

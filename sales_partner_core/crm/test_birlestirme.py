@@ -156,6 +156,9 @@ class TestAdayBirlestirme(BirlestirmeTesti):
         a = self.birlestir(alanlar={"eposta": self.yeni["kod"], "kurum": self.eski["kod"]})["aday"]
         self.assertEqual([a["kod"], a["eposta"], a["kurum_adi"], a["telefon"]], [self.eski["kod"], "satis@ornek.test", "Ege Kuruyemiş", TELEFON])
         self.assertEqual(a["ihtiyac"], "Vitrin istiyor.")
+        # Yalnız kalan kayıtta değişen alan yazılır.
+        degisen = self.al(SAHIP, "crm/denetim-kaydi")["kayitlar"][0]["degisiklikler"]
+        self.assertEqual(degisen, [{"alan": "E-posta", "eski": self.eski["eposta"] or None, "yeni": "satis@ornek.test"}])
         self.hata(404, ORTAK, "GET", f"crm/adaylar/{self.yeni['kod']}")
 
     def test_secim_gelmezse_kalan_kaydin_bos_alani_silinenden_dolar(self):
@@ -331,6 +334,32 @@ class TestKisiVeKurum(AyarYalitimTesti):
         kalan = self.al(LIDER, "crm/kurumlar/KRM-0005")
         self.assertEqual([kalan["kurum"]["ad"], kalan["kurum"]["sehir"]], [kaynak["ad"], kaynak["sehir"]])
         self.assertEqual(sorted(k["kod"] for k in kalan["kisiler"]), ["KSI-0006", "KSI-0011"])
+
+    def kurum_yaz(self, kod: str, **degerler) -> None:
+        frappe.db.set_value("CRM Organization", {"sp_kod": kod}, degerler, update_modified=False)
+
+    def test_secim_gelmezse_kurumlarin_bolgesi_birlesir_ve_denetime_yazilir(self):
+        self.kurum_yaz("KRM-0005", sp_sehir="İstanbul", sp_ilce=None, sp_is_merkezi=None)
+        self.kurum_yaz("KRM-0009", sp_sehir="İstanbul", sp_ilce="Bağcılar", sp_is_merkezi=None)
+        self.birlestir({"kayit_turu": "kurum", "kaynak_kodu": "KRM-0009", "hedef_kodu": "KRM-0005"})
+        kalan = self.al(LIDER, "crm/kurumlar/KRM-0005")["kurum"]
+        self.assertEqual([kalan["sehir"], kalan["ilce"]], ["İstanbul", "Bağcılar"])
+        degisen = self.al(SAHIP, "crm/denetim-kaydi")["kayitlar"][0]["degisiklikler"]
+        self.assertIn({"alan": "Bölge", "eski": "İstanbul", "yeni": "İstanbul, Bağcılar"}, degisen)
+
+    def test_ust_kurumuyla_birlesen_kurumun_denetimi_kayittaki_degeri_yazar(self):
+        adlar = {kod: frappe.db.get_value("CRM Organization", {"sp_kod": kod}, "name") for kod in ("KRM-0005", "KRM-0009")}
+        for alt, beklenen in (("KRM-0005", [{"alan": "Üst kurum", "eski": adlar["KRM-0009"], "yeni": None}]), ("KRM-0009", [])):
+            with self.subTest(alt):
+                frappe.db.savepoint("deneme")
+                self.kurum_yaz("KRM-0005", sp_ust_kurum=None)
+                self.kurum_yaz("KRM-0009", sp_ust_kurum=None)
+                self.kurum_yaz(alt, sp_ust_kurum=adlar["KRM-0009" if alt == "KRM-0005" else "KRM-0005"])
+                self.birlestir({"kayit_turu": "kurum", "kaynak_kodu": "KRM-0009", "hedef_kodu": "KRM-0005"})
+                self.assertFalse(frappe.db.get_value("CRM Organization", {"sp_kod": "KRM-0005"}, "sp_ust_kurum"))
+                degisen = self.al(SAHIP, "crm/denetim-kaydi")["kayitlar"][0]["degisiklikler"]
+                self.assertEqual([x for x in degisen if x["alan"] == "Üst kurum"], beklenen)
+                frappe.db.rollback(save_point="deneme")
 
     def test_gorunmeyen_kisi_de_kalan_kuruma_tasinir_ve_sayisi_soylenmez(self):
         eski, yeni = (frappe.db.get_value("CRM Organization", {"sp_kod": k}, "name") for k in ("KRM-0009", "KRM-0005"))

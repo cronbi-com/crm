@@ -26,7 +26,7 @@ from sales_partner_core.crm import baglanti, eposta_sonucu, erpnext_randevu, oze
 from sales_partner_core.crm import silme_deposu as sd
 from sales_partner_core.crm.denetim import denetim_yaz, zaman_metni
 from sales_partner_core.crm.depo import Depo, sade, simdi
-from sales_partner_core.crm.kayitlar import elle_yazildi_mi, sorumlu_ekli_ad, surum_eski
+from sales_partner_core.crm.kayitlar import elle_yazildi_mi, hareket_cumlesi, hareket_ozeti, sorumlu_ekli_ad, surum_eski
 from sales_partner_core.crm.sabitler import KAYIT_TURLERI, TABLOLAR
 from sales_partner_core.crm.yetki import izin_gerekli, izinler, sahip_baglami, yazma_izni
 
@@ -80,6 +80,8 @@ class Hedef:
     # Notun, görevin ve görüşmenin bağlı olduğu kayıt.
     ust: dict | None = None
     kayit: dict = dataclasses.field(default_factory=dict)
+    # "Silinen kayıtlar" satırındaki ad. Boşsa `ad` yazılır. Satırı başkası da okur: "siz" cümlesi oraya yazılmaz.
+    listedeki_ad: str | None = None
 
 
 def _hazirsa(uc):
@@ -118,7 +120,9 @@ def _hedef(d: Depo, tur: str, kod: str) -> Hedef | None:
             return Hedef(tur, kod, k["baslik"], "CRM Task", k["_ad"], k["surum"], k["_acan"], ust, k)
         if tur == "notlar":
             return Hedef(tur, kod, kisalt(k["metin"]), "FCRM Note", k["_ad"], k["surum"], k["yazan"], ust, k)
-        return Hedef(tur, kod, kisalt(k["ozet"] or ust["ad"]), "SP CRM Hareket", k["kod"], k["surum"], k["yapan"], ust, k)
+        # Ad, silme penceresindeki yazıdır. Kaydın adı yazmaz: o zaman kayıt silinmiş sanılır.
+        ad, listedeki_ad = (kisalt(hareket_ozeti(k) or hareket_cumlesi(d, k, adiyla)) for adiyla in (False, True))
+        return Hedef(tur, kod, ad, "SP CRM Hareket", k["kod"], k["surum"], k["yapan"], ust, k, listedeki_ad)
     if tur == "teklifler":
         k = teklif.teklif_bul(d, kod)
         return Hedef(tur, kod, f"{k['firsat_adi']} ({kod})", sd.TEKLIF, kod, k["surum"], kayit=k) if k else None
@@ -427,7 +431,7 @@ def _bugunku_notu_geri_al(b: Baglam, kod: str) -> None:
         raise ApiHatasi(409, "not-eski", "Bu not bugün yazılmadı. Yalnız bugünkü notu geri alabilirsiniz.")
     # Notu kişinin kendisi yazdı ve yazma izni yukarıda denetlendi. Frappe satış rolüne not silme izni vermez.
     frappe.delete_doc("FCRM Note", h.belge, ignore_permissions=True)
-    denetim_yaz(b, "kayit-degisikligi", f"“{h.ust['ad']}” kaydındaki kendi notunu geri aldı.", h.ust)
+    denetim_yaz(b, "silme", f"“{h.ust['ad']}” kaydındaki kendi notunu geri aldı.", h.ust, eski_eylem="kayit-degisikligi")
 
 
 @_hazirsa
@@ -486,7 +490,7 @@ def _kilitle_ve_sil(b: Baglam, h: Hedef, surum: str | None) -> dict:
         {
             "tur": h.tur,
             "kod": h.kod,
-            "ad": h.ad[:255],
+            "ad": (h.listedeki_ad or h.ad)[:255],
             "proje": b.proje,
             "tablo": h.tablo,
             "belge_adi": str(h.belge),
@@ -512,14 +516,14 @@ def _gonderim_surerken_durdur(h: Hedef) -> None:
 
 def _denetle(b: Baglam, tur: str, ad: str, kod: str, ust: dict | None, yapilan: str) -> None:
     if tur in ("notlar", "hareketler"):
-        # Yazının metni denetim kaydına girmez. Denetim kaydı silinmez, metin ise silinmiştir.
+        # Silme satırı yazının metnini taşımaz. Metin yalnız yazı düzeltilirken yazılır: `yazi_duzeltme.py`.
         ne = "notu" if tur == "notlar" else "görüşmeyi"
         ust = ust or {"kod": kod, "ad": ""}
-        denetim_yaz(b, "kayit-degisikligi", f"“{ust['ad']}” kaydındaki {ne} {yapilan}.", ust)
+        denetim_yaz(b, "silme", f"“{ust['ad']}” kaydındaki {ne} {yapilan}.", ust, eski_eylem="kayit-degisikligi")
         return
-    eylem = "ayar" if tur in ("urunler", "ozel-alanlar") else "kayit-degisikligi"
+    eski_eylem = "ayar" if tur in ("urunler", "ozel-alanlar") else "kayit-degisikligi"
     tur_adi = kucuk(TUR_ADLARI[tur])
-    denetim_yaz(b, eylem, f"“{ad}” adlı {tur_adi} kaydını {yapilan}.", {"kod": kod, "ad": ad})
+    denetim_yaz(b, "silme", f"“{ad}” adlı {tur_adi} kaydını {yapilan}.", {"kod": kod, "ad": ad}, eski_eylem=eski_eylem)
 
 
 # --- Silinenler ve geri alma -----------------------------------------------------------

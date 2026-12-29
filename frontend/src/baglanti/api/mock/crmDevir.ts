@@ -14,6 +14,7 @@ import {
   sonrakiSurum,
   SURUM_ESKI,
 } from './crm';
+import { fark } from './crmDenetimDegerleri';
 import { ASAMALAR, type FirsatKaydi } from './crmVeri';
 import { gorebilir, hata, HATALAR, type Baglam, type OrnekYanit } from './yardimci';
 
@@ -44,6 +45,7 @@ export function temsilciHatasi(b: Baglam, kod: unknown): OrnekYanit | null {
 }
 
 function sahibiYaz(b: Baglam, tur: DevirTuru, kayit: Kayit, yeni: string): void {
+  const degisen = fark('Satış temsilcisi', ortakAdi(kayit.sahip_kodu), ortakAdi(yeni));
   kayit.sahip_kodu = yeni;
   kayit.surum = sonrakiSurum(kayit.surum ?? '1');
   hareketEkle(b, tur, kayit.kod, yeni, { tur: 'atama', ek: ortakAdi(yeni) });
@@ -52,6 +54,7 @@ function sahibiYaz(b: Baglam, tur: DevirTuru, kayit: Kayit, yeni: string): void 
     'kayit-degisikligi',
     `“${kayit.ad}” adlı ${BELIRTME[tur]} ${ortakAdi(yeni)} adlı sorumluya atadı.`,
     kayit,
+    degisen,
   );
 }
 

@@ -40,6 +40,7 @@ from sales_partner_core.baglam import ApiHatasi, Baglam, kayit_yok, yetki_yok
 from sales_partner_core.bicim import gun_metni, kucuk
 from sales_partner_core.crm import bildirim, denetim, destek_ekleri, eposta, eposta_sonucu, kurulum, sayfalama
 from sales_partner_core.crm import eposta_sablonu as sablon
+from sales_partner_core.crm.denetim_degerleri import fark
 from sales_partner_core.crm.depo import Depo, simdi, tr_anahtar
 from sales_partner_core.crm.kayitlar import (
     acik_alanlar,
@@ -1282,7 +1283,9 @@ def _talebi_degistir(t: Talepler, kod: str, govde) -> None:
     kayit = _denetim_kaydi(satir)
     konu = satir["konu"]
     # Her değişiklik akışa bir olay satırı, denetim kaydına bir satır yazar.
-    olaylar: list[tuple[str, str]] = []
+    # Üçüncü değer denetim satırındaki eski ve yeni değerdir.
+    olaylar: list[tuple[str, str, list[dict]]] = []
+    basliklar = {ad: tanim["title"] for ad, tanim in form_semasi("destek-talep-duzenle", {})["properties"].items()}
     with sistem_kimligi():
         # Talep görünen taleplerden gelir. Yazma sistem kimliğiyle yapılır.
         # Gerekçe `sistem_kimligi` açıklamasındadır.
@@ -1294,27 +1297,32 @@ def _talebi_degistir(t: Talepler, kod: str, govde) -> None:
         if durum_degisti:
             belge.status = t.helpdesk_durumu(durum)
             olay = f"durumu “{TALEP_DURUM_ADLARI[durum]}” yaptı."
-            olaylar.append((f"{b.ad} {olay}", f"“{konu}” adlı destek talebinin {olay}"))
+            farklar = fark("Talebin durumu", TALEP_DURUM_ADLARI[satir["durum"]], TALEP_DURUM_ADLARI[durum])
+            olaylar.append((f"{b.ad} {olay}", f"“{konu}” adlı destek talebinin {olay}", farklar))
         if oncelik_degisti:
             belge.priority = HELPDESK_ONCELIKLERI[oncelik]
             olay = f"önceliği “{TALEP_ONCELIK_ADLARI[oncelik]}” yaptı."
-            olaylar.append((f"{b.ad} {olay}", f"“{konu}” adlı destek talebinin {olay}"))
+            farklar = fark(basliklar["oncelik"], TALEP_ONCELIK_ADLARI.get(satir["oncelik"]), TALEP_ONCELIK_ADLARI[oncelik])
+            olaylar.append((f"{b.ad} {olay}", f"“{konu}” adlı destek talebinin {olay}", farklar))
         if "kategori" in alanlar:
             belge.sp_kategori = alanlar["kategori"]
             ad = TALEP_KATEGORI_ADLARI[alanlar["kategori"]]
-            olaylar.append((f"{b.ad} kategoriyi “{ad}” yaptı.", f"“{konu}” adlı destek talebinin kategorisini “{ad}” yaptı."))
+            farklar = fark(basliklar["kategori"], TALEP_KATEGORI_ADLARI.get(satir["kategori"]), ad)
+            olaylar.append((f"{b.ad} kategoriyi “{ad}” yaptı.", f"“{konu}” adlı destek talebinin kategorisini “{ad}” yaptı.", farklar))
         eski_tur = belge.ticket_type or None
         if "tur" in alanlar:
             belge.ticket_type = alanlar["tur"]
         _baglari_yaz(t, satir, belge, baglar)
-        for tur, _, _, belirtme, iyelik in BAGLAR:
+        for tur, alan, _, belirtme, iyelik in BAGLAR:
             if tur in baglar:
                 bagli = baglar[tur]
+                eski = t.d.bul(tur, satir[alan]) if satir[alan] else None
                 # Talebi gören herkes akışı okur. Bağlanan kaydın adı yalnız denetim kaydına yazılır.
                 olaylar.append(
                     (
                         f"{b.ad} bağlı {belirtme} {'değiştirdi' if bagli else 'kaldırdı'}.",
                         f"“{konu}” adlı destek talebinin bağlı {iyelik} " + (f"“{bagli['ad']}” yaptı." if bagli else "kaldırdı."),
+                        fark(basliklar[alan], eski and eski["ad"], bagli and bagli["ad"]),
                     )
                 )
         if durum_degisti or oncelik_degisti or sorumlu_degisti or alanlar:
@@ -1324,7 +1332,8 @@ def _talebi_degistir(t: Talepler, kod: str, govde) -> None:
         yeni_tur = belge.ticket_type or None
         if yeni_tur != eski_tur:
             olay = f"“{TALEP_TURU_ADLARI.get(yeni_tur, yeni_tur)}” yaptı." if yeni_tur else "kaldırdı."
-            olaylar.append((f"{b.ad} talebin türünü {olay}", f"“{konu}” adlı destek talebinin türünü {olay}"))
+            farklar = fark(basliklar["tur"], *(TALEP_TURU_ADLARI.get(x, x) for x in (eski_tur, yeni_tur)))
+            olaylar.append((f"{b.ad} talebin türünü {olay}", f"“{konu}” adlı destek talebinin türünü {olay}", farklar))
         if sorumlu_degisti:
             sorumlu_yaz(satir["_ad"], yeni_sorumlu, b.kullanici, f"Destek talebi {satir['kod']}: {konu}")
             ad = t.d.kisi_rehberi.ad(yeni_sorumlu) if yeni_sorumlu else None
@@ -1334,9 +1343,10 @@ def _talebi_degistir(t: Talepler, kod: str, govde) -> None:
                     f"“{konu}” adlı destek talebini {ad} adlı kişiye atadı."
                     if ad
                     else f"“{konu}” adlı destek talebinin sorumlusunu kaldırdı.",
+                    fark("Sorumlu", t.d.kisi_rehberi.ad(eski_sorumlu) if eski_sorumlu else None, ad),
                 )
             )
-        for cumle, _ in olaylar:
+        for cumle, *_ in olaylar:
             olay_yaz(satir["_ad"], b.kullanici, cumle)
     if baglar:
         # Yeni bağlar okunur. Aynı istekte çözülen talebin olayı yeni bağlı kayıtlara yazılır.
@@ -1345,8 +1355,8 @@ def _talebi_degistir(t: Talepler, kod: str, govde) -> None:
             raise ApiHatasi(
                 409, "talep-gorunmez-olur", "Bu bağ değişirse talebi artık göremeyeceğiniz için değişikliği yöneticinizden isteyin."
             )
-    for _, ne in olaylar:
-        denetim.denetim_yaz(b, "kayit-degisikligi", ne, kayit)
+    for _, ne, farklar in olaylar:
+        denetim.denetim_yaz(b, "kayit-degisikligi", ne, kayit, degisiklikler=farklar)
     if sorumlu_degisti and yeni_sorumlu:
         bildirim.bildirim_ekle(b, yeni_sorumlu, "talep", f"{b.ad} “{konu}” talebini size atadı.", "talep", satir["kod"])
     if durum_degisti and durum == "cozuldu":
@@ -1380,7 +1390,8 @@ def talep_ustlen(b: Baglam, kod: str) -> dict:
     if atananlar:
         # Kullanıcı düğmeye iki kez basmıştır. Talep zaten onundur.
         return _yeniden_oku(b, kod)
-    denetim.denetim_yaz(b, "kayit-degisikligi", f"“{satir['konu']}” adlı destek talebini üzerine aldı.", _denetim_kaydi(satir))
+    ne = f"“{satir['konu']}” adlı destek talebini üzerine aldı."
+    denetim.denetim_yaz(b, "kayit-degisikligi", ne, _denetim_kaydi(satir), degisiklikler=fark("Sorumlu", None, b.ad))
     return _yeniden_oku(b, kod)
 
 

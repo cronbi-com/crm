@@ -12,10 +12,13 @@ import {
   acikMi,
   crmDeposu,
   denetimYaz,
+  formAlanlari,
   elleYazildiMi,
   formuDogrula,
   gorunenTalep,
   govdeOku,
+  hareketCumlesi,
+  hareketOzeti,
   hareketSatiri,
   izinler,
   izinliBaglam,
@@ -39,6 +42,7 @@ import type { EpostaGonderimKaydi } from './crmEpostaVeri';
 import { saatDoluMu, saatGectiMi, type RandevuKaydi } from './crmRandevuSaatleri';
 import { gorunenFirsat } from './crmTeklif';
 import type { HareketKaydi, KayitTuru } from './crmVeri';
+import { fark, formFarklari } from './crmDenetimDegerleri';
 import type { Sema } from './tipler';
 import { meta } from './veri';
 import { API, baglamAl, gorebilir, hata, HATALAR, yanit, type Baglam } from './yardimci';
@@ -369,12 +373,26 @@ function onizleme(b: Baglam, tur: Tur, hedef: Hedef): Sema<'CrmSilmeOnizlemesi'>
   };
 }
 
+/** Denetim satırı silinen notun ve görüşmenin metnini taşımaz. O satırda bağlı kayıt yazar. */
+function silmeyiDenetle(b: Baglam, s: SilinenKaydi, yapilan: 'sildi' | 'geri aldı') {
+  if (s.ust) {
+    const ne = s.tur === 'notlar' ? 'notu' : 'görüşmeyi';
+    denetimYaz(b, 'silme', `“${s.ust.ad}” kaydındaki ${ne} ${yapilan}.`, s.ust);
+    return;
+  }
+  const turAdi = TUR_ADLARI[s.tur].toLocaleLowerCase('tr');
+  denetimYaz(b, 'silme', `“${s.ad}” adlı ${turAdi} kaydını ${yapilan}.`, { kod: s.kod, ad: s.ad });
+}
+
 /** Silinen kaydı listeye yazar ve yanıtı kurar. */
 function sil(
   b: Baglam,
   tur: Tur,
   kod: string,
-  hedef: Pick<Hedef, 'ad' | 'cikar' | 'geriEngeli'>,
+  /** `listedekiAd` silinen kayıtlar satırında yazar. Yoksa `ad` yazılır. */
+  hedef: Pick<Hedef, 'ad' | 'cikar' | 'geriEngeli'> & { listedekiAd?: string },
+  /** Notun ve görüşmenin durduğu kayıt. */
+  ust?: { kod: string; ad: string },
 ): Sema<'CrmSilmeSonucu'> {
   const depo = crmDeposu();
   const geriKoy = hedef.cikar();
@@ -385,16 +403,16 @@ function sil(
     ),
     tur,
     kod,
-    ad: hedef.ad,
+    ad: hedef.listedekiAd ?? hedef.ad,
     silen: kullaniciKimligi(b),
     silen_adi: b.oturum.kullanici.ad,
     zaman: `${meta.bugun}T10:${String(depo.silinenler.length % 60).padStart(2, '0')}:00+03:00`,
     engel: hedef.geriEngeli,
     geriKoy,
+    ...(ust ? { ust } : {}),
   };
   depo.silinenler.push(yeni);
-  const turAdi = TUR_ADLARI[tur].toLocaleLowerCase('tr');
-  denetimYaz(b, 'kayit-degisikligi', `“${hedef.ad}” adlı ${turAdi} kaydını sildi.`);
+  silmeyiDenetle(b, yeni, 'sildi');
   return {
     silinen_kod: yeni.silinen_kod,
     tur,
@@ -490,12 +508,19 @@ export const crmSilmeIsleyicileri: HttpHandler[] = [
     }
     const surum = n.surum ?? '1';
     if (govde?.surum !== surum) return SURUM_ESKI();
+    const degisen = fark('Not', n.metin, metin);
     n.metin = metin;
     n.surum = sonrakiSurum(surum);
-    denetimYaz(b, 'kayit-degisikligi', `“${kayit.ad}” kaydındaki notu düzeltti.`, {
-      kod: n.kayit_kodu,
-      ad: kayit.ad,
-    });
+    denetimYaz(
+      b,
+      'kayit-degisikligi',
+      `“${kayit.ad}” kaydındaki notu düzeltti.`,
+      {
+        kod: n.kayit_kodu,
+        ad: kayit.ad,
+      },
+      degisen,
+    );
     return yanit(notSatiri(b, n));
   }),
 
@@ -509,11 +534,17 @@ export const crmSilmeIsleyicileri: HttpHandler[] = [
     // Hızlı kayıt ekranı sürüm göndermez. O ekran yalnız az önce yazdığı notu geri alır.
     if ((surumOku(request) ?? n.surum ?? '1') !== (n.surum ?? '1')) return SURUM_ESKI();
     return yanit(
-      sil(b, 'notlar', n.kod, {
-        ad: kisalt(n.metin),
-        cikar: () => ayir('notlar', (x) => x.kod === n.kod),
-        geriEngeli: () => ustKayitEngeli(n.kayit_turu, n.kayit_kodu, kayit.ad),
-      }),
+      sil(
+        b,
+        'notlar',
+        n.kod,
+        {
+          ad: kisalt(n.metin),
+          cikar: () => ayir('notlar', (x) => x.kod === n.kod),
+          geriEngeli: () => ustKayitEngeli(n.kayit_turu, n.kayit_kodu, kayit.ad),
+        },
+        { kod: n.kayit_kodu, ad: kayit.ad },
+      ),
     );
   }),
 
@@ -530,13 +561,20 @@ export const crmSilmeIsleyicileri: HttpHandler[] = [
     if (!sonuc.gecerli) return hata(400, 'alan-gecersiz', sonuc.mesaj);
     const surum = h.surum ?? '1';
     if (govde?.surum !== surum) return SURUM_ESKI();
+    const degisen = formFarklari(formAlanlari(b, 'gorusme'), { ...h }, sonuc.alanlar);
     h.tur = sonuc.alanlar.tur as HareketKaydi['tur'];
     h.ozet = String(sonuc.alanlar.ozet);
     h.surum = sonrakiSurum(surum);
-    denetimYaz(b, 'kayit-degisikligi', `“${kayit.ad}” kaydındaki görüşmeyi düzeltti.`, {
-      kod: h.kayit_kodu,
-      ad: kayit.ad,
-    });
+    denetimYaz(
+      b,
+      'kayit-degisikligi',
+      `“${kayit.ad}” kaydındaki görüşmeyi düzeltti.`,
+      {
+        kod: h.kayit_kodu,
+        ad: kayit.ad,
+      },
+      degisen,
+    );
     return yanit(hareketSatiri(b, h));
   }),
 
@@ -550,11 +588,18 @@ export const crmSilmeIsleyicileri: HttpHandler[] = [
     if (!izin.silinebilir) return hata(403, 'silemez', BASKASININ);
     if (surumOku(request) !== (h.surum ?? '1')) return SURUM_ESKI();
     return yanit(
-      sil(b, 'hareketler', h.kod, {
-        ad: kisalt(h.ozet ?? kayit.ad),
-        cikar: () => ayir('hareketler', (x) => x.kod === h.kod),
-        geriEngeli: () => ustKayitEngeli(h.kayit_turu, h.kayit_kodu, kayit.ad),
-      }),
+      sil(
+        b,
+        'hareketler',
+        h.kod,
+        {
+          ad: kisalt(hareketOzeti(h) ?? hareketCumlesi(b, h)),
+          listedekiAd: kisalt(hareketOzeti(h) ?? hareketCumlesi(b, h, true)),
+          cikar: () => ayir('hareketler', (x) => x.kod === h.kod),
+          geriEngeli: () => ustKayitEngeli(h.kayit_turu, h.kayit_kodu, kayit.ad),
+        },
+        { kod: h.kayit_kodu, ad: kayit.ad },
+      ),
     );
   }),
 
@@ -622,8 +667,7 @@ export const crmSilmeIsleyicileri: HttpHandler[] = [
       depo.randevular.filter((r) => !eskiler.has(r)),
     );
     depo.silinenler = depo.silinenler.filter((x) => x !== s);
-    const turAdi = TUR_ADLARI[s.tur].toLocaleLowerCase('tr');
-    denetimYaz(b, 'kayit-degisikligi', `“${s.ad}” adlı ${turAdi} kaydını geri aldı.`);
+    silmeyiDenetle(b, s, 'geri aldı');
     const ek = acilmayan
       ? ` ${acilmayan} randevunun saati geçti ya da doldu. O randevu açılmadı. Müşteriye yeni bir saat verin.`
       : '';

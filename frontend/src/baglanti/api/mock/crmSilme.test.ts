@@ -281,6 +281,35 @@ describe('CRM örnek API: not ve görüşme', () => {
     expect(silinen.data?.tur).toBe('hareketler');
   });
 
+  it('özeti olmayan görüşmeyi penceredeki cümleyle anar', async () => {
+    const olay = crmDeposu().hareketler.find((h) => h.kod === 'HRK-0003');
+    expect(olay).toBeDefined();
+    if (!olay) return;
+    olay.tur = 'arama';
+    delete olay.ozet;
+    const ayrinti = (await aday(olay.kayit_kodu)).data;
+    const pencere = ayrinti?.hareketler.find((h) => h.kod === olay.kod)?.cumle ?? '';
+    expect(pencere).toMatch(/ telefonla görüştü\.$/);
+    const silinen = (await api.DELETE('/crm/hareketler/{kod}', silYolu(olay.kod))).data;
+    expect([silinen?.ad, silinen?.cumle]).toEqual([pencere, `“${pencere}” silindi.`]);
+    expect((await silinenler())?.satirlar[0]?.ad).toBe(pencere);
+    const geri = (await geriAl(silinen?.silinen_kod ?? '')).data;
+    expect(geri?.cumle).toBe(`“${pencere}” geri alındı.`);
+  });
+
+  it('kendi görüşmesini silen kişinin adı listede yazar', async () => {
+    ornekRolSec('ortak');
+    const olay = crmDeposu().hareketler.find((h) => h.kod === 'HRK-0003');
+    expect(olay).toBeDefined();
+    if (!olay) return;
+    olay.tur = 'arama';
+    delete olay.ozet;
+    const silinen = (await api.DELETE('/crm/hareketler/{kod}', silYolu(olay.kod))).data;
+    expect(silinen?.ad).toBe('Telefonla görüştünüz.');
+    ornekRolSec('sahip');
+    expect((await silinenler())?.satirlar[0]?.ad).toMatch(/ telefonla görüştü\.$/);
+  });
+
   it('kaydı da silinen not tek başına geri gelmez', async () => {
     const not = await api.DELETE('/crm/notlar/{kod}', silYolu('NOT-0001'));
     await adaySil('ADY-0002');

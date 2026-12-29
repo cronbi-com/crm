@@ -181,6 +181,7 @@ DENETIM_EYLEM_ADLARI = {
     "kayit-ekleme": "Kayıt ekleme",
     "kayit-degisikligi": "Kayıt değişikliği",
     "birlestirme": "Kayıt birleştirme",
+    "silme": "Silme ve geri alma",
     "ice-aktarma": "İçe aktarma",
     "disa-aktarma": "Dışa aktarma",
     "eposta": "E-posta gönderimi",

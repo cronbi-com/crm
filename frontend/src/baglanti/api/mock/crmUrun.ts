@@ -15,12 +15,14 @@ import {
   butunUrunKodlari,
   crmDeposu,
   denetimYaz,
+  formAlanlari,
   izinliBaglam,
   secenekler,
   sonrakiKod,
   sonrakiSurum,
   SURUM_ESKI,
 } from './crm';
+import { fark, formFarklari } from './crmDenetimDegerleri';
 import { formSemasi, semaylaDogrula } from './crmSema';
 import type { UrunKaydi } from './crmVeri';
 import type { Sema } from './tipler';
@@ -146,12 +148,17 @@ export const crmUrunIsleyicileri: HttpHandler[] = [
       return AD_VAR();
     }
     if (govde.surum !== urun.surum) return SURUM_ESKI();
+    const degerler = () => urunSatiri(urun).form_degerleri;
+    const eski = { form: degerler(), etkin: urun.etkin };
     if (alanlar) Object.assign(urun, alanlar);
     if (typeof etkin === 'boolean') urun.etkin = etkin;
     urun.surum = sonrakiSurum(urun.surum);
     let yapilan = 'değiştirdi';
     if (!alanlar) yapilan = urun.etkin ? 'açtı' : 'kapattı';
-    denetimYaz(b, 'ayar', `“${urun.ad}” adlı ürünü ${yapilan}.`);
+    denetimYaz(b, 'ayar', `“${urun.ad}” adlı ürünü ${yapilan}.`, undefined, [
+      ...formFarklari(formAlanlari(b, 'urun'), eski.form, degerler()),
+      ...fark('Ürünün durumu', eski.etkin ? 'Açık' : 'Kapalı', urun.etkin ? 'Açık' : 'Kapalı'),
+    ]);
     return yanit(urunSatiri(urun));
   }),
 ];

@@ -8,6 +8,7 @@
  * - Rol ve hesap değişikliği de denetim kaydına yazılır.
  * - Kullanıcılar, kullanıcı sınırı ve denetim kaydı projeye özeldir. Proje oturumdan gelir.
  */
+import { fark } from './crmDenetimDegerleri';
 import { http, HttpResponse, type HttpHandler } from 'msw';
 import {
   butunKullaniciEpostalari,
@@ -137,6 +138,7 @@ function denetimSatiri(d: DenetimKaydi): Sema<'CrmDenetimKaydi'> {
     kayit_kodu: d.kayit_kodu,
     kayit_adi: d.kayit_adi,
     kayit_baglantisi: kayitBaglantisi(d.kayit_kodu),
+    degisiklikler: [...(d.degisiklikler ?? [])],
   };
 }
 
@@ -256,15 +258,25 @@ export const crmYonetimIsleyicileri: HttpHandler[] = [
       );
     }
     if (yeniRol !== k.rol) {
+      const degisen = fark('Rolü', ROL_ADLARI[k.rol], ROL_ADLARI[yeniRol]);
       k.rol = yeniRol;
-      denetimYaz(b, 'kullanici', `${k.ad} adlı kullanıcının rolünü “${ROL_ADLARI[k.rol]}” yaptı.`);
+      denetimYaz(
+        b,
+        'kullanici',
+        `${k.ad} adlı kullanıcının rolünü “${ROL_ADLARI[k.rol]}” yaptı.`,
+        undefined,
+        degisen,
+      );
     }
     if (yeniDurum !== k.durum) {
+      const degisen = fark('Hesabın durumu', DURUM_ADLARI[k.durum], DURUM_ADLARI[yeniDurum]);
       k.durum = yeniDurum;
       denetimYaz(
         b,
         'kullanici',
         `${k.ad} adlı kullanıcının hesabını ${k.durum === 'kapali' ? 'kapattı' : 'açtı'}.`,
+        undefined,
+        degisen,
       );
     }
     k.surum = sonrakiSurum(k.surum);

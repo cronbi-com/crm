@@ -14,6 +14,7 @@ const beklenen: Record<EtiketDurumu, string> = {
   uyari: 'Dikkat edin',
   'bagli-degil': 'Bağlı değil',
   kurulmadi: 'Kurulmadı',
+  kayit: 'Kayıt',
 };
 
 describe('DurumEtiketi', () => {
@@ -41,6 +42,7 @@ describe('DurumEtiketi', () => {
         ?.getAttribute('data-icon');
     // Saat beklemeyi, kalem taslağı anlatır. Bağlantı durumları bu ikonları kullanmaz.
     expect([ikon('bagli-degil'), ikon('kurulmadi')]).toEqual(['disconnect', 'minus-circle']);
+    expect(ikon('kayit')).toBe('file-text');
   });
 
   it('ön kapanış bekliyor durumundan ayrı bir ikonla görünür', () => {

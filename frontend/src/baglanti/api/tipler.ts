@@ -10638,6 +10638,7 @@ export interface components {
       | 'kayit-ekleme'
       | 'kayit-degisikligi'
       | 'birlestirme'
+      | 'silme'
       | 'ice-aktarma'
       | 'disa-aktarma'
       | 'eposta'
@@ -10667,6 +10668,17 @@ export interface components {
       kayit_adi: string | null;
       /** @description Satırın açtığı kayıt. Kayıt silindiyse, birleştirildiyse ya da görülemiyorsa boştur. */
       kayit_baglantisi: components['schemas']['CrmDenetimBaglantisi'] | null;
+      /** @description Bu işlemde değişen bilgiler. Değişiklik yoksa liste boştur. */
+      degisiklikler: components['schemas']['CrmDenetimDegisikligi'][];
+    };
+    /** @description Değişen bir bilginin adı, eski değeri ve yeni değeri. Değerler okunacak hâldedir. */
+    CrmDenetimDegisikligi: {
+      /** @description Bilginin ekranda yazan adı. */
+      alan: string;
+      /** @description İşlemden önceki değer. Boş değer null olur. Uzun metni sunucu kısaltır. */
+      eski: string | null;
+      /** @description İşlemden sonraki değer. Boş değer null olur. Uzun metni sunucu kısaltır. */
+      yeni: string | null;
     };
     /** @description Denetim satırının açtığı kaydın türü ve kodu. */
     CrmDenetimBaglantisi: {

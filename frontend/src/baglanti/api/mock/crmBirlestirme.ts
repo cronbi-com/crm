@@ -26,6 +26,7 @@ import { KAYNAK_ADLARI, type AdayKaydi, type KisiKaydi, type KurumKaydi } from '
 import { sayfala, sayfaOku, telefonRakamlari } from './crmSayfalama';
 import { durumEtiketi, huniAdimi, konuBul, nedenBul } from './durumGruplari';
 import { ornekProje } from './oturumDurumu';
+import { fark } from './crmDenetimDegerleri';
 import type { Sema } from './tipler';
 import { ortakHaritasi } from './veri';
 import {
@@ -504,6 +505,18 @@ export const birlesenYazilir = (a: Alan, secimler: unknown) =>
   a.birlesen !== null &&
   (secimler as Record<string, unknown> | null | undefined)?.[a.kod] === undefined;
 
+/** Kalan kayıtta değişen bilgiler. `degerler` sırası silinen, kalan sırasıdır. */
+export const birlesenFarklari = (
+  liste: readonly Alan[],
+  gelenler: ReadonlySet<string>,
+  secimler: unknown,
+) =>
+  liste.flatMap((a) => {
+    const birlesir = birlesenYazilir(a, secimler);
+    if (!birlesir && !gelenler.has(a.kod)) return [];
+    return fark(a.ad, a.degerler[1], birlesir ? a.birlesen : a.degerler[0]);
+  });
+
 /** Seçilen ve birleşen bilgileri kalan kayda yazar. */
 export function degerleriYaz(
   liste: readonly Alan[],
@@ -625,6 +638,7 @@ export function ikisiniBirlestir(
     'birlestirme',
     `iki ${TUR_ADLARI[hedef.tur]} kaydını “${ad}” adlı kayıtta birleştirdi. Silinen kaydın kodu ${kaynak.satir.kod}.`,
     { kod, ad },
+    birlesenFarklari(liste, gelenler, secimler),
   );
   if (sahip !== eskiSahip) {
     bildirimEkle(b, sahip, {

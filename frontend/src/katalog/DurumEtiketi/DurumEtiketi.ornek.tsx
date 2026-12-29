@@ -13,6 +13,7 @@ const DURUMLAR: EtiketDurumu[] = [
   'uyari',
   'bagli-degil',
   'kurulmadi',
+  'kayit',
 ];
 
 export const ornekler: Record<string, () => JSX.Element> = {

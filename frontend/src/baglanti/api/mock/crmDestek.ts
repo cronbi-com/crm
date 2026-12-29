@@ -19,6 +19,7 @@ import {
   bildirimYaz,
   crmDeposu,
   denetimYaz,
+  formAlanlari,
   hareketEkle,
   izinler,
   izinliBaglam,
@@ -41,6 +42,7 @@ import {
   type TalepKaydi,
   type TalepMesajiKaydi,
 } from './crmDestekVeri';
+import { fark, formFarklari } from './crmDenetimDegerleri';
 import { HAZIR_DEGIL, hazirMi } from './crmEposta';
 import {
   formSemasi,
@@ -50,6 +52,7 @@ import {
   TALEP_ONCELIKLERI,
   TALEP_TURLERI,
 } from './crmSema';
+import type { DenetimDegisikligi } from './crmYonetimVeri';
 import type { Sema } from './tipler';
 import {
   API,
@@ -317,6 +320,18 @@ const BAGLAR = [
   { alan: 'kisi_kodu', olay: 'kişiyi' },
 ] as const;
 
+/** Bağlı kaydın adı. Denetim satırında kod değil ad yazar. */
+function bagliKaydinAdi(alan: (typeof BAGLAR)[number]['alan'], kod: string | null) {
+  const { firsatlar, adaylar, kurumlar, kisiler } = crmDeposu();
+  const listeler = {
+    firsat_kodu: firsatlar,
+    aday_kodu: adaylar,
+    kurum_kodu: kurumlar,
+    kisi_kodu: kisiler,
+  };
+  return kod === null ? null : adBul(listeler[alan], kod);
+}
+
 /** Müşterinin yazdığı bilgi ve adresi değişmez. Aynı değer gelirse hata yoktur. */
 function degismezAlan(t: TalepKaydi, gelen: Record<string, unknown>) {
   if ('konu' in gelen && gelen.konu !== t.konu) {
@@ -338,7 +353,7 @@ function degismezAlan(t: TalepKaydi, gelen: Record<string, unknown>) {
 
 /**
  * Formdaki değerleri talebe yazar. Önce bütün kurallar denetlenir, sonra yazılır.
- * Hata varsa hata yanıtını, yoksa akışa yazılacak cümleleri döner.
+ * Hata varsa hata yanıtını, yoksa akışa yazılacak olayları döner.
  */
 function formuTalebeYaz(b: Baglam, t: TalepKaydi, a: Record<string, unknown>, turGeldi: boolean) {
   const depo = crmDeposu();
@@ -367,21 +382,36 @@ function formuTalebeYaz(b: Baglam, t: TalepKaydi, a: Record<string, unknown>, tu
       return hata(409, 'bag-kaldirilamaz', 'Bağlı kişinin kurumu olduğu için bu alan boş kalamaz.');
     }
   }
-  const olaylar: string[] = [];
+  /** Akışa yazılacak cümle ve denetim satırındaki eski ve yeni değer. */
+  const olaylar: { olay: string; farklar: DenetimDegisikligi[] }[] = [];
+  const formu = formAlanlari(b, 'destek-talep-duzenle');
   if (a.kategori !== t.kategori) {
+    const farklar = formFarklari(formu, { kategori: t.kategori }, { kategori: a.kategori });
     t.kategori = a.kategori as TalepKaydi['kategori'];
-    olaylar.push(`kategoriyi “${adBul(TALEP_KATEGORILERI, t.kategori)}” yaptı.`);
+    olaylar.push({
+      olay: `kategoriyi “${adBul(TALEP_KATEGORILERI, t.kategori)}” yaptı.`,
+      farklar,
+    });
   }
   for (const { alan, olay, yeni } of degisen) {
+    const farklar = formFarklari(
+      formu,
+      { [alan]: bagliKaydinAdi(alan, t[alan]) },
+      { [alan]: bagliKaydinAdi(alan, yeni) },
+    );
     t[alan] = yeni;
-    olaylar.push(`bağlı ${olay} ${yeni ? 'değiştirdi' : 'kaldırdı'}.`);
+    olaylar.push({ olay: `bağlı ${olay} ${yeni ? 'değiştirdi' : 'kaldırdı'}.`, farklar });
   }
   // `null` türü kaldırır. Anahtar hiç gelmezse talebin türü yerinde kalır.
   const turKodu = kodOku(a.tur);
   const turAdi = turKodu ? adBul(TALEP_TURLERI, turKodu) : null;
   if (turGeldi && turAdi !== t.tur_adi) {
+    const farklar = formFarklari(formu, { tur: t.tur_adi }, { tur: turAdi });
     t.tur_adi = turAdi;
-    olaylar.push(`talebin türünü ${turAdi ? `“${turAdi}” yaptı` : 'kaldırdı'}.`);
+    olaylar.push({
+      olay: `talebin türünü ${turAdi ? `“${turAdi}” yaptı` : 'kaldırdı'}.`,
+      farklar,
+    });
   }
   return olaylar;
 }
@@ -879,17 +909,29 @@ export const crmDestekIsleyicileri: HttpHandler[] = [
     if (form) {
       const olaylar = formuTalebeYaz(b, t, form, 'tur' in (govde.alanlar as object));
       if (!Array.isArray(olaylar)) return olaylar;
-      for (const olay of olaylar) {
+      for (const { olay, farklar } of olaylar) {
         mesajEkle(t.kod, 'olay', ben, `${ben[0]} ${olay}`);
-        denetimYaz(b, 'kayit-degisikligi', `“${t.konu}” adlı destek talebinde ${olay}`, kayit);
+        const ne = `“${t.konu}” adlı destek talebinde ${olay}`;
+        denetimYaz(b, 'kayit-degisikligi', ne, kayit, farklar);
         degisti = true;
       }
     }
     if (yeniDurum !== undefined && yeniDurum !== t.durum) {
+      const farklar = fark(
+        'Talebin durumu',
+        TALEP_DURUM_ADLARI[t.durum],
+        TALEP_DURUM_ADLARI[yeniDurum],
+      );
       t.durum = yeniDurum;
       const olay = `durumu “${TALEP_DURUM_ADLARI[yeniDurum]}” yaptı.`;
       mesajEkle(t.kod, 'olay', ben, `${ben[0]} ${olay}`);
-      denetimYaz(b, 'kayit-degisikligi', `“${t.konu}” adlı destek talebinin ${olay}`, kayit);
+      denetimYaz(
+        b,
+        'kayit-degisikligi',
+        `“${t.konu}” adlı destek talebinin ${olay}`,
+        kayit,
+        farklar,
+      );
       if (yeniDurum === 'cozuldu') {
         t.cozum_zamani = yeniZaman();
         gecmiseYaz(b, t, 'cozuldu');
@@ -897,13 +939,25 @@ export const crmDestekIsleyicileri: HttpHandler[] = [
       degisti = true;
     }
     if (oncelik !== undefined && oncelik !== t.oncelik) {
+      const farklar = formFarklari(
+        formAlanlari(b, 'destek-talep-duzenle'),
+        { oncelik: t.oncelik },
+        { oncelik },
+      );
       t.oncelik = oncelik as Oncelik;
       const olay = `önceliği “${adBul(TALEP_ONCELIKLERI, t.oncelik)}” yaptı.`;
       mesajEkle(t.kod, 'olay', ben, `${ben[0]} ${olay}`);
-      denetimYaz(b, 'kayit-degisikligi', `“${t.konu}” adlı destek talebinin ${olay}`, kayit);
+      denetimYaz(
+        b,
+        'kayit-degisikligi',
+        `“${t.konu}” adlı destek talebinin ${olay}`,
+        kayit,
+        farklar,
+      );
       degisti = true;
     }
     if (sorumluVar && sorumlu !== t.sorumlu_kodu) {
+      const eskiSorumlu = sorumluAdi(t.sorumlu_kodu);
       t.sorumlu_kodu = sorumlu as string | null;
       const ad = sorumluAdi(t.sorumlu_kodu);
       const olay = ad ? `talebi ${ad} adlı kişiye atadı.` : 'talebin sorumlusunu kaldırdı.';
@@ -915,6 +969,7 @@ export const crmDestekIsleyicileri: HttpHandler[] = [
           ? `“${t.konu}” adlı destek talebini ${ad} adlı kişiye atadı.`
           : `“${t.konu}” adlı destek talebinin sorumlusunu kaldırdı.`,
         kayit,
+        fark('Sorumlu', eskiSorumlu, ad),
       );
       if (t.sorumlu_kodu) {
         bildirimEkle(b, t.sorumlu_kodu, {
@@ -951,10 +1006,13 @@ export const crmDestekIsleyicileri: HttpHandler[] = [
       t.sorumlu_kodu = ben[1];
       t.surum = sonrakiSurum(t.surum);
       mesajEkle(t.kod, 'olay', ben, `${ben[0]} talebi üzerine aldı.`);
-      denetimYaz(b, 'kayit-degisikligi', `“${t.konu}” adlı destek talebini üzerine aldı.`, {
-        kod: t.kod,
-        ad: t.konu,
-      });
+      denetimYaz(
+        b,
+        'kayit-degisikligi',
+        `“${t.konu}” adlı destek talebini üzerine aldı.`,
+        { kod: t.kod, ad: t.konu },
+        fark('Sorumlu', null, ben[0]),
+      );
     }
     return yanit(ayrinti(b, t));
   }),

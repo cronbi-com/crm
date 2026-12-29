@@ -94,6 +94,7 @@ import {
   PROJE_PERSONEL_DENETIMI,
   type AbonelikKaydi,
   type BildirimKaydi,
+  type DenetimDegisikligi,
   type DenetimEylemi,
   type DenetimKaydi,
   type EkKaydi,
@@ -116,6 +117,7 @@ import { numaraAnahtari } from './telefon';
 import type { Proje, Rol, Sema } from './tipler';
 import { meta, ortakHaritasi } from './veri';
 import type { ListeAdi } from '../crmListeIslemleri';
+import { fark, formFarklari } from './crmDenetimDegerleri';
 import { devret } from './crmDevir';
 import { adayDuzenle, adayDuzenlemesi, adayFormDegerleri } from './crmAdayDuzenle';
 import { listeninOzeti, listeyiSuz, ozelAlanHedefi } from './crmListeAlanlari';
@@ -207,6 +209,8 @@ export interface SilinenKaydi {
   /** Kayıt şimdi geri gelemiyorsa nedenini söyler. */
   engel: () => string | null;
   geriKoy: () => void;
+  /** Notun ve görüşmenin durduğu kayıt. Denetim satırında bu kayıt yazar. */
+  ust?: { kod: string; ad: string };
 }
 
 /** Tek listede duran veri. Bu kayıtların görünürlüğünü kaydın sahibi olan ortağın projesi belirler. */
@@ -870,9 +874,12 @@ export function gitmeyenEposta(h: HareketKaydi): boolean {
   return gonderim !== undefined && !gittiMi(gonderim);
 }
 
-/** Olayın cümlesi. Olayı oturumdaki kişi yaptıysa cümle "siz" ile kurulur. */
-export function hareketCumlesi(b: Baglam, h: HareketKaydi): string {
-  const siz = sizMi(b, { yapan: h.yapan_kodu, personel_eposta: h.personel_eposta });
+/**
+ * Olayın cümlesi. Olayı oturumdaki kişi yaptıysa cümle "siz" ile kurulur.
+ * `adiyla` doğruysa cümlede her zaman kişinin adı yazar. Başkasının da okuyacağı metin böyle kurulur.
+ */
+export function hareketCumlesi(b: Baglam, h: HareketKaydi, adiyla = false): string {
+  const siz = !adiyla && sizMi(b, { yapan: h.yapan_kodu, personel_eposta: h.personel_eposta });
   const ad = h.personel_adi ?? ortakAdi(h.yapan_kodu);
   const ek = h.ek ?? '';
   const gonderim = gonderimBul(h);
@@ -939,7 +946,7 @@ export function hareketCumlesi(b: Baglam, h: HareketKaydi): string {
 }
 
 /** Olayın altındaki yazı. Olay not taşıyorsa not en sonda durur. */
-function hareketOzeti(h: HareketKaydi): string | null {
+export function hareketOzeti(h: HareketKaydi): string | null {
   return [h.ozet, h.not_metni ? `Not: ${h.not_metni}` : null].filter(Boolean).join(' ') || null;
 }
 
@@ -1372,6 +1379,7 @@ export function kullaniciKimligi(b: Baglam): string {
 /**
  * Denetim kaydına bir satır yazar. Her yazma işleyicisi bu yardımcıyı çağırır.
  * `ne` cümlenin kişiden sonraki kısmıdır. Örnek: `“Ayşe Korkmaz” adlı aday kaydını ekledi.`
+ * `degisiklikler` değişen bilgilerin eski ve yeni değeridir. Değer, kayıt değişmeden önce okunur.
  * Gerçek sunucu saati kendi saatinden alır. Örnek API bugünün saatlerini sırayla verir.
  */
 export function denetimYaz(
@@ -1379,8 +1387,15 @@ export function denetimYaz(
   eylem: DenetimEylemi,
   ne: string,
   kayit?: { kod: string; ad: string },
+  degisiklikler?: readonly DenetimDegisikligi[],
 ): void {
-  denetimSatiriYaz({ kimlik: kullaniciKimligi(b), ad: b.oturum.kullanici.ad }, eylem, ne, kayit);
+  denetimSatiriYaz(
+    { kimlik: kullaniciKimligi(b), ad: b.oturum.kullanici.ad },
+    eylem,
+    ne,
+    kayit,
+    degisiklikler,
+  );
 }
 
 /** Oturumu olmayan müşterinin işini de yazar. Örneğin müşteri teklifi açık sayfada onayladı. */
@@ -1389,6 +1404,7 @@ export function denetimSatiriYaz(
   eylem: DenetimEylemi,
   ne: string,
   kayit?: { kod: string; ad: string },
+  degisiklikler: readonly DenetimDegisikligi[] = [],
 ): void {
   const bugunku = depo.denetim.filter((d) => d.zaman.startsWith(BUGUN)).length;
   depo.denetim.push({
@@ -1403,6 +1419,7 @@ export function denetimSatiriYaz(
     cumle: `${yapan.ad} ${ne}`,
     kayit_kodu: kayit?.kod ?? null,
     kayit_adi: kayit?.ad ?? null,
+    degisiklikler,
   });
 }
 
@@ -1742,6 +1759,50 @@ export function secenekler(b: Baglam) {
           .sort((x, y) => x.ad.localeCompare(y.ad, 'tr'))
       : [],
   };
+}
+
+/** Formun alanları. Denetim satırı alanın adını ve seçimin adını buradan okur. */
+export const formAlanlari = (b: Baglam, form: FormAdi) =>
+  formSemasi(form, secenekler(b))?.properties ?? {};
+
+/** Kaydın düzenleme formundaki değerleri. Denetim satırında bağlı kaydın kodu değil adı yazar. */
+const firsatDegerleri = (f: FirsatKaydi) => ({
+  ...ozelHamDegerler('firsat', f.ozel),
+  ad: f.ad,
+  kurum_kodu: kurumBul(f.kurum_kodu)?.ad,
+  kisi_kodu: kisiBul(f.kisi_kodu)?.ad,
+  tutar: f.tutar,
+  beklenen_kapanis: f.beklenen_kapanis,
+  ihtiyac: f.ihtiyac,
+});
+const kisiDegerleri = (k: KisiKaydi) => ({
+  ...ozelHamDegerler('kisi', k.ozel),
+  ad: k.ad,
+  unvan: k.unvan,
+  telefon: k.telefon,
+  eposta: k.eposta,
+  kurum_kodu: kurumBul(k.kurum_kodu)?.ad,
+});
+const kurumDegerleri = (k: KurumKaydi) => ({
+  ...ozelHamDegerler('kurum', k.ozel),
+  ad: k.ad,
+  sektor: k.sektor,
+  ...bolgeOku(k),
+});
+
+/** Değişen durum grupları. Bir seçim öteki grupları da değiştirebilir. */
+function durumFarklari(proje: string, eski: GrupBilgisi, yeni: GrupBilgisi) {
+  return [
+    ...(['arama', 'ilgi', 'tanisma', 'abonelik'] as const).flatMap((grup) =>
+      fark(
+        grupBul(proje, grup)?.ad ?? grup,
+        durumBul(proje, grup, eski[grup])?.ad,
+        durumBul(proje, grup, yeni[grup])?.ad,
+      ),
+    ),
+    ...fark('İlgisini çeken konu', konuBul(proje, eski.konu)?.ad, konuBul(proje, yeni.konu)?.ad),
+    ...fark('Müşterinin nedeni', nedenBul(proje, eski.neden)?.ad, nedenBul(proje, yeni.neden)?.ad),
+  ];
 }
 
 /** Formun şemasını kurar ve gelen alanları doğrular. */
@@ -2219,6 +2280,7 @@ export function durumYaz(
     depo.randevular = depo.randevular.filter((r) => r.aday_kodu !== a.kod);
   }
   a.gruplar = degistir(b.proje, eski, elle, durum.kod, cevap);
+  const eskiTelefon = a.telefon;
   if (cevap.telefon) a.telefon = cevap.telefon;
   if (elle !== 'arama' || ['gorusuldu', 'aramayin', 'tekrar-aranacak'].includes(durum.kod)) {
     a.son_temas_tarihi = BUGUN;
@@ -2243,6 +2305,7 @@ export function durumYaz(
     'kayit-degisikligi',
     `“${a.ad}” adlı adayın ${grup.ad} durumunu “${durum.ad}” yaptı.`,
     a,
+    [...durumFarklari(b.proje, eski, adayGruplari(a)), ...fark('Telefon', eskiTelefon, a.telefon)],
   );
   a.surum = sonrakiSurum(a.surum);
   return yanit(adayAyrintisi(b, a));
@@ -2350,7 +2413,9 @@ export const crmIsleyicileri: HttpHandler[] = [
     if (govde?.surum !== a.surum) return SURUM_ESKI();
     let degisti = false;
     if (typeof durum === 'string' && durum !== a.durum) {
-      const { eposta_durumu, konu } = adayGruplari(a);
+      const eskiDurum = ADAY_DURUM_ADLARI[a.durum];
+      const eskiGruplar = adayGruplari(a);
+      const { eposta_durumu, konu } = eskiGruplar;
       a.durum = durum as AdayKaydi['durum'];
       a.gruplar = { ...ESKI_DURUMDAN[a.durum], eposta_durumu, konu };
       durumGorevleriniKapat(a.kod, a.durum === 'kayip');
@@ -2360,6 +2425,10 @@ export const crmIsleyicileri: HttpHandler[] = [
         'kayit-degisikligi',
         `“${a.ad}” adlı adayın durumunu “${ADAY_DURUM_ADLARI[a.durum]}” yaptı.`,
         a,
+        [
+          ...fark('Adayın durumu', eskiDurum, ADAY_DURUM_ADLARI[a.durum]),
+          ...durumFarklari(b.proje, eskiGruplar, adayGruplari(a)),
+        ],
       );
       degisti = true;
     }
@@ -2369,6 +2438,7 @@ export const crmIsleyicileri: HttpHandler[] = [
         const kisi = kisiBul(bag.kisi);
         if (kisi?.sahip_kodu === a.sahip_kodu) kisi.sahip_kodu = sahip;
       }
+      const degisen = fark('Satış temsilcisi', ortakAdi(a.sahip_kodu), ortakAdi(sahip));
       a.sahip_kodu = sahip;
       hareketEkle(b, 'aday', a.kod, a.sahip_kodu, { tur: 'atama', ek: ortakAdi(sahip) });
       denetimYaz(
@@ -2376,6 +2446,7 @@ export const crmIsleyicileri: HttpHandler[] = [
         'kayit-degisikligi',
         `“${a.ad}” adlı adayı ${ortakAdi(sahip)} adlı sorumluya atadı.`,
         a,
+        degisen,
       );
       bildirimEkle(b, sahip, {
         tur: 'atama',
@@ -2486,10 +2557,17 @@ export const crmIsleyicileri: HttpHandler[] = [
       const baglanan = kisiBul(bag.kisi);
       if (baglanan) baglanan.kurum_kodu ??= kurum.kod;
     }
+    const eskiDurum = ADAY_DURUM_ADLARI[a.durum];
     a.durum = 'donustu';
     a.surum = sonrakiSurum(a.surum);
     hareketEkle(b, 'aday', a.kod, a.sahip_kodu, { tur: 'donusum' });
-    denetimYaz(b, 'kayit-degisikligi', `“${a.ad}” adlı adayı fırsata dönüştürdü.`, a);
+    denetimYaz(
+      b,
+      'kayit-degisikligi',
+      `“${a.ad}” adlı adayı fırsata dönüştürdü.`,
+      a,
+      fark('Adayın durumu', eskiDurum, ADAY_DURUM_ADLARI.donustu),
+    );
     hareketEkle(b, 'firsat', firsat.kod, firsat.sahip_kodu, { tur: 'kayit' });
     return yanit(
       {
@@ -2613,6 +2691,8 @@ export const crmIsleyicileri: HttpHandler[] = [
     if (govde?.surum !== f.surum) return SURUM_ESKI();
     let degisti = false;
     if (asama && asama.kod !== f.asama) {
+      const eskiAsama = ASAMALAR.find((x) => x.kod === f.asama)?.ad;
+      const eskiNeden = f.kayip_nedeni;
       f.asama = asama.kod;
       f.kayip_nedeni = asama.kod === 'kaybedildi' ? (neden as FirsatKaydi['kayip_nedeni']) : null;
       hareketEkle(b, 'firsat', f.kod, f.sahip_kodu, { tur: 'durum', ek: asama.ad, asama: true });
@@ -2621,6 +2701,14 @@ export const crmIsleyicileri: HttpHandler[] = [
         'kayit-degisikligi',
         `“${f.ad}” adlı fırsatı “${asama.ad}” aşamasına taşıdı.`,
         f,
+        [
+          ...fark('Aşama', eskiAsama, asama.ad),
+          ...formFarklari(
+            formAlanlari(b, 'kayip'),
+            { kayip_nedeni: eskiNeden },
+            { kayip_nedeni: f.kayip_nedeni },
+          ),
+        ],
       );
       degisti = true;
     }
@@ -2643,6 +2731,7 @@ export const crmIsleyicileri: HttpHandler[] = [
           );
         }
       }
+      const eski = firsatDegerleri(f);
       f.ad = String(alanlar.ad);
       f.kurum_kodu = kurum;
       f.kisi_kodu = bagiOku(alanlar.kisi_kodu, f.kisi_kodu, gorunenAd(b, kisiBul(f.kisi_kodu)));
@@ -2650,7 +2739,13 @@ export const crmIsleyicileri: HttpHandler[] = [
       f.beklenen_kapanis = metin(alanlar.beklenen_kapanis);
       f.ihtiyac = metin(alanlar.ihtiyac);
       f.ozel = ozelDegerleriOku('firsat', alanlar, f.ozel);
-      denetimYaz(b, 'kayit-degisikligi', `“${f.ad}” adlı fırsatın bilgilerini değiştirdi.`, f);
+      denetimYaz(
+        b,
+        'kayit-degisikligi',
+        `“${f.ad}” adlı fırsatın bilgilerini değiştirdi.`,
+        f,
+        formFarklari(formAlanlari(b, 'firsat-duzenle'), eski, firsatDegerleri(f)),
+      );
       degisti = true;
     }
     if (degisti) f.surum = sonrakiSurum(f.surum);
@@ -2694,6 +2789,7 @@ export const crmIsleyicileri: HttpHandler[] = [
     const sonuc = formuDogrula(b, 'kisi-duzenle', govde.alanlar);
     if (!sonuc.gecerli) return hata(400, 'alan-gecersiz', sonuc.mesaj);
     if (govde.surum !== (k.surum ?? '1')) return SURUM_ESKI();
+    const eski = kisiDegerleri(k);
     k.ad = String(sonuc.alanlar.ad);
     k.unvan = metin(sonuc.alanlar.unvan);
     k.telefon = metin(sonuc.alanlar.telefon);
@@ -2702,7 +2798,13 @@ export const crmIsleyicileri: HttpHandler[] = [
     if ('kurum_kodu' in nesne(govde.alanlar)) k.kurum_kodu = metin(sonuc.alanlar.kurum_kodu);
     k.ozel = ozelDegerleriOku('kisi', sonuc.alanlar, k.ozel);
     k.surum = sonrakiSurum(k.surum ?? '1');
-    denetimYaz(b, 'kayit-degisikligi', `“${k.ad}” adlı kişinin bilgilerini değiştirdi.`, k);
+    denetimYaz(
+      b,
+      'kayit-degisikligi',
+      `“${k.ad}” adlı kişinin bilgilerini değiştirdi.`,
+      k,
+      formFarklari(formAlanlari(b, 'kisi-duzenle'), eski, kisiDegerleri(k)),
+    );
     return yanit(kisiAyrintisi(b, k));
   }),
 
@@ -2767,15 +2869,33 @@ export const crmIsleyicileri: HttpHandler[] = [
       return hata(409, 'dongu', 'Bu seçim kurumları döngüye sokar. Başka bir üst kurum seçin.');
     }
     if (ustVar) {
+      const degisen = formFarklari(
+        formAlanlari(b, 'kurum-ust'),
+        { ust_kurum_kodu: kurumBul(k.ust_kurum_kodu ?? null)?.ad },
+        { ust_kurum_kodu: ust?.ad },
+      );
       k.ust_kurum_kodu = ustKodu as string | null;
-      denetimYaz(b, 'kayit-degisikligi', `“${k.ad}” adlı kurumun üst kurumunu değiştirdi.`, k);
+      denetimYaz(
+        b,
+        'kayit-degisikligi',
+        `“${k.ad}” adlı kurumun üst kurumunu değiştirdi.`,
+        k,
+        degisen,
+      );
     }
     if (alanlar) {
+      const eski = kurumDegerleri(k);
       k.ad = String(alanlar.ad);
       k.sektor = String(alanlar.sektor);
       Object.assign(k, bolgeOku(alanlar));
       k.ozel = ozelDegerleriOku('kurum', alanlar, k.ozel);
-      denetimYaz(b, 'kayit-degisikligi', `“${k.ad}” adlı kurumun bilgilerini değiştirdi.`, k);
+      denetimYaz(
+        b,
+        'kayit-degisikligi',
+        `“${k.ad}” adlı kurumun bilgilerini değiştirdi.`,
+        k,
+        formFarklari(formAlanlari(b, 'kurum-duzenle'), eski, kurumDegerleri(k)),
+      );
     }
     k.surum = sonrakiSurum(k.surum ?? '1');
     return yanit(kurumAyrintisi(b, k));
@@ -2852,14 +2972,23 @@ export const crmIsleyicileri: HttpHandler[] = [
     if (govde?.surum !== g.surum) return SURUM_ESKI();
     const degisen = degisenler(g, istek);
     if (degisen instanceof HttpResponse) return degisen;
-    const yaz = (yapilan: string) =>
-      denetimYaz(b, 'kayit-degisikligi', `“${g.baslik}” ${yapilan}`, {
-        kod: g.kayit_kodu,
-        ad: kayit.ad,
-      });
+    const yaz = (yapilan: string, farklar: DenetimDegisikligi[]) =>
+      denetimYaz(
+        b,
+        'kayit-degisikligi',
+        `“${g.baslik}” ${yapilan}`,
+        { kod: g.kayit_kodu, ad: kayit.ad },
+        farklar,
+      );
+    const formu = formAlanlari(b, 'gorev');
     const hatirlatma = depo.bildirimler.find((x) => x.kaynak === `gorev:${g.kod}`);
     if (degisen.durum) {
-      yaz(istek.durum === 'tamamlandi' ? 'görevini tamamladı.' : 'görevini yeniden açtı.');
+      const durumAdi = (durum: GorevKaydi['durum']) =>
+        durum === 'tamamlandi' ? 'Tamamlandı' : 'Açık';
+      yaz(
+        istek.durum === 'tamamlandi' ? 'görevini tamamladı.' : 'görevini yeniden açtı.',
+        fark('Görevin durumu', durumAdi(g.durum), durumAdi(istek.durum)),
+      );
       g.durum = istek.durum;
       // Sunucu tamamlanma gününü saklar. Yeniden açılan görevde gün silinir.
       g.tamamlanma_tarihi = g.durum === 'tamamlandi' ? BUGUN : null;
@@ -2867,15 +2996,25 @@ export const crmIsleyicileri: HttpHandler[] = [
       if (g.durum === 'tamamlandi' && hatirlatma) hatirlatma.okundu = true;
     }
     if (degisen.gun && istek.gun) {
-      yaz(`görevinin gününü ${haftaGunluTarih(istek.gun)} yaptı.`);
+      yaz(
+        `görevinin gününü ${haftaGunluTarih(istek.gun)} yaptı.`,
+        formFarklari(
+          formu,
+          { ...g, ...istek, bitis_tarihi: g.bitis_tarihi },
+          { ...g, ...istek, bitis_tarihi: istek.gun },
+        ),
+      );
       g.bitis_tarihi = istek.gun;
       // Eski hatırlatma okundu olur. Görev yeni gününde yeniden hatırlatılır.
       if (hatirlatma) Object.assign(hatirlatma, { okundu: true, kaynak: null });
     }
     if (degisen.bilgi) {
-      yaz('görevinin bilgilerini değiştirdi.');
-      g.baslik = istek.baslik ?? g.baslik;
-      g.hatirlatma = istek.hatirlatma ?? g.hatirlatma;
+      const yeni = {
+        baslik: istek.baslik ?? g.baslik,
+        hatirlatma: istek.hatirlatma ?? g.hatirlatma,
+      };
+      yaz('görevinin bilgilerini değiştirdi.', formFarklari(formu, { ...g }, { ...g, ...yeni }));
+      Object.assign(g, yeni);
     }
     if (degisen.durum || degisen.gun || degisen.bilgi) g.surum = sonrakiSurum(g.surum);
     return yanit({

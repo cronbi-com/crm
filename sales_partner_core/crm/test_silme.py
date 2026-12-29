@@ -122,6 +122,32 @@ class SilmeTesti(AyarYalitimTesti):
 
 
 class TestHerTur(SilmeTesti):
+    def test_ozetsiz_gorusme_penceredeki_adla_anilir(self):
+        """Özeti olmayan görüşmenin adı olayın cümlesidir. Adayın adı yazarsa aday silinmiş sanılır."""
+        lead = frappe.db.get_value("CRM Lead", {"sp_kod": "ADY-0002"}, "name")
+
+        def gorusme(**degerler) -> dict:
+            self.ekle(ORTAK, "crm/hareketler", {"kayit_turu": "aday", "kayit_kodu": "ADY-0002", "alanlar": {"tur": "arama", "ozet": "Geçici özet."}})
+            kod = frappe.db.get_value("SP CRM Hareket", {"belge_adi": lead, "ozet": "Geçici özet."})
+            frappe.db.set_value("SP CRM Hareket", kod, {"ozet": None, **degerler}, update_modified=False)
+            return kod
+
+        uzak = "Seda Özdemir telefonla görüştü."
+        for kullanici, degerler, pencere, listedeki in (
+            (OPERASYON, {}, uzak, uzak),
+            # Kendi görüşmesini silen kişi pencerede "siz" cümlesini görür. Listeyi işletme sahibi de okur: orada ad yazar.
+            (ORTAK, {}, "Telefonla görüştünüz.", uzak),
+            (OPERASYON, {"not_metni": "Yarın arayın."}, "Not: Yarın arayın.", "Not: Yarın arayın."),
+        ):
+            with self.subTest(kullanici=kullanici, **degerler):
+                kod = gorusme(**degerler)
+                olay = next(h for h in self.al(kullanici, "crm/adaylar/ADY-0002")["hareketler"] if h["kod"] == kod)
+                self.assertEqual(olay["ozet"] or olay["cumle"], pencere)
+                silinen = self.sil("hareketler", kod, kullanici, surum=olay["surum"])
+                self.assertEqual([silinen["ad"], silinen["cumle"]], [pencere, f"“{pencere}” silindi."])
+                self.assertEqual(self.listede(silinen["silinen_kod"])["ad"], listedeki)
+                self.assertEqual(self.geri_al(silinen["silinen_kod"])["cumle"], f"“{listedeki}” geri alındı.")
+
     def test_her_tur_silinir_ve_alan_alan_ayni_geri_gelir(self):
         ornekler = self.ornekler()
         self.assertEqual(set(ornekler), set(TURLER))

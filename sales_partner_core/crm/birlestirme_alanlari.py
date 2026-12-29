@@ -18,8 +18,9 @@ from frappe import _
 from sales_partner_core.bicim import json_kaydi
 from sales_partner_core.baglam import ApiHatasi
 from sales_partner_core.crm import bolge, durum_gruplari, ozel_alan
+from sales_partner_core.crm.denetim_degerleri import fark
 from sales_partner_core.crm.depo import Depo
-from sales_partner_core.crm.kayitlar import gorunen_ad, kisi_bilgilerini_yaz
+from sales_partner_core.crm.kayitlar import denetimdeki_kurum, gorunen_ad, kisi_bilgilerini_yaz
 from sales_partner_core.crm.sabitler import KAYNAK_ADLARI
 
 # Panelin formunda olmayan ama Frappe ekranında yazılabilen alanlar. Alan yoksa atlanır.
@@ -87,6 +88,24 @@ class Alan:
     # Doluysa kullanıcıya sorulmaz. Seçim gelmezse kalan belgeye bu değer yazılır.
     birlesen: Birlesen | None = None
     aciklama: str | None = None
+
+
+def farklar(d: Depo, alanlar: list[Alan], hedef: Kayit, secim: dict[str, Kayit], belge) -> list[dict]:
+    """Kalan kayıtta değişen alanların denetim satırındaki hâli. `belge` kalan kaydın kaydedilen belgesidir."""
+    # Bağlı kurumun yeni değeri belgeden okunur: kurumu kendi altına bağlayan seçim kaydedilirken kaldırılır.
+    bag = {"CRM Organization": ("ust_kurum", "Üst kurum", "sp_ust_kurum"), "Contact": ("kurum", "Kurum", "company_name")}.get(belge.doctype)
+    sonuc = []
+    for a in alanlar:
+        secilen = secim[a.kod]
+        if secilen is hedef or (bag and a.kod == bag[0]):
+            continue
+        # Birleşen değerin sahte kaydı yalnız o alanın Frappe değerini taşır. Okunan hâli `metin` alanındadır.
+        yeni = a.birlesen.metin if a.birlesen and secilen is a.birlesen.kayit else a.oku(secilen)
+        sonuc += fark(a.ad, a.oku(hedef), yeni)
+    if bag:
+        eski_ad = hedef.satir["_ust"] if belge.doctype == "CRM Organization" else hedef.belge.company_name
+        sonuc += fark(bag[1], denetimdeki_kurum(d, eski_ad), denetimdeki_kurum(d, belge.get(bag[2])))
+    return sonuc
 
 
 def _metin(deger) -> str | None:

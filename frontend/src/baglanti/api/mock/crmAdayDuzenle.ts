@@ -10,6 +10,7 @@ import {
   adayGruplari,
   benzerKayitlar,
   denetimYaz,
+  formAlanlari,
   formuDogrula,
   metin,
   nesne,
@@ -20,6 +21,7 @@ import {
   SURUM_ESKI,
 } from './crm';
 import { bolgeOku } from './crmBolge';
+import { formFarklari } from './crmDenetimDegerleri';
 import { ILETISIM_EKSIK } from './crmSema';
 import type { AdayKaydi } from './crmVeri';
 import type { Sema } from './tipler';
@@ -29,7 +31,7 @@ type Alanlar = Record<string, unknown>;
 
 const ARAMAYIN = 'Bu müşteri aranmak istemiyor. Bilgilerini yalnız yönetim değiştirir.';
 const DONUSTU = 'Bu aday fırsata dönüştü. Bilgileri kişinin ve kurumun sayfasından değiştirin.';
-/** Formdaki alan ve denetim cümlesindeki adı. Değerin kendisi denetim kaydına yazılmaz. */
+/** Formdaki alan ve denetim cümlesindeki adı. Eski ve yeni değer satırın altında ayrıca yazar. */
 const ALAN_ADLARI = {
   ad: 'ad',
   kurum_adi: 'kurum',
@@ -110,6 +112,7 @@ export function adayDuzenle(b: Baglam, a: AdayKaydi, govde: Alanlar): OrnekYanit
   if (govde.mukerrer_onayi !== true && degisenBenzerler(b, a, alanlar).length > 0) {
     return hata(409, 'mukerrer', 'Benzer bir kayıt var. Önce o kaydı inceleyin.');
   }
+  const eski = adayFormDegerleri(a);
   const { degisenler, degisenOzel } = formuAdayaYaz(a, alanlar);
   if (degisenler.length === 0 && degisenOzel.length === 0) return null;
   a.surum = sonrakiSurum(a.surum);
@@ -122,6 +125,7 @@ export function adayDuzenle(b: Baglam, a: AdayKaydi, govde: Alanlar): OrnekYanit
     'kayit-degisikligi',
     `“${a.ad}” adlı adayın bilgilerini değiştirdi. Değişen bilgiler: ${adlar.join(', ')}.`,
     a,
+    formFarklari(formAlanlari(b, 'aday-duzenle'), eski, adayFormDegerleri(a)),
   );
   return null;
 }

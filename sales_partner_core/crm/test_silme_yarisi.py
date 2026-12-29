@@ -85,13 +85,13 @@ class TestSilmeYarisi(CrmTesti):
         site, sonuclar, durdu = frappe.local.site, [None, None], threading.Event()
         gercek, ilk_is = getattr(modul, ad), {}
 
-        def bekleyen(*girdi):
+        def bekleyen(*girdi, **adli):
             if threading.get_ident() != ilk_is.get("kimlik") or durdu.is_set():
-                return gercek(*girdi)
-            deger = gercek(*girdi) if sonra else None
+                return gercek(*girdi, **adli)
+            deger = gercek(*girdi, **adli) if sonra else None
             durdu.set()
             time.sleep(bekleme)
-            return deger if sonra else gercek(*girdi)
+            return deger if sonra else gercek(*girdi, **adli)
 
         def calis(sira, is_):
             try:

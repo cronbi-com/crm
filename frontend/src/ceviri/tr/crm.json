@@ -1983,7 +1983,7 @@
     "kaydedildi": "Değişiklikleri kaydettiniz."
   },
   "denetim": {
-    "aciklama": "Sistem her değişikliği kendiliğinden kaydeder. Kayıtlar silinmez ve değiştirilmez.",
+    "aciklama": "Sistem her değişikliği kendiliğinden kaydeder. Kayıtlar silinmez ve değiştirilmez. Eski işlemlerin satırında eski ve yeni değer yazmaz. Yeni kayıt, silme ve geri alma satırında da bu değerler yazmaz. Ayar değişikliğinde yalnız ürünün eski ve yeni değeri yazar. İç not ve talep yanıtı satırında bu değerler yazmaz.",
     "suzgecBasligi": "Kayıtları süzün",
     "eylemEtiketi": "Hangi işlemleri görmek istiyorsunuz?",
     "kullaniciEtiketi": "Kimin işlemlerini görmek istiyorsunuz?",
@@ -2002,7 +2002,19 @@
     "ilkGun": "İlk gün",
     "sonGun": "Son gün",
     "gunSecin": "Gün seçin",
-    "kaydiAcin": "“{{ad}}” kaydını açın"
+    "kaydiAcin": "“{{ad}}” kaydını açın",
+    "degisenBilgiler": "Değişen bilgiler",
+    "kalanBilgiler": "Kalan değişiklikler",
+    "eskiDeger": "Eski değer",
+    "yeniDeger": "Yeni değer",
+    "bosDeger": "Boş",
+    "kalaniGosterin": "Kalan {{sayi}} değişikliği gösterin",
+    "kalaniGizleyin": "Kalan {{sayi}} değişikliği gizleyin",
+    "metniGosterin": "Metnin tamamını gösterin",
+    "metniKisaltin": "Metni kısaltın",
+    "yalnizBosluk": "Yalnız boşluk ya da satır sonu değişti.",
+    "yukleniyor": "İşlemler yükleniyor.",
+    "guncelleniyor": "Liste güncelleniyor."
   },
   "abonelik": {
     "planBasligi": "Planınız",

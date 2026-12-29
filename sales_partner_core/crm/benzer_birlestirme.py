@@ -336,7 +336,7 @@ def _yeni_kaydi_isle(b: Baglam, h: _Hazirlik, surum: str) -> dict:
     izinsiz = tur != "kurum" or d.kisi_rehberi.ekip_kaydi(hedef.satir["_sahip"])
     # Yazma iznini `kilitle` denetledi. Sorumlu burada değişmez, aşağıda olağan devir kuralıyla değişir.
     yazilan = {a.kod: secim[a.kod] if a.kod in gecenler and a.kod != "sorumlu" else hedef for a in h.alanlar}
-    mukerrer._secimi_yaz(b, tur, gelen, hedef, h.alanlar, yazilan, izinsiz)
+    kalan = mukerrer._secimi_yaz(b, tur, gelen, hedef, h.alanlar, yazilan, izinsiz)
     if tur == "kurum" and "ad" in gecenler:
         yeni_ad = kayitlar.tekil_kurum_adi(gelen.satir["ad"], hedef.belge.name, d.kisi_rehberi.kod(sahip))
         if yeni_ad:
@@ -349,6 +349,7 @@ def _yeni_kaydi_isle(b: Baglam, h: _Hazirlik, surum: str) -> dict:
         f"yeni kayıt açmadan formu “{ad}” adlı {TUR_BELIRTME[tur]} işledi. "
         + (f"Yazılan bilgiler: {bilgiler}." if bilgiler else "Kayıttaki bilgiler değişmedi."),
         {"kod": hedef.kod, "ad": ad},
+        degisiklikler=ba.farklar(d, h.alanlar, hedef, yazilan, kalan),
     )
     _nota_yaz(b, h)
     if sahip != hedef.satir["_sahip"]:

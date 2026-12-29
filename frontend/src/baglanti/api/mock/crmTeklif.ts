@@ -23,6 +23,7 @@ import {
   firsatYazanBaglami,
 } from './crm';
 import { kabuluSabitle } from './crmBaglantiKaydi';
+import { fark } from './crmDenetimDegerleri';
 import { gonderimSuruyor } from './crmEpostaGonderimleri';
 import { gonderimYaniti } from './crmEpostaSonucu';
 import { aramaOku, aramayaUyar, kodUyar } from './crmSayfalama';
@@ -193,6 +194,19 @@ export function secimCumlesi(t: TeklifKaydi): string {
   const kapsam = secilen.kapsam ? ` Kapsamı: ${secilen.kapsam.replace(/\.+$/, '')}.` : '';
   return ` Seçilen paket: ${secilen.urun_adi}.${kapsam}`;
 }
+
+/** Teklifin denetim satırında yazan durumu ve seçilen paketi. */
+export const kararDegerleri = (t: TeklifKaydi) => ({
+  durum: DURUM_ADLARI[t.durum],
+  paket: t.secilen_paket ? t.kalemler[t.secilen_paket - 1]?.urun_adi : null,
+});
+export const kararFarklari = (
+  eski: ReturnType<typeof kararDegerleri>,
+  yeni: ReturnType<typeof kararDegerleri>,
+) => [
+  ...fark('Teklifin durumu', eski.durum, yeni.durum),
+  ...fark('Seçilen paket', eski.paket, yeni.paket),
+];
 
 type Dogrulama =
   | {
@@ -586,6 +600,7 @@ export const crmTeklifIsleyicileri: HttpHandler[] = [
       const paket = yeniDurum === 'kabul' ? paketiDogrula(teklif, govde.paket) : null;
       if (paket instanceof Response) return paket;
       if (yeniDurum === 'kabul') kabuluSabitle(b, teklif, firsat);
+      const eski = kararDegerleri(teklif);
       teklif.durum = yeniDurum;
       teklif.secilen_paket = paket;
       teklif.surum = sonrakiSurum(teklif.surum);
@@ -594,6 +609,7 @@ export const crmTeklifIsleyicileri: HttpHandler[] = [
         'kayit-degisikligi',
         `${teklif.kod} numaralı teklifin durumunu “${DURUM_ADLARI[yeniDurum]}” yaptı.${secimCumlesi(teklif)}`,
         { kod: teklif.kod, ad: `${teklif.kod} numaralı teklif` },
+        kararFarklari(eski, kararDegerleri(teklif)),
       );
       if (yeniDurum === 'kabul' || yeniDurum === 'red') {
         hareketEkle(b, 'firsat', firsat.kod, firsat.sahip_kodu, {

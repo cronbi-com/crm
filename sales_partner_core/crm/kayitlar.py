@@ -23,6 +23,7 @@ from sales_partner_core.bicim import kurus
 from sales_partner_core.crm import baglanti, bolge, durum_gruplari, eposta_sonucu, gorev_islemleri, silme_deposu, teklif_karari
 from sales_partner_core.crm.arama_numarasi import arama_telefonu
 from sales_partner_core.crm.denetim import denetim_yaz
+from sales_partner_core.crm.denetim_degerleri import fark, form_farklari
 from sales_partner_core.crm.depo import Depo, sade, tr_anahtar
 from sales_partner_core.crm.sabitler import (
     ADAY_DURUM_ADLARI,
@@ -173,9 +174,12 @@ def hareket_ozeti(h: dict) -> str | None:
     return " ".join(p for p in (h["ozet"], not_) if p) or None
 
 
-def hareket_cumlesi(d: Depo, h: dict) -> str:
-    """Olayın cümlesi. Olayı oturumdaki kişi yaptıysa cümle "siz" ile kurulur."""
-    siz = h["yapan"] == d.b.kullanici
+def hareket_cumlesi(d: Depo, h: dict, adiyla: bool = False) -> str:
+    """Olayın cümlesi. Olayı oturumdaki kişi yaptıysa cümle "siz" ile kurulur.
+
+    `adiyla` doğruysa cümlede her zaman kişinin adı yazar. Başkasının da okuyacağı metin böyle kurulur.
+    """
+    siz = h["yapan"] == d.b.kullanici and not adiyla
     ad = d.kisi_rehberi.ad(h["yapan"])
     ek = h["ek"]
     tur = h["tur"]
@@ -241,6 +245,33 @@ def gorunen_ad(d: Depo, tur: str, kod) -> str | None:
     """Bağlı kaydın adı yalnız kullanıcı o kaydı görebiliyorsa verilir."""
     kayit = d.bul(tur, kod) if kod else None
     return kayit["ad"] if kayit else None
+
+
+GORULMEYEN_KURUM = "Görme izniniz olmayan bir kurum"
+
+
+def denetimdeki_kurum(d: Depo, frappe_adi: str | None) -> str | None:
+    """Kurumun denetim satırındaki adı. Satırı projenin işletme sahibi okur.
+
+    Kullanıcının göremediği kurum aynı projedeyse adı yazılır. Başka projenin kurumunun adı yazılmaz.
+    """
+    if not frappe_adi:
+        return None
+    if gorunen := next((k for k in d.kurumlar if k["_ad"] == frappe_adi), None):
+        return gorunen["ad"]
+    # Sistem işi: yalnız kurumun projesi denetlenir. Kişinin kurumu düz metindir, kurum kaydı olmayabilir.
+    s = frappe.db.get_value("CRM Organization", frappe_adi, ["organization_name", "sp_sahip", "owner"], as_dict=True)
+    if s and d.kisi_rehberi.projesi(s.sp_sahip or s.owner) != d.b.proje:
+        return GORULMEYEN_KURUM
+    return (s and s.organization_name) or frappe_adi
+
+
+def eski_form(form: str, kayit: dict, ozel: dict, **bagli) -> dict:
+    """Kaydın düzenlemeden önceki form değerleri. `bagli` ham değeri başka adla duran alanlardır.
+
+    Eski bir özel alanın sabit adı temel bir alanın adıyla aynı olabilir. O zaman temel alanın değeri kalır.
+    """
+    return {**ozel, **{ad: kayit.get(ad) for ad in form_semasi(form, {})["properties"]}, **bagli}
 
 
 def kurum_bilgisi(d: Depo, kod) -> dict:
@@ -1230,28 +1261,33 @@ def aday_guncelle(b: Baglam, kod: str, govde) -> dict:
         raise ApiHatasi(409, "aramayin", "Bu müşteri aranmak istemiyor. Önce Arama durumunu değiştirin.")
     belge = kilitli_belge("CRM Lead", a["_ad"], govde.get("surum"), d.kisi_rehberi.ekip_kaydi(a["_sahip"]))
     olaylar = []
-    denetimler: list[str] = []
+    denetimler: list[tuple[str, list[dict]]] = []
     if isinstance(durum, str) and durum != a["durum"]:
         if a["durum"] == "donustu":
             raise ApiHatasi(409, "durum-uygun-degil", "Fırsata dönüşen adayın durumu değişmez.")
         genel_durumu_yaz(d, belge, durum, KAYIP_NEDENI_ADLARI["diger"])
         # Durum grupları genel duruma uyar. Eski grup değerleri kayıtta kalmaz.
-        for ad, deger in {**dict.fromkeys(durum_gruplari.ELLE_SECILENLER), **durum_gruplari.ESKI_DURUMDAN[durum], "neden": None}.items():
+        gruplar = {**dict.fromkeys(durum_gruplari.ELLE_SECILENLER), **durum_gruplari.ESKI_DURUMDAN[durum], "neden": None}
+        for ad, deger in gruplar.items():
             belge.set(f"sp_{ad}", deger)
         belge.flags.sp_durum_yazilir = True
         aday_durumu.eski_gorevleri_kapat(d, a, kapandi=durum == "kayip")
         olaylar.append({"tur": "durum", "ek": ADAY_DURUM_ADLARI[durum]})
-        denetimler.append(f"“{a['ad']}” adlı adayın durumunu “{ADAY_DURUM_ADLARI[durum]}” yaptı.")
+        farklar = fark("Adayın durumu", ADAY_DURUM_ADLARI[a["durum"]], ADAY_DURUM_ADLARI[durum])
+        # Kayıtta yazmayan grubun değeri hesaplanır: `durum_gruplari.coz`.
+        farklar += aday_durumu.durum_farklari(b.proje, a, durum_gruplari.coz(b.proje, durum, {**gruplar, "konu": a["konu"]}))
+        denetimler.append((f"“{a['ad']}” adlı adayın durumunu “{ADAY_DURUM_ADLARI[durum]}” yaptı.", farklar))
     if yeni_sahip and yeni_sahip != a["_sahip"]:
         belge.lead_owner = yeni_sahip
         olaylar.append({"tur": "atama", "ek": d.kisi_rehberi.ad(yeni_sahip)})
-        denetimler.append(f"“{a['ad']}” adlı adayı {d.kisi_rehberi.ad(yeni_sahip)} adlı sorumluya atadı.")
+        ne = f"“{a['ad']}” adlı adayı {d.kisi_rehberi.ad(yeni_sahip)} adlı sorumluya atadı."
+        denetimler.append((ne, devir.sorumlu_farki(d, a["_sahip"], yeni_sahip)))
     if olaylar:
         belge.save()
         for olay in olaylar:
             hareket_yaz(d, "aday", a, olay)
-        for cumle in denetimler:
-            denetim_yaz(b, "kayit-degisikligi", cumle, a)
+        for cumle, farklar in denetimler:
+            denetim_yaz(b, "kayit-degisikligi", cumle, a, degisiklikler=farklar)
     if yeni_sahip and yeni_sahip != a["_sahip"]:
         from sales_partner_core.crm import bildirim, kayit_kisileri
 
@@ -1333,7 +1369,8 @@ def aday_donustur(b: Baglam, kod: str, govde) -> dict:
     ekler.kartlari_bagla(a, firsat_adi, kisi_adi, firsat.organization)
     d = Depo(b)
     hareket_yaz(d, "aday", bul_ya_da_404(d, "aday", kod), {"tur": "donusum"})
-    denetim_yaz(b, "kayit-degisikligi", f"“{a['ad']}” adlı adayı fırsata dönüştürdü.", a)
+    farklar = fark("Adayın durumu", ADAY_DURUM_ADLARI[a["durum"]], ADAY_DURUM_ADLARI["donustu"])
+    denetim_yaz(b, "kayit-degisikligi", f"“{a['ad']}” adlı adayı fırsata dönüştürdü.", a, degisiklikler=farklar)
     hareket_yaz(d, "firsat", bul_ya_da_404(d, "firsat", firsat.sp_kod), {"tur": "kayit"})
     return {
         "firsat_kodu": firsat.sp_kod,
@@ -1503,10 +1540,14 @@ def kurum_guncelle(b: Baglam, kod: str, govde) -> dict:
         # Sistem işi: kurumun bütün kişileri taşınır. Başka sorumlunun kişisi de aynı kuruma bağlı olabilir.
         frappe.db.set_value("Contact", {"company_name": eski_ad}, "company_name", yeni_ad, update_modified=False)
     if ust_var:
-        denetim_yaz(b, "kayit-degisikligi", f"“{k['ad']}” adlı kurumun üst kurumunu değiştirdi.", k)
+        baslik = form_semasi("kurum-ust", {})["properties"]["ust_kurum_kodu"]["title"]
+        farklar = fark(baslik, denetimdeki_kurum(d, k["_ust"]), ust["ad"] if ust else None)
+        denetim_yaz(b, "kayit-degisikligi", f"“{k['ad']}” adlı kurumun üst kurumunu değiştirdi.", k, degisiklikler=farklar)
     if alanlar:
         yeni = {"kod": k["kod"], "ad": alanlar["ad"]}
-        denetim_yaz(b, "kayit-degisikligi", f"“{alanlar['ad']}” adlı kurumun bilgilerini değiştirdi.", yeni)
+        eski = eski_form("kurum-duzenle", k, k["_ozel"], sektor=k["_sektor"], sehir=k["_sehir"])
+        farklar = form_farklari(form_semasi("kurum-duzenle", {}, d.ozel_gruplari)["properties"], eski, alanlar)
+        denetim_yaz(b, "kayit-degisikligi", f"“{alanlar['ad']}” adlı kurumun bilgilerini değiştirdi.", yeni, degisiklikler=farklar)
     d = Depo(b)
     return kurum_ayrintisi(d, bul_ya_da_404(d, "kurum", kod))
 
@@ -1534,12 +1575,20 @@ def kisi_guncelle(b: Baglam, kod: str, govde) -> dict:
     belge = kilitli_belge("Contact", k["_ad"], govde.get("surum"), d.kisi_rehberi.ekip_kaydi(k["_sahip"]))
     kisi_bilgilerini_yaz(belge, {alan: alanlar.get(alan) for alan in ("ad", "unvan", "eposta", "telefon")})
     kurum_kodu = alanlar.get("kurum_kodu")
+    eski_kurum = yeni_kurum = None
     if "kurum_kodu" in nesne(govde["alanlar"]) and kurum_kodu != (k["kurum_kodu"] or None):
-        belge.company_name = d.bul("kurum", kurum_kodu)["_ad"] if kurum_kodu else None
+        kurum = d.bul("kurum", kurum_kodu) if kurum_kodu else None
+        eski_kurum, yeni_kurum = denetimdeki_kurum(d, belge.company_name), kurum and kurum["ad"]
+        belge.company_name = kurum and kurum["_ad"]
     belge.sp_ozel = ozel_alan.degerleri_birlestir(d.ozel_gruplari["kisi"], alanlar, k["_ozel"])
     belge.save()
     yeni = {"kod": k["kod"], "ad": alanlar["ad"]}
-    denetim_yaz(b, "kayit-degisikligi", f"“{alanlar['ad']}” adlı kişinin bilgilerini değiştirdi.", yeni)
+    farklar = form_farklari(
+        form_semasi("kisi-duzenle", {}, d.ozel_gruplari)["properties"],
+        eski_form("kisi-duzenle", k, k["_ozel"], kurum_kodu=eski_kurum),
+        {**alanlar, "kurum_kodu": yeni_kurum},
+    )
+    denetim_yaz(b, "kayit-degisikligi", f"“{alanlar['ad']}” adlı kişinin bilgilerini değiştirdi.", yeni, degisiklikler=farklar)
     return kisi_getir(b, kod)
 
 
@@ -1735,6 +1784,8 @@ def firsat_guncelle(b: Baglam, kod: str, govde) -> dict:
     belge = kilitli_belge("CRM Deal", f["_ad"], govde.get("surum"), d.kisi_rehberi.ekip_kaydi(f["_sahip"]))
     degisti = False
     yeniler: list[str] = []
+    # Bağlı kurumun ve kişinin değişen adları. Değişmeyen bağ burada yoktur.
+    bag_adlari: dict[str, tuple] = {}
     asama_degisti = bool(asama and asama["kod"] != f["asama"])
     if asama_degisti:
         if not asama["_ad"]:
@@ -1765,10 +1816,12 @@ def firsat_guncelle(b: Baglam, kod: str, govde) -> dict:
         if "kurum" in baglar:
             belge.organization = baglar["kurum"]["_ad"]
             yeniler.append(f"kurumu “{baglar['kurum']['ad']}”")
+            bag_adlari["kurum_kodu"] = (gorunen_ad(d, "kurum", f["kurum_kodu"]), baglar["kurum"]["ad"])
         if "kisi" in baglar:
             ana = _gorusulen_kisiyi_yaz(belge, f["_kisi"], baglar["kisi"]["_ad"] if baglar["kisi"] else None)
             ana_adi = frappe.db.get_value("Contact", ana, "full_name") if ana else None
             yeniler.append(f"görüşülen kişisi “{ana_adi or ana}”" if ana else "görüşülen kişisi boş")
+            bag_adlari["kisi_kodu"] = (gorunen_ad(d, "kisi", f["kisi_kodu"]), ana_adi or ana)
         belge.deal_value = alanlar["tutar"]
         belge.expected_closure_date = alanlar.get("beklenen_kapanis")
         belge.sp_ihtiyac = alanlar.get("ihtiyac")
@@ -1778,10 +1831,19 @@ def firsat_guncelle(b: Baglam, kod: str, govde) -> dict:
         belge.save()
     if asama_degisti:
         hareket_yaz(d, "firsat", f, {"tur": "durum", "ek": asama["ad"], "asama": 1})
-        denetim_yaz(b, "kayit-degisikligi", f"“{f['ad']}” adlı fırsatı “{asama['ad']}” aşamasına taşıdı.", f)
+        farklar = fark("Aşama", d.asama_haritasi[f["asama"]]["ad"], asama["ad"])
+        yeni_neden = neden if asama["kod"] == "kaybedildi" else None
+        farklar += form_farklari(form_semasi("kayip", {})["properties"], f, {"kayip_nedeni": yeni_neden})
+        denetim_yaz(b, "kayit-degisikligi", f"“{f['ad']}” adlı fırsatı “{asama['ad']}” aşamasına taşıdı.", f, degisiklikler=farklar)
     if alanlar:
         ek = f" Fırsatın yeni bilgileri: {', '.join(yeniler)}." if yeniler else ""
-        denetim_yaz(b, "kayit-degisikligi", f"“{f['ad']}” adlı fırsatın bilgilerini değiştirdi.{ek}", f)
+        eskiler, yeni = ({alan: adlar[i] for alan, adlar in bag_adlari.items()} for i in (0, 1))
+        farklar = form_farklari(
+            form_semasi("firsat-duzenle", {}, d.ozel_gruplari)["properties"],
+            eski_form("firsat-duzenle", f, f["_ozel"], **{"kurum_kodu": None, "kisi_kodu": None, **eskiler}),
+            {"ad": f["ad"], **alanlar, "kurum_kodu": None, "kisi_kodu": None, **yeni},
+        )
+        denetim_yaz(b, "kayit-degisikligi", f"“{f['ad']}” adlı fırsatın bilgilerini değiştirdi.{ek}", f, degisiklikler=farklar)
     if frappe.flags.sp_toplu_islem:
         # Toplu işlem ayrıntıyı kullanmaz. Okuma atlanır.
         return {}
@@ -1827,12 +1889,13 @@ def gorev_guncelle(b: Baglam, kod: str, govde) -> dict:
         "CRM Task", g["_ad"], govde.get("surum"), d.kisi_rehberi.ekip_kaydi(bagli["_sahip"] if bagli else None)
     )
     yapilanlar = gorev_islemleri.uygula(d, g, belge, istek)
-    for yapilan in yapilanlar:
+    for yapilan, farklar in yapilanlar:
         denetim_yaz(
             b,
             "kayit-degisikligi",
             f"“{g['baslik']}” {yapilan}",
             {"kod": g["kayit_kodu"], "ad": bagli["ad"] if bagli else ""},
+            degisiklikler=farklar,
         )
     if frappe.flags.sp_toplu_islem:
         # Toplu işlem ayrıntıyı kullanmaz. Değişmeyen görevin nedenini ise yazar.

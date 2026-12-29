@@ -5,15 +5,18 @@
  * Kullanıcı isteyince fırsatın tutarı ve aşaması birlikte yazılır.
  */
 import { http, HttpResponse, type HttpHandler } from 'msw';
+import { kurussuzTutarMetni } from './bicim';
 import {
   acikMi,
   crmDeposu,
   denetimYaz,
+  formAlanlari,
   hareketEkle,
   sonrakiSurum,
   SURUM_ESKI,
   firsatYazanBaglami,
 } from './crm';
+import { fark, formFarklari } from './crmDenetimDegerleri';
 import { gonderimSuruyor, teklifIzi } from './crmEpostaGonderimleri';
 import {
   dogrula,
@@ -27,6 +30,7 @@ import {
 } from './crmTeklif';
 import { baglantiBitisi } from './crmBaglantiKaydi';
 import { baglantiBelgesi } from './crmEposta';
+import { ASAMALAR, type TeklifKalemiKaydi, type TeklifKaydi } from './crmVeri';
 import { API, hata, HATALAR, yanit } from './yardimci';
 
 async function govdeOku(request: Request): Promise<Record<string, unknown>> {
@@ -45,6 +49,27 @@ function yazilanTutar(govde: Record<string, unknown>) {
     ? tutar
     : hata(400, 'tutar-gecersiz', 'Tutarı rakamla yazın. Tutar 0’dan büyük olmalı.');
 }
+
+/** Kalemin denetim satırındaki hâli. Fiyat ürün listesindeki lira fiyatıdır. */
+function kalemMetni(k: TeklifKalemiKaydi): string {
+  const iskonto = String(Math.round(k.iskonto_orani * 10_000) / 100).replace('.', ',');
+  return [
+    `${k.miktar} adet ${k.urun_adi ?? k.urun_kodu}`,
+    `birim fiyatı ${kurussuzTutarMetni(k.birim_fiyat ?? 0)}`,
+    ...(k.iskonto_orani ? [`iskontosu yüzde ${iskonto}`] : []),
+    ...(k.kapsam ? [`kapsamı ${k.kapsam}`] : []),
+  ].join(', ');
+}
+
+/** Teklifin formdaki değerleri. Kalem listesi tek değerdir, her satırda bir kalem vardır. */
+const teklifDegerleri = (t: TeklifKaydi) => ({
+  para_birimi: t.para_birimi,
+  gecerlilik_tarihi: t.gecerlilik_tarihi,
+  sunum: t.sunum ?? 'toplam',
+  kalemler: t.kalemler.map(kalemMetni).join('\n'),
+  kapak_yazisi: t.kapak_yazisi,
+  kosullar: t.kosullar,
+});
 
 export const crmTeklifIslemiIsleyicileri: HttpHandler[] = [
   http.put(`${API}/crm/teklifler/:kod`, async ({ params, request }) => {
@@ -79,6 +104,7 @@ export const crmTeklifIslemiIsleyicileri: HttpHandler[] = [
     if (suren) return suren;
     const sonuc = dogrula(alanlar);
     if (!sonuc.gecerli) return hata(400, 'alan-gecersiz', sonuc.mesaj);
+    const eski = teklifDegerleri(teklif);
     Object.assign(teklif, teklifAlanlari(sonuc));
     teklif.surum = sonrakiSurum(teklif.surum);
     // Müşteri eski fiyatı onaylayamaz. Paylaşılan belge de yenilenir.
@@ -88,10 +114,13 @@ export const crmTeklifIslemiIsleyicileri: HttpHandler[] = [
       baglanti.teklif_izi = teklifIzi(teklif.kod);
       baglanti.bitis_tarihi = baglantiBitisi(teklif);
     }
-    denetimYaz(b, 'kayit-degisikligi', `${teklif.kod} numaralı teklifi düzenledi.`, {
-      kod: teklif.kod,
-      ad: `${teklif.kod} numaralı teklif`,
-    });
+    denetimYaz(
+      b,
+      'kayit-degisikligi',
+      `${teklif.kod} numaralı teklifi düzenledi.`,
+      { kod: teklif.kod, ad: `${teklif.kod} numaralı teklif` },
+      formFarklari(formAlanlari(b, 'teklif'), eski, teklifDegerleri(teklif)),
+    );
     return yanit(teklifSatiri(b, teklif, firsat));
   }),
 
@@ -121,6 +150,10 @@ export const crmTeklifIslemiIsleyicileri: HttpHandler[] = [
     if (govde.firsat_surumu !== firsat.surum) return SURUM_ESKI();
     const tutar = yazilan ?? oneri.yeni_tutar;
     const degisti = tutar !== oneri.firsat_tutari;
+    const farklar = [
+      ...fark('Aşama', ASAMALAR.find((x) => x.kod === firsat.asama)?.ad, 'Kazanıldı'),
+      ...fark('Tutar (₺)', kurussuzTutarMetni(firsat.tutar), kurussuzTutarMetni(tutar)),
+    ];
     firsat.tutar = tutar;
     firsat.asama = 'kazanildi';
     firsat.kayip_nedeni = null;
@@ -137,6 +170,7 @@ export const crmTeklifIslemiIsleyicileri: HttpHandler[] = [
         degisti ? ' ve tutarını güncelledi.' : '. Fırsatın tutarını değiştirmedi.'
       }`,
       firsat,
+      farklar,
     );
     return yanit(teklifSatiri(b, teklif, firsat));
   }),

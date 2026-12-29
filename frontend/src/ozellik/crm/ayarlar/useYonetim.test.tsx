@@ -141,9 +141,10 @@ describe('useDenetimKaydi', () => {
       zamanCumlesi: '17 Kasım 2026 Salı, saat 16:40',
       kayitCumlesi: 'İşlem “Gül Aydın” kaydında yapıldı. Kayıt kodu ADY-0005.',
       kayitBaglantisi: { adres: '/crm/adaylar/ADY-0005', metin: '“Gül Aydın” kaydını açın' },
+      degisiklikler: [{ alan: 'Satış temsilcisi', eski: 'Zeynep Doğan', yeni: 'Seda Özdemir' }],
     });
     expect(m.eylemSecenekleri[0]).toEqual({ value: 'hepsi', label: 'Bütün işlemler' });
-    expect(m.eylemSecenekleri).toHaveLength(11);
+    expect(m.eylemSecenekleri).toHaveLength(12);
     expect(m.kullaniciSecenekleri.map((s) => s.label)).toEqual([
       'Bütün kullanıcılar',
       'Kerem Polat',
@@ -167,7 +168,7 @@ describe('useDenetimKaydi', () => {
     expect(suzuldu.secili).toMatchObject({ eylem: 'hepsi', kullanici: 'istoc-cozum-03' });
     expect(suzuldu.sonrakiSayfa).toBeNull();
     act(() => suzuldu.eylemSec('ayar'));
-    const bos = await bekle(kayit, (x) => x.satirlar.length === 0);
+    const bos = await bekle(kayit, (x) => x.durum === 'hazir' && x.satirlar.length === 0);
     expect(kayit.yol()).toBe(`${DENETIM}?eylem=ayar&kullanici=istoc-cozum-03`);
     expect(bos.cumle).toBe('Bu süzgece uyan kayıt yok.');
     act(() => bos.temizle());

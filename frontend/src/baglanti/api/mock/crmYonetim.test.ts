@@ -106,6 +106,45 @@ describe('CRM örnek API: kullanıcılar', () => {
 });
 
 describe('CRM örnek API: denetim kaydı', () => {
+  it('değişen bilginin eski ve yeni değerini okunacak hâliyle verir', async () => {
+    const kod = 'ADY-0005';
+    const params = { path: { kod } };
+    const ayrinti = (await api.GET('/crm/adaylar/{kod}', { params })).data;
+    if (!ayrinti) throw new Error('Aday yok');
+    const eskiTelefon = ayrinti.aday.telefon;
+    await api.PATCH('/crm/adaylar/{kod}', {
+      params,
+      body: {
+        surum: ayrinti.aday.surum,
+        mukerrer_onayi: true,
+        alanlar: {
+          ...ayrinti.form_degerleri,
+          telefon: '0532 000 00 99',
+          kaynak: 'fuar',
+          ihtiyac: 'Yeni ihtiyaç',
+        },
+      },
+    });
+    const satir = (await denetim())?.kayitlar[0];
+    expect(satir?.degisiklikler).toContainEqual({
+      alan: 'Telefon',
+      eski: eskiTelefon,
+      yeni: expect.stringContaining('532') as string,
+    });
+    expect(satir?.degisiklikler.find((d) => d.alan === 'Aday nereden geldi?')?.yeni).toBe('Fuar');
+    expect(satir?.degisiklikler.every((d) => d.eski !== d.yeni)).toBe(true);
+  });
+
+  it('her satırda değişiklik listesi vardır, değişiklik yoksa liste boştur', async () => {
+    const veri = await denetim({ sayfa: 3 });
+    expect(veri?.kayitlar.every((k) => Array.isArray(k.degisiklikler))).toBe(true);
+    expect(veri?.kayitlar.some((k) => k.degisiklikler.length === 0)).toBe(true);
+    await kullaniciDegistir('KLN-0002', { rol: 'operasyon', surum: '1' });
+    expect((await denetim())?.kayitlar[0]?.degisiklikler).toEqual([
+      { alan: 'Rolü', eski: 'Muhasebe', yeni: 'Operasyon' },
+    ]);
+  });
+
   it('işletme sahibine yeni kaydı önce verir ve kayıtları sayfalar', async () => {
     const veri = await denetim();
     expect(veri).toMatchObject({ toplam: 30, sayfa: 1, sayfa_sayisi: 3 });
@@ -125,6 +164,7 @@ describe('CRM örnek API: denetim kaydı', () => {
       'kayit-ekleme',
       'kayit-degisikligi',
       'birlestirme',
+      'silme',
       'ice-aktarma',
       'disa-aktarma',
       'eposta',

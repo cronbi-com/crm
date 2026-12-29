@@ -556,7 +556,7 @@ Frappe CRM'de karşılığı olmayan bilgi bu uygulamanın tablolarında durur.
 | `SP Destek SLA` | Projenin önceliğe göre çözüm süresi. Her proje yalnız kendi kuralını okur. |
 | `SP CRM Bildirim` | Uygulama içi bildirim ve görev hatırlatması. |
 | `SP CRM Bildirim Tercihi` | Kullanıcının bir projede hangi bildirimi hangi yoldan aldığı. Bütün yollar kapalı başlar. |
-| `SP CRM Denetim` | CRM denetim kaydı: kim, ne zaman, ne yaptı. Yalnız eklenir. |
+| `SP CRM Denetim` | CRM denetim kaydı: kim, ne zaman, ne yaptı, hangi değeri değiştirdi. Yalnız eklenir. |
 | `SP CRM Ek` | Kayda eklenen dosyanın adı, türü ve ekleyeni. Baytlar Frappe'nin `File` kaydındadır. |
 | `SP CRM Ozel Alan` | Şirketin aday, fırsat, kurum ya da kişi formuna eklediği alanın tanımı. |
 | `SP CRM Abonelik` | Abonelik planı. Her projenin bir kaydı vardır. |
@@ -806,6 +806,9 @@ Tek projeli sitede kural yalnız müşteri desteği ve muhasebe rolüne uygulan�
 - Bu iki rol fırsatı yalnız okur. Hesaplarındaki `Sales Manager` rolü ise Frappe'nin genel adreslerinden yazabilir.
 - Bu yüzden iki rolün yazan istekleri kapanır. İstek 403 alır. Örnek: `PUT /api/resource/CRM Deal/<ad>`, `frappe.client.set_value`, `run_doc_method` ve toplu silme.
 - Okuma açık kalır: genel veri adreslerinin `GET` isteği, sayfalar ve `crm/proje_izni.py` dosyasındaki `OKUMA_UCLARI` listesi.
+- Bu iki rol ayrı adresteki ekrana OAuth ile girer. Bunun için yalnız üç adres açıktır: `frappe.integrations.oauth2` modülünün `authorize`, `approve` ve `openid_profile` işlevleri.
+- `get_token` ve `revoke_token` bu iki role açılmaz. Ekran bu iki adresi çerezsiz çağırır, istek misafirin isteğidir. Bu yüzden giriş çalışır.
+- Çok projeli sitede bu adresler proje kullanıcısına kapalıdır. O sitede ayrı adresteki ekrana giriş çalışmaz.
 - `run_method` girdisi taşıyan `GET` isteği ve `query` girdisi taşıyan arama kapalıdır. Bu girdiler başka bir işlev çalıştırır.
 - Profili olmayan `CRM Accountant` kullanıcısı da muhasebe sayılır.
 - Öteki rollerde tek projeli sitede hiçbir adres kapatılmaz.
@@ -1824,7 +1827,7 @@ Kaydı giren kişi ile satışı getiren kişi farklı olabilir. Hakediş satı�
 | `/crm/baglantilar` | `crm/baglanti.py` | Kullanıcı posta kutusunu ve takvimini bağlar, kaldırır ve eşitler. |
 | `/crm/kullanicilar` | `crm/yonetim.py` | İşletme sahibi rol değiştirir, hesap kapatır ve kullanıcı davet eder. |
 | `/crm/silinenler` ve silme uçları | `crm/silme.py` | Kaydı siler, silinenleri listeler ve geri alır. Ayrıntı "Silme, geri alma ve düzeltme" bölümündedir. |
-| `/crm/denetim-kaydi` | `crm/denetim.py` | Her yazma işi denetim kaydına yazılır. Kaydı yalnız işletme sahibi görür. Yapay zekâ istekleri de bu kayıttadır. `ilk_gun` ve `son_gun` satırları güne göre süzer. |
+| `/crm/denetim-kaydi` | `crm/denetim.py` | Her yazma işi denetim kaydına yazılır. Kaydı yalnız işletme sahibi görür. Yapay zekâ istekleri de bu kayıttadır. `ilk_gun` ve `son_gun` satırları güne göre süzer. `degisiklikler` değişen alanların eski ve yeni değerini verir. |
 | `/crm/abonelik` | `crm/abonelik.py` | Projenin aboneliği. Sahip ödemeyi bildirir. Aynı projenin sahibi ya da muhasebesi onaylar ya da reddeder. |
 | `/crm/gruplar`, `/crm/aday-hunisi`, `/crm/sayim` | `crm/gorunum.py` | Liste görünümlerinin grupları ve sayıları. Görev, talep ve kişi listeleri de sayılır. |
 | `/crm/gruplar` (sınırlı cevap) | `crm/pano_gruplari.py` | Sütun ve kart sınırı, sütun sayfası ve sayaç cümleleri. Ayrıntı "Pano sütunları" bölümündedir. |
@@ -1880,6 +1883,40 @@ Kaydı giren kişi ile satışı getiren kişi farklı olabilir. Hakediş satı�
 - Her satır `kayit_baglantisi` taşır: kaydın türü ve kodu. Kaynak `crm/denetim_baglantisi.py` dosyasıdır.
 - Kayıt silindiyse, birleştirildiyse ya da kullanıcı kaydı göremiyorsa bağlantı boştur. Satırın cümlesi yine görünür.
 - Bir sayfanın bağlantıları tür başına tek sorguyla okunur.
+
+#### Denetim kaydında eski ve yeni değer
+
+Her satır `degisiklikler` listesini taşır. Değişen alan yoksa liste boştur. Eski satırların listesi de boştur.
+
+```json
+"degisiklikler": [{ "alan": "Telefon", "eski": "+90 555 000 01 02", "yeni": "+90 555 414 02 02" }]
+```
+
+- `alan` kullanıcının formda gördüğü addır. Ad form şemasından gelir. `null` boş değer demektir.
+- Değer ekranda okunacak hâldedir. Örnekler: seçimin adı, `29 Aralık 2026`, `42.000 ₺`, sorumlunun adı.
+- Şu değişiklikler değer yazar:
+  - adayın, kişinin, kurumun ve fırsatın bilgileri, özel alanların değerleri,
+  - üst kurum, durum, aşama ve sorumlu,
+  - görev, düzeltilen not ve düzeltilen görüşme,
+  - destek talebi, ürün, teklif, kullanıcının rolü ve hesabının durumu,
+  - iki kaydın birleştirilmesi.
+- Ayar değişikliği, parola, bağlantı anahtarı ve API anahtarı değer yazmaz. İç not ve talebe yazılan yanıt da değer yazmaz.
+- Yeni kayıt ve silme satırının listesi boştur. Satırın cümlesi işi anlatır.
+- Silme ve geri alma satırının işlem türü `silme` olur. Dosya silme satırının türü `dosya` kalır.
+- 29 Aralık 2026 Salı gününden önceki silme satırları eski türüyle kalır.
+- Bir değer en çok 1000 karakterdir. Uzun metin kesilir ve kesildiği değerin sonunda yazar.
+- Bir satırdaki değerler en çok 20.000 karakterdir. Sığmayan alanların sayısı son satırda yazar.
+- İki sınır `crm/denetim_degerleri.py` dosyasının başındadır.
+- Satır işle aynı işlemde yazılır. İş geri alınırsa satır da geri alınır.
+- Başka projenin kurum adı yazılmaz. Yerine "Görme izniniz olmayan bir kurum" yazar.
+- Toplu işlem bugünkü gibi yazar: her kayıt için bir satır ve sonda bir özet satırı. Eski ve yeni değer kaydın satırındadır.
+- Denetim satırı değişmez ve silinmez. Kayıt silinse de satırdaki eski telefon, e-posta ve not metni kalır.
+
+`SP CRM Denetim` tablosuna `degisiklikler` alanı eklendi. Kod güncellenince siteyi göç ettirin: `bench --site <site> migrate`.
+Göç yapılmadan da liste açılır, kayıtlar değişir ve silinir. O sırada yazılan satır eski ve yeni değer taşımaz.
+O sırada silme satırı eski türüyle yazılır: ürün için `ayar`, öteki kayıtlar için `kayit-degisikligi`. Özel alanın türü de `ayar` olur.
+
+Testler `crm/test_denetim_degerleri.py` ve `crm/test_denetim_degisiklikleri.py` dosyalarındadır.
 
 #### Liste görünümleri
 
@@ -2436,6 +2473,7 @@ Silinemeyen kayıt 409 `silinemez` döner. Mesaj nedeni ve yapılacak işi söyl
 - Sırada bekleyen e-posta gitmez. Kayıt geri gelince o e-posta “gitmedi” görünür ve kullanıcı yeniden gönderebilir.
 - Doğrudan Mailgun yolunda bekleyen e-posta gitmiş olabilir. Kayıt geri gelince nedeni `belirsiz` olur ve e-posta yeniden gönderilemez.
 - Kayıt geri alınınca JSON ve kaydın adı boşaltılır. Satırda yalnız kimin ne zaman sildiği ve geri aldığı kalır.
+- Özeti olmayan görüşme listede cümlesiyle yazar. Örneğin: "Seda Özdemir telefonla görüştü."
 - Verisi boş olan satır `GET /crm/silinenler` listesine ve toplamına girmez.
 - Silinen kayıt kendiliğinden temizlenmez. Bu iş için zamanlanmış iş yoktur.
 
@@ -2473,7 +2511,8 @@ Silinemeyen kayıt 409 `silinemez` döner. Mesaj nedeni ve yapılacak işi söyl
 - Teklifin PDF'i satırlar kilitlenmeden önce üretilir. Teklif bu arada değiştiyse istek 409 `surum-eski` alır.
 - Gelen e-posta ve gönderen iş önce gönderimi, sonra adayı kilitler.
 
-Her silme, düzeltme ve geri alma denetim kaydına yazılır. Notun ve görüşmenin metni denetim kaydına girmez.
+Her silme, düzeltme ve geri alma denetim kaydına yazılır. Silme ve geri alma satırı notun ve görüşmenin metnini taşımaz.
+Düzeltme satırı eski ve yeni metni taşır.
 
 Yeni tablo için siteyi göç ettirin: `bench --site <site> migrate`.
 

@@ -16,6 +16,7 @@
   "cumle",
   "kayit_kodu",
   "kayit_adi",
+  "degisiklikler",
   "kayit_turu",
   "yz_ozellik",
   "yz_kaynak",
@@ -70,7 +71,7 @@
    "reqd": 1,
    "in_list_view": 1,
    "search_index": 1,
-   "options": "kayit-ekleme\nkayit-degisikligi\nbirlestirme\nice-aktarma\ndisa-aktarma\neposta\ndosya\nayar\nkullanici\nodeme\nyapay-zeka"
+   "options": "kayit-ekleme\nkayit-degisikligi\nbirlestirme\nsilme\nice-aktarma\ndisa-aktarma\neposta\ndosya\nayar\nkullanici\nodeme\nyapay-zeka"
   },
   {
    "fieldname": "cumle",
@@ -88,6 +89,13 @@
    "fieldname": "kayit_adi",
    "fieldtype": "Data",
    "label": "Bağlı kaydın adı"
+  },
+  {
+   "fieldname": "degisiklikler",
+   "fieldtype": "JSON",
+   "label": "Değişen alanların eski ve yeni değeri",
+   "read_only": 1,
+   "description": "Alanın adı, eski değeri ve yeni değeri. Parola ve bağlantı anahtarı yazılmaz."
   },
   {
    "fieldname": "kayit_turu",
@@ -132,7 +140,7 @@
  ],
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-12-24 12:00:00.000000",
+ "modified": "2026-12-29 18:00:00.000000",
  "modified_by": "Administrator",
  "module": "Sales Partner Core",
  "name": "SP CRM Denetim",

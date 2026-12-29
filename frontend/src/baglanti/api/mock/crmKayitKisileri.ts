@@ -8,6 +8,7 @@ import {
   aramaTelefonu,
   crmDeposu,
   denetimYaz,
+  formAlanlari,
   firsatYazanBaglami,
   formuDogrula,
   govdeOku,
@@ -16,6 +17,7 @@ import {
   sade,
   yazanBaglami,
 } from './crm';
+import { formFarklari } from './crmDenetimDegerleri';
 import { bagliKisiler } from './crmEkler';
 import { kartiVer, kartSatirlari } from './crmKart';
 import { kisiOlustur } from './crmKayitEkleme';
@@ -197,11 +199,13 @@ export const crmKayitKisisiIsleyicileri: HttpHandler[] = [
         if (kart.kisi === kisi.kod) depo.ekler = kartiVer(depo.ekler, kart.kimlik, null);
         else if (kart.ana) depo.ekler = kartiVer(depo.ekler, kart.kimlik, eski.kod);
       }
+      const { ad, unvan, telefon: telefonu, eposta: epostasi } = formAlanlari(b, 'aday-duzenle');
       denetimYaz(
         b,
         'kayit-degisikligi',
         `“${eskiAna.ad}” yerine “${a.ad}” adlı kişiyi ana kişi yaptı.`,
         a,
+        formFarklari({ ad, unvan, telefon: telefonu, eposta: epostasi }, { ...eskiAna }, { ...a }),
       );
       return sonuc();
     }),

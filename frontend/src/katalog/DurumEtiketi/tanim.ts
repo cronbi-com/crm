@@ -6,7 +6,7 @@ export const tanim: KatalogTanimi = {
   amac: 'Bir kaydın durumunu kısa bir sözle gösterir.',
   ozellikler: {
     durum:
-      'bekliyor, odendi, iptal, taslak, onayli, on-kapanis, acik, kapandi, uyari, bagli-degil ya da kurulmadi.',
+      'bekliyor, odendi, iptal, taslak, onayli, on-kapanis, acik, kapandi, uyari, bagli-degil, kurulmadi ya da kayit.',
     metin: 'Varsayılan söz yerine kullanılır.',
     ai: 'AI bağlamı: kayıt, konu, üretim, veri zamanı ve izin verilen eylemler.',
   },
@@ -39,6 +39,7 @@ export const tanim: KatalogTanimi = {
             'uyari',
             'bagli-degil',
             'kurulmadi',
+            'kayit',
           ],
         },
         metin: {

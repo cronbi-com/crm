@@ -255,7 +255,7 @@ class TestYzDenetimi(DenetimYardimcisi, OzellikTesti):
             self.assertEqual(durum, 200 if rol == "sahip" else 403, rol)
         durum, govde = self.denetim_listesi(SAHIP)
         okunan = next(k for k in govde["kayitlar"] if k["kod"] == satir.name)
-        self.assertEqual(sorted(okunan), ["cumle", "eylem", "eylem_adi", "kayit_adi", "kayit_baglantisi", "kayit_kodu", "kod", "yapan_adi", "yapay_zeka", "zaman"])
+        self.assertEqual(sorted(okunan), ["cumle", "degisiklikler", "eylem", "eylem_adi", "kayit_adi", "kayit_baglantisi", "kayit_kodu", "kod", "yapan_adi", "yapay_zeka", "zaman"])
         self.assertEqual([okunan["eylem"], okunan["eylem_adi"], okunan["kayit_kodu"], okunan["kayit_adi"]], [EYLEM, "Yapay zekâ isteği", aday["kod"], None])
         # İşletme sahibi sistem yöneticisi değildir ve ayar kapalıdır: sağlayıcının ve modelin adı dönmez.
         self.assertEqual(
