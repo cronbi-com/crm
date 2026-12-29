@@ -272,8 +272,16 @@ export function listeninOzeti<T extends { kod: string }>(
 ): ReturnType<typeof ozetle> | OrnekYanit {
   const alanlar = listeAlanlari(liste, satirlar, ozelAlanlar);
   const hazir = satirlar.map((s) => degerler(s as unknown as Satir, ozelOku(s.kod)));
+  const istenen = sorgu.get('alanlar')?.split(',') ?? [];
+  const secilen = sorgu.get('alanlar') ? alanlar.filter((a) => istenen.includes(a.alan)) : alanlar;
   try {
-    return ozetle(alanlar, hazir, kosulOku(sorgu.get('kosul'), alanlar), meta.bugun);
+    const kosul = kosulOku(sorgu.get('kosul'), alanlar);
+    if (sorgu.get('alanlar') && istenen.some((ad) => !secilen.some((a) => a.alan === ad))) {
+      throw new SuzgecGecersiz('İstenen alan bu listede yok.');
+    }
+    // Koşul öteki alanlara da bakabilir. Bu yüzden özet bütün alanlarla kurulur, sonra daralır.
+    const ozet = ozetle(alanlar, hazir, kosul, meta.bugun);
+    return { ...ozet, alanlar: ozet.alanlar.filter((o) => secilen.some((a) => a.alan === o.alan)) };
   } catch (h) {
     if (h instanceof SuzgecGecersiz) return hata(400, 'suzgec-gecersiz', h.message);
     throw h;

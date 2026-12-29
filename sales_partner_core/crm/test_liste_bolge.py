@@ -38,8 +38,8 @@ class TestBolgeFiltresi(SuzgecTesti):
         self.assertEqual({a["kod"] for a in sayfali}, set(self.adaylar[:2]))
         self.assertEqual({g["sayfalama"]["toplam"] for g in govdeler}, {2})
 
-    def aday_okumalari(self, **sorgu) -> tuple[dict, list[tuple[str, int]]]:
-        """Bir sayfalık aday isteğinin aday tablosundan okudukları: `(yanıt, [(sorgu, satır sayısı)])`."""
+    def aday_okumalari(self, cagir=None, **sorgu) -> tuple[dict, list[tuple[str, int]]]:
+        """İsteğin aday tablosundan okudukları: `(yanıt, [(sorgu, satır sayısı)])`. `cagir` yoksa istek bir sayfalık aday listesidir."""
         okunan, asil = [], frappe.db.sql
 
         def say(sorgu_, *girdiler, **ek):
@@ -51,7 +51,7 @@ class TestBolgeFiltresi(SuzgecTesti):
             return sonuc
 
         with patch.object(frappe.db, "sql", say):
-            govde = self.sayfa(SAHIP, "aday", 1, 1, **sorgu)
+            govde = cagir() if cagir else self.sayfa(SAHIP, "aday", 1, 1, **sorgu)
         return govde, okunan
 
     def test_bolge_suzgeci_yalniz_uyan_adaylarin_gereken_sutunlarini_okur(self):
@@ -76,6 +76,16 @@ class TestBolgeFiltresi(SuzgecTesti):
             for metin, adet in okunan:
                 if "sp_ozel" in metin or "sp_ihtiyac" in metin:
                     self.assertLessEqual(adet, 1, sorgu)
+
+    def test_bolge_penceresinin_sayilari_adaylari_bir_kez_ve_dar_okur(self):
+        """Pencere yalnız üç bölge alanını ister. Öteki sütunlar, görevler ve görüşmeler okunmaz."""
+        sorgu = {"liste": "aday", "alanlar": "sehir,ilce,is_merkezi", "kosul": kosul(("is_merkezi", "biri", ["İSTOÇ"]))}
+        govde, okunan = self.aday_okumalari(lambda: self.govde(SAHIP, "crm/liste-ozeti", **sorgu))
+        self.assertEqual([a["alan"] for a in govde["alanlar"]], ["sehir", "ilce", "is_merkezi"])
+        self.assertEqual(govde["toplam"], 2)
+        self.assertEqual(len(okunan), 1, [metin for metin, _ in okunan])
+        for sutun in ("sp_ozel", "sp_ihtiyac", "lead_name", "sp_ilgi", "tabCRM Task", "tabSP CRM Hareket"):
+            self.assertNotIn(sutun, okunan[0][0])
 
     def test_eski_yazimla_saklanan_filtre_calisir(self):
         self.assertEqual(self.kodlar(SAHIP, "kurum", kosul=kosul(("sehir", "biri", ["ISTANBUL"]))), self.kodlar(SAHIP, "kurum", kosul=kosul(("sehir", "biri", ["İstanbul"]))))

@@ -19,6 +19,8 @@ export interface BolgeSecimi {
 export const BOS_BOLGE: BolgeSecimi = { il: null, ilceler: [], merkezler: [] };
 
 const ADLAR = ['sehir', 'ilce', 'is_merkezi'] as const;
+/** Pencerenin sayılarını istediği alanlar. */
+export const BOLGE_ALAN_ADLARI = ADLAR.join(',');
 export type BolgeAlanlari = Record<(typeof ADLAR)[number], ListeAlani>;
 type Secenekler = ListeAlani['secenekler'];
 

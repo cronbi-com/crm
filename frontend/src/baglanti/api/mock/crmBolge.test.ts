@@ -187,3 +187,22 @@ describe('formlar', () => {
     expect((await gonder('inegol')).data?.kurum).toMatchObject({ sehir: 'Bursa', ilce: 'İnegöl' });
   });
 });
+
+describe('liste özetinin alanları', () => {
+  const ozet = (ek: { alanlar?: string; kosul?: string }) =>
+    api.GET('/crm/liste-ozeti', { params: { query: { liste: 'aday', ...ek } } });
+
+  it('istenen alanlar tam yanıtın aynı alanlarına eşittir', async () => {
+    const { data: tam } = await ozet({ kosul });
+    const { data: dar } = await ozet({ kosul, alanlar: 'is_merkezi,sehir,ilce' });
+    const bolge = tam?.alanlar.filter((a) => ['sehir', 'ilce', 'is_merkezi'].includes(a.alan));
+    expect(bolge).toHaveLength(3);
+    expect(dar).toEqual({ ...tam, alanlar: bolge });
+  });
+
+  it('listede olmayan alan 400 verir', async () => {
+    const { error, response } = await ozet({ alanlar: 'sehir,olmayan' });
+    expect(response.status).toBe(400);
+    expect(error).toMatchObject({ kod: 'suzgec-gecersiz' });
+  });
+});

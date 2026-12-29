@@ -11,6 +11,8 @@ export function useListeOzeti(
   denetim: Pick<ListeDenetimi, 'liste' | 'baglam'>,
   kosul: ListeKosulu | null,
   etkin: boolean,
+  /** Virgülle ayrılmış alan adları. Verilirse sunucu yalnız bu alanları sayar ve çabuk cevap verir. */
+  alanlar?: string,
 ) {
   const metin = kosul ? JSON.stringify(kosul) : undefined;
   const [gonderilen, setGonderilen] = useState(metin);
@@ -20,7 +22,11 @@ export function useListeOzeti(
   }, [metin]);
   const { data, isError, isFetching } = useListeOzetiSorgusu(
     denetim.liste,
-    { ...denetim.baglam, ...(gonderilen ? { kosul: gonderilen } : {}) },
+    {
+      ...denetim.baglam,
+      ...(gonderilen ? { kosul: gonderilen } : {}),
+      ...(alanlar ? { alanlar } : {}),
+    },
     etkin,
   );
   return {

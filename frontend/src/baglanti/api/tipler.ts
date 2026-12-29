@@ -14558,6 +14558,8 @@ export interface operations {
         oncelik?: components['schemas']['CrmTalepOnceligi'];
         /** @description Sıranın olduğu durum grubu. Örneğin `arama` seçilirse yalnız arama bekleyen adaylar gelir. */
         adim?: components['schemas']['CrmAdayAdimi'];
+        /** @description Özeti istenen alanlar. Adlar virgülle ayrılır. Örnek `sehir,ilce,is_merkezi`. Yanıtta yalnız bu alanlar olur, sayılar ve toplam değişmez. Verilmezse bütün alanlar gelir. Listede olmayan alan 400 `suzgec-gecersiz` döner. */
+        alanlar?: string;
       };
       header?: never;
       path?: never;

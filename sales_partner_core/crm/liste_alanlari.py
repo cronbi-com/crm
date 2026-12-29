@@ -172,6 +172,14 @@ def tanimlar(d: Depo, liste: str) -> dict[str, dict]:
     return sonuc
 
 
+def istenenler(alanlar: dict[str, dict], adlar: str) -> dict[str, dict]:
+    """Virgülle ayrılan adların tanımları, listenin sırasıyla. Listede olmayan ad 400 verir."""
+    istenen = set(adlar.split(","))
+    if not istenen <= set(alanlar):
+        raise ApiHatasi(400, "suzgec-gecersiz", "İstenen alan bu listede yok.")
+    return {ad: alan for ad, alan in alanlar.items() if ad in istenen}
+
+
 def suzulen_degerler(satir: dict) -> dict:
     """Satırın süzülen değerleri. "Belirtilmedi" yazan alan boş sayılır. Tamamlanan görevin zamanı yoktur."""
     ozel = satir.get("_ozel") or satir.get("form_degerleri") or {}

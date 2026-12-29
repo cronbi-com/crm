@@ -112,6 +112,15 @@ liste_ozeti:
           Sıranın olduğu durum grubu. Örneğin `arama` seçilirse yalnız arama bekleyen adaylar gelir.
         schema:
           $ref: ../openapi.yaml#/components/schemas/CrmAdayAdimi
+      - name: alanlar
+        in: query
+        required: false
+        description: >-
+          Özeti istenen alanlar. Adlar virgülle ayrılır. Örnek `sehir,ilce,is_merkezi`. Yanıtta yalnız bu alanlar olur, sayılar
+          ve toplam değişmez. Verilmezse bütün alanlar gelir. Listede olmayan alan 400 `suzgec-gecersiz` döner.
+        schema:
+          type: string
+          maxLength: 2000
     responses:
       '200':
         description: Başarılı yanıt.

@@ -14,6 +14,7 @@ import { IkincilDugme } from '@/katalog/IkincilDugme';
 import { MarkaliCokluSecim, MarkaliSecim } from '@/katalog/MarkaliSecim';
 import { AlanSecenekleri, KayitSayisi, type AlanOzeti } from './AlanSecenekleri';
 import {
+  BOLGE_ALAN_ADLARI,
   BOS_BOLGE,
   bolgeAlanlari,
   bolgeFiltrede,
@@ -95,12 +96,13 @@ export function BolgePenceresi({
   }
   const secim = taslak?.secim ?? BOS_BOLGE;
   const yeniKosul = ayrintili ? kosul : bolgeyiYaz(kosul, secim);
-  const canli = useListeOzeti(denetim, yeniKosul, acik && !ayrintili);
+  const canli = useListeOzeti(denetim, yeniKosul, acik && !ayrintili, BOLGE_ALAN_ADLARI);
   const secimVar = secim.ilceler.length + secim.merkezler.length > 0;
   const bolgesiz = useListeOzeti(
     denetim,
     bolgeyiYaz(kosul, BOS_BOLGE),
     acik && !ayrintili && secimVar,
+    BOLGE_ALAN_ADLARI,
   );
   /** O il seçilince gelecek kayıt sayısı. Bilinmiyorsa yazılmaz. */
   const ilSayisi = (il: string): number | undefined => {

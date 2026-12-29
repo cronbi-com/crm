@@ -2715,6 +2715,9 @@ Altı CRM listesi `kosul` ve `sirala` değerlerini alır. Pano ve dışa aktarma
 
 - `GET /crm/liste-alanlari?liste=aday` listenin alanlarını verir. Her alanın adı, türü ve seçenekleri vardır.
 - `GET /crm/liste-ozeti?liste=aday` filtre penceresinin sayılarını verir. Uç `kosul`, `durum`, `ara`, `kapsam` ve `oncelik` değerlerini alır.
+- Özet isteğindeki `alanlar` değeri isteğe bağlıdır. Örnek: `alanlar=sehir,ilce,is_merkezi`. Verilirse yanıtta yalnız bu alanlar gelir.
+- “Bölge” penceresi yalnız üç bölge alanını ister. Backend o zaman adayın öteki sütunlarını okumaz.
+- Listede olmayan alan adına backend 400 ve `suzgec-gecersiz` koduyla cevap verir.
 - `kosul` değeri JSON metnidir. Örnek: `{"bag":"ve","kurallar":[{"alan":"tutar","islem":"buyuk","deger":1000}]}`
 - `bag` değeri `ve` ya da `veya` olur. Bir kuralın yerinde tek düzey bir grup da durabilir.
 - Bir filtrede en çok 20 kural olur.

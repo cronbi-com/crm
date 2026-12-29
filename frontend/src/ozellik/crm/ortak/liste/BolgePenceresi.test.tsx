@@ -100,6 +100,17 @@ describe('BolgePenceresi', () => {
     expect(denetim.pencereKapat).toHaveBeenCalled();
   });
 
+  it('sunucudan yalnız üç bölge alanının sayılarını ister', async () => {
+    const k = userEvent.setup();
+    ciz({ baglam: { durum: 'yeni' } });
+    await k.click(screen.getByRole('button', { name: /^İSTOÇ/ }));
+    const istekler = ozetSorgusu.mock.calls.filter(([, , etkin]) => etkin === true);
+    expect(istekler.length).toBeGreaterThan(1);
+    for (const [, sorgu] of istekler) {
+      expect(sorgu).toMatchObject({ durum: 'yeni', alanlar: 'sehir,ilce,is_merkezi' });
+    }
+  });
+
   it('il Türkçe harf yazmadan bulunur, liste daralır ve kalkan seçim yazar', async () => {
     const k = userEvent.setup();
     ciz();
