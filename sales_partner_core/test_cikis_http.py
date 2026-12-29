@@ -8,10 +8,12 @@ Kişi yalnız kendi adını, telefonunu ve parolasını değiştirir.
 Testler çalışan sunucuya gider. Kullanıcıları ve OAuth istemcisini kendileri açar ve siler.
 """
 
+import base64
+import hashlib
 import secrets
 import time
 from unittest.mock import patch
-from urllib.parse import parse_qsl, urlsplit
+from urllib.parse import parse_qsl, quote, urlencode, urlsplit
 
 import frappe
 import requests
@@ -19,13 +21,16 @@ from frappe.installer import update_site_config
 from frappe.tests.utils import FrappeTestCase
 
 from sales_partner_core import cikis
+from sales_partner_core.crm.proje_izni import KAPALI_UC, cok_projeli_mi, onbellegi_temizle
 from sales_partner_core.crm.test_frappe_yollari_http import (
     ADRES,
     KENDI_UCU,
     SURE,
     Oturum,
+    atla,
     gecici_kayitlari_supur,
     gecici_kullanici,
+    iletiler,
 )
 
 KOK = "https://ekran.ornek.test"
@@ -397,6 +402,63 @@ class TestCikis(OAuthTesti):
         frappe.db.commit()
         anlik_bildirim._kapanan_oturumu_sil(sid)
         self.assertFalse(frappe.db.exists(anlik_bildirim.TABLO, {"ozet": ozet}))
+
+
+class TestTekProjeliGiris(OAuthTesti):
+    """Müşteri desteği ve muhasebe ayrı adresteki ekrana girer. Yalnız sitede tek proje varsa çalışır."""
+
+    @classmethod
+    def setUpClass(cls):
+        onbellegi_temizle()
+        if cok_projeli_mi():
+            atla("Sitede birden çok proje var. Çok projeli sitede giriş adresi proje kullanıcısına kapalıdır.")
+        super().setUpClass()
+
+    def ekrana_gir(self, rol: str, izin_sorulur: bool) -> tuple[Oturum, str]:
+        """Ekranın giriş zinciri: yetki, gerekiyorsa onay, belirteç."""
+        frappe.db.set_value("OAuth Client", self.istemci, "skip_authorization", 0 if izin_sorulur else 1)
+        frappe.db.commit()
+        o = Oturum(*gecici_kullanici(rol, "Sales Manager", proje=frappe.get_all("SP Proje", pluck="name")[0]))
+        dogrulayici = secrets.token_urlsafe(48)
+        ozet = base64.urlsafe_b64encode(hashlib.sha256(dogrulayici.encode()).digest()).decode().rstrip("=")
+        sorgu = {"client_id": self.istemci, "redirect_uri": EKRAN, "response_type": "code", "scope": "all openid", "state": "durum", "code_challenge": ozet, "code_challenge_method": "S256"}
+        # Frappe'nin OAuth kitaplığı boşluğu yalnız %20 olarak okur.
+        adres = f"{ADRES}{YETKI}?{urlencode(sorgu, quote_via=quote)}"
+        yanit = o.s.get(adres, timeout=SURE, allow_redirects=False)
+        if izin_sorulur:
+            self.assertEqual(yanit.status_code, 200, yanit.text[:200])
+            basliklar = {"X-Frappe-CSRF-Token": o.csrf}
+            yanit = o.s.post(adres.replace(".authorize?", ".approve?"), headers=basliklar, timeout=SURE, allow_redirects=False)
+        self.assertIn(yanit.status_code, (302, 303), yanit.text[:200])
+        kod = dict(parse_qsl(urlsplit(yanit.headers["Location"]).query))["code"]
+        belirtec = requests.post(
+            f"{ADRES}{BELIRTEC}",
+            data={"grant_type": "authorization_code", "code": kod, "code_verifier": dogrulayici, "redirect_uri": EKRAN, "client_id": self.istemci},
+            headers={"Host": frappe.local.site},
+            timeout=SURE,
+        )
+        self.assertEqual(belirtec.status_code, 200, belirtec.text[:200])
+        return o, belirtec.json()["access_token"]
+
+    def test_destek_ve_muhasebe_girer_ama_frappe_adresinden_yazamaz(self):
+        for rol in ("destek", "muhasebe"):
+            for izin_sorulur in (False, True):
+                with self.subTest(rol=rol, izin_sorulur=izin_sorulur):
+                    o, erisim = self.ekrana_gir(rol, izin_sorulur)
+                    basliklar = {"Host": frappe.local.site, "Authorization": f"Bearer {erisim}"}
+                    profil = requests.get(f"{ADRES}/api/method/frappe.integrations.oauth2.openid_profile", headers=basliklar, timeout=SURE)
+                    self.assertEqual([profil.status_code, profil.json().get("email")], [200, o.kullanici], profil.text[:200])
+                    self.assertEqual(self.uc(erisim, "GET", "oturum").status_code, 200)
+                    # Belirteç genel adresleri açmaz.
+                    for yontem, yol in (
+                        ("PUT", "/api/resource/CRM Deal/olmayan-kayit"),
+                        ("POST", "/api/method/frappe.client.set_value"),
+                        ("POST", "/api/resource/OAuth Client"),
+                        ("POST", "/api/method/frappe.integrations.oauth2.introspect_token"),
+                    ):
+                        yanit = requests.request(yontem, f"{ADRES}{yol}", json={}, headers=basliklar, timeout=SURE)
+                        self.assertEqual(yanit.status_code, 403, f"{yontem} {yol}")
+                        self.assertIn(KAPALI_UC, iletiler(yanit), f"{yontem} {yol}")
 
 
 class TestHesabimHttp(OAuthTesti):
