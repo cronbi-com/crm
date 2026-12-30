@@ -422,7 +422,7 @@ test.describe('CRM 320 piksel: kişiler, kurumlar ve görevler', () => {
     await expect(page.locator('h1')).toHaveText('Kişi');
     await expect(page.getByRole('link', { name: 'Kişiyi telefonla arayın' })).toHaveAttribute(
       'href',
-      'tel:+905550000204',
+      'tel:+902120000204',
     );
     await expect(kartlar(page, 'Bu kişinin fırsatları')).toHaveCount(2);
     await yerlesimiDenetle(page);
@@ -3634,7 +3634,7 @@ test.describe('CRM: randevu bağlantısı', () => {
       expect(await anaDugmeSayisi(page)).toBeLessThanOrEqual(1);
       await yerlesimiDenetle(page);
       // Sabit çubuk bir düğmenin yarısını örterse axe düğmeyi küçük sayar. Tarama uzun ekranda yapılır.
-      await page.setViewportSize({ width: genislik.width, height: 4000 });
+      await page.setViewportSize({ width: genislik.width, height: 5000 });
       await axeDenetle(page);
       await page.setViewportSize({ width: genislik.width, height: genislik.height });
       await page.getByRole('button', { name: 'Randevu bağlantısını iptal edin' }).click();

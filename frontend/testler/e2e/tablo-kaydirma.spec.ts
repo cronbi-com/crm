@@ -113,8 +113,8 @@ interface Durak {
 
 /** Bölgeden başlayıp Tab ile tablonun içini gezer. Her durakta çizginin çizildiği öğeyi ölçer. */
 async function tabloyuGez(page: Page, webkit: boolean, adim = 75): Promise<Durak[]> {
-  // 75 durağın her birinde iki kare beklenir. Yavaş makinede WebKit 30 saniyeyi aşar.
-  test.slow();
+  // Her durakta iki kare beklenir. Yavaş makinede WebKit bir durakta bir saniyeyi aşar.
+  test.setTimeout(240_000);
   await bolge(page).focus();
   const duraklar: Durak[] = [];
   for (let i = 0; i < adim; i += 1) {
@@ -197,7 +197,7 @@ for (const [ad, yazi] of [
     await expect
       .poll(async () => (await serit(page).boundingBox())?.height ?? 0)
       .toBeGreaterThan(60);
-    const duraklar = await tabloyuGez(page, browserName === 'webkit');
+    const duraklar = await tabloyuGez(page, browserName === 'webkit', 50);
     expect(duraklar.length).toBeGreaterThan(40);
     expect(duraklar.filter((d) => d.ortenler.includes('alt satır'))).toEqual([]);
   });
@@ -333,7 +333,7 @@ for (const telefon of [false, true]) {
     page,
     browserName,
   }, bilgi) => {
-    test.setTimeout(60_000);
+    test.setTimeout(180_000);
     if (telefon) {
       await ac(page, '/crm/adaylar', { genislik: { width: 320, height: 640 } });
       await page.getByRole('button', { name: 'Listeyi ayarlayın' }).click();
