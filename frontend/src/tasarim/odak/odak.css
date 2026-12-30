@@ -122,9 +122,37 @@ html[data-klavye='acik']
  * Tarayıcı odaklanan öğeyi ekrana getirirken altında yer bırakır.
  * Çizgi öğenin altındadır. Öğe ekranın alt kenarına yaslanırsa çizgi dışarıda kalır.
  * Bırakılan yer çizginin kalınlığı ve küçük bir boşluktur. Yerleşimi değiştirmez.
+ * Bileşik denetimde çizgi kabuğun altındadır. Pay bu yüzden kabuğa da yazılır.
+ * Kabuk listesi `kaydirmaPayi.ts` içindeki `CIZGI_KABUKLARI` ile aynıdır, test bunu denetler.
+ *
+ * Kayan bir bölgenin kenarında yapışık parça varsa bölge onun yerini şu değişkenlerle bildirir:
+ * `--odak-ust-payi`, `--odak-alt-payi`, `--odak-bas-payi` ve `--odak-son-payi`. Değerler içteki öğelere miras kalır.
+ * Yapışık parçanın içindeki öğe zaten görünür. O parça yan payları kendi üstünde sıfırlar.
  */
-:where(a, button, input, select, textarea, summary, [tabindex], [contenteditable]) {
-  scroll-margin-block-end: calc(var(--sp-odak-kalinlik) + var(--sp-bosluk-b2));
+:where(
+  a,
+  button,
+  input,
+  select,
+  textarea,
+  summary,
+  [tabindex],
+  [contenteditable],
+  .ant-input-affix-wrapper,
+  .ant-input-number,
+  .ant-input-number-affix-wrapper,
+  .ant-picker,
+  .ant-select,
+  .ant-mentions,
+  .ant-checkbox-wrapper,
+  .ant-radio-wrapper,
+  .ant-radio-button-wrapper
+) {
+  scroll-margin-block-start: var(--odak-ust-payi, 0px);
+  scroll-margin-block-end: calc(
+    var(--sp-odak-kalinlik) + var(--sp-bosluk-b2) + var(--odak-alt-payi, 0px)
+  );
+  scroll-margin-inline: var(--odak-bas-payi, 0px) var(--odak-son-payi, 0px);
 }
 
 /*
@@ -137,7 +165,9 @@ html[data-klavye='acik']
  * Yapışan üst çubuğun kapladığı yer ayrıca ölçülür ve köke yazılır (`kaydirmaPayi.ts`).
  */
 :is([role='region'], [role='tabpanel'], [role='group'], [role='document'])[tabindex] {
-  scroll-margin-block-start: calc(var(--sp-odak-kalinlik) + var(--sp-bosluk-b2));
+  scroll-margin-block-start: calc(
+    var(--sp-odak-kalinlik) + var(--sp-bosluk-b2) + var(--odak-ust-payi, 0px)
+  );
 }
 
 html[data-klavye='acik']

@@ -1,10 +1,11 @@
 import { Checkbox } from 'antd';
 import type { TFunction } from 'i18next';
-import { lazy, Suspense, useState } from 'react';
+import { lazy, Suspense, useLayoutEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { EylemSatiri } from '@/katalog/EylemSatiri';
 import { IkincilDugme } from '@/katalog/IkincilDugme';
 import type { ListeIsi } from '@/katalog/ListeDuzeni';
+import { cubukPaylari } from '@/tasarim/odak/kaydirmaPayi';
 import { CheckSquareIcon, XIcon } from '@/tasarim/simge';
 import { sayi } from '@/uygulama/bicim';
 import type { ListeDenetimi } from '../liste/useListeDenetimi';
@@ -47,6 +48,35 @@ export function SecimKutusu({ secim, kayit }: { secim: TopluSecim; kayit: Secile
   );
 }
 
+/**
+ * Yapışık çubuğun listeden örttüğü yeri ölçer ve kardeşlerine `--toplu-cubuk-payi` ile bildirir.
+ * Üst satırın payını odak sistemi zaten yazar. Burada yalnız onun altında kalan yer yazılır.
+ */
+function useCubukPayi(cubukVar: boolean) {
+  const cubuk = useRef<HTMLElement>(null);
+  useLayoutEffect(() => {
+    const oge = cubuk.current;
+    const kap = oge?.parentElement;
+    if (!cubukVar || !oge || !kap) return undefined;
+    const olc = () => {
+      const { position, top } = getComputedStyle(oge);
+      const ortulen = position === 'sticky' ? (parseFloat(top) || 0) + oge.offsetHeight : 0;
+      const pay = Math.max(0, ortulen - cubukPaylari(document, window.innerHeight).ust);
+      kap.style.setProperty('--toplu-cubuk-payi', `${pay}px`);
+    };
+    olc();
+    const gozlemci = new ResizeObserver(olc);
+    gozlemci.observe(oge);
+    window.addEventListener('resize', olc);
+    return () => {
+      gozlemci.disconnect();
+      window.removeEventListener('resize', olc);
+      kap.style.removeProperty('--toplu-cubuk-payi');
+    };
+  }, [cubukVar]);
+  return cubuk;
+}
+
 /** Toplu işlem çubuğu, penceresi ve son işlemin sonucu. */
 export function TopluAraclar({
   secim,
@@ -70,6 +100,8 @@ export function TopluAraclar({
   const adet = sayi(secim.sayi);
   const cubukVar = secim.acik && (secim.sayi > 0 || secim.kip);
 
+  const cubuk = useCubukPayi(cubukVar);
+
   function ac(yeni: TopluIslemAdi) {
     setAcildi(true);
     setBaslayan(null);
@@ -90,7 +122,7 @@ export function TopluAraclar({
         </EylemSatiri>
       ) : null}
       {cubukVar ? (
-        <section className={stiller.cubuk} aria-label={t('crm:topluIslem.cubuk')}>
+        <section ref={cubuk} className={stiller.cubuk} aria-label={t('crm:topluIslem.cubuk')}>
           <p className={stiller.sayi} role="status">
             {secim.sayi === 0
               ? t('crm:topluIslem.secinCumlesi')
