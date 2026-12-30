@@ -81,3 +81,44 @@ describe('liste özeti', () => {
     dilimler.slice(1).forEach(([bas], i) => expect(bas).toBe(dilimler[i]?.[1]));
   });
 });
+
+it('aday ve kişi aynı kaydı her iki sektörle bulur', async () => {
+  const { listeAlanlari } = await import('./crmListeAlanlari');
+  for (const liste of ['aday', 'kisi'] as const) {
+    const satirlar = [{ sektor: 'Kırtasiye|Oyuncak', taraf: 'Alıcı' }];
+    const alanlar = listeAlanlari(liste, satirlar, []);
+    expect(alanlar.slice(0, 2).map((a) => a.alan)).toEqual(['ad', 'taraf']);
+    const sonuc = ozetle(
+      alanlar,
+      satirlar,
+      { bag: 've', kurallar: [{ alan: 'sektor', islem: 'biri', deger: ['Oyuncak'] }] },
+      BUGUN,
+    );
+    expect(sonuc.toplam).toBe(1);
+    expect(sonuc.alanlar.find((a) => a.alan === 'sektor')?.degerler).toHaveLength(2);
+  }
+});
+
+it('iki rolü olan kayıt iki filtrede de sayılır', async () => {
+  const { listeAlanlari } = await import('./crmListeAlanlari');
+  for (const liste of ['aday', 'kisi'] as const) {
+    const satirlar = [{ taraf: 'Alıcı|Satıcı' }];
+    const alanlar = listeAlanlari(liste, satirlar, []);
+    expect(alanlar.find((a) => a.alan === 'taraf')?.secenekler.map((s) => s.kod)).toEqual([
+      'Alıcı',
+      'Satıcı',
+    ]);
+    for (const rol of ['Alıcı', 'Satıcı']) {
+      const sonuc = ozetle(
+        alanlar,
+        satirlar,
+        { bag: 've', kurallar: [{ alan: 'taraf', islem: 'biri', deger: [rol] }] },
+        BUGUN,
+      );
+      expect(sonuc.toplam).toBe(1);
+      expect(sonuc.alanlar.find((a) => a.alan === 'taraf')?.degerler.map((d) => d.sayi)).toEqual([
+        1, 1,
+      ]);
+    }
+  }
+});

@@ -18,9 +18,10 @@ import frappe
 from pypika import Order
 
 from sales_partner_core.baglam import Baglam
+
 # `tr_anahtar` bu dosyadan da alınır: liste dosyaları sıralama anahtarını depoyla birlikte ister.
 from sales_partner_core.bicim import kucuk, tr_anahtar  # noqa: F401
-from sales_partner_core.crm import bolge, durum_gruplari, sabitler
+from sales_partner_core.crm import bolge, durum_gruplari, sabitler, segment, segment_sutunlari
 from sales_partner_core.crm.sabitler import ASAMALAR, GORUSME_TURLERI, KAYIT_TURLERI, TABLOLAR
 from sales_partner_core.crm.yetki import Kisiler
 
@@ -312,7 +313,7 @@ class Depo:
             fields=[
                 "name", "sp_kod", "lead_name", "organization", "mobile_no", "email", "source", "status",
                 "converted", "lead_owner", "creation", "modified", "sp_son_temas", "sp_ihtiyac", "sp_ozel",
-                "job_title", "sp_sehir", "sp_ilce", "sp_is_merkezi",
+                "job_title", "phone", *segment_sutunlari.mevcut("CRM Lead", ("sp_kurum_adi", *segment.SUTUNLAR)), "sp_sehir", "sp_ilce", "sp_is_merkezi",
                 *(f"sp_{ad}" for ad in durum_gruplari.SAKLANANLAR),
             ],
             filters={"sp_kod": ("is", "set"), **suzgec},
@@ -328,8 +329,8 @@ class Depo:
                     "_sahip": s.lead_owner,
                     "kod": s.sp_kod,
                     "ad": s.lead_name or "",
-                    "kurum_adi": s.organization or "",
-                    "telefon": s.mobile_no or None,
+                    "kurum_adi": s.organization or s.get("sp_kurum_adi") or "",
+                    "telefon": s.mobile_no or s.phone or None,
                     "eposta": s.email or None,
                     "kaynak": kaynaklar.get(s.source, VARSAYILAN_KAYNAK),
                     "durum": durum,
@@ -338,7 +339,7 @@ class Depo:
                     "kayit_tarihi": gun(s.creation),
                     "son_temas_tarihi": gun(s.sp_son_temas),
                     "ihtiyac": s.sp_ihtiyac or None,
-                    "unvan": s.job_title or None,
+                    **segment.gorunen_alanlar(s),
                     **bolge.oku(s),
                     "ozel": degerleri_oku(s.sp_ozel),
                     "surum": str(s.modified),
@@ -352,7 +353,8 @@ class Depo:
         satirlar = frappe.get_list(
             "CRM Organization",
             fields=[
-                "name", "sp_kod", "organization_name", "industry", "sp_sehir", "sp_ilce", "sp_is_merkezi", "sp_sahip", "sp_ust_kurum",
+                "name", "sp_kod", "organization_name", "industry", *segment_sutunlari.mevcut("CRM Organization", segment.SUTUNLAR),
+                "sp_sehir", "sp_ilce", "sp_is_merkezi", "sp_sahip", "sp_ust_kurum",
                 "owner", "modified", "sp_ozel",
             ],
             filters=self._suzgec("CRM Organization", {"sp_kod": ("is", "set")}),
@@ -392,6 +394,7 @@ class Depo:
                     "surum": str(s.modified),
                     # Düzenleme formu boş alanı "Belirtilmedi" diye açmaz. Ham değerler ayrıca tutulur.
                     "_sektor": s.industry or None,
+                    "_segment": segment.oku(s),
                     "_sehir": bolge.sehir_yaz(s.sp_sehir),
                     "_ozel": self._ozel_oku(s.sp_ozel),
                 }
@@ -403,8 +406,8 @@ class Depo:
         satirlar = frappe.get_list(
             "Contact",
             fields=[
-                "name", "sp_kod", "full_name", "designation", "company_name", "mobile_no", "phone",
-                "email_id", "sp_sahip", "owner", "modified", "sp_ozel",
+                "name", "sp_kod", "full_name", "designation", "company_name", "mobile_no", "phone", "status",
+                *segment_sutunlari.mevcut("Contact", (*segment.SUTUNLAR, *bolge.ALANLAR.values())), "email_id", "sp_sahip", "owner", "modified", "sp_ozel",
             ],
             # Kullanıcı hesabının kendi kişi kartı CRM kişisi sayılmaz.
             filters=self._suzgec("Contact", {"sp_kod": ("is", "set"), "user": ("is", "not set")}),
@@ -431,7 +434,10 @@ class Depo:
                     "_sahip": sahip,
                     "kod": s.sp_kod,
                     "ad": s.full_name or s.name,
-                    "unvan": s.designation or None,
+                    **segment.gorunen_alanlar(s),
+                    **bolge.oku(s),
+                    "durum": {"Open": "Açık", "Passive": "Pasif", "Replied": "Yanıtlandı"}.get(s.status, s.status or None),
+                    "_telefonlar": (s.mobile_no, s.phone),
                     "kurum_kodu": self.kurum_kodlari.get(s.company_name) if s.company_name else None,
                     "telefon": s.mobile_no or s.phone or None,
                     "eposta": s.email_id or None,
@@ -440,6 +446,54 @@ class Depo:
                 }
             )
         return sonuc
+
+    @cached_property
+    def kisi_adaylari(self):
+        """Yalnız listede görülebilen adaylardan bilgi alır. Kişi belgesine yazmaz."""
+        return self.kisi_adaylarini_bul(self.kisiler)
+
+    def kisi_adaylarini_bul(self, liste):
+        """Satır ve arama dizini aynı izinlerle aynı adayları bulur."""
+        anahtarlar = ("sp_tel1", "sp_tel2", "sp_eposta_anahtari")
+        if not frappe.has_permission("CRM Lead", "read") or segment_sutunlari.mevcut("CRM Lead", anahtarlar) != anahtarlar:
+            return {}
+        from sales_partner_core.crm.ozet_sorgulari import Kapsam
+
+        t, kapsam = Kapsam(self).kayit("CRM Lead")
+        adaylar = []
+        for i in range(0, len(liste), 500):
+            kisiler = liste[i : i + 500]
+            tel = sorted({n for k in kisiler for v in k["_telefonlar"] if (n := segment.tel_anahtar(v))})
+            posta = sorted({segment.posta_anahtari(k["eposta"]) for k in kisiler if k["eposta"]})
+            if not tel and not posta:
+                continue
+            kosul = (t.sp_tel1.isin(tel) | t.sp_tel2.isin(tel)) if tel else None
+            if posta:
+                e = t.sp_eposta_anahtari.isin(posta)
+                kosul = kosul | e if tel else e
+            sutunlar = segment_sutunlari.mevcut("CRM Lead", ("sp_kurum_adi", *segment.SUTUNLAR, *bolge.ALANLAR.values()))
+            sorgu = (
+                frappe.qb.from_(t)
+                .select(
+                    t.name,
+                    t.organization,
+                    t.job_title,
+                    t.sp_tel1,
+                    t.sp_tel2,
+                    t.sp_eposta_anahtari,
+                    *(t[a] for a in sutunlar),
+                )
+                .where(kapsam & kosul)
+            )
+            bulunanlar = sorgu.run(as_dict=True)
+            if bulunanlar and not self.kisi_rehberi.ekip:
+                # Proje koşuluna ek olarak Frappe belge izinlerini de uygula.
+                izinli = set(
+                    frappe.get_list("CRM Lead", filters={"name": ("in", [aday.name for aday in bulunanlar])}, pluck="name", limit=0)
+                )
+                bulunanlar = [aday for aday in bulunanlar if aday.name in izinli]
+            adaylar.extend(bulunanlar)
+        return segment.eslesmeler(liste, adaylar)
 
     @cached_property
     def firsatlar(self) -> list[dict]:

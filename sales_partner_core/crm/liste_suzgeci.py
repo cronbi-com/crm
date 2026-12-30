@@ -19,6 +19,7 @@ import re
 
 from sales_partner_core.bicim import kucuk, tr_anahtar
 from sales_partner_core.crm import bolge
+from sales_partner_core.crm.segment import COKLU
 
 EN_COK_KURAL = 20
 EN_COK_SIRA = 3
@@ -225,6 +226,8 @@ def _kurala_uyar(kural: dict, satir: dict, bugun: str) -> bool:
     if kural["tur"] == "tarih":
         return _tarihe_uyar(islem, str(deger)[:10], aranan, bugun)
     if kural["tur"] == "secim":
+        if kural["alan"] in COKLU:
+            return any(x in aranan for x in deger.split("|")) == (islem == "biri")
         return (deger in aranan) == (islem == "biri")
     return deger is aranan
 

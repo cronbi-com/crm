@@ -8,9 +8,19 @@ Bu dosya saftır: Frappe ve veritabanı istemez.
 """
 
 from bisect import bisect_left, bisect_right
+from collections import Counter
+from heapq import nsmallest
 
 from sales_partner_core.bicim import kucuk, tr_anahtar
-from sales_partner_core.crm.liste_suzgeci import DONEMLER, METIN_EN_UZUN, _bos_mu, _sayi_mi, donem_araligi, uyar
+from sales_partner_core.crm.liste_suzgeci import (
+    DONEMLER,
+    METIN_EN_UZUN,
+    _bos_mu,
+    _sayi_mi,
+    donem_araligi,
+    uyar,
+)
+from sales_partner_core.crm.segment import COKLU
 
 # Bundan az farklı sayı varsa aralık yerine sayıların kendisi yazar.
 EN_COK_TEK_SAYI = 5
@@ -33,7 +43,7 @@ def _paylastir(kosul: dict | None, satirlar: list[dict], bugun: str) -> tuple[li
             uyanlar.append(satir)
         elif len(takilan) == 1:
             takilanlar.setdefault(takilan.pop(), []).append(satir)
-    return uyanlar, takilanlar
+    return (satirlar if len(uyanlar) == len(satirlar) else uyanlar), takilanlar
 
 
 def sayi_dilimleri(sayilar: list[float]) -> list[tuple[float | None, float | None]]:
@@ -55,30 +65,11 @@ def sayi_dilimleri(sayilar: list[float]) -> list[tuple[float | None, float | Non
     return [(None, adaylar[0]), *zip(adaylar, adaylar[1:], strict=False), (adaylar[-1], None)]
 
 
-def _sik_metinler(degerler: list[str]) -> list[str]:
-    """Birden çok kayıtta geçen metinler. En sık geçen önce gelir. Kural olamayacak metin önerilmez."""
-    degerler = [x for x in degerler if x == x.strip() and len(x) <= METIN_EN_UZUN]
-    sayilar: dict[str, int] = {}
-    yazimlar: dict[str, str] = {}
-    for x in degerler:
-        sayilar[kucuk(x)] = sayilar.get(kucuk(x), 0) + 1
-        yazimlar.setdefault(kucuk(x), x)
-    sik = sorted((k for k, n in sayilar.items() if n > 1), key=lambda k: (-sayilar[k], tr_anahtar(k), k))
-    return [yazimlar[k] for k in sik[:EN_COK_METIN]]
-
-
 def _aralikta(sirali: list, bas, bit) -> int:
     """Sıralı listede `bas` ile `bit` arasındaki değerlerin sayısı. İki uç da sayılır."""
     ilk = 0 if bas is None else bisect_left(sirali, bas)
     son = len(sirali) if bit is None else bisect_right(sirali, bit)
     return max(0, son - ilk)
-
-
-def _say(degerler: list) -> dict:
-    sayilar: dict = {}
-    for x in degerler:
-        sayilar[x] = sayilar.get(x, 0) + 1
-    return sayilar
 
 
 def alan_ozeti(alan: dict, satirlar: list[dict], butun: list[dict], bugun: str) -> dict:
@@ -88,17 +79,36 @@ def alan_ozeti(alan: dict, satirlar: list[dict], butun: list[dict], bugun: str) 
     `butun` listenin bütün satırlarıdır. Aralıklar ve sık metinler buradan çıkar: seçim yaparken yer değiştirmezler.
     """
     ad, tur = alan["alan"], alan["tur"]
-    dolular = [s[ad] for s in satirlar if not _bos_mu(s.get(ad))]
+    dolular = [v for s in satirlar if (v := s.get(ad)) is not None and v != ""]
     degerler: list[tuple[str, int]] = []
     dilimler: list[dict] = []
     if tur == "secim":
-        sayilar = _say(dolular)
+        sayilar = Counter(dolular)
+        if ad in COKLU:
+            tekler = Counter()
+            for kod, adet in sayilar.items():
+                for parca in set(kod.split("|")):
+                    tekler[parca] += adet
+            sayilar = tekler
         degerler = [(s["kod"], sayilar.get(s["kod"], 0)) for s in alan["secenekler"]]
     elif tur == "evet-hayir":
         degerler = [("evet", sum(x is True for x in dolular)), ("hayir", sum(x is False for x in dolular))]
     elif tur == "metin":
-        sayilar = _say([kucuk(str(x)) for x in dolular])
-        degerler = [(x, sayilar.get(kucuk(x), 0)) for x in _sik_metinler([str(s[ad]) for s in butun if not _bos_mu(s.get(ad))])]
+        tumu = dolular if satirlar is butun else [s[ad] for s in butun if not _bos_mu(s.get(ad))]
+        yazimlar = {}
+        sayilar = Counter()
+        for x, adet in Counter(tumu).items():
+            x = str(x)
+            if x == x.strip() and len(x) <= METIN_EN_UZUN:
+                kod = kucuk(x)
+                yazimlar.setdefault(kod, x)
+                sayilar[kod] += adet
+        sik = nsmallest(EN_COK_METIN, (k for k, n in sayilar.items() if n > 1), key=lambda k: (-sayilar[k], tr_anahtar(k), k))
+        if not sik and ad in ("kurum_adi", "unvan", "etiket", "telefon", "eposta"):
+            sik = nsmallest(EN_COK_METIN, yazimlar)
+        if satirlar is not butun:
+            sayilar = Counter(kucuk(str(x)) for x in dolular)
+        degerler = [(yazimlar[k], sayilar[k]) for k in sik[:EN_COK_METIN]]
     elif tur == "tarih":
         gunler = sorted(str(x)[:10] for x in dolular)
         degerler = [(donem, _aralikta(gunler, *donem_araligi(donem, bugun))) for donem in DONEMLER]
@@ -120,5 +130,7 @@ def ozetle(alanlar: dict[str, dict], satirlar: list[dict], kosul: dict | None, b
     uyanlar, takilanlar = _paylastir(kosul, satirlar, bugun)
     return {
         "toplam": len(uyanlar),
-        "alanlar": [alan_ozeti(alan, uyanlar + takilanlar.get(ad, []), satirlar, bugun) for ad, alan in alanlar.items()],
+        "alanlar": [
+            alan_ozeti(alan, uyanlar + takilanlar[ad] if ad in takilanlar else uyanlar, satirlar, bugun) for ad, alan in alanlar.items()
+        ],
     }

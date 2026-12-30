@@ -152,6 +152,34 @@ CrmAday:
         - string
         - 'null'
       description: Adayın ihtiyacı. Bilinmiyorsa boştur.
+    etiket:
+      type: [string, 'null']
+      description: Kaynaktaki görev veya sınıflandırma metni.
+    taraf:
+      type:
+        - string
+        - 'null'
+      description: Alıcı veya satıcı bilgisi. Birden çok değer dik çizgiyle ayrılır.
+    sektor:
+      type:
+        - string
+        - 'null'
+      description: Sektör. Birden çok değer dik çizgiyle ayrılır.
+    isletme_turu:
+      type:
+        - string
+        - 'null'
+      description: İşletme türü. Birden çok değer dik çizgiyle ayrılır.
+    telefon_turu:
+      type:
+        - string
+        - 'null'
+      description: Telefon türü. Birden çok değer dik çizgiyle ayrılır.
+    eposta_turu:
+      type:
+        - string
+        - 'null'
+      description: E-posta türü. Birden çok değer dik çizgiyle ayrılır.
     unvan:
       type:
         - string
@@ -1209,6 +1237,37 @@ CrmKisi:
     ad:
       type: string
       description: Kişinin adı ve soyadı.
+    etiket:
+      type: [string, 'null']
+      description: Kaynaktaki görev veya sınıflandırma metni.
+    durum:
+      type: [string, 'null']
+      description: Kişi kaydındaki durum.
+    taraf:
+      type:
+        - string
+        - 'null'
+      description: Alıcı veya satıcı bilgisi. Birden çok değer dik çizgiyle ayrılır.
+    sektor:
+      type:
+        - string
+        - 'null'
+      description: Sektör. Birden çok değer dik çizgiyle ayrılır.
+    isletme_turu:
+      type:
+        - string
+        - 'null'
+      description: İşletme türü. Birden çok değer dik çizgiyle ayrılır.
+    telefon_turu:
+      type:
+        - string
+        - 'null'
+      description: Telefon türü. Birden çok değer dik çizgiyle ayrılır.
+    eposta_turu:
+      type:
+        - string
+        - 'null'
+      description: E-posta türü. Birden çok değer dik çizgiyle ayrılır.
     unvan:
       type:
         - string

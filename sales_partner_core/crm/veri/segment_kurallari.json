@@ -1,0 +1,309 @@
+{
+  "olaylar": [
+    "ekle",
+    "degistir",
+    "doldur"
+  ],
+  "kurallar": [
+    {
+      "id": "tedarik",
+      "kosul": {
+        "etiket": "tedarikci|satici|seller|zuccaciye cari listesi|istoctaki firmalar listesi|istoc firma(?:lar)? listesi"
+      },
+      "sonuc": {
+        "taraf": "Satıcı"
+      }
+    },
+    {
+      "id": "musteri",
+      "kosul": {
+        "veya": [
+          {
+            "etiket": "musteri(?! hizmetleri)|alici|buyer|customer"
+          },
+          {
+            "etiket": "avm|bakkal|market|restaurant|restoran|superette|bufe"
+          }
+        ]
+      },
+      "sonuc": {
+        "taraf": "Alıcı"
+      }
+    },
+    {
+      "id": "ucuzluk",
+      "kosul": {
+        "isletme": "ucuzluk pazari"
+      },
+      "sonuc": {
+        "isletme_turu": "Ucuzluk Pazarı"
+      }
+    },
+    {
+      "id": "sokak",
+      "kosul": {
+        "etiket": "sokak satici(?:si|lari)"
+      },
+      "sonuc": {
+        "taraf": "Alıcı",
+        "isletme_turu": "Sokak satıcısı"
+      }
+    },
+    {
+      "id": "avm",
+      "kosul": {
+        "isletme": "avm|alisveris merkezi"
+      },
+      "sonuc": {
+        "isletme_turu": "AVM"
+      }
+    },
+    {
+      "id": "market",
+      "kosul": {
+        "isletme": "bakkal|market|superette|sarkuteri|bufe"
+      },
+      "sonuc": {
+        "isletme_turu": "Bakkal/Market"
+      }
+    },
+    {
+      "id": "kafe",
+      "kosul": {
+        "isletme": "restaurant|restoran|cafe|kafe|lokanta"
+      },
+      "sonuc": {
+        "isletme_turu": "Restoran/Kafe"
+      }
+    },
+    {
+      "id": "toptan",
+      "kosul": {
+        "isletme": "toptanci|toptan"
+      },
+      "sonuc": {
+        "isletme_turu": "Toptancı"
+      }
+    },
+    {
+      "id": "imalat",
+      "kosul": {
+        "isletme": "uretici|imalatci|fabrika"
+      },
+      "sonuc": {
+        "isletme_turu": "Üretici"
+      }
+    },
+    {
+      "id": "okul",
+      "kosul": {
+        "isletme": "okul|okulu|universitesi|belediyesi|koleji"
+      },
+      "sonuc": {
+        "isletme_turu": "Okul/Kurum"
+      }
+    },
+    {
+      "id": "destek",
+      "kosul": {
+        "numara": "^90(?:(?:850|800)[0-9]{7}|444[0-9]{4})$"
+      },
+      "sonuc": {
+        "telefon_turu": "Müşteri hizmetleri"
+      }
+    },
+    {
+      "id": "gsm",
+      "kosul": {
+        "numara": "^905[0-9]{9}$"
+      },
+      "sonuc": {
+        "telefon_turu": "GSM"
+      }
+    },
+    {
+      "id": "sabit",
+      "kosul": {
+        "numara": "^90[234][0-9]{9}$"
+      },
+      "sonuc": {
+        "telefon_turu": "Sabit"
+      }
+    },
+    {
+      "id": "dis",
+      "kosul": {
+        "numara": "^(?!90)[1-9][0-9]{6,14}$"
+      },
+      "sonuc": {
+        "telefon_turu": "Yurt dışı"
+      }
+    },
+    {
+      "id": "bozuk",
+      "kosul": {
+        "numara": "^hatali$"
+      },
+      "sonuc": {
+        "telefon_turu": "Hatalı"
+      }
+    },
+    {
+      "id": "ucretsiz",
+      "oncelik": 20,
+      "kosul": {
+        "alan_adi": "^(?:gmail|googlemail|hotmail|outlook|live|msn|yandex|yahoo|icloud|protonmail|mail|mynet|windowslive|aol) (?:com(?: tr)?|tr|ru|de|fr|co uk|net)$"
+      },
+      "sonuc": {
+        "eposta_turu": "Ücretsiz"
+      }
+    },
+    {
+      "id": "kurumsal",
+      "kosul": {
+        "alan_adi": ".+"
+      },
+      "sonuc": {
+        "eposta_turu": "Kurumsal"
+      }
+    }
+  ],
+  "sektor": {
+    "Züccaciye": "zuccaciye|zucaciye|zu ccaciye",
+    "Bijuteri": "bijuteri|bijouterie|bujiteri|bujuteri|bijiteri",
+    "Kırtasiye": "kirtasiye|kirtasi ye|kirtasiyesi",
+    "Kitap/Yayın": "kitap|yayin|yayincilik",
+    "Oyuncak": "oyuncak",
+    "Hırdavat": "hirdavat|nalbur",
+    "Elektronik": "elektronik",
+    "Gıda": "gida|market|bakkal|bufe|superette|sarkuteri|kuruyemis|baharat",
+    "Yeme İçme": "restaurant|restoran|kafe|cafe|lokanta|yeme icme|ozel yiyecek|fast ?food",
+    "Oto Yedek Parça": "oto yedek parca",
+    "Mali Müşavirlik": "mali musavir",
+    "SGK Teşvik": "sgk tesvik",
+    "Giyim": "giyim|moda|corap|tuhafiye",
+    "Mobilya": "mobilya",
+    "Tekstil": "tekstil(?: aksesuar)?",
+    "Lojistik": "lojistik|nakliye|kargo|gumrukleme",
+    "Plastik": "plastik",
+    "Kozmetik": "kozmetik|itriyat",
+    "Temizlik": "temizlik",
+    "Hediyelik": "hediyelik",
+    "Elektrik": "elek?trik|elektirik",
+    "Otomotiv": "otomotiv|oto aksesuar",
+    "Ayakkabı": "ayakkabi",
+    "Çanta": "canta|saraciye",
+    "Kırtasiye Malzemeleri": "okul gerecleri",
+    "Halı": "hali",
+    "İnşaat": "insaat",
+    "Spor": "spor",
+    "Aydınlatma": "aydinlatma|avize",
+    "Ev Tekstili": "ev tekstili|mefrusat",
+    "Bebek": "bebek",
+    "Pazarlama": "pazarlama",
+    "İş Makineleri": "is makin[ae]lari|is makineleri|is makin[ae]si",
+    "Eğitim": "egitim",
+    "Bilişim": "bilisim|bilgisayar|teknoloji",
+    "İş Kıyafeti": "is (?:kiyafet(?:i|leri)?|elbise(?:si|leri)?)",
+    "İş Güvenliği": "is guvenligi|eldiven",
+    "Promosyon": "promosyon",
+    "Sağlık": "saglik|medic?kal|medical|eczane|ecz anesi|eczanesi|laboratu[vw]ar",
+    "Tarım": "tarim|zirai",
+    "Makine/Metal": "(?<!is )makin[ae](?:lar|ler)?|metal|madeni esya|rulman",
+    "Matbaa/Reklam": "matbaa|reklam",
+    "Mutfak": "(?:endustriyel )?mutfak(?: esyalari)?|ev gerecleri",
+    "Ev Aletleri": "(?:elektrikli )?ev aletleri|dayanikli tuketim|beyaz esya",
+    "HVAC": "hvac|isitma|iklimlendirme",
+    "Ofis": "ofis|buro",
+    "E-ticaret": "e ?ticaret|internet saticisi",
+    "Tesisat": "(?:su )?tesisat|musluk",
+    "Raf Depolama": "raf(?: depolama)?|depolama",
+    "Kuaför": "berber|kuafor",
+    "Pet Shop": "pet ?shop",
+    "Kimya": "(?:oto )?kimya|kimyevi|kimyasal",
+    "Enerji": "akaryakit|enerji",
+    "Parti Malzemeleri": "parti malzemeleri",
+    "Çiçek": "cicek|cicekci|cicekcilik",
+    "Kuyumculuk": "kuyumcu|kuyumculuk",
+    "Saat/Gözlük": "saat|gozluk",
+    "Emlak": "emlak",
+    "Av Malzemeleri": "(?:av|balik) malzemeleri",
+    "Güvenlik Malzemeleri": "guvenlik malzemeleri",
+    "Cam": "cam",
+    "Ambalaj/Kağıt": "ambalaj|kagit",
+    "Müzik Aleti": "muzik alet(?:i|leri)",
+    "Nargile/Çakmak": "nargile|cakmak",
+    "Turizm": "turizm|otel",
+    "Finans": "sigorta|banka|doviz|finans",
+    "Danışmanlık": "danismanlik",
+    "Dış Ticaret": "ithalat(?: ihracat)?|ihracat|dis ticaret"
+  },
+  "kaynak_etiketi": "(?:^| )(?:istoc|listesi|kaynak adi|tanimsiz|bilinmiyor|diger|edt|aikido|bujinkan)(?: |$)",
+  "unvan": "(?:[a-z]+ )*(?:mudur(?:u| yardimcisi)?|sorumlusu|uzmani|temsilcisi|direktor[u]?|koordinator[u]?|sahibi|ortagi|baskani|yoneticisi|asistani|sefi|muhasebeci|muhendis|muhendisi|yonetici|kurucu|ortak|ceo)",
+  "unvan_sozcukleri": [
+    "İHRACAT",
+    "İTHALAT",
+    "SATIŞ",
+    "PAZARLAMA",
+    "MALİ",
+    "İŞLER",
+    "MÜDÜR",
+    "MÜDÜRÜ",
+    "YARDIMCISI",
+    "SORUMLUSU",
+    "UZMANI",
+    "TEMSİLCİSİ",
+    "DİREKTÖR",
+    "DİREKTÖRÜ",
+    "KOORDİNATÖR",
+    "KOORDİNATÖRÜ",
+    "SAHİBİ",
+    "ORTAĞI",
+    "BAŞKANI",
+    "YÖNETİCİSİ",
+    "ASİSTANI",
+    "ŞEFİ",
+    "MUHASEBECİ",
+    "MÜHENDİS",
+    "MÜHENDİSİ",
+    "YÖNETİCİ",
+    "ŞİRKET",
+    "SATIN",
+    "KIDEMLİ",
+    "MAĞAZA",
+    "YÖNETİM",
+    "İŞLETME",
+    "MÜŞTERİ",
+    "HİZMETLERİ",
+    "BÖLGE",
+    "FİRMA",
+    "EKİP",
+    "ÜRETİM",
+    "İNSAN",
+    "KAYNAKLARI",
+    "FİNANS",
+    "BİLGİ",
+    "İŞLEM",
+    "İŞ",
+    "DIŞ",
+    "TİCARET",
+    "GENEL",
+    "LOJİSTİK",
+    "İDARİ",
+    "İLETİŞİM",
+    "GELİŞTİRME"
+  ],
+  "semtler": [
+    "Mahmutbey",
+    "Merter",
+    "İMÇ",
+    "Laleli",
+    "Osmanbey",
+    "Tahtakale",
+    "Karaköy",
+    "Eminönü",
+    "Siteler",
+    "Sultanhamam"
+  ],
+  "adres_eki": "(?:\\d+ )?(?:cad|cd|caddesi|cadde|sok|sk|sokak|sokagi|mah|mh|mahalle|mahallesi|bulv|bulvari|yolu)\\b"
+}

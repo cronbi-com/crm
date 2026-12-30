@@ -20,7 +20,7 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "test:e2e": "playwright test",
-    "api:tipler": "openapi-typescript api/openapi.yaml -o src/baglanti/api/tipler.ts && prettier --write src/baglanti/api/tipler.ts",
+    "api:tipler": "openapi-typescript api/openapi.yaml -o src/baglanti/api/tipler.ts && openapi-typescript api/segment.yaml -o src/baglanti/api/segmentTipleri.ts && prettier --write src/baglanti/api/tipler.ts src/baglanti/api/segmentTipleri.ts",
     "api:denetim": "spectral lint api/openapi.yaml --fail-severity warn",
     "fixtur:uret": "node scripts/fixtur-uret.mjs",
     "denetim:ceviri": "node scripts/ceviri-denetim.mjs",

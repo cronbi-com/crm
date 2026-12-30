@@ -7649,6 +7649,18 @@ export interface components {
       sahip_adi: string;
       /** @description Adayın ihtiyacı. Bilinmiyorsa boştur. */
       ihtiyac: string | null;
+      /** @description Kaynaktaki görev veya sınıflandırma metni. */
+      etiket?: string | null;
+      /** @description Alıcı veya satıcı bilgisi. Birden çok değer dik çizgiyle ayrılır. */
+      taraf?: string | null;
+      /** @description Sektör. Birden çok değer dik çizgiyle ayrılır. */
+      sektor?: string | null;
+      /** @description İşletme türü. Birden çok değer dik çizgiyle ayrılır. */
+      isletme_turu?: string | null;
+      /** @description Telefon türü. Birden çok değer dik çizgiyle ayrılır. */
+      telefon_turu?: string | null;
+      /** @description E-posta türü. Birden çok değer dik çizgiyle ayrılır. */
+      eposta_turu?: string | null;
       /** @description Adayın kurumdaki görevi. Bilinmiyorsa boştur. */
       unvan?: string | null;
       /** @description Adayın şehri. Bilinmiyorsa boştur. */
@@ -8131,6 +8143,20 @@ export interface components {
       kod: string;
       /** @description Kişinin adı ve soyadı. */
       ad: string;
+      /** @description Kaynaktaki görev veya sınıflandırma metni. */
+      etiket?: string | null;
+      /** @description Kişi kaydındaki durum. */
+      durum?: string | null;
+      /** @description Alıcı veya satıcı bilgisi. Birden çok değer dik çizgiyle ayrılır. */
+      taraf?: string | null;
+      /** @description Sektör. Birden çok değer dik çizgiyle ayrılır. */
+      sektor?: string | null;
+      /** @description İşletme türü. Birden çok değer dik çizgiyle ayrılır. */
+      isletme_turu?: string | null;
+      /** @description Telefon türü. Birden çok değer dik çizgiyle ayrılır. */
+      telefon_turu?: string | null;
+      /** @description E-posta türü. Birden çok değer dik çizgiyle ayrılır. */
+      eposta_turu?: string | null;
       /** @description Kişinin kurumdaki görevi. Bilinmiyorsa boştur. */
       unvan: string | null;
       /** @description Kişinin kurumunun kodu. Kurum yoksa boştur. */

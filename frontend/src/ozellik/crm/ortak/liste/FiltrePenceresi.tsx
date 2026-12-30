@@ -96,6 +96,7 @@ export function FiltrePenceresi({
     setHatalilar([]);
     setUzun(false);
   }
+  const filtresiz = useListeOzeti(denetim, null, acik);
   const canli = useListeOzeti(
     denetim,
     taslak ? kosulaCevir(tamamlar(taslak, alanlar)) : kosul,
@@ -172,6 +173,7 @@ export function FiltrePenceresi({
             durum={(alan) => taslakDurumu(taslak, alan)}
             filtrede={(alan) => kurallar.some((k) => k.alan === alan)}
             ozet={canli.alan}
+            filtresiz={filtresiz.alan}
             hata={alanHatasi}
             yaz={(alan, kural) => {
               // Sınır dolunca yeni alan eklenmez. Var olan alan değişebilir.

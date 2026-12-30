@@ -1,0 +1,158 @@
+openapi: 3.1.0
+info:
+  title: CRM alan doldurma işleri
+  version: 1.0.0
+  description: Yalnız Sistem Yöneticisi bu Frappe yöntemlerini çağırabilir.
+servers:
+  - url: /api/method
+security:
+  - oturum: []
+paths:
+  /sales_partner_core.crm.segment_doldurma.baslat:
+    post:
+      operationId: segmentBaslat
+      summary: Kayıtların eksik alanlarını sayar veya doldurur.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Is'
+      responses:
+        '200':
+          $ref: '#/components/responses/Baslatildi'
+        '403':
+          description: Sistem Yöneticisi yetkisi gerekir.
+  /sales_partner_core.crm.segment_doldurma.plan_baslat:
+    post:
+      operationId: segmentPlanBaslat
+      summary: Özel dosyadaki planı sayar veya uygular.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - $ref: '#/components/schemas/Is'
+                - type: object
+                  required: [dosya]
+                  properties:
+                    dosya:
+                      type: string
+                      description: Sitedeki özel File kaydının adı. Dosya yolu kabul edilmez.
+      responses:
+        '200':
+          $ref: '#/components/responses/Baslatildi'
+        '403':
+          description: Sistem Yöneticisi yetkisi gerekir.
+  /sales_partner_core.crm.segment_doldurma.geri_al_baslat:
+    post:
+      operationId: segmentGeriAlBaslat
+      summary: Günlüklerdeki değişiklikleri sayar veya geri alır.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - $ref: '#/components/schemas/Is'
+                - type: object
+                  required: [dosya]
+                  properties:
+                    dosya:
+                      description: Tek günlük adı veya uygulama sırasına göre günlük adları.
+                      oneOf:
+                        - type: string
+                        - type: array
+                          minItems: 1
+                          items:
+                            type: string
+      responses:
+        '200':
+          $ref: '#/components/responses/Baslatildi'
+        '403':
+          description: Sistem Yöneticisi yetkisi gerekir.
+  /sales_partner_core.crm.segment_doldurma.durum:
+    get:
+      operationId: segmentDurum
+      summary: İşin son kaydedilen sayılarını getirir.
+      parameters:
+        - name: is_kimligi
+          in: query
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Kalıcı iş özetini döndürür.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [message]
+                properties:
+                  message:
+                    type: object
+                    required: [durum, okunan, yazilan, dosya, sayilar]
+                    properties:
+                      durum:
+                        type: string
+                        enum: [sürüyor, bitti, hata, sürdürülebilir]
+                      okunan:
+                        type: integer
+                      yazilan:
+                        type: integer
+                      dosya:
+                        type: [string, 'null']
+                        description: Geri alma günlüğünün adı.
+                      sayilar:
+                        type: object
+                        additionalProperties:
+                          type: integer
+                      gunlukler:
+                        type: array
+                        description: Planın uygulama sırasına göre geri alma günlükleri.
+                        items:
+                          type: string
+                      hatali_satirlar:
+                        type: array
+                        description: Başlık ilk satırdır.
+                        items:
+                          type: integer
+                      hata:
+                        type: string
+        '403':
+          description: Sistem Yöneticisi yetkisi gerekir.
+components:
+  securitySchemes:
+    oturum:
+      type: apiKey
+      in: cookie
+      name: sid
+  schemas:
+    Is:
+      type: object
+      required: [proje]
+      properties:
+        proje:
+          type: string
+        yaz:
+          type: integer
+          enum: [0, 1]
+          default: 0
+          description: Sıfır yalnız sayar. Bir değişiklikleri kaydeder.
+  responses:
+    Baslatildi:
+      description: İş sıraya girdi.
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [message]
+            properties:
+              message:
+                type: object
+                required: [is]
+                properties:
+                  is:
+                    type: string

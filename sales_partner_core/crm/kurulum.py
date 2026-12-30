@@ -13,11 +13,13 @@ Frappe Helpdesk de kuruluysa destek talebine (`HD Ticket`) alan eklenir.
 Helpdesk kurulu değilse destek alanları eklenmez. CRM uçları yine çalışır.
 """
 
+import json
+
 import frappe
 from frappe.custom.doctype.custom_field.custom_field import create_custom_fields
 from frappe.model.naming import make_autoname
 
-from sales_partner_core.crm import anlik_bildirim, erpnext_randevu
+from sales_partner_core.crm import anlik_bildirim, erpnext_randevu, segment
 from sales_partner_core.crm.sabitler import ACILABILEN_TABLOLAR, KOD_ONEKLERI, VARSAYILAN_ESLEME
 
 MODUL = "Sales Partner Core"
@@ -117,8 +119,57 @@ def _durum_alanlari() -> list[dict]:
 
 
 # Frappe CRM'de karşılığı olmayan bilgiler. Hepsi `sp_` ile başlar.
+def _segment_alanlari():
+    """Filtreleri ve kuralın son yazdığı değerleri saklar."""
+    return [
+        *(
+            {
+                "fieldname": "sp_" + ad,
+                "fieldtype": "Small Text" if ad in segment.COKLU or ad == "etiket" else "Data",
+                "label": etiket,
+                "module": MODUL,
+                "no_copy": 1,
+            }
+            for ad, etiket in segment.ALANLAR.items()
+        ),
+        {
+            "fieldname": "sp_segment_iz",
+            "fieldtype": "Long Text",
+            "label": "Segment kuralları",
+            "module": MODUL,
+            "hidden": 1,
+            "read_only": 1,
+            "no_copy": 1,
+        },
+    ]
+
+
 OZEL_ALANLAR = {
     "CRM Lead": [
+        *_segment_alanlari(),
+        {
+            "fieldname": "sp_plan_adayi", "fieldtype": "Check", "label": "Planla açıldı", "module": MODUL,
+            "hidden": 1, "read_only": 1, "no_copy": 1, "default": "0",
+        },
+        {"fieldname": "sp_segment_kaynak", "fieldtype": "Small Text", "label": "Kaynak etiketleri", "module": MODUL},
+        *(
+            {
+                "fieldname": ad,
+                "fieldtype": "Data",
+                "label": etiket,
+                "module": MODUL,
+                "hidden": 1,
+                "read_only": 1,
+                "no_copy": 1,
+                "search_index": int(ad != "sp_kurum_adi"),
+            }
+            for ad, etiket in (
+                ("sp_tel1", "İlk telefon anahtarı"),
+                ("sp_tel2", "İkinci telefon anahtarı"),
+                ("sp_eposta_anahtari", "E-posta anahtarı"),
+                ("sp_kurum_adi", "Addan ayrılan kurum"),
+            )
+        ),
         _kod_alani(),
         _ihtiyac_alani(),
         {"fieldname": "sp_sehir", "fieldtype": "Data", "label": "Şehir", "module": MODUL},
@@ -135,6 +186,7 @@ OZEL_ALANLAR = {
         _ozel_deger_alani(),
     ],
     "CRM Organization": [
+        *_segment_alanlari(),
         _kod_alani(),
         _sahip_alani(),
         {"fieldname": "sp_sehir", "fieldtype": "Data", "label": "Şehir", "module": MODUL},
@@ -149,7 +201,16 @@ OZEL_ALANLAR = {
         },
         _ozel_deger_alani(),
     ],
-    "Contact": [_kod_alani(), _sahip_alani(), _ozel_deger_alani()],
+    "Contact": [
+        _kod_alani(),
+        _sahip_alani(),
+        _ozel_deger_alani(),
+        *_segment_alanlari(),
+        *(
+            {"fieldname": ad, "fieldtype": "Data", "label": etiket, "module": MODUL}
+            for ad, etiket in (("sp_sehir", "Şehir"), ("sp_ilce", "İlçe"), ("sp_is_merkezi", "İş merkezi"))
+        ),
+    ],
     "CRM Task": [
         _kod_alani(),
         {
@@ -396,6 +457,21 @@ def tablo_var(tablo: str) -> bool:
     return bool(frappe.db.exists("DocType", tablo))
 
 
+def taraflari_guncelle() -> None:
+    """Eski çift rolü ve yalnız o role ait kural izini birlikte taşır."""
+    for tablo in ("CRM Lead", "Contact", "CRM Organization"):
+        while satirlar := frappe.get_all(
+            tablo, filters={"sp_taraf": segment.ESKI_TARAF}, fields=["name", "sp_segment_iz"], limit=PARTI
+        ):
+            for satir in satirlar:
+                alanlar = {"sp_taraf": segment.IKI_TARAF}
+                iz = json.loads(satir.sp_segment_iz or "{}")
+                if iz.get("taraf", {}).get("deger") == segment.ESKI_TARAF:
+                    iz["taraf"]["deger"] = segment.IKI_TARAF
+                    alanlar["sp_segment_iz"] = json.dumps(iz, ensure_ascii=False, sort_keys=True)
+                frappe.db.set_value(tablo, satir.name, alanlar, update_modified=False)
+
+
 def calistir() -> None:
     ilk_projeyi_ac()
     if not crm_kurulu():
@@ -407,6 +483,7 @@ def calistir() -> None:
     alanlar.update({tablo: tanim for tablo, tanim in HAZIR_YANIT_ALANLARI.items() if tablo_var(tablo)})
     alanlar.update(EPOSTA_HESABI_ALANLARI)
     create_custom_fields(alanlar, ignore_validate=True)
+    taraflari_guncelle()
     urun_izinlerini_kur()
     eslesmeleri_kur()
     eksik_kodlari_ver()

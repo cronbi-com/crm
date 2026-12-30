@@ -189,6 +189,24 @@ describe('listelerin uçları', () => {
   });
   afterAll(() => sunucu.close());
 
+  it.each(['aday', 'kisi'] as const)(
+    '%s örneğinde bütün filtrelerin dolu değeri vardır',
+    async (liste) => {
+      ornekRolSec('sahip');
+      const { data } = await api.GET('/crm/liste-ozeti', { params: { query: { liste } } });
+      const alanlar = dolu(data).alanlar;
+      expect(
+        alanlar
+          .filter((a) => a.kayit === a.bos || (!a.degerler.length && !a.dilimler.length))
+          .map((a) => a.alan),
+      ).toEqual([]);
+      const turler = alanlar.find((a) => a.alan === 'telefon_turu')?.degerler.map((d) => d.kod);
+      expect(turler).toEqual(expect.arrayContaining(['GSM', 'Sabit', 'Müşteri hizmetleri']));
+      const taraflar = dolu(alanlar.find((a) => a.alan === 'taraf'));
+      expect(taraflar.degerler.reduce((n, d) => n + d.sayi, 0)).toBeGreaterThan(taraflar.kayit);
+    },
+  );
+
   it.each(Object.keys(LISTELER) as ListeAdi[])(
     '%s listesi kendi alanlarını verir, her alanla sıralanır ve süzülür',
     async (liste) => {

@@ -93,8 +93,24 @@
 
 /* Telefonda alanlar alt alta durur. Açılan alanın seçenekleri kendi altındadır. */
 .alanlar {
+  --iki-sutun: 0;
   display: grid;
   min-inline-size: 0;
+}
+
+.alanListesi {
+  min-inline-size: 0;
+}
+
+.bosGrubu {
+  margin-block-start: var(--sp-bosluk-b3);
+}
+
+.alanPaneli .secenekler > .kontrol:has(input[type='search']) {
+  position: sticky;
+  z-index: 1;
+  inset-block-start: var(--sp-odak-kalinlik);
+  background: var(--sp-renk-yuzey);
 }
 
 .alanKabi {
@@ -132,12 +148,12 @@
 }
 
 /* Yalnız açık alan dolgu alır. İki alan aynı anda seçili gibi görünmez. */
-.alanSatiri[aria-expanded='true'] {
+.alanSatiri:is([aria-expanded='true'], [aria-current='true']) {
   background: var(--sp-renk-yuzey-ikincil);
   transition-duration: var(--sp-sure-kisa-acilis);
 }
 
-.alanSatiri[aria-expanded='true'],
+.alanSatiri:is([aria-expanded='true'], [aria-current='true']),
 .alanSatiri[data-etkin] {
   color: var(--sp-renk-baslik);
   font-weight: var(--sp-agirlik-kalin);
@@ -165,9 +181,13 @@
   transition: rotate var(--sp-sure-kisa-kapanis) var(--sp-egri);
 }
 
-.alanSatiri[aria-expanded='true'] > .ok {
+.alanSatiri:is([aria-expanded='true'], [aria-current='true']) > .ok {
   rotate: 180deg;
   transition-duration: var(--sp-sure-kisa-acilis);
+}
+
+.alanPaneli [role='group'] + h3 {
+  margin-block-start: var(--sp-bosluk-b3);
 }
 
 .alanPaneli {
@@ -762,24 +782,40 @@
 
 /* Geniş pencerede alanlar solda, seçenekler sağdadır. Sağ taraf bütün satırları kaplar. */
 @container (min-width: 34rem) {
+  .filtre:has(.alanlar) {
+    block-size: min(60dvh, calc(100dvh - 18rem));
+    min-block-size: 0;
+  }
+
+  .bolumSecimi.bolumSecimi {
+    flex: none;
+  }
+
   .alanlar {
+    --iki-sutun: 1;
+    flex: 1;
+    min-block-size: 0;
     grid-template-columns: 15rem minmax(0, 1fr);
-    grid-template-rows: repeat(var(--alan-sayisi), auto) 1fr;
+    grid-template-rows: minmax(0, 1fr);
     column-gap: var(--sp-bosluk-b4);
   }
 
-  .alanSatiri {
-    grid-column: 1;
-  }
-
   .alanSatiri > .ok,
-  .alanSatiri[aria-expanded='true'] > .ok {
+  .alanSatiri[aria-current='true'] > .ok {
     rotate: -90deg;
   }
 
+  .alanListesi,
   .alanPaneli {
-    grid-column: 2;
-    grid-row: 1 / -1;
+    min-block-size: 0;
+    padding-block: var(--sp-odak-kalinlik);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scroll-padding-block: var(--sp-odak-kalinlik);
+  }
+
+  .alanPaneli:has(input[type='search']) {
+    scroll-padding-block-start: calc(var(--sp-dokunma-alani) + var(--sp-odak-kalinlik));
   }
 
   .alanPaneli > * {

@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 import type { Sema } from '@/baglanti/api';
 import { METIN_EN_UZUN, type Donem, type ListeAlani } from '@/baglanti/api/crmListeIslemleri';
 import { sadeMetin } from '@/baglanti/api/sadeMetin';
+import { IkincilDugme } from '@/katalog/IkincilDugme';
 import { sayi, tutar } from '@/uygulama/bicim';
 import {
   CheckCircleIcon,
@@ -108,6 +109,14 @@ function Secenek({
 function MetinSecenekleri({ alan, kural, ozet, onDegis }: Ozellikler) {
   const { t } = useTranslation();
   const degerler = ozet?.degerler ?? [];
+  const sayi = degerler.length;
+  const metinler: Record<string, [string, string]> = {
+    kurum_adi: [t('crm:filtre.kurumAra'), t('crm:filtre.sikKurum', { sayi })],
+    unvan: [t('crm:filtre.unvanAra'), t('crm:filtre.sikUnvan', { sayi })],
+    telefon: [t('crm:filtre.telefonAra'), t('crm:filtre.sikTelefon', { sayi })],
+    eposta: [t('crm:filtre.epostaAra'), t('crm:filtre.sikEposta', { sayi })],
+  };
+  const metin = metinler[alan.alan];
   const secili = kural?.islem === 'esit' ? kucuk(String(kural.deger)) : null;
   return (
     <>
@@ -116,7 +125,7 @@ function MetinSecenekleri({ alan, kural, ozet, onDegis }: Ozellikler) {
         className={stiller.kontrol}
         prefix={<MagnifyingGlassIcon aria-hidden />}
         aria-label={t('crm:filtre.ara', { ad: alan.ad })}
-        placeholder={t('crm:filtre.arayin')}
+        placeholder={metin?.[0] ?? t('crm:filtre.arayin')}
         maxLength={METIN_EN_UZUN}
         autoComplete="off"
         value={kural?.islem === 'icerir' && typeof kural.deger === 'string' ? kural.deger : ''}
@@ -125,6 +134,7 @@ function MetinSecenekleri({ alan, kural, ozet, onDegis }: Ozellikler) {
           onDegis(value === '' ? null : { islem: 'icerir', deger: value });
         }}
       />
+      {metin && sayi > 0 ? <h3 className={stiller.not}>{metin[1]}</h3> : null}
       {degerler.map((d) => (
         <Secenek
           key={d.kod}
@@ -142,6 +152,7 @@ function MetinSecenekleri({ alan, kural, ozet, onDegis }: Ozellikler) {
 function SecimSecenekleri({ alan, kural, ozet, onDegis }: Ozellikler) {
   const { t } = useTranslation();
   const [ara, setAra] = useState('');
+  const [tumunuGoster, setTumunuGoster] = useState(false);
   const secili =
     kural?.islem === 'biri' && Array.isArray(kural.deger) ? (kural.deger as string[]) : [];
   // Listeden kalkmış seçim kaybolmaz. Kullanıcı onu görür ve kaldırabilir.
@@ -151,7 +162,18 @@ function SecimSecenekleri({ alan, kural, ozet, onDegis }: Ozellikler) {
   const hepsi = [...alan.secenekler, ...kalkanlar];
   if (hepsi.length === 0) return <p className={stiller.not}>{t('crm:filtre.secenekYok')}</p>;
   const sayilar = new Map(ozet?.degerler.map((d) => [d.kod, d.sayi]));
-  const gorunen = hepsi.filter((s) => sadeMetin(s.ad).includes(sadeMetin(ara)));
+  const aranan = sadeMetin(ara);
+  const sirali = hepsi
+    .filter((s) => sadeMetin(s.ad).includes(aranan))
+    .sort(
+      (a, b) =>
+        Number(secili.includes(b.kod)) - Number(secili.includes(a.kod)) ||
+        (sayilar.get(b.kod) ?? 0) - (sayilar.get(a.kod) ?? 0),
+    );
+  const ilk = sirali
+    .filter((s) => secili.includes(s.kod) || !ozet || (sayilar.get(s.kod) ?? 0) > 0)
+    .slice(0, Math.max(10, secili.length));
+  const gorunen = tumunuGoster || aranan ? sirali : ilk;
   const yaz = (yeni: string[]) => onDegis(yeni.length > 0 ? { islem: 'biri', deger: yeni } : null);
   return (
     <>
@@ -179,7 +201,12 @@ function SecimSecenekleri({ alan, kural, ozet, onDegis }: Ozellikler) {
           }
         />
       ))}
-      {gorunen.length === 0 ? (
+      {gorunen.length < sirali.length ? (
+        <IkincilDugme onClick={() => setTumunuGoster(true)}>
+          {t('crm:filtre.hepsiniGoster')}
+        </IkincilDugme>
+      ) : null}
+      {sirali.length === 0 ? (
         <p className={stiller.not}>{t('crm:filtre.secenekBulunamadi')}</p>
       ) : null}
     </>
@@ -294,6 +321,9 @@ function EvetHayirSecenekleri({ kural, ozet, onDegis }: Ozellikler) {
 }
 
 interface Ozellikler {
+  bosGizle?: boolean;
+  sadeceBos?: boolean;
+  bosMesaji?: string | undefined;
   alan: ListeAlani;
   /** Alanın filtredeki kuralı. Alan filtrede değilse `null` olur. */
   kural: AlanKurali | null;
@@ -323,15 +353,20 @@ export function AlanSecenekleri(ozellikler: Ozellikler) {
   const bosSecili = kural?.islem === 'bos';
   return (
     <div className={stiller.secenekler} data-parca="kural-degeri">
-      <Turu {...ozellikler} />
-      {bosSecili || (ozet?.bos ?? 0) > 0 ? (
-        <Secenek
-          ad={t('crm:filtre.islem.bos')}
-          secili={bosSecili}
-          adet={ozet?.bos}
-          hepsi={ozet?.kayit ?? 0}
-          bas={() => onDegis(bosSecili ? null : { islem: 'bos' })}
-        />
+      {ozellikler.bosMesaji ? <p className={stiller.not}>{ozellikler.bosMesaji}</p> : null}
+      {(!ozellikler.sadeceBos && !ozellikler.bosMesaji) || (kural && !bosSecili) ? (
+        <Turu {...ozellikler} />
+      ) : null}
+      {!ozellikler.bosGizle && (bosSecili || (ozet?.bos ?? 0) > 0) ? (
+        <div className={stiller.bosGrubu} role="group" aria-label={t('crm:filtre.bilgiGirilmemis')}>
+          <Secenek
+            ad={t('crm:filtre.bilgiGirilmemis')}
+            secili={bosSecili}
+            adet={ozet?.bos}
+            hepsi={ozet?.kayit ?? 0}
+            bas={() => onDegis(bosSecili ? null : { islem: 'bos' })}
+          />
+        </div>
       ) : null}
     </div>
   );

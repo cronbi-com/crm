@@ -167,6 +167,12 @@ function metneUyar({ islem, deger }: ListeKurali, x: string): boolean {
   return islem === 'baslar' ? x.startsWith(aranan) : x.endsWith(aranan);
 }
 
+export function secimDegerleri(alan: string, deger: unknown): string[] {
+  return ['taraf', 'sektor', 'isletme_turu', 'telefon_turu', 'eposta_turu'].includes(alan)
+    ? String(deger).split('|')
+    : [String(deger)];
+}
+
 function kuralaUyar(
   kural: ListeKurali,
   satir: Satir,
@@ -186,7 +192,10 @@ function kuralaUyar(
     case 'tarih':
       return tariheUyar(kural, String(deger).slice(0, 10), bugun);
     case 'secim':
-      return (kural.deger as string[]).includes(String(deger)) === (kural.islem === 'biri');
+      return (
+        secimDegerleri(kural.alan, deger).some((kod) => (kural.deger as string[]).includes(kod)) ===
+        (kural.islem === 'biri')
+      );
     default:
       return deger === kural.deger;
   }

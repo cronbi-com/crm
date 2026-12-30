@@ -10,9 +10,8 @@ from unittest.mock import patch
 import frappe
 
 from sales_partner_core import sinama
-from sales_partner_core.crm import liste_alanlari, liste_sayfalari
+from sales_partner_core.crm import liste_alanlari, liste_sayfalari, segment
 from sales_partner_core.crm.depo import tr_anahtar
-from sales_partner_core.crm.ozet_sorgulari import Sorgular
 from sales_partner_core.crm.test_bugun_dashboard import OzetTesti
 from sales_partner_core.crm.test_crm import LIDER, ORTAK, SAHIP
 from sales_partner_core.crm.test_liste_sayfalari import LISTELER, ListeYardimcisi
@@ -44,6 +43,8 @@ class TestAlanListesi(SuzgecTesti):
                     self.assertIn(ad, satirlar[0], liste)
                 if alan["tur"] == "secim" and not alan["ozel"]:
                     degerler = {s[ad] for s in satirlar} - {None, "", "Belirtilmedi"}
+                    if ad in segment.COKLU:
+                        degerler = {parca for deger in degerler for parca in deger.split("|")}
                     self.assertLessEqual(degerler, {s["kod"] for s in alan["secenekler"]}, (liste, ad))
 
     def test_aday_sorumlulari_adaylar_tek_tek_okunmadan_bulunur(self):
@@ -231,3 +232,64 @@ class TestPanoVeDosya(SuzgecTesti):
             self.assertEqual(durum, 200)
             satirlar = icerik.decode("utf-8").lstrip("\ufeff").splitlines()[1:]
             self.assertEqual([s.split(";")[0].strip('"') for s in satirlar], self.kodlar(SAHIP, liste, **sorgu), liste)
+
+
+class TestSegmentler(SuzgecTesti):
+    def test_ortak_alanlar(self):
+        for liste in ("aday", "kisi"):
+            alanlar = self.alanlar(SAHIP, liste)
+            self.assertEqual(list(alanlar)[:2], ["ad", "taraf"])
+            for ad in ("sektor", "isletme_turu", "telefon_turu", "eposta_turu", "sehir", "ilce", "is_merkezi", "unvan", "etiket", "durum"):
+                self.assertIn(ad, alanlar)
+
+    def test_segment_yazma(self):
+        aday = frappe.get_doc("CRM Lead", frappe.get_all("CRM Lead", pluck="name", limit=1)[0])
+        aday.job_title = "Alıcı Kırtasiye & Oyuncak"
+        aday.sp_taraf = None
+        aday.sp_sektor = None
+        aday.save(ignore_permissions=True)
+        aday.reload()
+        self.assertEqual(aday.sp_taraf, "Alıcı")
+        self.assertEqual(set(aday.sp_sektor.split("|")), {"Kırtasiye", "Oyuncak"})
+        aday.sp_taraf = "Satıcı"
+        aday.save(ignore_permissions=True)
+        aday.reload()
+        self.assertEqual(aday.sp_taraf, "Satıcı")
+
+    def test_yetkisiz_doldurma(self):
+        from sales_partner_core.crm.segment_doldurma import baslat
+
+        frappe.set_user(ORTAK)
+        with self.assertRaises(frappe.PermissionError):
+            baslat("ornek", yaz=1)
+
+    def test_doldurma_ve_geri_alma(self):
+        import tempfile
+        from pathlib import Path
+        from sales_partner_core.crm import segment_doldurma as arac
+
+        frappe.set_user("Administrator")
+        ad = frappe.db.get_value("CRM Lead", {"sp_kod": ("is", "set")})
+        frappe.db.set_value("CRM Lead", ad, {"job_title": "Tedarikçi", "sp_taraf": None})
+        with (
+            tempfile.TemporaryDirectory() as klasor,
+            patch.object(arac, "_yol", side_effect=lambda dosya: Path(klasor) / dosya),
+            patch.object(frappe.db, "commit"),
+        ):
+            self.assertIsNone(arac.doldur("istoc")["dosya"])
+            self.assertFalse(frappe.db.get_value("CRM Lead", ad, "sp_taraf"))
+            dosya = arac.doldur("istoc", yaz=1)["dosya"]
+            self.assertEqual(frappe.db.get_value("CRM Lead", ad, "sp_taraf"), "Satıcı")
+            self.assertFalse(arac.doldur("istoc")["sayilar"].get("CRM Lead"))
+            self.assertGreater(arac.geri_al("istoc", dosya)["uygun"], 0)
+            arac.geri_al("istoc", dosya, yaz=1)
+            self.assertFalse(frappe.db.get_value("CRM Lead", ad, "sp_taraf"))
+
+    def test_gizli_aday_kisiye_tasinmaz(self):
+        frappe.set_user("Administrator")
+        ad = frappe.db.get_value("CRM Lead", {"lead_owner": ("!=", ORTAK)})
+        kisi = frappe.db.get_value("Contact", {"sp_sahip": ORTAK, "user": ("is", "not set")})
+        posta = "gizli-eslesme@example.test"
+        frappe.db.set_value("CRM Lead", ad, {"sp_eposta_anahtari": posta, "sp_sektor": "Gizli sektör"})
+        frappe.db.set_value("Contact", kisi, {"email_id": posta, "company_name": None, "sp_sektor": None})
+        self.assertNotIn("Gizli sektör", {x["kod"] for x in self.alanlar(ORTAK, "kisi")["sektor"]["secenekler"]})

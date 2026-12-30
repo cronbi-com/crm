@@ -12,7 +12,7 @@ import {
   type ListeAlani,
   type ListeKosulu,
 } from '../crmListeIslemleri';
-import { bosMu, donemAraligi, uyar, type Satir } from './crmListeSuzgeci';
+import { secimDegerleri, bosMu, donemAraligi, uyar, type Satir } from './crmListeSuzgeci';
 
 type Ozet = Omit<components['schemas']['CrmListeOzeti'], 'liste'>;
 type AlanOzeti = components['schemas']['CrmListeAlanOzeti'];
@@ -48,7 +48,7 @@ export function sayiDilimleri(sayilar: readonly number[]): Dilim[] {
   return [null, ...adaylar].map((bas, i) => [bas, adaylar[i] ?? null]);
 }
 
-/** Birden çok kayıtta geçen metinler. En sık geçen önce gelir. */
+/** Tekrar yoksa tekil değerler de önerilir. En sık geçen önce gelir. */
 function sikMetinler(degerler: readonly string[]): string[] {
   const gruplar = new Map<string, string[]>();
   for (const x of degerler) {
@@ -56,8 +56,9 @@ function sikMetinler(degerler: readonly string[]): string[] {
     if (x !== x.trim() || x.length > METIN_EN_UZUN) continue;
     gruplar.set(kucuk(x), [...(gruplar.get(kucuk(x)) ?? []), x]);
   }
-  return [...gruplar.values()]
-    .filter((g) => g.length > 1)
+  const tumu = [...gruplar.values()];
+  const tekrarlanan = tumu.filter((g) => g.length > 1);
+  return (tekrarlanan.length ? tekrarlanan : tumu)
     .map((g) => ({ ad: g[0] ?? '', sayi: g.length }))
     .sort((x, y) => y.sayi - x.sayi || trSirala(x.ad, y.ad))
     .slice(0, EN_COK_METIN)
@@ -77,7 +78,10 @@ function alanOzeti(
   let dilimler: AlanOzeti['dilimler'] = [];
   switch (alan.tur) {
     case 'secim':
-      degerler = alan.secenekler.map(({ kod }) => ({ kod, sayi: say((x) => x === kod) }));
+      degerler = alan.secenekler.map(({ kod }) => ({
+        kod,
+        sayi: say((x) => secimDegerleri(alan.alan, x).includes(kod)),
+      }));
       break;
     case 'evet-hayir':
       degerler = [

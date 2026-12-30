@@ -33,6 +33,13 @@ export function bolgeAlanlari(alanlar: readonly ListeAlani[]): BolgeAlanlari | n
 export const ildekiler = (secenekler: Secenekler, il: string | null): Secenekler =>
   il === null ? secenekler : secenekler.filter((s) => !s.sehirler || s.sehirler.includes(il));
 
+/** Birden çok şehir seçildiğinde her şehrin seçeneklerini bir kez getirir. */
+export function secilenIllerdekiler(secenekler: Secenekler, iller: string[]): Secenekler {
+  if (!iller.length) return secenekler;
+  const uygun = new Set(iller.flatMap((il) => ildekiler(secenekler, il)));
+  return secenekler.filter((s) => uygun.has(s));
+}
+
 /** İli değiştirir. Yeni ile uymayan seçimleri kaldırır ve adlarını döner. İl yoksa ilçe de seçilemez. */
 export function iliDegistir(
   secim: BolgeSecimi,

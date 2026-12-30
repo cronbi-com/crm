@@ -15,9 +15,9 @@ from dataclasses import dataclass
 
 from frappe import _
 
-from sales_partner_core.bicim import json_kaydi
 from sales_partner_core.baglam import ApiHatasi
-from sales_partner_core.crm import bolge, durum_gruplari, ozel_alan
+from sales_partner_core.bicim import json_kaydi
+from sales_partner_core.crm import bolge, durum_gruplari, ozel_alan, segment
 from sales_partner_core.crm.denetim_degerleri import fark
 from sales_partner_core.crm.depo import Depo
 from sales_partner_core.crm.kayitlar import denetimdeki_kurum, gorunen_ad, kisi_bilgilerini_yaz
@@ -123,6 +123,13 @@ def _kopya(*alanlar: str) -> Callable[[object, Kayit], None]:
 def alanlar(d: Depo, tur: str, iki: tuple[Kayit, Kayit]) -> list[Alan]:
     """İki kaydın karşılaştırılan alanları. İkisinde de boş olan alan listeye girmez."""
     hepsi = {"aday": _aday, "kisi": _kisi, "kurum": _kurum}[tur](d, iki)
+    for ad, etiket in segment.ALANLAR.items():
+        if ad == "unvan" and tur != "kurum":
+            continue
+        sutun = "sp_" + ad
+        hepsi.append(Alan(sutun.replace("_", "-"), etiket, lambda k, a=sutun: _metin(k.belge.get(a)), _kopya(sutun)))
+    if tur == "aday":
+        hepsi.append(Alan("sp-segment-kaynak", "Kaynak etiketleri", lambda k: _metin(k.belge.get("sp_segment_kaynak")), _kopya("sp_segment_kaynak")))
     hepsi += [*_ozel(d, tur, iki), *_frappe(iki)]
     return [a for a in hepsi if any(a.oku(k) for k in iki)]
 
@@ -131,7 +138,7 @@ def _bolge(sehir, iki: tuple[Kayit, Kayit]) -> Alan:
     """Şehir, ilçe ve iş merkezi tek bilgidir. Ayrı seçilseydi bir kaydın ilçesi öteki kaydın şehrine yazılabilirdi."""
 
     def yeri(k: Kayit) -> dict:
-        return {"sehir": sehir(k), "ilce": k.satir["ilce"], "is_merkezi": k.satir["is_merkezi"]}
+        return {"sehir": sehir(k), "ilce": k.satir.get("ilce"), "is_merkezi": k.satir.get("is_merkezi")}
 
     def metni(yer: dict) -> str | None:
         return ", ".join(deger for deger in yer.values() if deger) or None
@@ -241,6 +248,11 @@ def aday_kurallarini_uygula(hedef, kalan: Kayit, silinen: Kayit) -> None:
 
 
 def _kisi(d: Depo, iki: tuple[Kayit, Kayit]) -> list[Alan]:
+    def unvani_tasi(hedef, secilen):
+        """Kişinin yazımını ve varsa filtre anahtarını birlikte taşır."""
+        hedef.designation = secilen.satir["unvan"]
+        hedef.sp_unvan = secilen.belge.get("sp_unvan") or segment.unvan_yaz(hedef.designation)
+
     def kisi_alani(kod: str, ad: str) -> Alan:
         return Alan(kod, ad, lambda k: _metin(k.satir[kod]), lambda hedef, secilen: kisi_bilgilerini_yaz(hedef, {kod: secilen.satir[kod]}))
 
@@ -250,7 +262,8 @@ def _kisi(d: Depo, iki: tuple[Kayit, Kayit]) -> list[Alan]:
         kisi_alani("eposta", "E-posta"),
         Alan("kurum", "Kurum", lambda k: gorunen_ad(d, "kurum", k.satir["kurum_kodu"]) or _metin(k.belge.company_name), _kopya("company_name")),
         _sorumlu(d, "sp_sahip", iki),
-        kisi_alani("unvan", "Unvan"),
+        Alan("unvan", "Unvan", lambda k: _metin(k.satir["unvan"]), unvani_tasi),
+        _bolge(lambda k: k.satir.get("sehir"), iki),
     ]
 
 
@@ -339,6 +352,12 @@ def _frappe(iki: tuple[Kayit, Kayit]) -> list[Alan]:
                 return ozel_alan.sayi_yaz(deger) if deger else None
             return _metin(_(deger) if df.fieldtype == "Select" and deger else deger)
 
+        if df.fieldname == "job_title":
+            def unvan_yaz(hedef, secilen):
+                hedef.job_title = secilen.belge.get("job_title")
+                hedef.sp_unvan = secilen.belge.get("sp_unvan") or segment.unvan_yaz(hedef.job_title)
+
+            return Alan("job-title", ad, lambda k: _metin(segment.gorunen_unvan(k.belge)), unvan_yaz)
         return Alan(df.fieldname.replace("_", "-"), ad, oku, _kopya(df.fieldname))
 
     return [

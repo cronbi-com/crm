@@ -38,7 +38,17 @@ from frappe.query_builder.functions import Cast, Count, Date, IfNull, Max, Min, 
 from pypika import Case, Order
 
 from sales_partner_core.baglam import ApiHatasi, Baglam
-from sales_partner_core.crm import bolge, destek, durum_gruplari, kayitlar, liste_alanlari, liste_ozeti, sayfalama
+from sales_partner_core.crm import (
+    bolge,
+    destek,
+    durum_gruplari,
+    kayitlar,
+    liste_alanlari,
+    liste_ozeti,
+    sayfalama,
+    segment,
+    segment_sutunlari,
+)
 from sales_partner_core.crm.depo import BELIRTILMEDI, VARSAYILAN_KAYNAK, Depo, gun, tr_anahtar
 from sales_partner_core.crm.ozel_alan import degerleri_oku
 from sales_partner_core.crm.ozet_sorgulari import GOREV, Sorgular, dolu, kayit_adi, okuma_izni
@@ -240,9 +250,11 @@ _GRUP_SUTUNLARI = ("status", "converted", *(f"sp_{ad}" for ad in durum_gruplari.
 OZEL_DEGERLER = "_ozel"
 # Aday satırının alanı -> alanın hesaplandığı sütunlar. Dizin yalnız istenen alanların sütunlarını okur.
 ADAY_SUTUNLARI = {
+    **{a: ("sp_" + a,) for a in segment.ALANLAR},
+    "unvan": ("sp_unvan", "job_title"),
     "ad": ("lead_name",),
-    "kurum_adi": ("organization",),
-    "telefon": ("mobile_no",),
+    "kurum_adi": ("organization", "sp_kurum_adi"),
+    "telefon": ("mobile_no", "phone"),
     "eposta": ("email",),
     "durum": ("status", "converted"),
     **dict.fromkeys(_GRUP_ALANLARI, _GRUP_SUTUNLARI),
@@ -280,7 +292,10 @@ def aday_suzgec_dizini(d: Depo, s: Sorgular, alanlar: set[str] | None = None, is
     istenen = set(ADAY_SUTUNLARI) if alanlar is None else alanlar
     t, olcut = s.kapsam.kayit("CRM Lead")
     sorgu = frappe.qb.from_(t)
-    sutunlar = [t.name, t.sp_kod, *(t[x] for x in sorted({x for alan in istenen for x in ADAY_SUTUNLARI[alan]}))]
+    secim = {x for alan in istenen for x in ADAY_SUTUNLARI[alan]}
+    ek = secim.intersection((*segment.SUTUNLAR, "sp_kurum_adi"))
+    secim -= ek.difference(segment_sutunlari.mevcut("CRM Lead", ek))
+    sutunlar = [t.name, t.sp_kod, *(t[x] for x in sorted(secim))]
     if is_gunu:
         is_ = _sonraki_is("CRM Lead")
         sorgu = sorgu.left_join(is_).on(is_.kayit == t.name)
@@ -299,9 +314,12 @@ def aday_suzgec_dizini(d: Depo, s: Sorgular, alanlar: set[str] | None = None, is
     if "sahip_adi" in istenen:
         d.kisi_rehberi.adlari_yukle({x.lead_owner for x in satirlar if x.lead_owner})
     okuyucular = {
+        **{a: (lambda x, ad=a: x.get("sp_" + ad) or None) for a in segment.ALANLAR},
+        "unvan": segment.gorunen_unvan if alanlar is None else lambda x: x.get("sp_unvan") or segment.gorunen_unvan(x),
+        "taraf": lambda x: segment.IKI_TARAF if x.get("sp_taraf") == segment.ESKI_TARAF else x.get("sp_taraf"),
         "ad": lambda x: x.lead_name or "",
-        "kurum_adi": lambda x: x.organization or "",
-        "telefon": lambda x: x.mobile_no or None,
+        "kurum_adi": lambda x: x.organization or x.get("sp_kurum_adi") or "",
+        "telefon": lambda x: x.mobile_no or x.phone or None,
         "eposta": lambda x: x.email or None,
         "siradaki_is_tarihi": lambda x: str(x.gun) if x.get("gun") else None,
         "kaynak": lambda x: kaynaklar.get(x.source, VARSAYILAN_KAYNAK),
@@ -552,10 +570,11 @@ def kisi_dizini(s: Sorgular) -> list[dict]:
         t.name, t.sp_kod, t.full_name, t.company_name, t.mobile_no, t.phone, t.email_id,
         k.name.as_("kurum"), k.organization_name.as_("kurum_adi"), k.sp_kod.as_("kurum_kodu"),
     ).where(olcut)  # fmt: skip
-    return [
+    satirlar = [
         {
             "_ad": x.name,
             "_kurum": x.company_name,
+            "_telefonlar": (x.mobile_no, x.phone),
             "kod": x.sp_kod,
             "ad": x.full_name or x.name,
             "telefon": x.mobile_no or x.phone or None,
@@ -566,6 +585,12 @@ def kisi_dizini(s: Sorgular) -> list[dict]:
         }
         for x in _en_yeniler(sorgu, t).run(as_dict=True)
     ]
+    eksik = [k for k in satirlar if not k["kurum_adi"]]
+    adaylar = s.d.kisi_adaylarini_bul(eksik)
+    for kisi in eksik:
+        if eslesen := adaylar.get(kisi["_ad"]):
+            kisi["kurum_adi"] = eslesen[0]["kurum_adi"]
+    return satirlar
 
 
 def kisi_listesi(b: Baglam, sayfa=None, sayfa_boyutu=None, ara=None, kosul=None, sirala=None) -> dict:
@@ -742,7 +767,9 @@ def _aday_secenekleri(d: Depo) -> list[dict]:
     sahipler = frappe.qb.from_(t).select(t.lead_owner).distinct().where(olcut).run(pluck=True)
     d.kisi_rehberi.adlari_yukle({s for s in sahipler if s})
     yerler = frappe.qb.from_(t).select(t.sp_sehir, t.sp_ilce, t.sp_is_merkezi).distinct().where(olcut).run(as_dict=True)
-    return [*({"sahip_adi": d.kisi_rehberi.ad(s)} for s in sahipler), *(bolge.oku(y) for y in yerler)]
+    alanlar = segment_sutunlari.mevcut("CRM Lead", ["sp_" + a for a in segment.ALANLAR if a not in ("unvan", "etiket")])
+    turler = frappe.qb.from_(t).select(*(t[a] for a in alanlar)).distinct().where(olcut).run(as_dict=True) if alanlar else []
+    return [*({"sahip_adi": d.kisi_rehberi.ad(s)} for s in sahipler), *(bolge.oku(y) for y in yerler), *(segment.oku(x) for x in turler)]
 
 
 def liste_alanlari_getir(b: Baglam, liste: str | None) -> dict:
