@@ -43,6 +43,24 @@ def sayilar(alan: dict) -> dict:
 
 
 class ListeOzetiTesti(unittest.TestCase):
+    def test_metin_once_alti_sonra_iki_yuz_ve_arama(self):
+        alanlar = {ad: {"alan": ad, "tur": "metin"} for ad in ("kurum_adi", "unvan")}
+        satirlar = [dict.fromkeys(alanlar, ad) for ad in ["Zeta", "ZETA", *(f"Firma {i:03}" for i in range(210))]]
+        ilk = ozetle(alanlar, satirlar, None, BUGUN)["alanlar"][0]
+        self.assertEqual(ilk["degerler"][0], {"kod": "Zeta", "sayi": 2})
+        self.assertEqual((len(ilk["degerler"]), ilk["gizli"]), (6, 205))
+        tum, diger = ozetle(alanlar, satirlar, None, BUGUN, "kurum_adi")["alanlar"]
+        self.assertEqual((len(tum["degerler"]), tum["gizli"]), (200, 11))
+        self.assertEqual(diger["gizli"], 205)
+        kosul = kosul_oku('{"bag":"ve","kurallar":[{"alan":"kurum_adi","islem":"icerir","deger":"209"}]}', alanlar)
+        bulunan = ozetle(alanlar, satirlar, kosul, BUGUN, "kurum_adi")["alanlar"][0]
+        self.assertEqual(sayilar(bulunan), {"Firma 209": 1})
+        self.assertEqual(bulunan["gizli"], 0)
+        secim = kosul_oku('{"bag":"ve","kurallar":[{"alan":"kurum_adi","islem":"esit","deger":"Firma 209"}]}', alanlar)
+        acilis = ozetle(alanlar, satirlar, secim, BUGUN)["alanlar"][0]
+        self.assertEqual(len(acilis["degerler"]), 6)
+        self.assertIn("Firma 209", sayilar(acilis))
+
     def test_filtresiz_butun_kayitlari_sayar(self):
         o = ozet()
         self.assertEqual(o["toplam"], 4)
@@ -69,7 +87,7 @@ class ListeOzetiTesti(unittest.TestCase):
         self.assertEqual(sayilar(o["asama"]), {"yeni": 0, "teklif": 1, "kayip": 0})
 
     def test_ayni_metnin_iki_yazimi_tek_secenektir(self):
-        self.assertEqual(o_kurum := sayilar(ozet()["kurum"]), {"Akın": 2}, o_kurum)
+        self.assertEqual(o_kurum := sayilar(ozet()["kurum"]), {"Akın": 2, "Ege": 1}, o_kurum)
 
     def test_donem_sayisi_donemi_secince_gelen_kayit_sayisidir(self):
         gelen = sayilar(ozet()["gun"])

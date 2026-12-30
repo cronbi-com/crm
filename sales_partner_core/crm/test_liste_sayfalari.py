@@ -232,7 +232,7 @@ class TestSayfalar(ListeTesti):
             for no, boyut in ((1, 3), (2, 3), (1, 100), (99, 3)):
                 with patch.object(liste_sayfalari, "_aday_sayfasi", return_value=None):
                     dizinden = self.sayfa(kullanici, "aday", no, boyut)
-                with patch.object(liste_sayfalari, "aday_dizini", side_effect=AssertionError("dizin okundu")):
+                with patch.object(liste_sayfalari, "aday_suzgec_dizini", side_effect=AssertionError("dizin okundu")):
                     self.assertEqual(self.sayfa(kullanici, "aday", no, boyut), dizinden, (kullanici, no, boyut))
 
     def test_son_sayfadan_buyuk_sayfa_bos_liste_ve_dogru_toplam_doner(self):

@@ -7504,7 +7504,9 @@ export interface components {
        * @example 10
        */
       kayit: number;
-      /** @description Seçim alanında seçenekler, tarih alanında dönemler, evet ya da hayır alanında iki cevap gelir. Metin alanında birden çok kayıtta geçen metinler gelir, en çok altı tane. */
+      /** @description Metin alanında sınır nedeniyle gösterilmeyen farklı değerlerin sayısı. */
+      gizli?: number;
+      /** @description Seçim alanında seçenekler, tarih alanında dönemler, evet ya da hayır alanında iki cevap gelir. Metin alanında önce tekrarlananlar gelir. İlk yanıtta en çok altı seçenek vardır. İçerir koşulu tüm kayıtları arar. metin_alani ile en çok 200 sonuç gelir. */
       degerler: {
         /**
          * @description Seçeneğin kodu. Metin alanında metnin kendisidir.
@@ -7649,6 +7651,18 @@ export interface components {
       sahip_adi: string;
       /** @description Adayın ihtiyacı. Bilinmiyorsa boştur. */
       ihtiyac: string | null;
+      /** @description Kaynaktaki görev veya sınıflandırma metni. */
+      etiket?: string | null;
+      /** @description Alıcı veya satıcı bilgisi. Birden çok değer dik çizgiyle ayrılır. */
+      taraf?: string | null;
+      /** @description Sektör. Birden çok değer dik çizgiyle ayrılır. */
+      sektor?: string | null;
+      /** @description İşletme türü. Birden çok değer dik çizgiyle ayrılır. */
+      isletme_turu?: string | null;
+      /** @description Telefon türü. Birden çok değer dik çizgiyle ayrılır. */
+      telefon_turu?: string | null;
+      /** @description E-posta türü. Birden çok değer dik çizgiyle ayrılır. */
+      eposta_turu?: string | null;
       /** @description Adayın kurumdaki görevi. Bilinmiyorsa boştur. */
       unvan?: string | null;
       /** @description Adayın şehri. Bilinmiyorsa boştur. */
@@ -8131,6 +8145,20 @@ export interface components {
       kod: string;
       /** @description Kişinin adı ve soyadı. */
       ad: string;
+      /** @description Kaynaktaki görev veya sınıflandırma metni. */
+      etiket?: string | null;
+      /** @description Kişi kaydındaki durum. */
+      durum?: string | null;
+      /** @description Alıcı veya satıcı bilgisi. Birden çok değer dik çizgiyle ayrılır. */
+      taraf?: string | null;
+      /** @description Sektör. Birden çok değer dik çizgiyle ayrılır. */
+      sektor?: string | null;
+      /** @description İşletme türü. Birden çok değer dik çizgiyle ayrılır. */
+      isletme_turu?: string | null;
+      /** @description Telefon türü. Birden çok değer dik çizgiyle ayrılır. */
+      telefon_turu?: string | null;
+      /** @description E-posta türü. Birden çok değer dik çizgiyle ayrılır. */
+      eposta_turu?: string | null;
       /** @description Kişinin kurumdaki görevi. Bilinmiyorsa boştur. */
       unvan: string | null;
       /** @description Kişinin kurumunun kodu. Kurum yoksa boştur. */
@@ -14546,6 +14574,8 @@ export interface operations {
       query: {
         /** @description Özeti istenen liste. */
         liste: components['schemas']['CrmListeAdi'];
+        /** @description Bu metin alanında en çok 200 seçenek gelir. Öteki alanlarda sınır altıdır. */
+        metin_alani?: string;
         /** @description Koşullu filtre. Değer `CrmListeKosulu` şemasına uyan bir JSON metnidir. Durum süzgeci ve arama ile birlikte çalışır. En çok 20 kural olur. Grubun içinde grup olmaz. Tanınmayan alan, işlem ve değer 400 `suzgec-gecersiz` döner. */
         kosul?: components['parameters']['CrmKosul'];
         /** @description Listenin durum seçimi. Aday, görev ve talep listesinde kullanılır. */

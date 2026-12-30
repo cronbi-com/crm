@@ -3,7 +3,7 @@
  * çıkarır, "Filtre" penceresinde birkaç koşulu birlikte kurar. Ekran etkin filtreyi açıkça söyler.
  */
 import { expect, test, type Page } from '@playwright/test';
-import { acilirdanSec } from '../hareketYardimci';
+import { acilirdanSec, hareketBitsin } from '../hareketYardimci';
 import { ac, axeDenetle, yerlesimiDenetle } from './yonetimYardimci';
 
 const MASAUSTU = { width: 1440, height: 900 };
@@ -44,12 +44,13 @@ async function sec(
 /** Filtre penceresinde bir alanı açar. Alan ilk listede yoksa önce öteki alanları gösterir. */
 async function alanAc(p: ReturnType<Page['locator']>, ad: string) {
   const dugme = p
-    .locator('button[aria-expanded]')
+    .locator('[data-parca="filtre-alani"]')
     .filter({ has: p.page().getByText(ad, { exact: true }) });
-  await expect(p.locator('button[aria-expanded]').first()).toBeVisible();
+  await expect(p.locator('[data-parca="filtre-alani"]').first()).toBeVisible();
   if ((await dugme.count()) === 0) await p.getByRole('button', { name: /^\d+ alan daha$/ }).click();
-  if ((await dugme.getAttribute('aria-expanded')) !== 'true') await dugme.click();
-  await expect(dugme).toHaveAttribute('aria-expanded', 'true');
+  const acik = '[aria-current="true"],[aria-expanded="true"]';
+  if (!(await dugme.evaluate((el, secici) => el.matches(secici), acik))) await dugme.click();
+  await expect(p.getByRole('group', { name: ad, exact: true })).toBeVisible();
 }
 /** Alanın gerçek verisinden bir satır. Adı "Teklif 4 kayıt" gibidir. */
 const secenek = (p: ReturnType<Page['locator']>, ad: string) =>
@@ -138,7 +139,7 @@ test.describe('Liste araçları: masaüstü', () => {
     await expect(baslik(page, 'Telefon')).toHaveCount(0);
     await page.getByRole('button', { name: 'Sütunlar' }).click();
     const p = pencere(page, 'Sütunlar');
-    await p.getByRole('checkbox', { name: 'Telefon' }).check();
+    await p.getByRole('checkbox', { name: 'Telefon', exact: true }).check();
     await p.getByRole('checkbox', { name: 'Kurum' }).uncheck();
     await p.getByRole('button', { name: 'Yukarı taşıyın: Durum' }).click();
     await p.getByRole('button', { name: 'Uygulayın' }).click();
@@ -405,4 +406,188 @@ test.describe('Liste araçları: 320 piksel', () => {
       await yerlesimiDenetle(page);
     }
   });
+});
+
+for (const yol of ['/crm/adaylar', '/crm/kisiler']) {
+  test(yol + ' dar ekranda telefon türüyle süzülür', async ({ page }) => {
+    await ac(page, yol, { genislik: TELEFON });
+    await page.getByRole('button', { name: 'Filtre', exact: true }).click();
+    const p = pencere(page, 'Filtre');
+    const filtreler = p.locator('[data-parca="filtre-alani"]');
+    await expect(filtreler).toHaveCount(9);
+    for (const [sira, ad] of [
+      'Alıcı ya da satıcı',
+      'Sektör',
+      'İşletme türü',
+      'Telefon',
+      'Şehir',
+      'İlçe',
+      'İş merkezi',
+      'Durum',
+      'Sorumlu',
+    ].entries()) {
+      await expect(filtreler.nth(sira)).toContainText(ad);
+    }
+    await alanAc(p, 'Telefon');
+    const kutu = p.getByPlaceholder('Rakamları yazın');
+    await expect(kutu).toBeVisible();
+    expect(await kutu.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+    await secenek(p, 'GSM').click();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
+      320,
+    );
+    await uygula(page, p);
+    await expect(etkin(page)).toContainText('GSM');
+  });
+}
+
+for (const yol of ['/crm/adaylar', '/crm/kisiler']) {
+  for (const [width, height] of [
+    [320, 480],
+    [720, 450],
+    [1024, 900],
+    [1440, 500],
+    [1440, 900],
+  ] as const) {
+    test(`Her alanın seçenekleri görünür ${yol} (${width}x${height})`, async ({
+      page,
+      browserName,
+    }) => {
+      test.setTimeout(120_000);
+      await ac(page, yol, { genislik: { width, height } });
+      await page.getByRole('button', { name: 'Filtre', exact: true }).click();
+      const p = pencere(page, 'Filtre');
+      await p.getByRole('button', { name: /^\d+ alan daha$/ }).click();
+      await hareketBitsin(page);
+      const alanlar = p.locator('[data-parca="filtre-alani"]');
+      const adet = await alanlar.count();
+      expect(adet).toBeGreaterThan(9);
+      for (let i = 0; i < adet; i++) {
+        const dugme = alanlar.nth(i);
+        const ad = await dugme.locator('span[id]').innerText();
+        const nitelik = width === 320 ? 'aria-expanded' : 'aria-current';
+        if ((await dugme.getAttribute(nitelik)) !== 'true') await dugme.click();
+        // Zaten açık olan alana tıklanmaz. Kullanıcı ona kaydırarak ulaşır.
+        else await dugme.scrollIntoViewIfNeeded();
+        await hareketBitsin(page);
+        await expect(dugme).toHaveAttribute(nitelik, 'true');
+        const panel = p.getByRole('group', { name: ad, exact: true });
+        await expect(panel, ad).toBeInViewport();
+        const secim = panel
+          .locator('button[aria-pressed]')
+          .filter({ hasNotText: 'Bilgi girilmemiş' })
+          .first();
+        await expect(secim, ad).toBeInViewport();
+        await expect(secim, ad).toHaveText(/\S/);
+        if (width !== 320) {
+          const sol = p.locator('[data-parca="alan-listesi"]');
+          const sag = p.locator('[data-parca="alan-paneli"]');
+          await expect(dugme).not.toHaveAttribute('aria-expanded');
+          expect(await sol.evaluate((el) => el.clientHeight)).toBe(
+            await sag.evaluate((el) => el.clientHeight),
+          );
+          for (const bolge of [sol, sag]) {
+            await expect(bolge).toHaveCSS('overscroll-behavior-y', 'contain');
+          }
+          expect(
+            await sag.evaluate((el) => {
+              const govde = el.closest('.ant-modal-body, .ant-drawer-body');
+              return govde && govde.scrollHeight <= govde.clientHeight + 1;
+            }),
+          ).toBe(true);
+          await page.keyboard.press('Tab');
+          const son = panel.locator('button:visible, input:visible').last();
+          await son.focus();
+          await expect(son).toBeFocused();
+          await expect
+            .poll(
+              () =>
+                son.evaluate((el) => {
+                  const kap = el.closest('[data-parca="alan-paneli"]');
+                  if (!kap) return false;
+                  const sinir = kap.getBoundingClientRect();
+                  // Tarih ve sayı bileşenleri çizgiyi girişin dış kutusunda gösterir.
+                  let hedef: Element | null = el;
+                  const desen = / 0px (-?[\d.]+)px 0px 0px$/;
+                  while (hedef && hedef !== kap && !desen.test(getComputedStyle(hedef).boxShadow)) {
+                    hedef = hedef.parentElement;
+                  }
+                  if (!hedef || hedef === kap) return false;
+                  const kutu = hedef.getBoundingClientRect();
+                  const cizgi = desen.exec(getComputedStyle(hedef).boxShadow);
+                  const pay = Number(cizgi?.[1]);
+                  return (
+                    el.matches(':focus-visible') &&
+                    Math.abs(pay) >= 3 &&
+                    kutu.top + Math.min(0, pay) >= sinir.top - 0.5 &&
+                    kutu.bottom + Math.max(0, pay) <= sinir.bottom + 0.5
+                  );
+                }),
+              { message: ad },
+            )
+            .toBe(true);
+        }
+        if (ad === 'Telefon' || ad === 'E-posta') {
+          await expect(
+            panel.getByRole('heading', {
+              name: ad === 'Telefon' ? 'Numara araması' : 'E-posta araması',
+            }),
+          ).toBeVisible();
+          expect(
+            await panel.getByText('Bilgi girilmemiş', { exact: true }).count(),
+          ).toBeLessThanOrEqual(1);
+        }
+      }
+      await alanlar.last().focus();
+      // Safari motoru Tab ile düğmelere uğramaz. Mac'te bunun tuşu Option+Tab'dır.
+      await page.keyboard.press(browserName === 'webkit' ? 'Alt+Tab' : 'Tab');
+      await expect(p.locator(':focus')).toBeInViewport();
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
+        width,
+      );
+    });
+  }
+}
+
+test('320 pikselde sayı sütunu hizalanır ve arama kutusu geri dönülen seçeneği örtmez', async ({
+  page,
+  browserName,
+}) => {
+  await ac(page, '/crm/adaylar', { genislik: TELEFON });
+  await page.getByRole('button', { name: 'Filtre', exact: true }).click();
+  const p = pencere(page, 'Filtre');
+  await alanAc(p, 'Telefon');
+  const panel = p.getByRole('group', { name: 'Telefon', exact: true });
+  const satirlar = panel.locator('button[aria-pressed]');
+  await expect(satirlar.nth(1).locator(':scope > span:last-child')).toContainText('kayıt');
+  const olculer = await satirlar.evaluateAll((dugmeler) =>
+    dugmeler.slice(0, 2).map((dugme, i) => {
+      const sayi = dugme.lastElementChild as HTMLElement;
+      sayi.textContent = i ? '100.000' : '1.234';
+      return [
+        sayi.getBoundingClientRect().right,
+        sayi.scrollWidth <= sayi.clientWidth,
+        sayi.getBoundingClientRect().right <= dugme.getBoundingClientRect().right,
+      ];
+    }),
+  );
+  expect(olculer[0]).toEqual(olculer[1]);
+  expect(olculer[0]?.slice(1)).toEqual([true, true]);
+  const kutu = panel.getByPlaceholder('Rakamları yazın');
+  const sonrakiler = panel
+    .locator('[data-parca="kural-degeri"]')
+    .last()
+    .locator('button[aria-pressed]');
+  await expect(sonrakiler.nth(1)).toBeVisible();
+  await sonrakiler.nth(1).focus();
+  await sonrakiler.nth(1).evaluate((el) => el.scrollIntoView({ block: 'start' }));
+  await page.keyboard.press(browserName === 'webkit' ? 'Alt+Shift+Tab' : 'Shift+Tab');
+  await expect(sonrakiler.first()).toBeFocused();
+  await expect
+    .poll(
+      async () =>
+        (await sonrakiler.first().evaluate((el) => el.getBoundingClientRect().top)) -
+        (await kutu.evaluate((el) => el.getBoundingClientRect().bottom)),
+    )
+    .toBeGreaterThanOrEqual(0);
 });

@@ -19,7 +19,13 @@ Kurallar:
 import frappe
 
 from sales_partner_core.baglam import ApiHatasi, Baglam, kayit_yok
-from sales_partner_core.crm import ekler, istek_tekrari, kayitlar
+from sales_partner_core.crm import (
+    ekler,
+    istek_tekrari,
+    kayitlar,
+    segment,
+    segment_sutunlari,
+)
 from sales_partner_core.crm.arama_numarasi import arama_telefonu, aranmaz
 from sales_partner_core.crm.denetim import denetim_yaz
 from sales_partner_core.crm.denetim_degerleri import form_farklari
@@ -59,6 +65,7 @@ def _oku(adlar: list[str]) -> list:
     if not adlar:
         return []
     alanlar = ["name", "sp_kod", "full_name", "designation", "mobile_no", "phone", "email_id", "sp_sahip", "owner"]
+    alanlar.extend(segment_sutunlari.mevcut(KISI, ("sp_unvan",)))
     satirlar = {s.name: s for s in frappe.get_all(KISI, filters={"name": ("in", adlar)}, fields=alanlar, limit=0)}
     return [satirlar[a] for a in adlar if a in satirlar]
 
@@ -74,7 +81,7 @@ def _satir(d: Depo, s, ana: bool, kapali: bool, firsat: str | None = None) -> di
     return {
         "kod": kisi_kodu(d, s),
         "ad": s.full_name or s.name,
-        "unvan": s.designation or None,
+        "unvan": segment.gorunen_unvan(s),
         "telefon": telefon,
         "eposta": s.email_id or None,
         "arama_telefonu": telefon if aranir else None,

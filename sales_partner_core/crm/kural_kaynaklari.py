@@ -15,7 +15,7 @@ from dataclasses import dataclass
 import frappe
 from frappe.query_builder.functions import Count, Min
 
-from sales_partner_core.crm import durum_gruplari
+from sales_partner_core.crm import durum_gruplari, segment_sutunlari
 from sales_partner_core.crm.depo import ADAY_DURUMU_TURDEN, Depo, bugun, gun
 from sales_partner_core.crm.ozet_sorgulari import (
     GOREV,
@@ -216,6 +216,8 @@ def sorumlusuzlar(d: Depo, o) -> Iterator[list[Kayit]]:
     acik = (t.converted == 0) & (t.sp_arama.isnull() | (t.sp_arama != "aramayin"))
     if kapali_durumlar:
         acik = acik & t.status.notin(kapali_durumlar)
+    if segment_sutunlari.mevcut("CRM Lead", ("sp_plan_adayi",)):
+        acik = acik & (t.sp_plan_adayi.isnull() | (t.sp_plan_adayi == 0))
     sahipsiz = (
         frappe.qb.from_(t)
         .select(t.name, t.sp_kod, t.lead_name, t.creation)

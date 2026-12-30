@@ -10,6 +10,7 @@ import {
   type ListeKurali,
 } from '@/baglanti/api/crmListeIslemleri';
 import type { AlanKurali } from './alanSecimi';
+import { secilenIllerdekiler } from './bolgeSecimi';
 import { sutunDurumu, sutunKuraliniYaz } from './kosul';
 
 export interface TaslakKural {
@@ -135,12 +136,35 @@ export function alaniYaz(
   alanlar: readonly ListeAlani[],
   alan: string,
   kural: AlanKurali | null,
+  kalkanlar?: string[],
 ): Taslak {
-  const yeni = sutunKuraliniYaz(
+  let yeni = sutunKuraliniYaz(
     kosulaCevir(taslak, oldugu),
     alan,
     kural ? ({ alan, ...kural } as ListeKurali) : null,
   );
+  if (alan === 'sehir' && kural?.islem === 'biri' && Array.isArray(kural.deger)) {
+    const iller = kural.deger.map(String);
+    for (const ad of ['ilce', 'is_merkezi']) {
+      const durum = sutunDurumu(yeni, ad);
+      const tanim = alanlar.find((a) => a.alan === ad);
+      if (
+        !tanim ||
+        durum.tur !== 'tek' ||
+        durum.kural.islem !== 'biri' ||
+        !Array.isArray(durum.kural.deger)
+      )
+        continue;
+      const uygun = new Set(secilenIllerdekiler(tanim.secenekler, iller).map((s) => s.kod));
+      const deger = durum.kural.deger.map(String).filter((kod) => {
+        if (uygun.has(kod)) return true;
+        kalkanlar?.push(tanim.secenekler.find((s) => s.kod === kod)?.ad ?? kod);
+        return false;
+      });
+      if (deger.length !== durum.kural.deger.length)
+        yeni = sutunKuraliniYaz(yeni, ad, deger.length ? { alan: ad, islem: 'biri', deger } : null);
+    }
+  }
   return taslakKur(yeni, alanlar);
 }
 

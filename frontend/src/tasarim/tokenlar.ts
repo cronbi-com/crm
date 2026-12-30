@@ -60,6 +60,8 @@ export interface RenkSeti {
   devreDisiMetin: string;
   /** Çekmecenin ve pencerenin arkasındaki örtü. Yarı saydamdır, metin taşımaz. */
   ortu: string;
+  /** Yana kayan içeriğin kenarındaki gölge. Yazı bunun altından geçer. Metin taşımaz. */
+  kaydirmaGolgesi: string;
 }
 
 export interface DurumRengi {
@@ -132,6 +134,7 @@ export const acikRenkler: RenkSeti = {
   odakGosterge: '#0B4A8C',
   devreDisiMetin: '#5E5B55',
   ortu: 'rgba(20, 23, 28, 0.45)',
+  kaydirmaGolgesi: 'rgba(20, 23, 28, 0.24)',
 };
 
 export const koyuRenkler: RenkSeti = {
@@ -157,6 +160,7 @@ export const koyuRenkler: RenkSeti = {
   odakGosterge: markalar.istoc.koyuVurguMetin,
   devreDisiMetin: '#A5A9B0',
   ortu: 'rgba(0, 0, 0, 0.6)',
+  kaydirmaGolgesi: 'rgba(0, 0, 0, 0.8)',
 };
 
 /**
@@ -185,6 +189,7 @@ export const karanlikRenkler: RenkSeti = {
   odakGosterge: markalar.istoc.koyuVurguMetin,
   devreDisiMetin: '#A39E93',
   ortu: 'rgba(0, 0, 0, 0.6)',
+  kaydirmaGolgesi: 'rgba(0, 0, 0, 0.8)',
 };
 
 /**
@@ -214,6 +219,7 @@ export const karanlikKoyuRenkler: RenkSeti = {
   odakGosterge: markalar.istoc.koyuVurguMetin,
   devreDisiMetin: '#B4B9C2',
   ortu: 'rgba(0, 0, 0, 0.6)',
+  kaydirmaGolgesi: 'rgba(0, 0, 0, 0.8)',
 };
 
 /** Durum renkleri açık sayfa için. Uyarı ve bilgi hem renkte hem ikonda ayrıdır. */

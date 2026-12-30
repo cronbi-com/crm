@@ -1,5 +1,13 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { cubukPaylari, kaydirmaPayiniKaldir, kaydirmaPayiniYaz, odaktaGetir } from './kaydirmaPayi';
+import { readFileSync } from 'node:fs';
+import {
+  CIZGI_KABUKLARI,
+  cizgiSahibi,
+  cubukPaylari,
+  kaydirmaPayiniKaldir,
+  kaydirmaPayiniYaz,
+  odaktaGetir,
+} from './kaydirmaPayi';
 
 /**
  * Kabul cümlesi: Klavyeyle odaklanan öğe kabuğun çubuklarının altında kalmaz.
@@ -114,6 +122,45 @@ describe('odaktaGetir', () => {
     const liste = cagrilar(dugme);
     odaktaGetir(dugme, 480);
     expect(liste).toEqual([]);
+  });
+});
+
+describe('odak çizgisinin sahibi', () => {
+  it('bileşik denetimde çizgi en dıştaki kabuktadır, kabuk da ekrana getirilir', () => {
+    document.body.innerHTML =
+      '<label class="ant-checkbox-wrapper"><span class="ant-checkbox"><input type="checkbox" /></span></label>';
+    const kabuk = document.querySelector('label') as HTMLElement;
+    const girdi = document.querySelector('input') as HTMLElement;
+    expect(cizgiSahibi(girdi)).toBe(kabuk);
+    const gelen: Element[] = [];
+    for (const oge of [kabuk, girdi]) {
+      oge.scrollIntoView = function (this: Element) {
+        gelen.push(this);
+      };
+    }
+    odaktaGetir(girdi, 900);
+    expect(gelen).toEqual([girdi, kabuk]);
+  });
+
+  it('kabuk başka bir kabuğun içindeyse dıştakini seçer', () => {
+    document.body.innerHTML =
+      '<div class="ant-select"><span class="ant-input-affix-wrapper"><input /></span></div>';
+    expect(cizgiSahibi(document.querySelector('input') as Element).className).toBe('ant-select');
+  });
+
+  it('düz öğede çizgi öğenin kendisindedir', () => {
+    const dugme = document.createElement('button');
+    expect(cizgiSahibi(dugme)).toBe(dugme);
+  });
+
+  it('kabuk listesi odak.css ile aynıdır', () => {
+    const css = readFileSync('src/tasarim/odak/odak.css', 'utf8');
+    const kural = /:where\(\s*a,([^)]*)\)/.exec(css)?.[1] ?? '';
+    const siniflar = kural
+      .split(',')
+      .map((parca) => parca.trim())
+      .filter((parca) => parca.startsWith('.'));
+    expect(siniflar).toEqual([...CIZGI_KABUKLARI]);
   });
 });
 

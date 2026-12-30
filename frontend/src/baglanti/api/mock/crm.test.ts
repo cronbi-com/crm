@@ -959,3 +959,16 @@ describe('CRM örnek API: satış temsilcisi', () => {
     ).toBe(400);
   });
 });
+
+it('dönüşüm kişinin unvanını kaynak yazımıyla korur', async () => {
+  ornekRolSec('ortak');
+  const { crmDeposu } = await import('./crm');
+  const aday = crmDeposu().adaylar.find((a) => a.kod === 'ADY-0003');
+  if (!aday) throw new Error('Örnek aday bulunamadı.');
+  aday.unvan = 'Satış, Pazarlama';
+  const { data } = await api.POST('/crm/adaylar/{kod}/donustur', {
+    ...adayYolu(aday.kod),
+    body: { surum: aday.surum, alanlar: { firsat_adi: 'Örnek fırsat', tutar: 1000 } },
+  });
+  expect(crmDeposu().kisiler.find((k) => k.kod === data?.kisi_kodu)?.unvan).toBe(aday.unvan);
+});

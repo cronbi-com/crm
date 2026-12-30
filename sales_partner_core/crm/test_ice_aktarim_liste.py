@@ -351,3 +351,18 @@ class TestProjeYalitimi(AktarimTesti):
                 self.assertNotIn("Gizli Daire", dosya.decode("utf-8"))
                 self.assertNotIn("Akın Mobilya", dosya.decode("utf-8"))
         self.assertEqual(frappe.db.get_value("Contact", {"sp_kod": "KSI-0001"}, "first_name"), "Selin")
+
+
+class TestSegmentAktarimi(AktarimTesti):
+    def test_kaynak_etiketi_ve_unvan_ayri_yazilir(self):
+        durum, sonuc = self.aktar(
+            kaynak="fuar",
+            liste="aday",
+            satirlar=[
+                ["Ad", "E-posta", "Unvan", "Etiket"],
+                ["Örnek Kayıt", "segment@example.test", "Genel Müdür", "Alıcı Kırtasiye"],
+            ],
+        )
+        self.assertEqual(durum, 201, sonuc)
+        aday = next(a for a in self.istek("GET", "crm/adaylar")[1]["adaylar"] if a["eposta"] == "segment@example.test")
+        self.assertEqual((aday["unvan"], aday["taraf"], aday["sektor"]), ("Genel Müdür", "Alıcı", "Kırtasiye"))

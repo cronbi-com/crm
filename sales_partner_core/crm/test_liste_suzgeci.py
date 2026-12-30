@@ -34,6 +34,17 @@ def kural(alan, islem, deger=None) -> dict:
     return {"alan": alan, "islem": islem, **({} if deger is None else {"deger": deger})}
 
 
+class TelefonTesti(unittest.TestCase):
+    def test_telefon_sayfa_aramasiyla_ayni(self):
+        alanlar = {"telefon": {"alan": "telefon", "tur": "metin", "ad": "Telefon"}}
+        for ara in ("0555", "5550000101", "+90 555 000 01 01", "00905550000101", "55", "abc"):
+            for islem in ("icerir", "icermez"):
+                kosul = s.kosul_oku(json.dumps({"bag": "ve", "kurallar": [kural("telefon", islem, ara)]}), alanlar)
+                for no in ("+90 (555) 000-01-01", "05550000101", "02120000000", None):
+                    beklenen = bool(no and "555" in no and ara not in ("55", "abc"))
+                    self.assertEqual(s.uyar(kosul, {"telefon": no}, BUGUN), beklenen == (islem == "icerir"), (ara, no))
+
+
 class Yardimci(unittest.TestCase):
     def bul(self, *kurallar, bag="ve") -> str:
         kosul = s.kosul_oku(json.dumps({"bag": bag, "kurallar": list(kurallar)}), ALANLAR)

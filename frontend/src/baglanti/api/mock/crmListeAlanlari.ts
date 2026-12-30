@@ -7,7 +7,13 @@ import { trSirala, type AlanTuru, type ListeAdi, type ListeAlani } from '../crmL
 import { adimlar, grupBul, katalog } from './durumGruplari';
 import { ornekProje } from './oturumDurumu';
 import { ozetle } from './crmListeOzeti';
-import { kosulOku, SuzgecGecersiz, suzVeSirala, type Satir } from './crmListeSuzgeci';
+import {
+  secimDegerleri,
+  kosulOku,
+  SuzgecGecersiz,
+  suzVeSirala,
+  type Satir,
+} from './crmListeSuzgeci';
 import { TALEP_DURUM_ADLARI, TALEP_KATEGORILERI, TALEP_ONCELIKLERI } from './crmSema';
 import {
   ADAY_DURUM_ADLARI,
@@ -48,9 +54,20 @@ const BOLGE: readonly Tanim[] = [
   ['is_merkezi', 'İş merkezi', 'secim', SATIRDAN, false],
 ];
 
+const SEGMENTLER: readonly Tanim[] = [
+  ['taraf', 'Alıcı ya da satıcı', 'secim', secenekler({ Alıcı: 'Alıcı', Satıcı: 'Satıcı' }), false],
+  ['sektor', 'Sektör', 'secim', SATIRDAN, false],
+  ['isletme_turu', 'İşletme türü', 'secim', SATIRDAN, false],
+  ['telefon_turu', 'Telefon türü', 'secim', SATIRDAN, false],
+  ['etiket', 'Kaynak etiketi', 'metin', null, false],
+  ['eposta_turu', 'E-posta türü', 'secim', SATIRDAN, false],
+];
+
 const ALANLAR: Record<ListeAdi, readonly Tanim[]> = {
   aday: [
     ['ad', 'Aday', 'metin', null, true],
+    ...SEGMENTLER,
+    ['unvan', 'Unvan', 'metin', null, false],
     ['kurum_adi', 'Kurum', 'metin', null, true],
     ['adim', 'Durum', 'secim', GRUPTAN, true],
     ['siradaki_is_tarihi', 'Sıradaki iş', 'tarih', null, true],
@@ -89,6 +106,8 @@ const ALANLAR: Record<ListeAdi, readonly Tanim[]> = {
   ],
   kisi: [
     ['ad', 'Kişi', 'metin', null, true],
+    ...SEGMENTLER,
+    ['durum', 'Durum', 'secim', SATIRDAN, false],
     ['unvan', 'Unvan', 'metin', null, true],
     ['kurum_adi', 'Kurum', 'metin', null, true],
     ['telefon', 'Telefon', 'metin', null, true],
@@ -187,7 +206,14 @@ export function listeAlanlari(
   ozelAlanlar: readonly OzelAlanKaydi[],
 ): ListeAlani[] {
   const gorulen = (alan: string) =>
-    [...new Set(satirlar.map((s) => (s as Satir)[alan]))]
+    [
+      ...new Set(
+        satirlar.flatMap((s) => {
+          const v = (s as Satir)[alan];
+          return typeof v === 'string' ? secimDegerleri(alan, v) : [];
+        }),
+      ),
+    ]
       .filter((x): x is string => typeof x === 'string' && x !== '' && x !== BELIRTILMEDI)
       .sort((x, y) => trSirala(x, y))
       .map((x) => ({
@@ -273,7 +299,13 @@ export function listeninOzeti<T extends { kod: string }>(
   const alanlar = listeAlanlari(liste, satirlar, ozelAlanlar);
   const hazir = satirlar.map((s) => degerler(s as unknown as Satir, ozelOku(s.kod)));
   try {
-    return ozetle(alanlar, hazir, kosulOku(sorgu.get('kosul'), alanlar), meta.bugun);
+    return ozetle(
+      alanlar,
+      hazir,
+      kosulOku(sorgu.get('kosul'), alanlar),
+      meta.bugun,
+      sorgu.get('metin_alani'),
+    );
   } catch (h) {
     if (h instanceof SuzgecGecersiz) return hata(400, 'suzgec-gecersiz', h.message);
     throw h;

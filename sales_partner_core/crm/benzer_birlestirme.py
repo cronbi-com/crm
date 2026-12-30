@@ -43,7 +43,7 @@ FORM_ALANLARI = {
         "ad": "ad", "telefon": "telefon", "eposta": "eposta", "kurum": "kurum_adi", "sorumlu": "sahip_kodu",
         "kaynak": "kaynak", "ihtiyac": "ihtiyac", "sehir": "sehir", "job-title": "unvan",
     },
-    "kisi": {"ad": "ad", "telefon": "telefon", "eposta": "eposta", "kurum": "kurum_kodu", "sorumlu": "sahip_kodu", "unvan": "unvan"},
+    "kisi": {"ad": "ad", "telefon": "telefon", "eposta": "eposta", "kurum": "kurum_kodu", "sehir": "sehir", "sorumlu": "sahip_kodu", "unvan": "unvan"},
     "kurum": {"ad": "ad", "sektor": "sektor", "sehir": "sehir", "sorumlu": "sahip_kodu"},
 }
 TUR_BELIRTME = {"aday": "adaya", "kisi": "kişiye", "kurum": "kuruma"}
@@ -82,6 +82,8 @@ def _hedefin_alanlari(d: Depo, form: str, tur: str, alanlar: dict) -> tuple[dict
         return sema[ad].get("x-etiketler", {}).get(deger, str(deger))
 
     kalanlar = sorted((ad for ad in sema if ad not in yazilan and alanlar.get(ad) not in (None, "")), key=lambda ad: sema[ad]["x-sira"])
+    if tur == "kisi":
+        sonuc.update({ad: alanlar.get(ad) for ad in bolge.ALANLAR})
     return sonuc, [{"ad": sema[ad]["title"], "deger": metin(ad, alanlar[ad])} for ad in kalanlar]
 
 
@@ -106,7 +108,8 @@ def _formdan_kayit(d: Depo, tur: str, alanlar: dict) -> ba.Kayit:
             }
         )
     elif tur == "kisi":
-        satir |= {ad: alanlar.get(ad) or None for ad in ("telefon", "eposta", "unvan", "kurum_kodu")}
+        satir |= {ad: alanlar.get(ad) or None for ad in ("telefon", "eposta", "unvan", "kurum_kodu", *bolge.ALANLAR)}
+        belge.update(bolge.frappe_alanlari(alanlar))
         kurum = d.bul("kurum", satir["kurum_kodu"]) if satir["kurum_kodu"] else None
         belge.update({"first_name": ilk_ad, "last_name": soyad, "company_name": kurum["_ad"] if kurum else None})
     else:

@@ -48,7 +48,7 @@ describe('liste özeti', () => {
     expect(o.toplam).toBe(4);
     expect(o.sayilar('asama')).toEqual({ yeni: 2, teklif: 2, kayip: 0 });
     expect(o.sayilar('acik')).toEqual({ evet: 2, hayir: 1 });
-    expect(o.sayilar('kurum')).toEqual({ Akın: 2 });
+    expect(o.sayilar('kurum')).toEqual({ Akın: 2, Ege: 1 });
     expect(o.sayilar('gun')).toMatchObject({ bugun: 1, 'bu-hafta': 2, 'gecen-ay': 1 });
     expect(o.bul('tutar').bos).toBe(1);
   });
@@ -80,4 +80,80 @@ describe('liste özeti', () => {
     expect(dilimler.at(-1)?.[1]).toBeNull();
     dilimler.slice(1).forEach(([bas], i) => expect(bas).toBe(dilimler[i]?.[1]));
   });
+});
+
+it('aday ve kişi aynı kaydı her iki sektörle bulur', async () => {
+  const { listeAlanlari } = await import('./crmListeAlanlari');
+  for (const liste of ['aday', 'kisi'] as const) {
+    const satirlar = [{ sektor: 'Kırtasiye|Oyuncak', taraf: 'Alıcı' }];
+    const alanlar = listeAlanlari(liste, satirlar, []);
+    expect(alanlar.slice(0, 2).map((a) => a.alan)).toEqual(['ad', 'taraf']);
+    const sonuc = ozetle(
+      alanlar,
+      satirlar,
+      { bag: 've', kurallar: [{ alan: 'sektor', islem: 'biri', deger: ['Oyuncak'] }] },
+      BUGUN,
+    );
+    expect(sonuc.toplam).toBe(1);
+    expect(sonuc.alanlar.find((a) => a.alan === 'sektor')?.degerler).toHaveLength(2);
+  }
+});
+
+it('iki rolü olan kayıt iki filtrede de sayılır', async () => {
+  const { listeAlanlari } = await import('./crmListeAlanlari');
+  for (const liste of ['aday', 'kisi'] as const) {
+    const satirlar = [{ taraf: 'Alıcı|Satıcı' }];
+    const alanlar = listeAlanlari(liste, satirlar, []);
+    expect(alanlar.find((a) => a.alan === 'taraf')?.secenekler.map((s) => s.kod)).toEqual([
+      'Alıcı',
+      'Satıcı',
+    ]);
+    for (const rol of ['Alıcı', 'Satıcı']) {
+      const sonuc = ozetle(
+        alanlar,
+        satirlar,
+        { bag: 've', kurallar: [{ alan: 'taraf', islem: 'biri', deger: [rol] }] },
+        BUGUN,
+      );
+      expect(sonuc.toplam).toBe(1);
+      expect(sonuc.alanlar.find((a) => a.alan === 'taraf')?.degerler.map((d) => d.sayi)).toEqual([
+        1, 1,
+      ]);
+    }
+  }
+});
+
+it('tek geçenler kalan yeri doldurur, arama ilk 200 dışına ulaşır', () => {
+  const alanlar = [alan('kurum_adi', 'metin'), alan('unvan', 'metin')];
+  const satirlar = [
+    'Zeta',
+    'ZETA',
+    ...Array.from({ length: 210 }, (_, i) => 'Firma ' + String(i).padStart(3, '0')),
+  ].map((kurum_adi) => ({ kurum_adi, unvan: kurum_adi }));
+  const ilk = ozetle(alanlar, satirlar, null, BUGUN).alanlar[0];
+  expect(ilk?.degerler).toHaveLength(6);
+  expect(ilk?.degerler[0]).toEqual({ kod: 'Zeta', sayi: 2 });
+  const [tum, diger] = ozetle(alanlar, satirlar, null, BUGUN, 'kurum_adi').alanlar;
+  expect(tum?.degerler).toHaveLength(200);
+  expect(tum?.gizli).toBe(11);
+  expect(diger?.gizli).toBe(205);
+  const kosul: ListeKosulu = {
+    bag: 've',
+    kurallar: [{ alan: 'kurum_adi', islem: 'icerir', deger: '209' }],
+  };
+  expect(ozetle(alanlar, satirlar, kosul, BUGUN, 'kurum_adi').alanlar[0]?.degerler).toEqual([
+    { kod: 'Firma 209', sayi: 1 },
+  ]);
+});
+
+it('arama ile seçilen tekil kurum ilk altı dışındaysa yeniden açıldığında da bulunur', () => {
+  const alanlar = [alan('kurum_adi', 'metin')];
+  const satirlar = Array.from({ length: 220 }, (_, i) => ({ kurum_adi: 'Kurum ' + i }));
+  const kosul: ListeKosulu = {
+    bag: 've',
+    kurallar: [{ alan: 'kurum_adi', islem: 'esit', deger: 'Kurum 219' }],
+  };
+  const liste = ozetle(alanlar, satirlar, kosul, BUGUN).alanlar[0]?.degerler;
+  expect(liste).toHaveLength(6);
+  expect(liste).toContainEqual({ kod: 'Kurum 219', sayi: 1 });
 });

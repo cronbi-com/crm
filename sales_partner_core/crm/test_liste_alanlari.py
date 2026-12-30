@@ -10,9 +10,8 @@ from unittest.mock import patch
 import frappe
 
 from sales_partner_core import sinama
-from sales_partner_core.crm import liste_alanlari, liste_sayfalari
+from sales_partner_core.crm import liste_alanlari, liste_sayfalari, segment
 from sales_partner_core.crm.depo import tr_anahtar
-from sales_partner_core.crm.ozet_sorgulari import Sorgular
 from sales_partner_core.crm.test_bugun_dashboard import OzetTesti
 from sales_partner_core.crm.test_crm import LIDER, ORTAK, SAHIP
 from sales_partner_core.crm.test_liste_sayfalari import LISTELER, ListeYardimcisi
@@ -44,6 +43,8 @@ class TestAlanListesi(SuzgecTesti):
                     self.assertIn(ad, satirlar[0], liste)
                 if alan["tur"] == "secim" and not alan["ozel"]:
                     degerler = {s[ad] for s in satirlar} - {None, "", "Belirtilmedi"}
+                    if ad in segment.COKLU:
+                        degerler = {parca for deger in degerler for parca in deger.split("|")}
                     self.assertLessEqual(degerler, {s["kod"] for s in alan["secenekler"]}, (liste, ad))
 
     def test_aday_sorumlulari_adaylar_tek_tek_okunmadan_bulunur(self):
@@ -105,6 +106,45 @@ class TestSuzme(SuzgecTesti):
                 self.assertEqual({g["sayfalama"]["toplam"] for g in govdeler}, {len(tam)}, liste)
             self.assertTrue(self.kodlar(SAHIP, liste, kosul=k), liste)
 
+    def test_aday_sayfasi_butun_satirlara_uygulanan_suzgecle_aynidir(self):
+        """Dizin yalnız gereken sütunları okur. Her alanın süzgeci ve sırası, tam satırlara uygulanan kuralla aynıdır."""
+        frappe.set_user("Administrator")
+        for sira, ad in enumerate(frappe.get_all("CRM Lead", filters={"sp_kod": ("is", "set")}, pluck="name", order_by="name asc")):
+            # Harf büyüklüğü farklı iş merkezi başka değerdir. Veritabanı ikisini aynı sayar.
+            yer = [("istanbul", "Bağcılar", "İSTOÇ"), ("İstanbul", "Bağcılar", "istoç"), ("Berlin", None, ""), (None, None, None)][sira % 4]
+            frappe.db.set_value("CRM Lead", ad, dict(zip(("sp_sehir", "sp_ilce", "sp_is_merkezi"), yer)))
+        merkez, baska = ("is_merkezi", "biri", ["İSTOÇ"]), ("ilce", "hicbiri", ["Bağcılar"])
+        for kullanici in (SAHIP, LIDER, ORTAK):
+            frappe.set_user(kullanici)
+            d = liste_sayfalari.Depo(crm_baglami())
+            tam = self.tam(kullanici, "aday")
+            # Özel alanın değeri liste satırında yoktur. Onu `test_ozel_alan_suzulur_ve_siralanir` sınar.
+            alanlar = {ad: a for ad, a in liste_alanlari.tanimlar(d, "aday").items() if not a["ozel"]}
+            istekler = [{"kosul": kosul(merkez, baska, bag=bag)} for bag in ("ve", "veya")]
+            istekler += [{"kosul": kosul(merkez, baska)}, {"kosul": kosul(merkez), "sirala": "-ad"}]
+            istekler += [{"kosul": json.dumps({"bag": "veya", "kurallar": [json.loads(kosul(merkez, ("sehir", "dolu"))), json.loads(kosul(baska))]})}]
+            for alan, tanim in alanlar.items():
+                istekler += [{"kosul": kosul((alan, "dolu"))}, {"kosul": kosul((alan, "bos"))}, {"sirala": alan}, {"sirala": f"-{alan}"}]
+                if tanim["tur"] == "secim":
+                    kodlar = sorted({a[alan] for a in tam["adaylar"] if a[alan]})[:2]
+                    istekler += [{"kosul": kosul((alan, islem, kodlar))} for islem in ("biri", "hicbiri") if kodlar]
+            for istek in istekler:
+                suzgec = liste_alanlari.suzgec_oku(d, "aday", istek.get("kosul"), istek.get("sirala"))
+                beklenen = suzgec.uygula(tam["adaylar"])
+                govde = self.sayfa(kullanici, "aday", 1, 200, **istek)
+                self.assertEqual([a["kod"] for a in govde["adaylar"]], [a["kod"] for a in beklenen], (kullanici, istek))
+                self.assertEqual((govde["ozet"], govde["sayfalama"]["toplam"]), (tam["ozet"], len(beklenen)), (kullanici, istek))
+
+    def test_kayit_siniri_asilinca_suzgec_en_yeni_adaylarda_calisir(self):
+        """Sınır, süzgeçten önce uygulanır. Özet de aynı en yeni adayları sayar."""
+        frappe.set_user("Administrator")
+        frappe.db.set_value("CRM Lead", {"sp_kod": ("is", "set")}, "sp_is_merkezi", "İSTOÇ")
+        adlar = frappe.get_all("CRM Lead", filters={"sp_kod": ("is", "set")}, pluck="sp_kod", order_by="creation desc, name desc")
+        with patch.object(liste_sayfalari, "KAYIT_SINIRI", 4):
+            govde = self.sayfa(SAHIP, "aday", 1, 200, kosul=kosul(("is_merkezi", "biri", ["İSTOÇ"])))
+        self.assertEqual({a["kod"] for a in govde["adaylar"]}, set(adlar[:4]))
+        self.assertLessEqual(govde["ozet"]["toplam"], 4)
+
     def test_siralama_butun_listeyi_dizer(self):
         adlar = [a["ad"] for a in self.tam(SAHIP, "aday", sirala="-ad")["adaylar"]]
         self.assertEqual(adlar, sorted(adlar, key=tr_anahtar, reverse=True))
@@ -145,6 +185,21 @@ class TestSuzme(SuzgecTesti):
 class TestListeOzeti(SuzgecTesti):
     def ozet(self, kullanici, liste, **sorgu) -> dict:
         return self.govde(kullanici, "crm/liste-ozeti", liste=liste, **sorgu)
+
+    def test_telefon_yazimlari_ozet_ve_sayfada_ayni(self):
+        kod = self.kodlar(SAHIP, "aday")[0]
+        frappe.db.set_value("CRM Lead", {"sp_kod": kod}, "mobile_no", "+90 (555) 000-01-01")
+        for ara in ("0555", "5550000101", "+90 555 000 01 01"):
+            k = kosul(("telefon", "icerir", ara))
+            sayfa = self.govde(SAHIP, "crm/adaylar", kosul=k, sayfa="1", sayfa_boyutu="200")
+            self.assertIn(kod, [x["kod"] for x in sayfa["adaylar"]])
+            self.assertEqual(self.ozet(SAHIP, "aday", kosul=k)["toplam"], len(self.kodlar(SAHIP, "aday", kosul=k)))
+
+    def test_genis_ozet_yalniz_istenen_alan_icin(self):
+        for alan in self.ozet(SAHIP, "aday", metin_alani="kurum_adi")["alanlar"]:
+            if alan["alan"] in ("kurum_adi", "unvan"):
+                self.assertIn("gizli", alan)
+                self.assertLessEqual(len(alan["degerler"]), 200 if alan["alan"] == "kurum_adi" else 6)
 
     def test_toplam_listedeki_kayit_sayisidir(self):
         """Her rol, altı listede, düğmede yazan sayı kadar kayıt görür."""
@@ -192,3 +247,64 @@ class TestPanoVeDosya(SuzgecTesti):
             self.assertEqual(durum, 200)
             satirlar = icerik.decode("utf-8").lstrip("\ufeff").splitlines()[1:]
             self.assertEqual([s.split(";")[0].strip('"') for s in satirlar], self.kodlar(SAHIP, liste, **sorgu), liste)
+
+
+class TestSegmentler(SuzgecTesti):
+    def test_ortak_alanlar(self):
+        for liste in ("aday", "kisi"):
+            alanlar = self.alanlar(SAHIP, liste)
+            self.assertEqual(list(alanlar)[:2], ["ad", "taraf"])
+            for ad in ("sektor", "isletme_turu", "telefon_turu", "eposta_turu", "sehir", "ilce", "is_merkezi", "unvan", "etiket", "durum"):
+                self.assertIn(ad, alanlar)
+
+    def test_segment_yazma(self):
+        aday = frappe.get_doc("CRM Lead", frappe.get_all("CRM Lead", pluck="name", limit=1)[0])
+        aday.job_title = "Alıcı Kırtasiye & Oyuncak"
+        aday.sp_taraf = None
+        aday.sp_sektor = None
+        aday.save(ignore_permissions=True)
+        aday.reload()
+        self.assertEqual(aday.sp_taraf, "Alıcı")
+        self.assertEqual(set(aday.sp_sektor.split("|")), {"Kırtasiye", "Oyuncak"})
+        aday.sp_taraf = "Satıcı"
+        aday.save(ignore_permissions=True)
+        aday.reload()
+        self.assertEqual(aday.sp_taraf, "Satıcı")
+
+    def test_yetkisiz_doldurma(self):
+        from sales_partner_core.crm.segment_doldurma import baslat
+
+        frappe.set_user(ORTAK)
+        with self.assertRaises(frappe.PermissionError):
+            baslat("ornek", yaz=1)
+
+    def test_doldurma_ve_geri_alma(self):
+        import tempfile
+        from pathlib import Path
+        from sales_partner_core.crm import segment_doldurma as arac
+
+        frappe.set_user("Administrator")
+        ad = frappe.db.get_value("CRM Lead", {"sp_kod": ("is", "set")})
+        frappe.db.set_value("CRM Lead", ad, {"job_title": "Tedarikçi", "sp_taraf": None})
+        with (
+            tempfile.TemporaryDirectory() as klasor,
+            patch.object(arac, "_yol", side_effect=lambda dosya: Path(klasor) / dosya),
+            patch.object(frappe.db, "commit"),
+        ):
+            self.assertIsNone(arac.doldur("istoc")["dosya"])
+            self.assertFalse(frappe.db.get_value("CRM Lead", ad, "sp_taraf"))
+            dosya = arac.doldur("istoc", yaz=1)["dosya"]
+            self.assertEqual(frappe.db.get_value("CRM Lead", ad, "sp_taraf"), "Satıcı")
+            self.assertFalse(arac.doldur("istoc")["sayilar"].get("CRM Lead"))
+            self.assertGreater(arac.geri_al("istoc", dosya)["uygun"], 0)
+            arac.geri_al("istoc", dosya, yaz=1)
+            self.assertFalse(frappe.db.get_value("CRM Lead", ad, "sp_taraf"))
+
+    def test_gizli_aday_kisiye_tasinmaz(self):
+        frappe.set_user("Administrator")
+        ad = frappe.db.get_value("CRM Lead", {"lead_owner": ("!=", ORTAK)})
+        kisi = frappe.db.get_value("Contact", {"sp_sahip": ORTAK, "user": ("is", "not set")})
+        posta = "gizli-eslesme@example.test"
+        frappe.db.set_value("CRM Lead", ad, {"sp_eposta_anahtari": posta, "sp_sektor": "Gizli sektör"})
+        frappe.db.set_value("Contact", kisi, {"email_id": posta, "company_name": None, "sp_sektor": None})
+        self.assertNotIn("Gizli sektör", {x["kod"] for x in self.alanlar(ORTAK, "kisi")["sektor"]["secenekler"]})

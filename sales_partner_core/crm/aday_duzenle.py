@@ -10,7 +10,7 @@ Kurallar şunlardır:
 """
 
 from sales_partner_core.baglam import ApiHatasi, Baglam
-from sales_partner_core.crm import bolge, kayitlar, ozel_alan
+from sales_partner_core.crm import bolge, kayitlar, ozel_alan, segment
 from sales_partner_core.crm.denetim import denetim_yaz
 from sales_partner_core.crm.denetim_degerleri import form_farklari
 from sales_partner_core.crm.depo import Depo, sade
@@ -75,6 +75,8 @@ def belgeye_yaz(d: Depo, belge, alanlar: dict, degisenler: list[str], kurum: str
         belge.salutation = belge.middle_name = None
     if "kurum_adi" in degisenler:
         belge.organization = kurum
+        if not kurum:
+            belge.sp_kurum_adi = None
     if "telefon" in degisenler:
         belge.mobile_no = alanlar.get("telefon")
     if "eposta" in degisenler:
@@ -86,6 +88,9 @@ def belgeye_yaz(d: Depo, belge, alanlar: dict, degisenler: list[str], kurum: str
     if "ihtiyac" in degisenler:
         belge.sp_ihtiyac = alanlar.get("ihtiyac")
     if "unvan" in degisenler:
+        # Geçmiş listelerin etiketini görev düzenlenirken kaybetmeyin.
+        if belge.job_title and not segment.unvan_yaz(belge.job_title):
+            belge.sp_segment_kaynak = " ".join(filter(None, (belge.get("sp_segment_kaynak"), belge.job_title)))
         belge.job_title = alanlar.get("unvan")
     for ad, alan in bolge.ALANLAR.items():
         if ad in degisenler:

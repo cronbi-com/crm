@@ -63,6 +63,9 @@ export function KisiIcerigi({ model, kisi }: { model: KisiModeli; kisi: Kisi }) 
                       ),
                   },
                   { etiket: t('crm:alan.unvan'), deger: kisi.unvan ?? t('crm:alan.yok') },
+                  ...(kisi.etiket
+                    ? [{ etiket: t('crm:alan.kaynakEtiketi'), deger: kisi.etiket }]
+                    : []),
                   { etiket: t('crm:alan.telefon'), deger: kisi.telefon ?? t('crm:alan.yok') },
                   { etiket: t('crm:alan.eposta'), deger: kisi.eposta ?? t('crm:alan.yok') },
                   // Şirketin kendi alanları. Etiketi ve değeri sunucu verir. Yeni alan için kod değişmez.

@@ -20,7 +20,17 @@ import frappe
 
 from sales_partner_core.baglam import ApiHatasi, Baglam, kayit_yok, yetki_yok
 from sales_partner_core.bicim import kurus
-from sales_partner_core.crm import baglanti, bolge, durum_gruplari, eposta_sonucu, gorev_islemleri, silme_deposu, teklif_karari
+from sales_partner_core.crm import (
+    baglanti,
+    bolge,
+    durum_gruplari,
+    eposta_sonucu,
+    gorev_islemleri,
+    segment,
+    segment_sutunlari,
+    silme_deposu,
+    teklif_karari,
+)
 from sales_partner_core.crm.arama_numarasi import arama_telefonu
 from sales_partner_core.crm.denetim import denetim_yaz
 from sales_partner_core.crm.denetim_degerleri import fark, form_farklari
@@ -346,12 +356,18 @@ def firsat_satiri(d: Depo, f: dict) -> dict:
 
 
 def kisi_satiri(d: Depo, k: dict) -> dict:
+    kurum = d.bul("kurum", k["kurum_kodu"]) if k["kurum_kodu"] else None
+    kaynak = kurum_bilgisi(d, k["kurum_kodu"])
+    if kurum:
+        kaynak.update(kurum["_segment"])
+        kaynak["sektor"] = kaynak["sektor"] or kurum["_sektor"]
+    filtreler = segment.tamamla(k, kaynak, d.kisi_adaylari.get(k["_ad"], []))
     temel = {"ad": k["ad"], "unvan": k["unvan"], "telefon": k["telefon"], "eposta": k["eposta"], "kurum_kodu": k["kurum_kodu"]}
     return {
         **acik_alanlar(k),
         **ozel_bolum(d, "kisi", k, temel),
         "kartvizitler": d.kartvizitler("Contact", k["_ad"]),
-        **kurum_bilgisi(d, k["kurum_kodu"]),
+        **filtreler,
         "sahip_adi": d.kisi_rehberi.ad(k["_sahip"]),
         "arama_telefonu": arama_telefonu(d, "kisi", k),
         "acik_firsat_sayisi": len([f for f in d.firsatlar if f["kisi_kodu"] == k["kod"] and acik_mi(d, f)]),
@@ -1165,7 +1181,7 @@ def aday_kurumu(d: Depo, ad: str | None, sahip: str, yer: dict | None = None) ->
     return ayni[0]["_ad"] if ayni else yeni_kurum(ad, sahip, d.kisi_rehberi.kod(sahip), yer)
 
 
-def aday_olustur(d: Depo, alanlar: dict, bildir: bool = True):
+def aday_olustur(d: Depo, alanlar: dict, bildir: bool = True, *, sorumlusuz: bool = False):
     """Doğrulanmış alanlardan aday kaydı açar ve geçmişe yazar.
 
     Ortak kendi adına kaydeder. Yönetim ekibi formda satış temsilcisini seçer. Sorumlu o kişidir.
@@ -1174,7 +1190,7 @@ def aday_olustur(d: Depo, alanlar: dict, bildir: bool = True):
     """
     from sales_partner_core.crm import bildirim, ozel_alan
 
-    sahip = secilen_temsilci(d, alanlar) or d.b.kullanici
+    sahip = None if sorumlusuz else secilen_temsilci(d, alanlar) or d.b.kullanici
     kaynak = d.frappe_adi(d.kaynak_kayitlari, alanlar["kaynak"])
     durum = d.frappe_adi(d.aday_durum_kayitlari, "yeni")
     if not kaynak or not durum:
@@ -1194,13 +1210,22 @@ def aday_olustur(d: Depo, alanlar: dict, bildir: bool = True):
             "lead_owner": sahip,
             "sp_ihtiyac": alanlar.get("ihtiyac"),
             "job_title": alanlar.get("unvan"),
+            "sp_segment_kaynak": alanlar.get("segment_kaynak"),
             **bolge.frappe_alanlari(alanlar),
             "sp_ozel": ozel_alan.degerleri_sec(d.ozel_alanlar, alanlar),
         }
     )
+    if sorumlusuz:
+        # Yalnız yönetici planının iç çağrısı. Form alanları bu işareti veremez.
+        belge.sp_plan_adayi = 1
+        belge.phone = alanlar.get("ikinci_telefon")
+        belge.flags.sp_sorumlusuz = True
+        belge.flags.mute_email = True
+        belge.flags.ignore_notifications = True
+        belge.update({alan: alanlar[alan] for alan in segment.SUTUNLAR if alanlar.get(alan)})
     belge.insert()
     hareket_yaz(d, "aday", {"_ad": belge.name}, {"tur": "kayit"})
-    if bildir:
+    if bildir and not sorumlusuz:
         bildirim.bildirim_ekle(
             d.b, sahip, "atama", f"{d.b.ad} “{alanlar['ad']}” adlı adayı sizin adınıza kaydetti.", "aday", belge.sp_kod
         )
@@ -1409,7 +1434,8 @@ def donusum_kisisi(d: Depo, a: dict, aday, kurum_adi: str | None) -> str | None:
             "last_name": aday.last_name,
             "salutation": aday.salutation,
             "gender": aday.gender,
-            "designation": aday.job_title,
+            "designation": segment.gorunen_unvan(aday),
+            **{a: aday.get(a) for a in segment_sutunlari.mevcut("Contact", (*segment.SUTUNLAR, *bolge.ALANLAR.values()))},
             "company_name": kurum_adi or aday.organization,
             "image": aday.image or "",
             "sp_sahip": a["_sahip"],

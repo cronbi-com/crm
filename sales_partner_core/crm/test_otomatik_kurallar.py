@@ -338,6 +338,11 @@ class TestAdayKurallari(KuralTesti):
         self.gorev(gun="2026-11-25")
         self.assertEqual(self.calistir()["bildirim"], 0)
 
+    def test_plan_adayi_bildirim_uretmez(self):
+        self.aday(lead_owner=None, sp_plan_adayi=1)
+        self.assertEqual(self.calistir()["bildirim"], 0)
+        self.assertEqual(self.calistir("2026-11-19")["bildirim"], 0)
+
     def test_sorumlusu_olmayan_aday_yonetime_bildirilir(self):
         self.aday(lead_owner=None)
         self.calistir()

@@ -189,6 +189,24 @@ describe('listelerin uçları', () => {
   });
   afterAll(() => sunucu.close());
 
+  it.each(['aday', 'kisi'] as const)(
+    '%s örneğinde bütün filtrelerin dolu değeri vardır',
+    async (liste) => {
+      ornekRolSec('sahip');
+      const { data } = await api.GET('/crm/liste-ozeti', { params: { query: { liste } } });
+      const alanlar = dolu(data).alanlar;
+      expect(
+        alanlar
+          .filter((a) => a.kayit === a.bos || (!a.degerler.length && !a.dilimler.length))
+          .map((a) => a.alan),
+      ).toEqual([]);
+      const turler = alanlar.find((a) => a.alan === 'telefon_turu')?.degerler.map((d) => d.kod);
+      expect(turler).toEqual(expect.arrayContaining(['GSM', 'Sabit', 'Müşteri hizmetleri']));
+      const taraflar = dolu(alanlar.find((a) => a.alan === 'taraf'));
+      expect(taraflar.degerler.reduce((n, d) => n + d.sayi, 0)).toBeGreaterThan(taraflar.kayit);
+    },
+  );
+
   it.each(Object.keys(LISTELER) as ListeAdi[])(
     '%s listesi kendi alanlarını verir, her alanla sıralanır ve süzülür',
     async (liste) => {
@@ -301,4 +319,18 @@ describe('trSirala ve kosulUzunMu', () => {
     });
     expect([kosulUzunMu(kur(3)), kosulUzunMu(kur(100))]).toEqual([false, true]);
   });
+});
+
+it('telefon filtresi sayfa aramasıyla aynı numarayı bulur', () => {
+  for (const deger of ['0555', '5550000101', '+90 555 000 01 01', '00905550000101', '55', 'abc']) {
+    for (const islem of ['icerir', 'icermez'] as const) {
+      const kosul: ListeKosulu = { bag: 've', kurallar: [{ alan: 'telefon', islem, deger }] };
+      for (const telefon of ['+90 (555) 000-01-01', '05550000101', '02120000000', null]) {
+        const bulundu = Boolean(telefon?.includes('555') && !['55', 'abc'].includes(deger));
+        expect(uyar(kosul, { telefon }, [alan('telefon', 'metin')], BUGUN)).toBe(
+          bulundu === (islem === 'icerir'),
+        );
+      }
+    }
+  }
 });

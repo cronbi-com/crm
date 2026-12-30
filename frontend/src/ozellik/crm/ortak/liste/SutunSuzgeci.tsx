@@ -80,6 +80,7 @@ export function SutunSuzgeci({ denetim, alan }: { denetim: ListeDenetimi; alan: 
       ? denetim.kosul
       : sutunKuraliniYaz(denetim.kosul, alan.alan, kural),
     acik,
+    alan.alan,
   );
   function uygula(olay: FormEvent) {
     olay.preventDefault();
@@ -134,6 +135,7 @@ export function SutunSuzgeci({ denetim, alan }: { denetim: ListeDenetimi; alan: 
             alan={alan}
             kural={taslak}
             ozet={canli.alan(alan.alan)}
+            genislet={canli.genislet}
             hataKimligi={hata ? hataKimligi : undefined}
             onDegis={(yeni) => {
               setUzun(false);

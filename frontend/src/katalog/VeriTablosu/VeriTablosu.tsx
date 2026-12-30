@@ -10,6 +10,7 @@ import type { SatirAi, VeriModeli, VeriSutunu } from '@/katalog/VeriGorunumu/mod
 import { aiDugmesiBaglami, aiOznitelikleri, type AiBaglami } from '@/katalog/ai';
 import { AiDugmesi } from '@/katalog/AiDugmesi';
 import { tanim } from './tanim';
+import { YanaKaydirma } from './YanaKaydirma';
 import stiller from './VeriTablosu.module.css';
 
 /**
@@ -52,6 +53,10 @@ export interface VeriTablosuOzellikleri<T> {
 
 const ARIA_SIRALAMA = { artan: 'ascending', azalan: 'descending' } as const;
 
+/** Yana kayarken yerinde kalan hücre. `YanaKaydirma` sütunun genişliğini başlıktan ölçer. */
+const sabitHucre = (className: string | undefined, yer: 'bas' | 'son') =>
+  ({ className, 'data-sabit': yer }) as HTMLAttributes<HTMLElement>;
+
 /** Sıralanan ya da eylemi olan başlık. Öteki başlıklar düz yazıdır. */
 function SutunBasligi<T>({ sutun }: { sutun: VeriSutunu<T> }) {
   const { siralama, baslikEylemi, baslik } = sutun;
@@ -81,7 +86,7 @@ function SutunBasligi<T>({ sutun }: { sutun: VeriSutunu<T> }) {
 }
 
 /**
- * Masaüstü görünümü. Tablo kendi bölgesi içinde yana kayar.
+ * Masaüstü görünümü. Tablo kendi bölgesi içinde yana kayar. Kaydığını `YanaKaydirma` gösterir.
  * Bölge beyaz yüzeydir. Köşeleri yuvarlaktır ve yumuşak gölgesi vardır.
  * Sayfa hiçbir zaman yana taşmaz.
  * Satırın kaydı varsa AI düğmesi satırın son hücresinde durur. Düğme yalnız simgedir.
@@ -154,8 +159,8 @@ export function VeriTablosu<T extends object>({
           onChange={(olay) => secim.hepsi.degistir(olay.target.checked)}
         />
       ),
-      onHeaderCell: () => ({ className: stiller.kutuHucresi }),
-      onCell: () => ({ className: stiller.kutuHucresi }),
+      onHeaderCell: () => sabitHucre(stiller.kutuHucresi, 'bas'),
+      onCell: () => sabitHucre(stiller.kutuHucresi, 'bas'),
       render: (_: unknown, satir: T) => (
         <Checkbox
           className={stiller.kutu}
@@ -173,8 +178,8 @@ export function VeriTablosu<T extends object>({
     sutunlar.push({
       key: 'satir-eylemleri',
       title: <span className={stiller.gizli}>{satirEylemleri.baslik}</span>,
-      onHeaderCell: () => ({ className: stiller.dugmeHucresi }),
-      onCell: () => ({ className: stiller.dugmeHucresi }),
+      onHeaderCell: () => sabitHucre(stiller.dugmeHucresi, 'son'),
+      onCell: () => sabitHucre(stiller.dugmeHucresi, 'son'),
       render: (_: unknown, satir: T) => satirEylemleri.ciz(satir),
     });
   }
@@ -184,8 +189,8 @@ export function VeriTablosu<T extends object>({
     sutunlar.push({
       key: 'ai-dugmesi',
       title: <span className={stiller.gizli}>{t('katalog:aiDugmesi.sutunBasligi')}</span>,
-      onHeaderCell: () => ({ className: stiller.dugmeHucresi }),
-      onCell: () => ({ className: stiller.dugmeHucresi }),
+      onHeaderCell: () => sabitHucre(stiller.dugmeHucresi, 'son'),
+      onCell: () => sabitHucre(stiller.dugmeHucresi, 'son'),
       render: (_: unknown, satir: T) => {
         const dugme = satirDugmesi(satir);
         return dugme ? <AiDugmesi ai={dugme} yer="satir" /> : null;
@@ -194,13 +199,15 @@ export function VeriTablosu<T extends object>({
   }
 
   return (
-    <div
-      className={stiller.bolge}
-      data-yuzey={yuzey}
-      role="region"
-      aria-label={t('liste:veri.tabloBolgesi', { baslik })}
-      tabIndex={0}
-      {...aiOznitelikleri('veri-tablosu', ai, tanim.ai.eylemler)}
+    <YanaKaydirma
+      baslik={baslik}
+      yuzey={yuzey}
+      bolge={{
+        role: 'region',
+        'aria-label': t('liste:veri.tabloBolgesi', { baslik }),
+        tabIndex: 0,
+        ...aiOznitelikleri('veri-tablosu', ai, tanim.ai.eylemler),
+      }}
     >
       <ConfigProvider theme={TABLO_TEMASI}>
         <Table<T>
@@ -221,6 +228,6 @@ export function VeriTablosu<T extends object>({
           }
         />
       </ConfigProvider>
-    </div>
+    </YanaKaydirma>
   );
 }

@@ -93,8 +93,31 @@
 
 /* Telefonda alanlar alt alta durur. Açılan alanın seçenekleri kendi altındadır. */
 .alanlar {
+  --iki-sutun: 0;
   display: grid;
   min-inline-size: 0;
+}
+
+.alanListesi {
+  min-inline-size: 0;
+}
+
+.bosGrubu {
+  margin-block-start: var(--sp-bosluk-b3);
+}
+
+.alanPaneli .secenekler > .kontrol:has(input[type='search']) {
+  position: sticky;
+  z-index: 1;
+  inset-block-start: var(--sp-odak-kalinlik);
+  background: var(--sp-renk-yuzey);
+}
+
+/* Tek sütunda pencere kayar. Geri gelen odak yapışkan kutunun altında kalmasın. */
+.alanPaneli .kontrol:has(input[type='search']) ~ .secenek {
+  scroll-margin-block-start: calc(
+    var(--sp-dokunma-alani) + var(--sp-odak-kalinlik) + var(--sp-bosluk-b2)
+  );
 }
 
 .alanKabi {
@@ -132,12 +155,12 @@
 }
 
 /* Yalnız açık alan dolgu alır. İki alan aynı anda seçili gibi görünmez. */
-.alanSatiri[aria-expanded='true'] {
+.alanSatiri:is([aria-expanded='true'], [aria-current='true']) {
   background: var(--sp-renk-yuzey-ikincil);
   transition-duration: var(--sp-sure-kisa-acilis);
 }
 
-.alanSatiri[aria-expanded='true'],
+.alanSatiri:is([aria-expanded='true'], [aria-current='true']),
 .alanSatiri[data-etkin] {
   color: var(--sp-renk-baslik);
   font-weight: var(--sp-agirlik-kalin);
@@ -165,9 +188,13 @@
   transition: rotate var(--sp-sure-kisa-kapanis) var(--sp-egri);
 }
 
-.alanSatiri[aria-expanded='true'] > .ok {
+.alanSatiri:is([aria-expanded='true'], [aria-current='true']) > .ok {
   rotate: 180deg;
   transition-duration: var(--sp-sure-kisa-acilis);
+}
+
+.alanPaneli [role='group'] + h3 {
+  margin-block-start: var(--sp-bosluk-b3);
 }
 
 .alanPaneli {
@@ -367,7 +394,7 @@
 
 .secenek {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr) 3rem 2rem;
+  grid-template-columns: auto minmax(0, 1fr) 3rem minmax(4.5rem, max-content);
   gap: var(--sp-bosluk-b2);
   align-items: center;
   inline-size: 100%;
@@ -389,10 +416,16 @@
   color: var(--sp-renk-metin-ikincil);
 }
 
-.secenek:hover,
-.donem:hover {
-  background: var(--sp-renk-yuzey-ikincil);
-  transition-duration: var(--sp-sure-kisa-acilis);
+@media (hover: hover) {
+  .secenek:hover,
+  .donem:hover {
+    background: var(--sp-renk-yuzey-ikincil);
+    transition-duration: var(--sp-sure-kisa-acilis);
+  }
+
+  .secenek:hover > .oran {
+    background: var(--sp-renk-yuzey);
+  }
 }
 
 .secenek[aria-pressed='true'] {
@@ -423,10 +456,6 @@
   background: var(--sp-renk-yuzey-ikincil);
 }
 
-.secenek:hover > .oran {
-  background: var(--sp-renk-yuzey);
-}
-
 .oran > span {
   display: block;
   block-size: 100%;
@@ -435,6 +464,7 @@
 }
 
 .adet {
+  white-space: nowrap;
   color: inherit;
   font-variant-numeric: tabular-nums;
   text-align: end;
@@ -762,24 +792,36 @@
 
 /* Geniş pencerede alanlar solda, seçenekler sağdadır. Sağ taraf bütün satırları kaplar. */
 @container (min-width: 34rem) {
+  .filtre:has(.alanlar) {
+    block-size: min(60dvh, calc(100dvh - 18rem));
+    min-block-size: 0;
+  }
+
+  .bolumSecimi.bolumSecimi {
+    flex: none;
+  }
+
   .alanlar {
+    --iki-sutun: 1;
+    flex: 1;
+    min-block-size: 0;
     grid-template-columns: 15rem minmax(0, 1fr);
-    grid-template-rows: repeat(var(--alan-sayisi), auto) 1fr;
+    grid-template-rows: minmax(0, 1fr);
     column-gap: var(--sp-bosluk-b4);
   }
 
-  .alanSatiri {
-    grid-column: 1;
-  }
-
   .alanSatiri > .ok,
-  .alanSatiri[aria-expanded='true'] > .ok {
+  .alanSatiri[aria-current='true'] > .ok {
     rotate: -90deg;
   }
 
+  .alanListesi,
   .alanPaneli {
-    grid-column: 2;
-    grid-row: 1 / -1;
+    min-block-size: 0;
+    padding-block: var(--sp-odak-kalinlik);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scroll-padding-block: var(--sp-odak-kalinlik);
   }
 
   .alanPaneli > * {
@@ -787,7 +829,7 @@
   }
 
   .secenek {
-    grid-template-columns: auto minmax(0, 1fr) 6rem 2.5rem;
+    grid-template-columns: auto minmax(0, 1fr) 6rem minmax(4.5rem, max-content);
     gap: var(--sp-bosluk-b3);
     padding-inline: var(--sp-bosluk-b3);
   }
@@ -827,6 +869,10 @@
   color: var(--sp-renk-metin-ikincil);
   font-size: var(--sp-yazi-govde);
   line-height: var(--sp-satir-govde);
+}
+
+.alanPaneli .kalkanlar:empty {
+  margin-block-start: 0;
 }
 
 .kalkanlar:empty {

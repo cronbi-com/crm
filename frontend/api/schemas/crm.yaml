@@ -152,6 +152,34 @@ CrmAday:
         - string
         - 'null'
       description: Adayın ihtiyacı. Bilinmiyorsa boştur.
+    etiket:
+      type: [string, 'null']
+      description: Kaynaktaki görev veya sınıflandırma metni.
+    taraf:
+      type:
+        - string
+        - 'null'
+      description: Alıcı veya satıcı bilgisi. Birden çok değer dik çizgiyle ayrılır.
+    sektor:
+      type:
+        - string
+        - 'null'
+      description: Sektör. Birden çok değer dik çizgiyle ayrılır.
+    isletme_turu:
+      type:
+        - string
+        - 'null'
+      description: İşletme türü. Birden çok değer dik çizgiyle ayrılır.
+    telefon_turu:
+      type:
+        - string
+        - 'null'
+      description: Telefon türü. Birden çok değer dik çizgiyle ayrılır.
+    eposta_turu:
+      type:
+        - string
+        - 'null'
+      description: E-posta türü. Birden çok değer dik çizgiyle ayrılır.
     unvan:
       type:
         - string
@@ -1209,6 +1237,37 @@ CrmKisi:
     ad:
       type: string
       description: Kişinin adı ve soyadı.
+    etiket:
+      type: [string, 'null']
+      description: Kaynaktaki görev veya sınıflandırma metni.
+    durum:
+      type: [string, 'null']
+      description: Kişi kaydındaki durum.
+    taraf:
+      type:
+        - string
+        - 'null'
+      description: Alıcı veya satıcı bilgisi. Birden çok değer dik çizgiyle ayrılır.
+    sektor:
+      type:
+        - string
+        - 'null'
+      description: Sektör. Birden çok değer dik çizgiyle ayrılır.
+    isletme_turu:
+      type:
+        - string
+        - 'null'
+      description: İşletme türü. Birden çok değer dik çizgiyle ayrılır.
+    telefon_turu:
+      type:
+        - string
+        - 'null'
+      description: Telefon türü. Birden çok değer dik çizgiyle ayrılır.
+    eposta_turu:
+      type:
+        - string
+        - 'null'
+      description: E-posta türü. Birden çok değer dik çizgiyle ayrılır.
     unvan:
       type:
         - string
@@ -7413,11 +7472,16 @@ CrmListeAlanOzeti:
       description: Öteki alanların filtresine uyan kayıt sayısı. Seçeneğin payı bu sayıya göre hesaplanır.
       examples:
         - 10
+    gizli:
+      type: integer
+      minimum: 0
+      description: Metin alanında sınır nedeniyle gösterilmeyen farklı değerlerin sayısı.
     degerler:
       type: array
       description: >-
         Seçim alanında seçenekler, tarih alanında dönemler, evet ya da hayır alanında iki cevap gelir.
-        Metin alanında birden çok kayıtta geçen metinler gelir, en çok altı tane.
+        Metin alanında önce tekrarlananlar gelir. İlk yanıtta en çok altı seçenek vardır.
+        İçerir koşulu tüm kayıtları arar. metin_alani ile en çok 200 sonuç gelir.
       items:
         type: object
         required:
