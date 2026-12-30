@@ -25,6 +25,8 @@ export function AlanListesi({
   filtrede,
   ozet,
   filtresiz = ozet,
+  genislet,
+  bildirim,
   hata,
   yaz,
   kosullaraGit,
@@ -36,6 +38,8 @@ export function AlanListesi({
   durum: (alan: string) => SutunDurumu;
   /** Alan filtrede geçiyor mu? Grubun içindeki alan da geçer. */
   filtrede: (alan: string) => boolean;
+  genislet?: (ad: string) => void;
+  bildirim?: string;
   filtresiz?: (alan: string) => AlanOzeti | undefined;
   ozet: (alan: string) => AlanOzeti | undefined;
   /** Uygulanamayan alanın hata cümlesi. */
@@ -173,6 +177,11 @@ export function AlanListesi({
           </div>
         ) : (
           <>
+            {alan.alan === 'sehir' ? (
+              <p role="status" className={stiller.kalkanlar} data-parca="kalkan-secim">
+                {bildirim}
+              </p>
+            ) : null}
             {turAcik ? (
               <div role="group" aria-label={tur.ad}>
                 <h3 className={stiller.not}>{tur.ad}</h3>
@@ -196,6 +205,7 @@ export function AlanListesi({
               alan={bolgeyiDaralt(alan)}
               kural={kural}
               ozet={bilgi}
+              genislet={genislet}
               bosMesaji={geciciBos ? t('crm:filtre.geciciBos') : undefined}
               sadeceBos={hicYok}
               hataKimligi={buHata ? `${adKimligi}-hata` : undefined}

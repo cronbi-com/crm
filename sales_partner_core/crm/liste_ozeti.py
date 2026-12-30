@@ -9,9 +9,8 @@ Bu dosya saftır: Frappe ve veritabanı istemez.
 
 from bisect import bisect_left, bisect_right
 from collections import Counter
-from heapq import nsmallest
 
-from sales_partner_core.bicim import kucuk, tr_anahtar
+from sales_partner_core.bicim import kucuk
 from sales_partner_core.crm.liste_suzgeci import (
     DONEMLER,
     METIN_EN_UZUN,
@@ -26,6 +25,7 @@ from sales_partner_core.crm.segment import COKLU
 EN_COK_TEK_SAYI = 5
 EN_COK_SINIR = 4
 EN_COK_METIN = 6
+EN_COK_GENIS_METIN = 200
 _YUVARLAK = [m * 10**us for us in range(10) for m in (1, 2, 5)]
 
 
@@ -72,11 +72,13 @@ def _aralikta(sirali: list, bas, bit) -> int:
     return max(0, son - ilk)
 
 
-def alan_ozeti(alan: dict, satirlar: list[dict], butun: list[dict], bugun: str) -> dict:
+def alan_ozeti(
+    alan: dict, satirlar: list[dict], butun: list[dict], bugun: str, sinir: int = EN_COK_METIN, secili: str | None = None
+) -> dict:
     """Bir alanın seçenekleri ve kayıt sayıları.
 
     `satirlar` öteki alanların filtresine uyan satırlardır. Sayılar bu satırlardan çıkar.
-    `butun` listenin bütün satırlarıdır. Aralıklar ve sık metinler buradan çıkar: seçim yaparken yer değiştirmezler.
+    `butun` sayı aralıkları için listenin tümünü, metin önerileri için aramaya uyan kayıtları taşır.
     """
     ad, tur = alan["alan"], alan["tur"]
     dolular = [v for s in satirlar if (v := s.get(ad)) is not None and v != ""]
@@ -103,12 +105,12 @@ def alan_ozeti(alan: dict, satirlar: list[dict], butun: list[dict], bugun: str) 
                 kod = kucuk(x)
                 yazimlar.setdefault(kod, x)
                 sayilar[kod] += adet
-        sik = nsmallest(EN_COK_METIN, (k for k, n in sayilar.items() if n > 1), key=lambda k: (-sayilar[k], tr_anahtar(k), k))
-        if not sik and ad in ("kurum_adi", "unvan", "etiket", "telefon", "eposta"):
-            sik = nsmallest(EN_COK_METIN, yazimlar)
-        if satirlar is not butun:
-            sayilar = Counter(kucuk(str(x)) for x in dolular)
-        degerler = [(yazimlar[k], sayilar[k]) for k in sik[:EN_COK_METIN]]
+        # Eşit sayıda ilk görülen önce gelir. Tüm metinleri sıralamadan ilk 6 veya 200 değeri seç.
+        gizli = max(0, len(sayilar) - sinir)
+        ilk = [k for k, _ in sayilar.most_common(sinir)]
+        if secili in yazimlar and secili not in ilk:
+            ilk[-1] = secili
+        degerler = [(yazimlar[k], sayilar[k]) for k in ilk]
     elif tur == "tarih":
         gunler = sorted(str(x)[:10] for x in dolular)
         degerler = [(donem, _aralikta(gunler, *donem_araligi(donem, bugun))) for donem in DONEMLER]
@@ -118,6 +120,7 @@ def alan_ozeti(alan: dict, satirlar: list[dict], butun: list[dict], bugun: str) 
             dilimler.append({"en_az": bas, "en_cok": bit, "sayi": _aralikta(sayilar_, bas, bit)})
     return {
         "alan": ad,
+        **({"gizli": gizli} if tur == "metin" else {}),
         "kayit": len(satirlar),
         "degerler": [{"kod": kod, "sayi": sayi} for kod, sayi in degerler],
         "dilimler": dilimler,
@@ -125,12 +128,25 @@ def alan_ozeti(alan: dict, satirlar: list[dict], butun: list[dict], bugun: str) 
     }
 
 
-def ozetle(alanlar: dict[str, dict], satirlar: list[dict], kosul: dict | None, bugun: str) -> dict:
+def ozetle(alanlar: dict[str, dict], satirlar: list[dict], kosul: dict | None, bugun: str, metin_alani: str | None = None) -> dict:
     """Filtrenin özeti. `alanlar` seçenekleri dolmuş tanımlardır, `kosul` `kosul_oku` işlevinden gelir."""
     uyanlar, takilanlar = _paylastir(kosul, satirlar, bugun)
+    # Yazılan metni bütün listede ara. İlk 200 dışındaki bir değer de önerilebilsin.
+    kurallar = {}
+    if kosul and (kosul["bag"] == "ve" or len(kosul["kurallar"]) == 1):
+        kurallar = {k["alan"]: k for k in kosul["kurallar"] if k.get("tur") == "metin"}
+
+    def ozet(ad, alan):
+        uygun = uyanlar + takilanlar[ad] if ad in takilanlar else uyanlar
+        sinir = EN_COK_GENIS_METIN if ad == metin_alani else EN_COK_METIN
+        kural = kurallar.get(ad, {})
+        secili = kural.get("deger") if kural.get("islem") == "esit" else None
+        kaynak = satirlar
+        if alan["tur"] == "metin":
+            kaynak = uyanlar if kural.get("islem") == "icerir" else uygun
+        return alan_ozeti(alan, uygun, kaynak, bugun, sinir, secili)
+
     return {
         "toplam": len(uyanlar),
-        "alanlar": [
-            alan_ozeti(alan, uyanlar + takilanlar[ad] if ad in takilanlar else uyanlar, satirlar, bugun) for ad, alan in alanlar.items()
-        ],
+        "alanlar": [ozet(ad, alan) for ad, alan in alanlar.items()],
     }

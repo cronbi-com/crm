@@ -385,6 +385,11 @@ describe('FiltrePenceresi', () => {
     expect(alanDugmesi('Aşama')).toHaveAttribute('aria-expanded', 'true');
     expect(screen.queryByRole('button', { name: /^Teklif.*kayıt$/ })).toBeNull();
     await userEvent.click(screen.getByRole('button', { name: 'Koşullar' }));
+    await waitFor(() =>
+      expect(screen.getByRole('group', { name: '1. koşul' })).toContainElement(
+        document.activeElement as HTMLElement,
+      ),
+    );
     expect(screen.getByRole('group', { name: '1. koşul' })).toBeInTheDocument();
   });
 
@@ -583,9 +588,7 @@ it('tür koşulu tek telefon satırında görünür ve panel yalnız alan adıyl
   expect(dugmeler[0]).toHaveAttribute('data-etkin', 'true');
   expect(dugmeler[0]).toHaveTextContent('GSM');
   expect(screen.getByRole('group', { name: 'Telefon' })).toBeInTheDocument();
-  expect(
-    screen.getByPlaceholderText('Telefon numarasında geçen rakamları yazın'),
-  ).toBeInTheDocument();
+  expect(screen.getByPlaceholderText('Rakamları yazın')).toBeInTheDocument();
 });
 
 it('uzun listede seçim üstte kalır, ilk on dolu seçenekten sonra bütün liste aranır', async () => {
@@ -615,6 +618,7 @@ it('uzun listede seçim üstte kalır, ilk on dolu seçenekten sonra bütün lis
   fireEvent.change(screen.getByRole('searchbox'), { target: { value: '' } });
   fireEvent.click(screen.getByText('Hepsini gösterin'));
   expect(screen.getByText('İlçe 2')).toBeInTheDocument();
+  await waitFor(() => expect(screen.getByText('İlçe 4').closest('button')).toHaveFocus());
 });
 
 it('seçilen şehir ilçeleri ve merkezleri daraltır, boşluk ve sıralama filtresiz sayıya bağlıdır', async () => {
@@ -664,7 +668,7 @@ it('seçilen şehir ilçeleri ve merkezleri daraltır, boşluk ve sıralama filt
     expect(grup.queryByText('İstanbul')).toBeNull();
   }
   rerender(ciz('kurum_adi'));
-  expect(screen.getByText('En sık geçen 2 kurum')).toBeInTheDocument();
+  expect(screen.queryByText(/En sık geçen/)).toBeNull();
   expect(screen.getByPlaceholderText('Kurum adında geçen sözü yazın')).toBeInTheDocument();
   rerender(ciz('kurum_adi', true));
   expect(sira()).toEqual(once);
@@ -696,4 +700,219 @@ it('şehir değişince yalnız yeni şehre bağlı seçimleri korur', async () =
   const kayit = kosulaCevir(yeni);
   expect(kayit?.kurallar).toHaveLength(2);
   expect(kayit?.kurallar).toContainEqual({ alan: 'is_merkezi', islem: 'biri', deger: ['OSTİM'] });
+});
+
+it('panel açıkken seçenek yer değiştirmez, yeniden açınca seçili olan başa gelir', async () => {
+  const { AlanSecenekleri } = await import('./AlanSecenekleri');
+  const secenekler = ['A', 'B', 'C'].map((kod) => ({ kod, ad: kod }));
+  const ciz = (key: string, secili: string[]) => (
+    <AlanSecenekleri
+      key={key}
+      alan={alan('sektor', 'secim', { secenekler })}
+      kural={{ islem: 'biri', deger: secili }}
+      ozet={undefined}
+      onDegis={vi.fn()}
+    />
+  );
+  const { rerender } = render(ciz('ilk', []));
+  const sira = () => screen.getAllByRole('button').map((x) => x.textContent);
+  rerender(ciz('ilk', ['C']));
+  expect(sira()).toEqual(['A', 'B', 'C']);
+  rerender(ciz('yeni', ['C']));
+  expect(sira()).toEqual(['C', 'A', 'B']);
+});
+
+it('metin özetinde gizli sayı görünür, genişletince odak ilk yeni seçeneğe gider', async () => {
+  const degerler = Array.from({ length: 200 }, (_, i) => ({ kod: 'Kurum ' + i, sayi: 1 }));
+  ozetSorgusu.mockImplementation((_, sorgu: { metin_alani?: string }) => {
+    const adet = sorgu.metin_alani === 'kurum_adi' ? 200 : 6;
+    return {
+      data: {
+        toplam: 208,
+        alanlar: [
+          {
+            alan: 'kurum_adi',
+            bos: 0,
+            kayit: 208,
+            dilimler: [],
+            gizli: 208 - adet,
+            degerler: degerler.slice(0, adet),
+          },
+        ],
+      },
+    };
+  });
+  const denetim = denetimKur({ pencere: 'filtre', alanlar: [alan('kurum_adi', 'metin')] });
+  render(<FiltrePenceresi denetim={denetim} />);
+  expect(await screen.findByText('202 seçenek daha var.')).toBeInTheDocument();
+  fireEvent.click(screen.getByText('Hepsini gösterin'));
+  await waitFor(() => expect(screen.getByText('Kurum 6').closest('button')).toHaveFocus());
+  expect(screen.getByText(/8 seçenek daha var. Arama/)).toBeInTheDocument();
+  expect(screen.queryByText('Hepsini gösterin')).toBeNull();
+});
+
+it('şehir seçilince kalkan ilçe ve iş merkezi adlarını bildirir', async () => {
+  const alanlar = [
+    alan('sehir', 'secim', { secenekler: [{ kod: 'Ankara', ad: 'Ankara' }] }),
+    ...['ilce', 'is_merkezi'].map((ad, i) =>
+      alan(ad, 'secim', {
+        secenekler: [
+          { kod: i ? 'Merkez' : 'Şişli', ad: i ? 'Merkez' : 'Şişli', sehirler: ['İstanbul'] },
+        ],
+      }),
+    ),
+  ];
+  const denetim = denetimKur({
+    pencere: 'filtre',
+    alanlar,
+    kosul: {
+      bag: 've',
+      kurallar: [
+        { alan: 'ilce', islem: 'biri', deger: ['Şişli'] },
+        { alan: 'is_merkezi', islem: 'biri', deger: ['Merkez'] },
+      ],
+    },
+  });
+  render(<FiltrePenceresi denetim={denetim} />);
+  fireEvent.click(await screen.findByText('sehir'));
+  fireEvent.click(await screen.findByText('Ankara'));
+  expect(
+    screen.getByText(/Ankara şehrinde olmayan seçimi kaldırdık: Şişli, Merkez/),
+  ).toHaveAttribute('role', 'status');
+});
+
+it('sayı değişince açık panelin sırası sabit kalır, yeni sayı görünür', async () => {
+  const { AlanSecenekleri } = await import('./AlanSecenekleri');
+  const secenekler = ['A', 'B'].map((kod) => ({ kod, ad: kod }));
+  const ciz = (adet: number) => (
+    <AlanSecenekleri
+      alan={alan('sektor', 'secim', { secenekler })}
+      kural={null}
+      ozet={{
+        alan: 'sektor',
+        bos: 0,
+        dilimler: [],
+        kayit: 10,
+        degerler: [
+          { kod: 'A', sayi: adet },
+          { kod: 'B', sayi: 5 },
+        ],
+      }}
+      onDegis={vi.fn()}
+    />
+  );
+  const { rerender } = render(ciz(6));
+  rerender(ciz(3));
+  expect(screen.getAllByRole('button')[0]).toHaveTextContent('A3');
+});
+
+it('tek metin seçimi de yalnız panel yeniden açılınca başa gelir', async () => {
+  const { AlanSecenekleri } = await import('./AlanSecenekleri');
+  const ciz = (key: string, secili: boolean) => (
+    <AlanSecenekleri
+      key={key}
+      alan={alan('kurum_adi', 'metin')}
+      kural={secili ? { islem: 'esit', deger: 'B' } : null}
+      ozet={{
+        alan: 'kurum_adi',
+        bos: 0,
+        dilimler: [],
+        kayit: 10,
+        degerler: [
+          { kod: 'A', sayi: 6 },
+          { kod: 'B', sayi: 4 },
+        ],
+      }}
+      onDegis={vi.fn()}
+    />
+  );
+  const { rerender } = render(ciz('ilk', false));
+  expect(screen.getByText('En sık geçen 2 kurum')).toBeInTheDocument();
+  rerender(ciz('ilk', true));
+  expect(screen.getAllByRole('button')[0]).toHaveTextContent('A6');
+  rerender(ciz('yeni', true));
+  expect(screen.getAllByRole('button')[0]).toHaveTextContent('B4');
+});
+
+it('arama kutusunun altında kalan odaklı satırı kaydırır', async () => {
+  const { AlanSecenekleri } = await import('./AlanSecenekleri');
+  render(
+    <AlanSecenekleri
+      alan={alan('telefon', 'metin')}
+      kural={null}
+      ozet={{
+        alan: 'telefon',
+        bos: 0,
+        kayit: 1,
+        dilimler: [],
+        degerler: [{ kod: '05550000101', sayi: 1 }],
+      }}
+      onDegis={vi.fn()}
+    />,
+  );
+  const kutu = screen.getByRole('searchbox');
+  const satir = screen.getByRole('button');
+  vi.spyOn(kutu, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 10, 250, 44));
+  vi.spyOn(satir, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 35, 250, 44));
+  satir.focus();
+  expect(satir.scrollIntoView).toHaveBeenCalledWith({ block: 'start' });
+});
+
+it('geniş özet beklerken aramaya dönen kullanıcıdan odağı almaz', async () => {
+  const { AlanSecenekleri } = await import('./AlanSecenekleri');
+  const ciz = (adet: number) => (
+    <AlanSecenekleri
+      alan={alan('unvan', 'metin')}
+      kural={null}
+      ozet={{
+        alan: 'unvan',
+        bos: 0,
+        gizli: 7 - adet,
+        kayit: 7,
+        dilimler: [],
+        degerler: Array.from({ length: adet }, (_, i) => ({ kod: 'Unvan ' + i, sayi: 1 })),
+      }}
+      genislet={vi.fn()}
+      onDegis={vi.fn()}
+    />
+  );
+  const { rerender } = render(ciz(6));
+  await userEvent.click(screen.getByText('Hepsini gösterin'));
+  const kutu = screen.getByRole('searchbox');
+  kutu.focus();
+  rerender(ciz(7));
+  expect(kutu).toHaveFocus();
+});
+
+it('kayıtlı telefon türüyle açılan panelde numara listesi genişler', async () => {
+  const alanlar = [
+    alan('telefon', 'metin'),
+    alan('telefon_turu', 'secim', { secenekler: [{ kod: 'GSM', ad: 'GSM' }] }),
+  ];
+  const denetim = denetimKur({
+    pencere: 'filtre',
+    alanlar,
+    kosul: { bag: 've', kurallar: [{ alan: 'telefon_turu', islem: 'biri', deger: ['GSM'] }] },
+  });
+  ozetSorgusu.mockImplementation((_, sorgu: { metin_alani?: string }) => {
+    const adet = sorgu.metin_alani === 'telefon' ? 7 : 6;
+    return {
+      data: {
+        toplam: 7,
+        alanlar: [
+          {
+            alan: 'telefon',
+            kayit: 7,
+            bos: 0,
+            dilimler: [],
+            gizli: 7 - adet,
+            degerler: Array.from({ length: adet }, (_, i) => ({ kod: '0555000010' + i, sayi: 1 })),
+          },
+        ],
+      },
+    };
+  });
+  render(<FiltrePenceresi denetim={denetim} />);
+  fireEvent.click(await screen.findByText('Hepsini gösterin'));
+  expect(screen.getByText('05550000106')).toBeInTheDocument();
 });

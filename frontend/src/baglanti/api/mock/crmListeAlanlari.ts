@@ -299,7 +299,13 @@ export function listeninOzeti<T extends { kod: string }>(
   const alanlar = listeAlanlari(liste, satirlar, ozelAlanlar);
   const hazir = satirlar.map((s) => degerler(s as unknown as Satir, ozelOku(s.kod)));
   try {
-    return ozetle(alanlar, hazir, kosulOku(sorgu.get('kosul'), alanlar), meta.bugun);
+    return ozetle(
+      alanlar,
+      hazir,
+      kosulOku(sorgu.get('kosul'), alanlar),
+      meta.bugun,
+      sorgu.get('metin_alani'),
+    );
   } catch (h) {
     if (h instanceof SuzgecGecersiz) return hata(400, 'suzgec-gecersiz', h.message);
     throw h;

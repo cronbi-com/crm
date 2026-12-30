@@ -136,6 +136,7 @@ export function alaniYaz(
   alanlar: readonly ListeAlani[],
   alan: string,
   kural: AlanKurali | null,
+  kalkanlar?: string[],
 ): Taslak {
   let yeni = sutunKuraliniYaz(
     kosulaCevir(taslak, oldugu),
@@ -155,7 +156,11 @@ export function alaniYaz(
       )
         continue;
       const uygun = new Set(secilenIllerdekiler(tanim.secenekler, iller).map((s) => s.kod));
-      const deger = durum.kural.deger.map(String).filter((kod) => uygun.has(kod));
+      const deger = durum.kural.deger.map(String).filter((kod) => {
+        if (uygun.has(kod)) return true;
+        kalkanlar?.push(tanim.secenekler.find((s) => s.kod === kod)?.ad ?? kod);
+        return false;
+      });
       if (deger.length !== durum.kural.deger.length)
         yeni = sutunKuraliniYaz(yeni, ad, deger.length ? { alan: ad, islem: 'biri', deger } : null);
     }

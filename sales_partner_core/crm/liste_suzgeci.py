@@ -18,8 +18,8 @@ import math
 import re
 
 from sales_partner_core.bicim import kucuk, tr_anahtar
-from sales_partner_core.crm import bolge
-from sales_partner_core.crm.segment import COKLU
+from sales_partner_core.crm import bolge, sayfalama
+from sales_partner_core.crm.segment import COKLU, eposta_turu
 
 EN_COK_KURAL = 20
 EN_COK_SIRA = 3
@@ -103,6 +103,10 @@ def _kural_oku(kural: dict, alanlar: dict[str, dict]) -> dict:
     deger = kural.get("deger")
     if not _deger_uygun(alan["tur"], islem, deger):
         raise SuzgecGecersiz(f"“{alan['ad']}” alanının filtre değerini düzeltin.")
+    if alan["alan"] == "telefon" and islem in ("icerir", "icermez"):
+        sonuc["telefon_aranan"] = sayfalama.telefon_aramasi(deger.strip())
+    if alan["alan"] == "eposta_turu":
+        deger = [eposta_turu(x) for x in deger]
     if alan["alan"] == "sehir":
         # Eski kayıtlı görünümde şehir başka yazımla durabilir. Örnek: "istanbul".
         deger = [bolge.sehir_yaz(x) for x in deger]
@@ -220,6 +224,9 @@ def _kurala_uyar(kural: dict, satir: dict, bugun: str) -> bool:
     if bos:
         return islem in ("icermez", "esit-degil", "hicbiri")
     if kural["tur"] == "metin":
+        if kural["alan"] == "telefon" and islem in ("icerir", "icermez"):
+            rakamlar = kural["telefon_aranan"] if "telefon_aranan" in kural else sayfalama.telefon_aramasi(aranan)
+            return bool(rakamlar and rakamlar in sayfalama.telefon_rakamlari(deger)) == (islem == "icerir")
         return _metne_uyar(islem, kucuk(str(deger)), aranan)
     if kural["tur"] in ("sayi", "tutar"):
         return _sayi_mi(deger) and _sayiya_uyar(islem, deger, aranan)

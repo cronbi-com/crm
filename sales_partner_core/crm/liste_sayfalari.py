@@ -316,6 +316,7 @@ def aday_suzgec_dizini(d: Depo, s: Sorgular, alanlar: set[str] | None = None, is
     okuyucular = {
         **{a: (lambda x, ad=a: x.get("sp_" + ad) or None) for a in segment.ALANLAR},
         "unvan": segment.gorunen_unvan if alanlar is None else lambda x: x.get("sp_unvan") or segment.gorunen_unvan(x),
+        "eposta_turu": lambda x: segment.eposta_turu(x.get("sp_eposta_turu")),
         "taraf": lambda x: segment.IKI_TARAF if x.get("sp_taraf") == segment.ESKI_TARAF else x.get("sp_taraf"),
         "ad": lambda x: x.lead_name or "",
         "kurum_adi": lambda x: x.organization or x.get("sp_kurum_adi") or "",
@@ -439,6 +440,10 @@ def _on_kosul(t, suzgec):
         for kural in kosul["kurallar"]:
             if kural.get("islem") == "biri" and kural["alan"] in SUTUNU_AYNI:
                 olcut &= t[ADAY_SUTUNLARI[kural["alan"]][0]].isin(kural["deger"])
+            if kural.get("islem") == "icerir" and kural.get("telefon_aranan"):
+                # Rakamların arasına ayraç girebilir. SQL yalnız olası satırları getirir.
+                desen = "%" + "%".join(kural["telefon_aranan"][:10]) + "%"
+                olcut &= t.mobile_no.like(desen) | t.phone.like(desen)
     return olcut
 
 
@@ -802,7 +807,7 @@ def _listedeki_satirlar(b: Baglam, d: Depo, liste: str, durum, ara, kapsam, once
 
 
 def liste_ozeti_getir(
-    b: Baglam, liste: str | None, kosul=None, durum=None, ara=None, kapsam=None, oncelik=None, adim=None
+    b: Baglam, liste: str | None, kosul=None, durum=None, ara=None, kapsam=None, oncelik=None, adim=None, metin_alani=None
 ) -> dict:
     """`GET /crm/liste-ozeti`. Filtre penceresinin sayıları: seçeneklerdeki kayıtlar ve filtreye uyan toplam."""
     if liste not in liste_alanlari.ALANLAR:
@@ -811,7 +816,9 @@ def liste_ozeti_getir(
     suzgec = liste_alanlari.suzgec_oku(d, liste, kosul, None)
     satirlar = _listedeki_satirlar(b, d, liste, durum, ara, kapsam, oncelik, adim)
     alanlar = liste_alanlari.secenekleri_doldur(liste_alanlari.tanimlar(d, liste), satirlar)
-    ozet = liste_ozeti.ozetle(alanlar, [liste_alanlari.suzulen_degerler(s) for s in satirlar], suzgec.kosul if suzgec else None, d.bugun)
+    ozet = liste_ozeti.ozetle(
+        alanlar, [liste_alanlari.suzulen_degerler(s) for s in satirlar], suzgec.kosul if suzgec else None, d.bugun, metin_alani
+    )
     return {"liste": liste, **ozet}
 
 

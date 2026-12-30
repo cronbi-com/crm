@@ -46,10 +46,18 @@ class SegmentTesti(unittest.TestCase):
         ]:
             s, _ = hesapla({"phone": no, "email": "a@gmail.com"})
             self.assertEqual(s.get("telefon_turu"), tur)
-            self.assertEqual(s["eposta_turu"], "Ücretsiz")
+            self.assertEqual(s["eposta_turu"], "Kişisel (Gmail gibi)")
         s, _ = hesapla({"mobile_no": "02120000000", "phone": "05550000000", "email": "a@example.test"})
         self.assertEqual(set(s["telefon_turu"].split("|")), {"GSM", "Sabit"})
         self.assertEqual(s["eposta_turu"], "Kurumsal")
+
+    def test_eski_eposta_turu_planda_ve_kayitta(self):
+        from sales_partner_core.crm.segment import oku, plan_farki
+
+        eski = "Kurumsal|Ücretsiz"
+        yeni = "Kurumsal|Kişisel (Gmail gibi)"
+        self.assertEqual(oku({"sp_eposta_turu": eski})["eposta_turu"], yeni)
+        self.assertEqual(plan_farki({}, {"eposta_turu": eski})["sp_eposta_turu"], yeni)
 
     def test_koruma(self):
         from sales_partner_core.crm.segment import fark
@@ -144,7 +152,7 @@ class SegmentTesti(unittest.TestCase):
 
         s, _ = hesapla({"notlar": "Diğer telefonlar: 05550000000 ::: 02120000000\nDiğer e-postalar: a@example.test, b@hotmail.com"})
         self.assertEqual(set(s["telefon_turu"].split("|")), {"GSM", "Sabit"})
-        self.assertEqual(set(s["eposta_turu"].split("|")), {"Kurumsal", "Ücretsiz"})
+        self.assertEqual(set(s["eposta_turu"].split("|")), {"Kurumsal", "Kişisel (Gmail gibi)"})
 
     def test_adres_ve_ilce(self):
         from sales_partner_core.crm.segment import hesapla

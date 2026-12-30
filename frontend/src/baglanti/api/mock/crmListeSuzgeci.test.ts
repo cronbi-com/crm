@@ -320,3 +320,17 @@ describe('trSirala ve kosulUzunMu', () => {
     expect([kosulUzunMu(kur(3)), kosulUzunMu(kur(100))]).toEqual([false, true]);
   });
 });
+
+it('telefon filtresi sayfa aramasıyla aynı numarayı bulur', () => {
+  for (const deger of ['0555', '5550000101', '+90 555 000 01 01', '00905550000101', '55', 'abc']) {
+    for (const islem of ['icerir', 'icermez'] as const) {
+      const kosul: ListeKosulu = { bag: 've', kurallar: [{ alan: 'telefon', islem, deger }] };
+      for (const telefon of ['+90 (555) 000-01-01', '05550000101', '02120000000', null]) {
+        const bulundu = Boolean(telefon?.includes('555') && !['55', 'abc'].includes(deger));
+        expect(uyar(kosul, { telefon }, [alan('telefon', 'metin')], BUGUN)).toBe(
+          bulundu === (islem === 'icerir'),
+        );
+      }
+    }
+  }
+});

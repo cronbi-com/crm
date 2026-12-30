@@ -257,11 +257,19 @@ def tel_anahtar(telefon):
     return numara_degeri if numara_degeri and numara_degeri != "hatali" else None
 
 
+def eposta_turu(deger):
+    """Önceki planları, kayıtları ve kayıtlı filtreleri yeni adla oku."""
+    if not deger or "Ücretsiz" not in deger:
+        return deger
+    return "|".join("Kişisel (Gmail gibi)" if ad == "Ücretsiz" else ad for ad in deger.split("|"))
+
+
 def oku(kayit):
     """Liste için önceden hesaplanan alanları okur."""
     sonuc = {alan: kayit.get("sp_" + alan) or None for alan in ALANLAR}
     if not sonuc["unvan"]:
         sonuc["unvan"] = unvan_yaz(kayit.get("designation") or kayit.get("job_title"))
+    sonuc["eposta_turu"] = eposta_turu(sonuc["eposta_turu"])
     if sonuc["taraf"] == ESKI_TARAF:
         sonuc["taraf"] = IKI_TARAF
     return sonuc
@@ -307,6 +315,8 @@ def plan_farki(aday, satir, coklu=False):
     iz = json.loads(aday.get("sp_segment_iz") or "{}")
     bos = {ad for ad, kayit in iz.items() if kayit.get("elle_bos")}
     sonuc = {"sp_" + ad: satir[ad] for ad in alanlar if ad not in bos and satir.get(ad) and not aday.get("sp_" + ad)}
+    if "sp_eposta_turu" in sonuc:
+        sonuc["sp_eposta_turu"] = eposta_turu(sonuc["sp_eposta_turu"])
     if sonuc.get("sp_taraf") == ESKI_TARAF:
         sonuc["sp_taraf"] = IKI_TARAF
     if "sp_unvan" in sonuc:
@@ -374,6 +384,7 @@ def plan_oku(icerik, say=None, denetle=None):
                     say["uzun"] += 1
                 metin = ""
             satir[alan] = metin
+        satir["eposta_turu"] = eposta_turu(satir["eposta_turu"])
         if satir["taraf"] == ESKI_TARAF:
             satir["taraf"] = IKI_TARAF
         anahtarlar = set()

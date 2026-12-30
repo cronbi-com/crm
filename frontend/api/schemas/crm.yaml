@@ -7472,11 +7472,16 @@ CrmListeAlanOzeti:
       description: Öteki alanların filtresine uyan kayıt sayısı. Seçeneğin payı bu sayıya göre hesaplanır.
       examples:
         - 10
+    gizli:
+      type: integer
+      minimum: 0
+      description: Metin alanında sınır nedeniyle gösterilmeyen farklı değerlerin sayısı.
     degerler:
       type: array
       description: >-
         Seçim alanında seçenekler, tarih alanında dönemler, evet ya da hayır alanında iki cevap gelir.
-        Metin alanında birden çok kayıtta geçen metinler gelir, en çok altı tane.
+        Metin alanında önce tekrarlananlar gelir. İlk yanıtta en çok altı seçenek vardır.
+        İçerir koşulu tüm kayıtları arar. metin_alani ile en çok 200 sonuç gelir.
       items:
         type: object
         required:

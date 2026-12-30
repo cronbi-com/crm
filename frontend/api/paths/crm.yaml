@@ -74,6 +74,11 @@ liste_ozeti:
         description: Özeti istenen liste.
         schema:
           $ref: ../openapi.yaml#/components/schemas/CrmListeAdi
+      - name: metin_alani
+        in: query
+        description: Bu metin alanında en çok 200 seçenek gelir. Öteki alanlarda sınır altıdır.
+        schema:
+          type: string
       - $ref: ../openapi.yaml#/components/parameters/CrmKosul
       - name: durum
         in: query

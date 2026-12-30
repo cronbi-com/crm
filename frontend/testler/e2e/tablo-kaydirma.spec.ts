@@ -113,6 +113,8 @@ interface Durak {
 
 /** Bölgeden başlayıp Tab ile tablonun içini gezer. Her durakta çizginin çizildiği öğeyi ölçer. */
 async function tabloyuGez(page: Page, webkit: boolean, adim = 75): Promise<Durak[]> {
+  // 75 durağın her birinde iki kare beklenir. Yavaş makinede WebKit 30 saniyeyi aşar.
+  test.slow();
   await bolge(page).focus();
   const duraklar: Durak[] = [];
   for (let i = 0; i < adim; i += 1) {

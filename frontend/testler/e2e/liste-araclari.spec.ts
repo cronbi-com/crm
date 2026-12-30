@@ -429,6 +429,9 @@ for (const yol of ['/crm/adaylar', '/crm/kisiler']) {
       await expect(filtreler.nth(sira)).toContainText(ad);
     }
     await alanAc(p, 'Telefon');
+    const kutu = p.getByPlaceholder('Rakamları yazın');
+    await expect(kutu).toBeVisible();
+    expect(await kutu.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
     await secenek(p, 'GSM').click();
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
       320,
@@ -545,3 +548,46 @@ for (const yol of ['/crm/adaylar', '/crm/kisiler']) {
     });
   }
 }
+
+test('320 pikselde sayı sütunu hizalanır ve arama kutusu geri dönülen seçeneği örtmez', async ({
+  page,
+  browserName,
+}) => {
+  await ac(page, '/crm/adaylar', { genislik: TELEFON });
+  await page.getByRole('button', { name: 'Filtre', exact: true }).click();
+  const p = pencere(page, 'Filtre');
+  await alanAc(p, 'Telefon');
+  const panel = p.getByRole('group', { name: 'Telefon', exact: true });
+  const satirlar = panel.locator('button[aria-pressed]');
+  await expect(satirlar.nth(1).locator(':scope > span:last-child')).toContainText('kayıt');
+  const olculer = await satirlar.evaluateAll((dugmeler) =>
+    dugmeler.slice(0, 2).map((dugme, i) => {
+      const sayi = dugme.lastElementChild as HTMLElement;
+      sayi.textContent = i ? '100.000' : '1.234';
+      return [
+        sayi.getBoundingClientRect().right,
+        sayi.scrollWidth <= sayi.clientWidth,
+        sayi.getBoundingClientRect().right <= dugme.getBoundingClientRect().right,
+      ];
+    }),
+  );
+  expect(olculer[0]).toEqual(olculer[1]);
+  expect(olculer[0]?.slice(1)).toEqual([true, true]);
+  const kutu = panel.getByPlaceholder('Rakamları yazın');
+  const sonrakiler = panel
+    .locator('[data-parca="kural-degeri"]')
+    .last()
+    .locator('button[aria-pressed]');
+  await expect(sonrakiler.nth(1)).toBeVisible();
+  await sonrakiler.nth(1).focus();
+  await sonrakiler.nth(1).evaluate((el) => el.scrollIntoView({ block: 'start' }));
+  await page.keyboard.press(browserName === 'webkit' ? 'Alt+Shift+Tab' : 'Shift+Tab');
+  await expect(sonrakiler.first()).toBeFocused();
+  await expect
+    .poll(
+      async () =>
+        (await sonrakiler.first().evaluate((el) => el.getBoundingClientRect().top)) -
+        (await kutu.evaluate((el) => el.getBoundingClientRect().bottom)),
+    )
+    .toBeGreaterThanOrEqual(0);
+});

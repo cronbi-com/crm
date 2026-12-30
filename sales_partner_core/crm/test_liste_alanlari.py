@@ -186,6 +186,21 @@ class TestListeOzeti(SuzgecTesti):
     def ozet(self, kullanici, liste, **sorgu) -> dict:
         return self.govde(kullanici, "crm/liste-ozeti", liste=liste, **sorgu)
 
+    def test_telefon_yazimlari_ozet_ve_sayfada_ayni(self):
+        kod = self.kodlar(SAHIP, "aday")[0]
+        frappe.db.set_value("CRM Lead", {"sp_kod": kod}, "mobile_no", "+90 (555) 000-01-01")
+        for ara in ("0555", "5550000101", "+90 555 000 01 01"):
+            k = kosul(("telefon", "icerir", ara))
+            sayfa = self.govde(SAHIP, "crm/adaylar", kosul=k, sayfa="1", sayfa_boyutu="200")
+            self.assertIn(kod, [x["kod"] for x in sayfa["adaylar"]])
+            self.assertEqual(self.ozet(SAHIP, "aday", kosul=k)["toplam"], len(self.kodlar(SAHIP, "aday", kosul=k)))
+
+    def test_genis_ozet_yalniz_istenen_alan_icin(self):
+        for alan in self.ozet(SAHIP, "aday", metin_alani="kurum_adi")["alanlar"]:
+            if alan["alan"] in ("kurum_adi", "unvan"):
+                self.assertIn("gizli", alan)
+                self.assertLessEqual(len(alan["degerler"]), 200 if alan["alan"] == "kurum_adi" else 6)
+
     def test_toplam_listedeki_kayit_sayisidir(self):
         """Her rol, altı listede, düğmede yazan sayı kadar kayıt görür."""
         for kullanici in (SAHIP, LIDER, ORTAK):

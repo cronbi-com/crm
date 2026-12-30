@@ -113,6 +113,13 @@
   background: var(--sp-renk-yuzey);
 }
 
+/* Tek sütunda pencere kayar. Geri gelen odak yapışkan kutunun altında kalmasın. */
+.alanPaneli .kontrol:has(input[type='search']) ~ .secenek {
+  scroll-margin-block-start: calc(
+    var(--sp-dokunma-alani) + var(--sp-odak-kalinlik) + var(--sp-bosluk-b2)
+  );
+}
+
 .alanKabi {
   display: contents;
 }
@@ -387,7 +394,7 @@
 
 .secenek {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr) 3rem 2rem;
+  grid-template-columns: auto minmax(0, 1fr) 3rem minmax(4.5rem, max-content);
   gap: var(--sp-bosluk-b2);
   align-items: center;
   inline-size: 100%;
@@ -409,10 +416,16 @@
   color: var(--sp-renk-metin-ikincil);
 }
 
-.secenek:hover,
-.donem:hover {
-  background: var(--sp-renk-yuzey-ikincil);
-  transition-duration: var(--sp-sure-kisa-acilis);
+@media (hover: hover) {
+  .secenek:hover,
+  .donem:hover {
+    background: var(--sp-renk-yuzey-ikincil);
+    transition-duration: var(--sp-sure-kisa-acilis);
+  }
+
+  .secenek:hover > .oran {
+    background: var(--sp-renk-yuzey);
+  }
 }
 
 .secenek[aria-pressed='true'] {
@@ -443,10 +456,6 @@
   background: var(--sp-renk-yuzey-ikincil);
 }
 
-.secenek:hover > .oran {
-  background: var(--sp-renk-yuzey);
-}
-
 .oran > span {
   display: block;
   block-size: 100%;
@@ -455,6 +464,7 @@
 }
 
 .adet {
+  white-space: nowrap;
   color: inherit;
   font-variant-numeric: tabular-nums;
   text-align: end;
@@ -814,16 +824,12 @@
     scroll-padding-block: var(--sp-odak-kalinlik);
   }
 
-  .alanPaneli:has(input[type='search']) {
-    scroll-padding-block-start: calc(var(--sp-dokunma-alani) + var(--sp-odak-kalinlik));
-  }
-
   .alanPaneli > * {
     padding-block: 0;
   }
 
   .secenek {
-    grid-template-columns: auto minmax(0, 1fr) 6rem 2.5rem;
+    grid-template-columns: auto minmax(0, 1fr) 6rem minmax(4.5rem, max-content);
     gap: var(--sp-bosluk-b3);
     padding-inline: var(--sp-bosluk-b3);
   }
@@ -863,6 +869,10 @@
   color: var(--sp-renk-metin-ikincil);
   font-size: var(--sp-yazi-govde);
   line-height: var(--sp-satir-govde);
+}
+
+.alanPaneli .kalkanlar:empty {
+  margin-block-start: 0;
 }
 
 .kalkanlar:empty {

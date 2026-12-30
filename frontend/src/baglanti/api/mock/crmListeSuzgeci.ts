@@ -6,6 +6,7 @@
  * - "Son 7 gün" bugünü de sayar. Hafta pazartesi başlar.
  * - Boş değer iki sıralama yönünde de sondadır.
  */
+import { telefonUyar } from './crmSayfalama';
 import { sehirYaz } from './crmBolge';
 import {
   degersizMi,
@@ -50,6 +51,9 @@ function kuraliDenetle(kural: Record<string, unknown>, alanlar: readonly ListeAl
     throw new SuzgecGecersiz(`“${alan.ad}” alanının filtre değerini düzeltin.`);
   }
   // Eski kayıtlı görünümde şehir başka yazımla durabilir. Örnek: "istanbul".
+  if (alan.alan === 'eposta_turu' && Array.isArray(kural.deger)) {
+    kural.deger = kural.deger.map((x) => (x === 'Ücretsiz' ? 'Kişisel (Gmail gibi)' : x));
+  }
   if (alan.alan === 'sehir' && Array.isArray(kural.deger)) {
     kural.deger = kural.deger.map((x) => sehirYaz(String(x)));
   }
@@ -158,8 +162,10 @@ function sayiyaUyar({ islem, deger }: ListeKurali, x: number): boolean {
   return islem === 'kucuk' ? x < aranan : x <= aranan;
 }
 
-function metneUyar({ islem, deger }: ListeKurali, x: string): boolean {
+function metneUyar({ alan, islem, deger }: ListeKurali, x: string): boolean {
   const aranan = kucuk(deger).trim();
+  if (alan === 'telefon' && (islem === 'icerir' || islem === 'icermez'))
+    return telefonUyar(aranan, x) === (islem === 'icerir');
   if (islem === 'icerir') return x.includes(aranan);
   if (islem === 'icermez') return !x.includes(aranan);
   if (islem === 'esit') return x === aranan;

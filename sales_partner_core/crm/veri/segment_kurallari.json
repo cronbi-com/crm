@@ -155,7 +155,7 @@
         "alan_adi": "^(?:gmail|googlemail|hotmail|outlook|live|msn|yandex|yahoo|icloud|protonmail|mail|mynet|windowslive|aol) (?:com(?: tr)?|tr|ru|de|fr|co uk|net)$"
       },
       "sonuc": {
-        "eposta_turu": "Ücretsiz"
+        "eposta_turu": "Kişisel (Gmail gibi)"
       }
     },
     {

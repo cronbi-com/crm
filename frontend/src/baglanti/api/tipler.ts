@@ -7504,7 +7504,9 @@ export interface components {
        * @example 10
        */
       kayit: number;
-      /** @description Seçim alanında seçenekler, tarih alanında dönemler, evet ya da hayır alanında iki cevap gelir. Metin alanında birden çok kayıtta geçen metinler gelir, en çok altı tane. */
+      /** @description Metin alanında sınır nedeniyle gösterilmeyen farklı değerlerin sayısı. */
+      gizli?: number;
+      /** @description Seçim alanında seçenekler, tarih alanında dönemler, evet ya da hayır alanında iki cevap gelir. Metin alanında önce tekrarlananlar gelir. İlk yanıtta en çok altı seçenek vardır. İçerir koşulu tüm kayıtları arar. metin_alani ile en çok 200 sonuç gelir. */
       degerler: {
         /**
          * @description Seçeneğin kodu. Metin alanında metnin kendisidir.
@@ -14572,6 +14574,8 @@ export interface operations {
       query: {
         /** @description Özeti istenen liste. */
         liste: components['schemas']['CrmListeAdi'];
+        /** @description Bu metin alanında en çok 200 seçenek gelir. Öteki alanlarda sınır altıdır. */
+        metin_alani?: string;
         /** @description Koşullu filtre. Değer `CrmListeKosulu` şemasına uyan bir JSON metnidir. Durum süzgeci ve arama ile birlikte çalışır. En çok 20 kural olur. Grubun içinde grup olmaz. Tanınmayan alan, işlem ve değer 400 `suzgec-gecersiz` döner. */
         kosul?: components['parameters']['CrmKosul'];
         /** @description Listenin durum seçimi. Aday, görev ve talep listesinde kullanılır. */
