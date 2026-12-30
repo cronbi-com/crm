@@ -1,0 +1,294 @@
+/*
+ * Yana kayan tablo bölgesi ve kaydırma işaretleri. Bütün değerler merkezi tokenlardan gelir.
+ * Kabın yüzeyi, köşesi ve gölgesi vardır. Kaydırma yalnız bölgede olur, sayfa yana taşmaz.
+ * Kap taşanı gizlemez. Yoksa alt satır ekrana yapışmaz ve bölgenin odak çizgisi kesilir.
+ */
+.kap {
+  /* Sabit sütunların katları tablonun içinde kalır. Sayfadaki yapışık parçaların önüne geçmez. */
+  isolation: isolate;
+  max-inline-size: 100%;
+  min-inline-size: 0;
+  border-radius: var(--sp-yaricap-orta);
+  background: var(--sp-renk-yuzey);
+  box-shadow: var(--sp-golge-yuzey);
+}
+
+/* Kartın içindeki tablo çerçevesizdir. Kutu içinde kutu olmaz. */
+.kap[data-yuzey='yok'] {
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+}
+
+.cerceve {
+  position: relative;
+  border-radius: inherit;
+}
+
+.bolge {
+  isolation: isolate;
+  min-inline-size: 0;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  -webkit-overflow-scrolling: touch;
+  border-radius: inherit;
+}
+
+/* Altta kaydırma satırı varsa tablonun alt köşeleri düzdür. */
+.kap[data-tasiyor] > .cerceve {
+  border-end-start-radius: 0;
+  border-end-end-radius: 0;
+}
+
+/* Bizim çubuğumuz hep görünür. Tarayıcının çubuğu da çizilirse iki çubuk olurdu. */
+.kap[data-tasiyor] .bolge {
+  scrollbar-width: none;
+}
+
+.kap[data-tasiyor] .bolge::-webkit-scrollbar {
+  display: none;
+}
+
+/*
+ * Klavyeyle gelinen öğe yapışık alt satırın, sabit sütunların ve gölgenin altında kalmaz.
+ * Bölge onların yerini bildirir, payı ortak odak kuralı uygular (`odak.css`).
+ */
+.kap[data-tasiyor] .bolge > * {
+  --odak-alt-payi: var(--serit-boyu, 0px);
+  --odak-bas-payi: calc(var(--sabit-bas, 0px) + var(--sp-bosluk-b6));
+  --odak-son-payi: calc(var(--sabit-son, 0px) + var(--sp-bosluk-b6));
+}
+
+/* Sabit sütundaki öğe zaten görünür. Yan payı olsaydı tablo her odakta gidip gelirdi. */
+.kap[data-tasiyor] .bolge [data-sabit] {
+  --odak-bas-payi: 0px;
+  --odak-son-payi: 0px;
+}
+
+/* Kenar gölgeleri. Yazı gölgenin altından geçer. Köşeler bölgenin köşeleridir. */
+.kenarlar {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: inherit;
+  pointer-events: none;
+}
+
+.kenarlar > span {
+  position: absolute;
+  inset-block: 0;
+  inline-size: var(--sp-bosluk-b6);
+  /* Orta durak gölgeyi yumuşak bitirir. */
+  background: linear-gradient(
+    var(--kenar-yonu),
+    var(--sp-renk-kaydirma-golgesi),
+    color-mix(in srgb, var(--sp-renk-kaydirma-golgesi) 40%, transparent) 40%,
+    transparent
+  );
+  opacity: 0;
+  transition: opacity var(--sp-sure-kisa-kapanis) var(--sp-egri);
+}
+
+.kenarlar > span[data-acik='true'] {
+  opacity: 1;
+  transition-duration: var(--sp-sure-kisa-acilis);
+}
+
+.kenarlar > [data-kenar='sol'] {
+  left: var(--sabit-bas, 0);
+  --kenar-yonu: to right;
+}
+
+.kenarlar > [data-kenar='sag'] {
+  right: var(--sabit-son, 0);
+  --kenar-yonu: to left;
+}
+
+/*
+ * Kaydırma satırı: cümle, çubuk ve iki düğme. Tablonun altıdır, ayrı kutu değildir.
+ * Uzun listede ekranın altına yapışır. Kısa listede tablonun hemen altındadır.
+ */
+.serit {
+  position: sticky;
+  inset-block-end: env(safe-area-inset-bottom, 0);
+  z-index: 1;
+  container-type: inline-size;
+  /* Dar kap eşiği yazının boyuna bağlıdır. */
+  font-size: var(--sp-yazi-govde);
+  border-end-start-radius: inherit;
+  border-end-end-radius: inherit;
+  background: var(--sp-renk-yuzey-ikincil);
+}
+
+/* Yapışık satırın arkasında tablo sürer. Köşe yuvarlak olsaydı satırlar köşeden görünürdü. */
+.serit[data-yapisik] {
+  border-end-start-radius: 0;
+  border-end-end-radius: 0;
+}
+
+/* Tablonun sonu ekranda mı diye bakılan yer. Yer tutmaz ve görünmez. */
+.tabloSonu {
+  block-size: 1px;
+  margin-block-start: -1px;
+}
+
+.seritIci {
+  display: grid;
+  grid-template-columns: 17em minmax(0, 1fr) auto auto;
+  align-items: center;
+  /* Odak çizgisi düğmenin altındadır. Alttaki dolgu çizgiyi ekranın içinde tutar. */
+  padding-block: calc(var(--sp-odak-kalinlik) + var(--sp-odak-aralik));
+  padding-inline: var(--sp-tablo-dolgu) var(--sp-bosluk-b2);
+}
+
+/* Cümlenin yeri sabittir. Sayı değişince çubuk yerinden oynamaz. */
+.cumle {
+  margin: 0;
+  color: var(--sp-renk-baslik);
+  font-size: var(--sp-yazi-govde);
+  font-weight: var(--sp-agirlik-orta);
+  line-height: var(--sp-satir-govde);
+}
+
+/* Yalnız ekran okuyucunun duyduğu cümle. */
+.duyuru {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  margin: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* Çizilen çubuk incedir. Basılan alan satırın boyudur. */
+.yol {
+  position: relative;
+  block-size: var(--sp-dokunma-alani);
+  margin-inline: var(--sp-bosluk-b3);
+  touch-action: pan-y;
+  user-select: none;
+}
+
+.yol::before,
+.tutamak::before {
+  content: '';
+  position: absolute;
+  inset-block: calc(50% - var(--sp-bosluk-b1));
+  inset-inline: 0;
+  border-radius: var(--sp-yaricap-tam);
+}
+
+.yol::before {
+  background: var(--sp-renk-yuzey);
+}
+
+.tutamak {
+  --boy: max(var(--sp-dokunma-alani), var(--tutamak-boyu, 1) * 100%);
+
+  position: absolute;
+  inset-block: 0;
+  left: calc((100% - var(--boy)) * var(--tutamak-yeri, 0));
+  inline-size: var(--boy);
+  cursor: grab;
+}
+
+.tutamak::before {
+  background: var(--sp-renk-kenar);
+  transition: background-color var(--sp-sure-kisa-kapanis) var(--sp-egri);
+}
+
+.yol:is(:hover, :active) > .tutamak::before {
+  background: var(--sp-renk-metin-ikincil);
+  transition-duration: var(--sp-sure-kisa-acilis);
+}
+
+.yol:active > .tutamak {
+  cursor: grabbing;
+}
+
+.dugme {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  inline-size: var(--sp-dokunma-alani);
+  block-size: var(--sp-dokunma-alani);
+  padding: 0;
+  border: none;
+  border-radius: var(--sp-yaricap-orta);
+  background: transparent;
+  color: var(--sp-renk-baslik);
+  font-size: var(--sp-yazi-baslik3);
+  cursor: pointer;
+  transition: background-color var(--sp-sure-kisa-kapanis) var(--sp-egri);
+}
+
+.dugme:hover:not([aria-disabled='true']) {
+  background: var(--sp-renk-yuzey);
+  transition-duration: var(--sp-sure-kisa-acilis);
+}
+
+/* Gidilecek yer kalmadı. Ok soluktur ama yerinde durur. */
+.dugme[aria-disabled='true'] {
+  cursor: default;
+}
+
+.dugme[aria-disabled='true'] > svg {
+  opacity: 0.35;
+}
+
+/* Dar kapta cümle üst satırdadır. Çubuk ve düğmeler altta kalır. */
+@container (max-width: 34em) {
+  .seritIci {
+    grid-template-columns: minmax(0, 1fr) auto auto;
+  }
+
+  .cumle {
+    grid-column: 1 / -1;
+    padding-block-start: var(--sp-bosluk-b2);
+  }
+
+  .yol {
+    margin-inline-start: 0;
+  }
+}
+
+/* Alçak ekranda satır yapışmaz. Yoksa listeye yer kalmaz. */
+@media (max-height: 420px) {
+  .serit {
+    position: static;
+  }
+}
+
+/* Zorunlu renklerde zemin silinir. Çubuk sistem rengiyle çizilir. */
+@media (forced-colors: active) {
+  /* Satırın zemini tablonunkiyle aynı olur. Sınırı gerçek çizgi gösterir. */
+  .serit {
+    border-block-start: 1px solid CanvasText;
+  }
+
+  .yol::before,
+  .tutamak::before {
+    forced-color-adjust: none;
+  }
+
+  .yol::before {
+    background: GrayText;
+  }
+
+  .tutamak::before {
+    background: CanvasText;
+  }
+
+  /* Yol ince çizgidir, tutamak kalındır. İkisi renk görülmeden de ayrılır. */
+  .yol::before {
+    inset-block: calc(50% - 1px);
+  }
+}
+
+@media print {
+  .serit,
+  .kenarlar {
+    display: none;
+  }
+}

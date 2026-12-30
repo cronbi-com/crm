@@ -2,6 +2,19 @@
   "veri": {
     "tabloBolgesi": "{{baslik}} tablosu"
   },
+  "kaydirma": {
+    "etiket": "{{baslik}} tablosunu yana kaydırın",
+    "sagda": "Sağda {{sayi}} sütun daha var.",
+    "solda": "Solda {{sayi}} sütun daha var.",
+    "ikiYanda": "Solda {{sol}}, sağda {{sag}} sütun daha var.",
+    "sagaDevam": "Tablo sağa doğru devam ediyor.",
+    "solaDevam": "Tablo sola doğru devam ediyor.",
+    "ikiYanaDevam": "Tablo iki yana devam ediyor.",
+    "soldaSagDevam": "Solda {{sayi}} sütun, sağda devamı var.",
+    "sagdaSolDevam": "Sağda {{sayi}} sütun, solda devamı var.",
+    "sola": "{{baslik}} tablosunu sola kaydırın",
+    "saga": "{{baslik}} tablosunu sağa kaydırın"
+  },
   "iz": {
     "baslik": "Bu tutar neden bu kadar?",
     "kuralSurumu": "Kural sürümü {{surum}}",

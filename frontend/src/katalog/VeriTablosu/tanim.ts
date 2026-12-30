@@ -15,9 +15,10 @@ export const tanim: KatalogTanimi = {
   },
   telefon: 'Telefonda kullanılmaz. Telefonda SatirListesi kullanılır.',
   masaustu:
-    'Tablo kendi bölgesi içinde yana kayar. Sütunlar içerik türüne göre en az genişliği korur.',
+    'Tablo kendi bölgesi içinde yana kayar. Sığmazsa gizli yanda gölge, altta gizli sütun sayısı, çubuk ve iki düğme görünür. Sütunlar içerik türüne göre en az genişliği korur.',
   erisilebilirlik: [
     'Kaydırma bölgesi role="region", ad ve tabindex="0" taşır. Klavyeyle kaydırılabilir.',
+    'Kaydırma düğmeleri tablonun adını söyler. Sona gelince kapanır ama odağı kaybetmez. Basınca yeni konum bir kez duyurulur.',
     'Başlıklar ve kodlar kelime ortasından bölünmez.',
     'Satırın kaydı varsa AI düğmesi son hücrededir. Sütun başlığını ekran okuyucu okur.',
     'Düğmeli satır ayrıca odak almaz. Klavye düğmeye gelir.',

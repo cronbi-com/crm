@@ -66,6 +66,11 @@
   }
 }
 
+/* Klavyeyle gelinen kayıt yapışık çubuğun altında kalmaz. Payı ortak odak kuralı uygular. */
+.cubuk ~ * {
+  --odak-ust-payi: var(--toplu-cubuk-payi, 0px);
+}
+
 .sonuc {
   display: grid;
   gap: var(--sp-bosluk-b3);
