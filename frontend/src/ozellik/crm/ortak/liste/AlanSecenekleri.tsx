@@ -82,7 +82,6 @@ function Secenek({
   hepsi: number;
   bas: () => void;
 }) {
-  const { t } = useTranslation();
   const Dolu = coklu ? CheckSquareIcon : CheckCircleIcon;
   const Bos = coklu ? SquareIcon : CircleIcon;
   return (
@@ -90,7 +89,6 @@ function Secenek({
       type="button"
       ref={odak}
       className={stiller.secenek}
-      aria-label={adet === undefined ? undefined : `${ad} ${sayi(adet)} ${t('crm:filtre.kayit')}`}
       aria-pressed={secili}
       data-bos={adet === 0 || undefined}
       onClick={bas}
@@ -105,7 +103,7 @@ function Secenek({
         <>
           <span className={stiller.oran} aria-hidden="true">
             <span style={{ inlineSize: `${hepsi > 0 ? (adet / hepsi) * 100 : 0}%` }} />
-          </span>
+          </span>{' '}
           <KayitSayisi adet={adet} />
         </>
       )}

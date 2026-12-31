@@ -235,20 +235,26 @@ test.describe('Liste araçları: masaüstü', () => {
     await expect(p).toBeHidden();
   });
 
-  test('uyan kayıt yoksa ve filtre geçersizse çıkış yolu görünür', async ({ page }) => {
-    const filtre = (alan: string) =>
-      encodeURIComponent(
-        JSON.stringify({ bag: 've', kurallar: [{ alan, islem: 'icerir', deger: 'zzzz' }] }),
-      );
+  const filtre = (alan: string) =>
+    encodeURIComponent(
+      JSON.stringify({ bag: 've', kurallar: [{ alan, islem: 'icerir', deger: 'zzzz' }] }),
+    );
+
+  test('filtreye uyan kayıt yoksa kullanıcıya bilgi verilir', async ({ page }) => {
     await ac(page, `/crm/kisiler?filtre=${filtre('ad')}`, { genislik: MASAUSTU });
     await expect(page.getByText('Filtreye uyan kayıt yok')).toBeVisible({ timeout: 20_000 });
-    for (const { yol } of LISTELER) {
-      await page.goto(`${yol}${yol.includes('?') ? '&' : '?'}filtre=${filtre('olmayan')}`);
+  });
+
+  for (const { yol } of LISTELER) {
+    test(`${yol}: kullanıcı geçersiz filtreyi kaldırınca kayıtlar görünür`, async ({ page }) => {
+      await ac(page, `${yol}${yol.includes('?') ? '&' : '?'}filtre=${filtre('olmayan')}`, {
+        genislik: MASAUSTU,
+      });
       await expect(page.getByText('Filtre uygulanamadı')).toBeVisible({ timeout: 20_000 });
       await page.getByRole('button', { name: 'Filtreyi ve sıralamayı kaldırın' }).click();
       await expect(satirlar(page).first()).toBeVisible({ timeout: 20_000 });
-    }
-  });
+    });
+  }
 
   test('sütun formunda Escape önce takvimi kapatır, sıfır sonuçta odak filtre düğmesine gelir', async ({
     page,

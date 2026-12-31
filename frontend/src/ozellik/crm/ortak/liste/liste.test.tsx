@@ -821,7 +821,7 @@ it('sayı değişince açık panelin sırası sabit kalır, yeni sayı görünü
   );
   const { rerender } = render(ciz(6));
   rerender(ciz(3));
-  expect(screen.getAllByRole('button')[0]).toHaveTextContent('A3');
+  expect(screen.getAllByRole('button')[0]).toHaveTextContent(/^A 3 kayıt$/);
 });
 
 it('tek metin seçimi de yalnız panel yeniden açılınca başa gelir', async () => {
@@ -847,9 +847,9 @@ it('tek metin seçimi de yalnız panel yeniden açılınca başa gelir', async (
   const { rerender } = render(ciz('ilk', false));
   expect(screen.getByText('En sık geçen 2 kurum')).toBeInTheDocument();
   rerender(ciz('ilk', true));
-  expect(screen.getAllByRole('button')[0]).toHaveTextContent('A6');
+  expect(screen.getAllByRole('button')[0]).toHaveTextContent(/^A 6 kayıt$/);
   rerender(ciz('yeni', true));
-  expect(screen.getAllByRole('button')[0]).toHaveTextContent('B4');
+  expect(screen.getAllByRole('button')[0]).toHaveTextContent(/^B 4 kayıt$/);
 });
 
 it('arama kutusunun altında kalan odaklı satırı kaydırır', async () => {
@@ -1024,6 +1024,7 @@ it('özet beklerken seçenekler çalışır ve önceki satır sayıları görün
   fireEvent.click(teklif);
   expect(onDegis).toHaveBeenCalledWith({ islem: 'biri', deger: ['teklif'] });
   rerender(satirlar(false));
+  expect(teklif).toHaveTextContent('Teklif 4 kayıt');
   expect(teklif).toHaveAccessibleName('Teklif 4 kayıt');
 });
 
