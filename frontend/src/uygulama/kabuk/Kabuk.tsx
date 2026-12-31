@@ -1,5 +1,5 @@
-import { lazy, Suspense, type ReactNode } from 'react';
-import { useYerlesim } from '@/uygulama/hooks/useYerlesim';
+import { lazy, Suspense, useMemo, useState, type ReactNode } from 'react';
+import { KabukYerlesimi, useYerlesim, type Yerlesim } from '@/uygulama/hooks/useYerlesim';
 import { KabukIskeleti } from './KabukIskeleti';
 import './yuvaKayitlari';
 
@@ -19,14 +19,19 @@ const TelefonKabugu = lazy(() =>
  * İki kabuk aynı gezinme modelini ve aynı sayfa içeriğini kullanır.
  */
 export function Kabuk({ children }: { children: ReactNode }) {
-  const yerlesim = useYerlesim();
+  const anlik = useYerlesim();
+  const [sabit, sabitle] = useState<Yerlesim | null>(null);
+  const yerlesim = sabit ?? anlik;
+  const baglam = useMemo(() => ({ yerlesim, sabitle }), [yerlesim]);
   return (
-    <Suspense fallback={<KabukIskeleti />}>
-      {yerlesim === 'masaustu' ? (
-        <MasaustuKabugu>{children}</MasaustuKabugu>
-      ) : (
-        <TelefonKabugu>{children}</TelefonKabugu>
-      )}
-    </Suspense>
+    <KabukYerlesimi.Provider value={baglam}>
+      <Suspense fallback={<KabukIskeleti />}>
+        {yerlesim === 'masaustu' ? (
+          <MasaustuKabugu>{children}</MasaustuKabugu>
+        ) : (
+          <TelefonKabugu>{children}</TelefonKabugu>
+        )}
+      </Suspense>
+    </KabukYerlesimi.Provider>
   );
 }

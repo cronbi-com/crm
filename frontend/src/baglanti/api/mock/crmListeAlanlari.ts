@@ -299,13 +299,27 @@ export function listeninOzeti<T extends { kod: string }>(
   const alanlar = listeAlanlari(liste, satirlar, ozelAlanlar);
   const hazir = satirlar.map((s) => degerler(s as unknown as Satir, ozelOku(s.kod)));
   try {
-    return ozetle(
+    const istek = sorgu.get('alanlar');
+    const adlar = istek ? new Set(istek.split(',')) : null;
+    if (
+      istek &&
+      adlar &&
+      (istek.length > 2000 || [...adlar].some((ad) => !alanlar.some((a) => a.alan === ad)))
+    ) {
+      throw new SuzgecGecersiz('İstenen alan bu listede yok.');
+    }
+    const baslangic = sorgu.get('metin_baslangici') ?? '0';
+    if (!/^[0-9]{1,9}$/.test(baslangic))
+      throw new SuzgecGecersiz('Seçeneklerin başlangıç sırasını kontrol edin.');
+    const sonuc = ozetle(
       alanlar,
       hazir,
       kosulOku(sorgu.get('kosul'), alanlar),
       meta.bugun,
       sorgu.get('metin_alani'),
+      Number(baslangic),
     );
+    return adlar ? { ...sonuc, alanlar: sonuc.alanlar.filter((a) => adlar.has(a.alan)) } : sonuc;
   } catch (h) {
     if (h instanceof SuzgecGecersiz) return hata(400, 'suzgec-gecersiz', h.message);
     throw h;

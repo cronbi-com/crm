@@ -12,27 +12,40 @@ export function useListeOzeti(
   kosul: ListeKosulu | null,
   etkin: boolean,
   acikAlan?: string | null,
+  alanlar?: string,
 ) {
   // Kayıtlı tür koşulu aynı panelde başka bir alanın metinlerini açabilir.
-  const [genis, setGenis] = useState<{ panel: typeof acikAlan; alan: string } | null>(null);
-  if (genis && (!etkin || acikAlan !== genis.panel)) setGenis(null);
   const metin = kosul ? JSON.stringify(kosul) : undefined;
+  const [genis, setGenis] = useState<{
+    panel: typeof acikAlan;
+    alan: string;
+    baslangic: number;
+    metin: typeof metin;
+  } | null>(null);
+  if (genis && (!etkin || acikAlan !== genis.panel)) setGenis(null);
+  else if (genis && genis.metin !== metin) setGenis({ ...genis, metin, baslangic: 0 });
   const [gonderilen, setGonderilen] = useState(metin);
   useEffect(() => {
     const zamanlayici = setTimeout(() => setGonderilen(metin), BEKLEME_MS);
     return () => clearTimeout(zamanlayici);
   }, [metin]);
-  const { data, isError, isFetching } = useListeOzetiSorgusu(
+  const baslangic = genis?.baslangic ?? 0;
+  const { data, isError, isFetching, refetch } = useListeOzetiSorgusu(
     denetim.liste,
     {
       ...denetim.baglam,
       ...(gonderilen ? { kosul: gonderilen } : {}),
       ...(genis ? { metin_alani: genis.alan } : {}),
+      ...(baslangic ? { metin_baslangici: baslangic } : {}),
+      ...(alanlar ? { alanlar } : {}),
     },
     etkin,
   );
   return {
-    genislet: (alan: string) => setGenis({ panel: acikAlan, alan }),
+    genislet: (alan: string, baslangic = 0) =>
+      setGenis({ panel: acikAlan, alan, baslangic, metin }),
+    baslangic,
+    yenidenDene: etkin && isError ? refetch : undefined,
     /** Alanın verisi. Sunucu cevap vermediyse boştur, seçenekler sayısız görünür. */
     alan: (ad: string) => (isError ? undefined : data?.alanlar.find((a) => a.alan === ad)),
     toplam: isError || !data ? null : data.toplam,

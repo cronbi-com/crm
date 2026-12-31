@@ -14574,6 +14574,10 @@ export interface operations {
       query: {
         /** @description Özeti istenen liste. */
         liste: components['schemas']['CrmListeAdi'];
+        /** @description Özeti istenen alanların adlarını virgülle ayırın. Örneğin `sehir,ilce,is_merkezi` yazın. Alan seçmezseniz bütün alanlar gelir. Toplam kayıt sayısı değişmez. Listede bulunmayan alanlarda sunucu 400 `suzgec-gecersiz` hatası verir. */
+        alanlar?: string;
+        /** @description Genişletilen metin alanında atlanacak seçenek sayısı. Önceki sayfalar toplamı değiştirmez. */
+        metin_baslangici?: number;
         /** @description Bu metin alanında en çok 200 seçenek gelir. Öteki alanlarda sınır altıdır. */
         metin_alani?: string;
         /** @description Koşullu filtre. Değer `CrmListeKosulu` şemasına uyan bir JSON metnidir. Durum süzgeci ve arama ile birlikte çalışır. En çok 20 kural olur. Grubun içinde grup olmaz. Tanınmayan alan, işlem ve değer 400 `suzgec-gecersiz` döner. */

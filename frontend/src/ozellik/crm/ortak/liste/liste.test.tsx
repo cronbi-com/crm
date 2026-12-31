@@ -195,7 +195,7 @@ describe('KayitTablosu', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Filtreleyin: Kişi' }));
     const form = await screen.findByRole('dialog', { name: 'Kişi' });
     await userEvent.click(within(form).getByRole('button', { name: /^Akın.*2 kayıt$/ }));
-    await userEvent.click(within(form).getByRole('button', { name: '7 kaydı gösterin' }));
+    await userEvent.click(await within(form).findByRole('button', { name: '7 kaydı gösterin' }));
     expect(denetim.kosulYaz).toHaveBeenCalledWith({
       bag: 've',
       kurallar: [{ alan: 'ad', islem: 'esit', deger: 'Akın' }],
@@ -332,7 +332,7 @@ describe('FiltrePenceresi', () => {
     await userEvent.click(teklif);
     expect(teklif).toHaveAttribute('aria-pressed', 'true');
     await userEvent.click(alanDugmesi('Tutar'));
-    await userEvent.click(screen.getByRole('button', { name: /^En az 1\.000.*7 kayıt$/ }));
+    await userEvent.click(await screen.findByRole('button', { name: /^En az 1\.000.*7 kayıt$/ }));
     await userEvent.click(uygula());
     expect(denetim.kosulYaz).toHaveBeenCalledWith({
       bag: 've',
@@ -366,9 +366,13 @@ describe('FiltrePenceresi', () => {
   });
 
   it('sayılar gelmezse seçenekler yine seçilir', async () => {
-    ozetSorgusu.mockReturnValue({ data: undefined, isError: true, isFetching: false });
+    const refetch = vi.fn();
+    ozetSorgusu.mockReturnValue({ data: undefined, isError: true, isFetching: false, refetch });
     const denetim = denetimKur({ pencere: 'filtre', alanlar: [...ALANLAR, ASAMA] });
     render(<FiltrePenceresi denetim={denetim} />);
+    expect(await screen.findByRole('alert')).toHaveTextContent('Filtre özeti yüklenemedi.');
+    await userEvent.click(screen.getByRole('button', { name: 'Yeniden deneyin' }));
+    expect(refetch).toHaveBeenCalledTimes(1);
     await userEvent.click(await screen.findByRole('button', { name: 'Teklif' }));
     await userEvent.click(screen.getByRole('button', { name: 'Uygulayın' }));
     expect(denetim.kosulYaz).toHaveBeenCalledTimes(1);
@@ -723,32 +727,46 @@ it('panel açıkken seçenek yer değiştirmez, yeniden açınca seçili olan ba
 });
 
 it('metin özetinde gizli sayı görünür, genişletince odak ilk yeni seçeneğe gider', async () => {
-  const degerler = Array.from({ length: 200 }, (_, i) => ({ kod: 'Kurum ' + i, sayi: 1 }));
-  ozetSorgusu.mockImplementation((_, sorgu: { metin_alani?: string }) => {
-    const adet = sorgu.metin_alani === 'kurum_adi' ? 200 : 6;
-    return {
-      data: {
-        toplam: 208,
-        alanlar: [
-          {
-            alan: 'kurum_adi',
-            bos: 0,
-            kayit: 208,
-            dilimler: [],
-            gizli: 208 - adet,
-            degerler: degerler.slice(0, adet),
-          },
-        ],
-      },
-    };
-  });
+  const degerler = Array.from({ length: 208 }, (_, i) => ({ kod: 'Kurum ' + i, sayi: 1 }));
+  ozetSorgusu.mockImplementation(
+    (_, sorgu: { metin_alani?: string; metin_baslangici?: number }) => {
+      const baslangic = sorgu.metin_baslangici ?? 0;
+      const adet = sorgu.metin_alani === 'kurum_adi' ? 200 : 6;
+      return {
+        data: {
+          toplam: 208,
+          alanlar: [
+            {
+              alan: 'kurum_adi',
+              bos: 0,
+              kayit: 208,
+              dilimler: [],
+              gizli: Math.max(0, 208 - baslangic - adet),
+              degerler: degerler.slice(baslangic, baslangic + adet),
+            },
+          ],
+        },
+      };
+    },
+  );
   const denetim = denetimKur({ pencere: 'filtre', alanlar: [alan('kurum_adi', 'metin')] });
   render(<FiltrePenceresi denetim={denetim} />);
   expect(await screen.findByText('202 seçenek daha var.')).toBeInTheDocument();
-  fireEvent.click(screen.getByText('Hepsini gösterin'));
+  fireEvent.click(screen.getByText('İlk 200 seçeneği gösterin'));
   await waitFor(() => expect(screen.getByText('Kurum 6').closest('button')).toHaveFocus());
   expect(screen.getByText(/8 seçenek daha var. Arama/)).toBeInTheDocument();
   expect(screen.queryByText('Hepsini gösterin')).toBeNull();
+  fireEvent.click(screen.getByText('Sonraki 8 seçeneği gösterin'));
+  expect(ozetSorgusu).toHaveBeenCalledWith(
+    'firsat',
+    expect.objectContaining({ metin_baslangici: 200 }),
+    true,
+  );
+  await waitFor(() => expect(screen.getByText('Kurum 200').closest('button')).toHaveFocus());
+  expect(screen.getByText('Kurum 207').closest('button')).toBeEnabled();
+  expect(screen.queryByText('Kurum 199')).toBeNull();
+  fireEvent.click(screen.getByText('Önceki seçenekleri gösterin'));
+  await waitFor(() => expect(screen.getByText('Kurum 0').closest('button')).toHaveFocus());
 });
 
 it('şehir seçilince kalkan ilçe ve iş merkezi adlarını bildirir', async () => {
@@ -915,4 +933,129 @@ it('kayıtlı telefon türüyle açılan panelde numara listesi genişler', asyn
   render(<FiltrePenceresi denetim={denetim} />);
   fireEvent.click(await screen.findByText('Hepsini gösterin'));
   expect(screen.getByText('05550000106')).toBeInTheDocument();
+});
+
+it('arama silinince sonradan seçilen ilçe kısa listede kalır', async () => {
+  const { AlanSecenekleri } = await import('./AlanSecenekleri');
+  const secenekler = Array.from({ length: 14 }, (_, i) => ({ kod: String(i), ad: 'İlçe ' + i }));
+  const ortak = { alan: alan('ilce', 'secim', { secenekler }), ozet: undefined, onDegis: vi.fn() };
+  const { rerender } = render(<AlanSecenekleri {...ortak} kural={null} />);
+  const ara = screen.getByRole('searchbox');
+  fireEvent.change(ara, { target: { value: 'İlçe 13' } });
+  fireEvent.click(screen.getByText('İlçe 13'));
+  rerender(<AlanSecenekleri {...ortak} kural={{ islem: 'biri', deger: ['13'] }} />);
+  fireEvent.change(ara, { target: { value: '' } });
+  expect(screen.getByRole('button', { name: 'İlçe 13', pressed: true })).toBeVisible();
+});
+
+it('sütun yalnız seçili şehirdeki ilçeleri gösterir', async () => {
+  const { SutunSuzgeci } = await import('./SutunSuzgeci');
+  const ilce = alan('ilce', 'secim', {
+    secenekler: [
+      { ad: 'Şişli', kod: 'Şişli', sehirler: ['İstanbul'] },
+      { ad: 'Çankaya', kod: 'Çankaya', sehirler: ['Ankara'] },
+    ],
+  });
+  const denetim = denetimKur({
+    alanlar: [ilce, alan('sehir', 'secim')],
+    kosul: { bag: 've', kurallar: [{ alan: 'sehir', islem: 'biri', deger: ['Ankara'] }] },
+  });
+  render(<SutunSuzgeci denetim={denetim} alan={ilce} />);
+  fireEvent.click(screen.getByRole('button'));
+  await waitFor(() => expect(screen.getByText('Çankaya')).toBeVisible());
+  expect(screen.queryByText('Şişli')).toBeNull();
+});
+
+it('telefon sütununda tür ve numara birlikte uygulanır', async () => {
+  const { SutunSuzgeci } = await import('./SutunSuzgeci');
+  const telefon = alan('telefon', 'metin');
+  const tur = alan('telefon_turu', 'secim', { secenekler: [{ ad: 'GSM', kod: 'GSM' }] });
+  const denetim = denetimKur({ alanlar: [telefon, tur] });
+  render(<SutunSuzgeci denetim={denetim} alan={telefon} />);
+  fireEvent.click(screen.getByRole('button'));
+  fireEvent.click(await screen.findByText('GSM'));
+  fireEvent.change(screen.getByRole('searchbox'), { target: { value: '555' } });
+  fireEvent.click(screen.getByRole('button', { name: /kaydı gösterin$|^Uygulayın$/ }));
+  expect(denetim.kosulYaz).toHaveBeenCalledWith({
+    bag: 've',
+    kurallar: expect.arrayContaining([
+      { alan: 'telefon_turu', islem: 'biri', deger: ['GSM'] },
+      { alan: 'telefon', islem: 'icerir', deger: '555' },
+    ]),
+  });
+});
+
+it('özet beklerken önceki kayıt sayısı görünmez', async () => {
+  const { GosterDugmesi } = await import('./FiltrePenceresi');
+  const { rerender } = render(
+    <GosterDugmesi eksik={false} canli={{ toplam: 7, bekliyor: true }} />,
+  );
+  expect(screen.getByRole('button')).toHaveTextContent('Uygulayın');
+  expect(screen.getByRole('status')).toBeEmptyDOMElement();
+  rerender(<GosterDugmesi eksik={false} canli={{ toplam: 2, bekliyor: false }} />);
+  expect(screen.getByRole('button')).toHaveTextContent('2 kaydı gösterin');
+});
+
+it('özet beklerken seçenekler çalışır ve önceki satır sayıları görünmez', async () => {
+  const { AlanSecenekleri } = await import('./AlanSecenekleri');
+  const onDegis = vi.fn();
+  const satirlar = (bekliyor: boolean) => (
+    <>
+      {[ASAMA, alan('tutar', 'tutar'), alan('ad', 'metin')].map((a) => (
+        <AlanSecenekleri
+          key={a.alan}
+          alan={a}
+          kural={null}
+          ozet={OZET.alanlar.find((o) => o.alan === a.alan)}
+          bekliyor={bekliyor}
+          onDegis={onDegis}
+        />
+      ))}
+    </>
+  );
+  const { rerender } = render(satirlar(false));
+  const teklif = screen.getByRole('button', { name: /^Teklif.*4 kayıt$/ });
+  teklif.focus();
+  rerender(satirlar(true));
+  expect(teklif).toHaveFocus();
+  expect(screen.queryAllByRole('button', { name: /\d+ kayıt$/ })).toHaveLength(0);
+  expect(screen.getByText('Akın')).toBeVisible();
+  expect(screen.getByText('Bilgi girilmemiş')).toBeVisible();
+  fireEvent.click(teklif);
+  expect(onDegis).toHaveBeenCalledWith({ islem: 'biri', deger: ['teklif'] });
+  rerender(satirlar(false));
+  expect(teklif).toHaveAccessibleName('Teklif 4 kayıt');
+});
+
+it.each([
+  ['053', true],
+  ['0532', false],
+  ['+90 53', true],
+  ['532', false],
+] as const)('telefon aramasında %s için baştaki kodu saymaz', async (deger, kisa) => {
+  const { AlanSecenekleri } = await import('./AlanSecenekleri');
+  render(
+    <AlanSecenekleri
+      alan={alan('telefon', 'metin')}
+      kural={{ islem: 'icerir', deger }}
+      ozet={undefined}
+      onDegis={vi.fn()}
+    />,
+  );
+  expect(Boolean(screen.queryByText('Baştaki 0 veya +90 dışında en az 3 rakam yazın.'))).toBe(kisa);
+});
+
+it('telefon sütununda kayıtlı boş tür seçimi kaldırılabilir', async () => {
+  const { SutunSuzgeci } = await import('./SutunSuzgeci');
+  const telefon = alan('telefon', 'metin');
+  const tur = alan('telefon_turu', 'secim', { secenekler: [{ ad: 'GSM', kod: 'GSM' }] });
+  const denetim = denetimKur({
+    alanlar: [telefon, tur],
+    kosul: { bag: 've', kurallar: [{ alan: 'telefon_turu', islem: 'bos' }] },
+  });
+  render(<SutunSuzgeci denetim={denetim} alan={telefon} />);
+  fireEvent.click(screen.getByRole('button'));
+  fireEvent.click(await screen.findByRole('button', { name: /Bilgi girilmemiş/, pressed: true }));
+  fireEvent.click(screen.getByRole('button', { name: /kaydı gösterin$|^Uygulayın$/ }));
+  expect(denetim.kosulYaz).toHaveBeenCalledWith(null);
 });
