@@ -136,6 +136,7 @@
     "siradakiFirmayaGec": "Sıradaki firmaya geçin"
   },
   "baglanti": {
+    "dismiss": "Bağlantı uyarısını kapatın",
     "yok": "İnternet yok. Kaydınız bekliyor.",
     "notYok": "İnternet yok. Notunuz bekliyor.",
     "sunucuYok": "Sunucuya ulaşılamadı. Kaydınız bekliyor.",

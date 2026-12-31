@@ -232,6 +232,60 @@ describe('hızlı kayıt', () => {
     expect(within(yakin as HTMLElement).getAllByRole('button')).toHaveLength(3);
   });
 
+  it('uyarıyı kapatınca not kalır ve sonraki kesintide uyarı yeniden çıkar', async () => {
+    const k = userEvent.setup();
+    ciz();
+    await musteriyiKaydet(k);
+    const internet = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+    const mesaj = 'İnternet yok. Notunuz bekliyor.';
+    await k.click(await onay('Fiyat sordu.'));
+    await k.click(await dugme('Bağlantı uyarısını kapatın'));
+    expect(screen.queryByText(mesaj)).not.toBeInTheDocument();
+    expect(await onay('Fiyat sordu.')).toBeChecked();
+    expect(await soru('Ne konuştunuz?')).toHaveFocus();
+    internet.mockReturnValue(true);
+    window.dispatchEvent(new Event('online'));
+    await waitFor(() =>
+      expect(crmDeposu().notlar.filter((n) => n.metin === 'Fiyat sordu.')).toHaveLength(1),
+    );
+    internet.mockReturnValue(false);
+    await k.click(await onay('Broşür verdim.'));
+    expect(await screen.findByText(mesaj)).toBeInTheDocument();
+  });
+
+  it('seçenekler yüklenmezse uyarı kapanır ve bekleyen kayıt görünür kalır', async () => {
+    const k = userEvent.setup();
+    const ilk = ciz();
+    await musteriyiKaydet(k);
+    vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+    await k.click(await onay('Fiyat sordu.'));
+    expect(await screen.findByText('İnternet yok. Notunuz bekliyor.')).toBeInTheDocument();
+    ilk.unmount();
+    sunucu.use(http.get('*/crm/hizli-kayit', () => HttpResponse.error()));
+    ciz();
+    expect(await screen.findByText('İnternet yok. Kaydınız bekliyor.')).toBeInTheDocument();
+    await k.click(await dugme('Bağlantı uyarısını kapatın'));
+    expect(screen.queryByText('İnternet yok. Kaydınız bekliyor.')).not.toBeInTheDocument();
+    expect(await soru('Kayıt sırada')).toHaveFocus();
+    expect(await dugme('Yeniden deneyin')).toBeEnabled();
+  });
+
+  it('özette uyarıyı kapatınca bekleyen kayıt ve not kalır', async () => {
+    const k = userEvent.setup();
+    ciz();
+    await musteriyiKaydet(k);
+    vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+    await k.click(await onay('Fiyat sordu.'));
+    await k.click(await dugme('Randevu yok, bitirin'));
+    const baslik = await soru('Kayıt sırada');
+    expect(await screen.findByText('İnternet yok. Kaydınız bekliyor.')).toBeInTheDocument();
+    await k.click(await dugme('Bağlantı uyarısını kapatın'));
+    expect(screen.queryByText('İnternet yok. Kaydınız bekliyor.')).not.toBeInTheDocument();
+    expect(baslik).toHaveFocus();
+    expect(screen.getByText('1 not yazdınız.')).toBeInTheDocument();
+    expect(sahaDurumu().isler.some((is) => is.durum === 'bekliyor')).toBe(true);
+  });
+
   it('internet yokken akış sürer, bağlantı gelince bir kez gider', async () => {
     const k = userEvent.setup();
     ciz();

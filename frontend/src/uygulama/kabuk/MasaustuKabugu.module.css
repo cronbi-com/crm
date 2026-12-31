@@ -11,6 +11,15 @@
   grid-template-columns: var(--kabuk-sol-menu) minmax(0, 1fr) var(--kabuk-denetci);
 }
 
+/* Masaüstünde açılan hızlı kayıt daralınca form tüm ekranı kullanır. */
+.kok:has([data-sayfa='hizli-kayit'][data-tam-ekran]) {
+  display: block;
+}
+
+.kok:has([data-sayfa='hizli-kayit'][data-tam-ekran]) > :not(.orta) {
+  display: none;
+}
+
 .solMenu {
   position: sticky;
   inset-block-start: 0;

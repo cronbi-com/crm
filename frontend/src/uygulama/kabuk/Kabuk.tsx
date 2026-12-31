@@ -1,5 +1,7 @@
-import { lazy, Suspense, type ReactNode } from 'react';
-import { useYerlesim } from '@/uygulama/hooks/useYerlesim';
+import { lazy, Suspense, useState, type ReactNode } from 'react';
+import { useHizliKayitIzni } from '@/baglanti/saha';
+import { useAktifAdres } from '@/uygulama/hooks/useAktifAdres';
+import { SabitYerlesim, useYerlesim } from '@/uygulama/hooks/useYerlesim';
 import { KabukIskeleti } from './KabukIskeleti';
 import './yuvaKayitlari';
 
@@ -19,14 +21,26 @@ const TelefonKabugu = lazy(() =>
  * İki kabuk aynı gezinme modelini ve aynı sayfa içeriğini kullanır.
  */
 export function Kabuk({ children }: { children: ReactNode }) {
-  const yerlesim = useYerlesim();
+  const { kimlik } = useAktifAdres();
+  const kayitEkrani = kimlik === 'crm-hizli-kayit';
+  const yazabilir = useHizliKayitIzni(kayitEkrani);
+  const hizliKayit = kayitEkrani && yazabilir;
+  const ekran = useYerlesim();
+  const [yerlesim, yerlesimiSec] = useState(ekran);
+
+  // Kabuk veya sayfa değişirse açık form yeniden kurulur ve odak kaybolur.
+  // Hızlı kayıttan çıkana kadar yüklü kabuk kalır. İnternet kesilse de form çalışır.
+  if (!hizliKayit && yerlesim !== ekran) yerlesimiSec(ekran);
+
   return (
-    <Suspense fallback={<KabukIskeleti />}>
-      {yerlesim === 'masaustu' ? (
-        <MasaustuKabugu>{children}</MasaustuKabugu>
-      ) : (
-        <TelefonKabugu>{children}</TelefonKabugu>
-      )}
-    </Suspense>
+    <SabitYerlesim value={hizliKayit ? yerlesim : null}>
+      <Suspense fallback={<KabukIskeleti />}>
+        {yerlesim === 'masaustu' ? (
+          <MasaustuKabugu>{children}</MasaustuKabugu>
+        ) : (
+          <TelefonKabugu>{children}</TelefonKabugu>
+        )}
+      </Suspense>
+    </SabitYerlesim>
   );
 }

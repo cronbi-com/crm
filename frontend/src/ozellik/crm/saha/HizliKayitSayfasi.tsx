@@ -89,6 +89,11 @@ function NotAdimi({ model }: { model: HizliKayitModeli }) {
           </p>
         ) : null}
         <IcinSatiri model={model} />
+        <BaglantiDurumu
+          bekleyen={model.isler.some((i) => i.durum === 'bekliyor' && i.govde.tur === 'not')}
+          not
+          kapatilabilir
+        />
         <Notlar
           musteri={model.taslak.musteri}
           hazir={model.secenek?.hazir_notlar ?? []}
@@ -98,10 +103,6 @@ function NotAdimi({ model }: { model: HizliKayitModeli }) {
         />
       </Govde>
       <AltAlan>
-        <BaglantiDurumu
-          bekleyen={model.isler.some((i) => i.durum === 'bekliyor' && i.govde.tur === 'not')}
-          not
-        />
         {model.randevuOlur ? (
           <>
             <IkincilDugme
@@ -228,7 +229,7 @@ function OzetAdimi({ model }: { model: HizliKayitModeli }) {
             })}
           </p>
         ) : null}
-        <BaglantiDurumu bekleyen={kalan.some((i) => i.durum === 'bekliyor')} />
+        <BaglantiDurumu bekleyen={kalan.some((i) => i.durum === 'bekliyor')} kapatilabilir />
         <YazilmayanKisiler isler={model.yazilmayan} />
         <Bekleyenler
           isler={kalan.filter(
@@ -391,8 +392,14 @@ function Akis({ baslik }: { baslik: string }) {
         </>
       ) : null}
       {adim !== 'telefon' && !secenek ? (
-        <Govde baslik={t('saha:yukleniyor')}>
-          <BaglantiDurumu bekleyen />
+        <Govde
+          baslik={
+            model.isler.some((is) => is.durum === 'bekliyor')
+              ? t('saha:ozet.bekleyenBaslik')
+              : t('saha:yukleniyor')
+          }
+        >
+          <BaglantiDurumu bekleyen kapatilabilir />
           {model.secenekHatasi ? (
             <div role="alert" className={stiller.dikey}>
               <p className={stiller.hata}>{t('saha:secenekHatasi')}</p>

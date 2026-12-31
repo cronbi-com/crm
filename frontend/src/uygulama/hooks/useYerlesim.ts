@@ -1,7 +1,10 @@
-import { useSyncExternalStore } from 'react';
+import { createContext, useContext, useSyncExternalStore } from 'react';
 import { yerlesim } from '@/tasarim/tokenlar';
 
 export type Yerlesim = 'telefon' | 'masaustu';
+
+/** Açık formun sayfası ve kabuğu aynı yerleşimi kullanır. */
+export const SabitYerlesim = createContext<Yerlesim | null>(null);
 
 const SORGU = `(min-width: ${yerlesim.masaustuEsigi}px)`;
 
@@ -31,6 +34,13 @@ export function simdikiYerlesim(): Yerlesim {
  * Genişlik 1024 CSS pikselden azsa telefon, değilse masaüstü olur.
  * Sunucuda ve matchMedia yoksa telefon döner.
  */
+export function useEkranYerlesimi(): Yerlesim {
+  return useSyncExternalStore<Yerlesim>(abone, simdikiYerlesim, () => 'telefon');
+}
+
+/** Sayfa yükleyicisi açık form boyunca kabukla aynı yerleşimde kalır. */
 export function useYerlesim(): Yerlesim {
-  return useSyncExternalStore(abone, simdikiYerlesim, () => 'telefon');
+  const sabit = useContext(SabitYerlesim);
+  const ekran = useEkranYerlesimi();
+  return sabit ?? ekran;
 }
