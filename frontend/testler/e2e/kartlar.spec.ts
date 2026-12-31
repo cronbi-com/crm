@@ -2,7 +2,7 @@
  * Kabul cümlesi: Kişi kartları arka arkaya çeker. Bir firma tek müşteri olur, her kart bir kişi olur.
  * Kart önce cihazda saklanır. İnternet yokken çekilen kart kaybolmaz ve ikinci kez gitmez.
  */
-import { expect, test, type Locator, type Page } from '@playwright/test';
+import { expect, test, type BrowserContext, type Locator, type Page } from '@playwright/test';
 import {
   cek,
   dugme,
@@ -181,48 +181,65 @@ test('320 × 480: üç kart yedi dokunuşla tek müşteri ve üç kişi olur', a
   await axeDenetle(page);
 });
 
-test('internet yokken çekilen üç kart, sayfa yeniden açılınca bir kez gider', async ({ page }) => {
-  // Geliştirme sunucusu sayfayı internetten verir. Bu yüzden yalnız tarayıcının bağlantı bilgisi kapatılır.
-  await page.addInitScript(() => {
-    Object.defineProperty(navigator, 'onLine', {
-      get: () => window.localStorage.getItem('sinama-internet') !== 'yok',
-    });
-  });
-  const internet = (var_: boolean) =>
+test.describe('İnternet yokken çekilen üç kart', () => {
+  let oturum: BrowserContext;
+
+  const internet = (page: Page, var_: boolean) =>
     page.evaluate((v) => {
       if (v) window.localStorage.removeItem('sinama-internet');
       else window.localStorage.setItem('sinama-internet', 'yok');
       window.dispatchEvent(new Event(v ? 'online' : 'offline'));
     }, var_);
-  await ac(page, YOL, { rol: 'ortak', genislik: IPHONE4 });
-  await soru(page, 'Kartvizit var mı?');
-  await internet(false);
-  for (const no of [1, 2, 3]) {
-    await cek(page, no === 1 ? ILK : EKLE, await kartFotografi(page, `Kart ${no}`));
-    await expect(dugme(page, `${no}. kartın ön yüzünü büyütün`)).toBeVisible();
-  }
-  await expect(page.getByText('İnternet yok. Kartlar bu telefonda saklandı.')).toBeVisible();
-  await page.reload();
-  await soru(page, '3 kart çektiniz');
-  await dugme(page, KONTROL).click();
-  await soru(page, 'En çok kiminle konuştunuz?');
-  await secenek(page, '2. kart').click();
-  await dugme(page, 'Devam edin').click();
-  await page.getByRole('textbox', { name: 'Ad ve soyad' }).fill('Ece Örnek');
-  await page.getByRole('textbox', { name: 'Telefon' }).pressSequentially('5550102032');
-  await dugme(page, 'Devam edin').click();
-  await soru(page, 'Ne konuştunuz?');
-  await page.reload();
-  await soru(page, 'Ne konuştunuz?');
-  const once = (await sonAday(page)).adaySayisi;
-  expect((await saklananFotograflar(page)).length).toBe(3);
-  await internet(true);
-  await expect
-    .poll(async () => (await saklanan(page)).isler.every((i) => i.durum === 'bitti'), {
-      timeout: 20_000,
-    })
-    .toBe(true);
-  expect(await sonAday(page)).toMatchObject({ adaySayisi: once + 1, ad: 'Ece Örnek', foto: 3 });
+
+  // Aynı tarayıcıda sekmeyi kapatıp yeniden açın. Fotoğrafları yalnız uygulama saklar.
+  test.beforeAll(async ({ browser, baseURL }) => {
+    oturum = await browser.newContext({ baseURL });
+    // Geliştirme sunucusu sayfayı internetten verir. Bu yüzden yalnız tarayıcının bağlantı bilgisi kapatılır.
+    await oturum.addInitScript(() => {
+      Object.defineProperty(navigator, 'onLine', {
+        get: () => window.localStorage.getItem('sinama-internet') !== 'yok',
+      });
+    });
+    const page = await oturum.newPage();
+    await ac(page, YOL, { rol: 'ortak', genislik: IPHONE4 });
+    await soru(page, 'Kartvizit var mı?');
+    await internet(page, false);
+    for (const no of [1, 2, 3]) {
+      await cek(page, no === 1 ? ILK : EKLE, await kartFotografi(page, `Kart ${no}`));
+      await expect(dugme(page, `${no}. kartın ön yüzünü büyütün`)).toBeVisible();
+    }
+    await expect(page.getByText('İnternet yok. Kartlar bu telefonda saklandı.')).toBeVisible();
+    await page.close();
+  });
+
+  test.afterAll(async () => {
+    await oturum?.close();
+  });
+
+  test('sayfa yeniden açılınca kartlar bir kez gider', async () => {
+    const page = await oturum.newPage();
+    await ac(page, YOL, { rol: 'ortak', genislik: IPHONE4 });
+    await soru(page, '3 kart çektiniz');
+    await dugme(page, KONTROL).click();
+    await soru(page, 'En çok kiminle konuştunuz?');
+    await secenek(page, '2. kart').click();
+    await dugme(page, 'Devam edin').click();
+    await page.getByRole('textbox', { name: 'Ad ve soyad' }).fill('Ece Örnek');
+    await page.getByRole('textbox', { name: 'Telefon' }).pressSequentially('5550102032');
+    await dugme(page, 'Devam edin').click();
+    await soru(page, 'Ne konuştunuz?');
+    await page.reload();
+    await soru(page, 'Ne konuştunuz?');
+    const once = (await sonAday(page)).adaySayisi;
+    expect((await saklananFotograflar(page)).length).toBe(3);
+    await internet(page, true);
+    await expect
+      .poll(async () => (await saklanan(page)).isler.every((i) => i.durum === 'bitti'), {
+        timeout: 20_000,
+      })
+      .toBe(true);
+    expect(await sonAday(page)).toMatchObject({ adaySayisi: once + 1, ad: 'Ece Örnek', foto: 3 });
+  });
 });
 
 test('büyük fotoğraf kapanınca odak döner, silinen son kart geri gelir', async ({ page }) => {
