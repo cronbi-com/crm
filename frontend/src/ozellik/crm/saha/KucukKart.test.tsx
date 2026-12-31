@@ -52,13 +52,13 @@ describe('kartın küçük resmi', () => {
     expect(resim()).toBeNull();
   });
 
-  const yuzleriCiz = () => {
+  const yuzleriCiz = (kart = kisi) => {
     const model = {
       cekim: { pencere: {} },
       mesgul: false,
       kilitli: false,
     } as unknown as KartAkisi;
-    yonlendiriciIleCiz(<KartYuzleri model={model} kisi={kisi} no={1} />, {
+    yonlendiriciIleCiz(<KartYuzleri model={model} kisi={kart} no={1} />, {
       oturum: ornekOturum('ortak'),
       yol: '/crm/hizli-kayit',
     });
@@ -76,6 +76,26 @@ describe('kartın küçük resmi', () => {
     fireEvent.error(fotograf);
     expect(screen.getByText('Fotoğraf açılamadı.')).toBeInTheDocument();
     expect(screen.queryByText('Çekildi')).not.toBeInTheDocument();
+  });
+
+  it('ön ve arka yüzün fotoğraf sonucunu ayrı bildirir', async () => {
+    cihaz.foto = new Blob(['abc'], { type: 'image/jpeg' });
+    yuzleriCiz({
+      ...kisi,
+      yuzler: { ...kisi.yuzler, arka: { foto: 'f2', okuma: 'okundu', deneme: 1 } },
+    });
+    const on = await screen.findByRole('button', { name: '1. kartın ön yüzünü büyütün' });
+    const arka = screen.getByRole('button', { name: '1. kartın arka yüzünü büyütün' });
+    const durumlar = screen.getAllByRole('status');
+    expect(durumlar).toHaveLength(2);
+    for (const durum of durumlar) expect(durum).toBeEmptyDOMElement();
+    await waitFor(() => expect(document.querySelectorAll('img')).toHaveLength(2));
+    fireEvent.error(on.querySelector('img') as HTMLImageElement);
+    expect(durumlar[0]).toHaveTextContent('1. kartın ön yüzü açılamadı.');
+    expect(durumlar[1]).toBeEmptyDOMElement();
+    fireEvent.load(arka.querySelector('img') as HTMLImageElement);
+    expect(durumlar[0]).toHaveTextContent('1. kartın ön yüzü açılamadı.');
+    expect(durumlar[1]).toHaveTextContent('1. kartın arka yüzü çekildi.');
   });
 
   it('düğmenin adı açılamayan fotoğrafı da söyler', async () => {

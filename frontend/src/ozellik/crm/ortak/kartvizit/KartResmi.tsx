@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
-import { useCallback, useState } from 'react';
+import { useLocation } from '@tanstack/react-router';
+import { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { sorguAnahtari } from '@/baglanti/api';
 import { useSahaFotosu } from '@/baglanti/saha';
@@ -16,13 +17,28 @@ import stiller from './kartvizit.module.css';
 import { yakinlastirmaKur, type Yakinlastirma } from './yakinlastirma';
 
 /**
+ * Ekran genişliği değişince kabuk kartı yeniden kurabilir. Yönlendiricinin o anki konum
+ * nesnesi aynı kalır. Yeni pencerede nesne değişir. Geçmişe ve adrese bilgi yazılmaz.
+ */
+const sonDeneme = new WeakMap<object, { kod: string; sayi: number }>();
+
+/**
  * Tek kartın fotoğrafı. Sunucudaki fotoğraf yetkili istekle alınır: `<img src>` oturum taşımaz.
  * Fotoğraf bellekte yalnız ekranda durduğu sürece kalır.
  */
 export function KartResmi({ foto, ad }: { foto: KartFotosu; ad: string }) {
   const { t } = useTranslation();
   const [olcek, setOlcek] = useState(EN_AZ_OLCEK);
-  const [deneme, setDeneme] = useState(1);
+  const konum = useLocation();
+  const [deneme, setDeneme] = useState(() => {
+    const onceki = sonDeneme.get(konum);
+    return onceki?.kod === foto.kod ? onceki.sayi : 1;
+  });
+  useEffect(() => {
+    if (!konum.hash.startsWith('kartvizit-') || foto.yerel) return;
+    if (deneme === 1) sonDeneme.delete(konum);
+    else sonDeneme.set(konum, { kod: foto.kod, sayi: deneme });
+  }, [deneme, foto.kod, foto.yerel, konum]);
   const [yakin, setYakin] = useState<Yakinlastirma | null>(null);
   // Yeni istek sırasında düğme kalkar. Kişi başka bir alana geçtiyse odağı geri almayın.
   const hatayiGoster = useCallback(

@@ -45,7 +45,7 @@ export function KucukKart({
 }: {
   kisi: SahaKisisi;
   yuz: Yuz;
-  buyut?: { ad: string; ac: (dugme: HTMLButtonElement) => void };
+  buyut?: { no: number; ac: (dugme: HTMLButtonElement) => void };
 }) {
   const { t } = useTranslation();
   const cekilen = kisi.yuzler[yuz];
@@ -77,6 +77,19 @@ export function KucukKart({
       </span>
     );
   if (!buyut) return resim;
+  const { no } = buyut;
+  const acildi = adres && acilan === cekilen.foto;
+  function duyuru() {
+    if (adres === null) {
+      return yuz === 'on'
+        ? t('saha:kartlar.onAcilamadi', { no })
+        : t('saha:kartlar.arkaAcilamadi', { no });
+    }
+    if (!acildi) return null;
+    return yuz === 'on'
+      ? t('saha:kartlar.onCekildi', { no })
+      : t('saha:kartlar.arkaCekildi', { no });
+  }
   return (
     <>
       <button
@@ -86,10 +99,17 @@ export function KucukKart({
         onClick={(olay) => buyut.ac(olay.currentTarget)}
       >
         {/* Ekran okuyucu düğmenin adından sonra fotoğraf hatasını da okur. */}
-        <span className={stiller.gizliAd}>{buyut.ad}</span> {resim}
+        <span className={stiller.gizliAd}>
+          {yuz === 'on' ? t('saha:kartlar.buyut.on', { no }) : t('saha:kartlar.buyut.arka', { no })}
+        </span>{' '}
+        {resim}
       </button>
-      {adres && acilan === cekilen.foto ? (
-        <p className={stiller.cekildi}>
+      {/* Yazıları okuma durumu ayrı bildirilir. Burada yalnız bu yüzün fotoğrafı duyurulur. */}
+      <span role="status" aria-atomic="true" className={saha.ekranDisi}>
+        {duyuru()}
+      </span>
+      {acildi ? (
+        <p className={stiller.cekildi} aria-hidden="true">
           <CheckIcon aria-hidden size={20} /> {t('saha:kartlar.cekildi')}
         </p>
       ) : null}
@@ -214,14 +234,7 @@ export function KartYuzleri({
           <div key={yuz} className={stiller.yuz} data-yuz={yuz}>
             <YuzAdi yuz={yuz} />
             {kisi.yuzler[yuz] ? (
-              <KucukKart
-                kisi={kisi}
-                yuz={yuz}
-                buyut={{
-                  ad: t(yuz === 'on' ? 'saha:kartlar.buyut.on' : 'saha:kartlar.buyut.arka', { no }),
-                  ac: (dugme) => ac(dugme, yuz),
-                }}
-              />
+              <KucukKart kisi={kisi} yuz={yuz} buyut={{ no, ac: (dugme) => ac(dugme, yuz) }} />
             ) : (
               <>
                 <KartSablonu yuz={yuz} />
