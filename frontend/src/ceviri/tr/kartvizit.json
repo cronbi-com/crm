@@ -9,6 +9,8 @@
   "sahne": "Kartvizitin fotoğrafı",
   "aciliyor": "Fotoğraf açılıyor.",
   "acilamadi": "Fotoğraf açılamadı.",
+  "tekrarAcilamadi": "Fotoğraf {{sayi}}. denemede de açılamadı.",
+  "dosyaSorunu": "Dosya bozuk olabilir.",
   "yeniCekin": "Kartı yeniden çekin.",
   "yakin": "Yakınlaştırın",
   "uzak": "Uzaklaştırın",

@@ -22,7 +22,19 @@ import { yakinlastirmaKur, type Yakinlastirma } from './yakinlastirma';
 export function KartResmi({ foto, ad }: { foto: KartFotosu; ad: string }) {
   const { t } = useTranslation();
   const [olcek, setOlcek] = useState(EN_AZ_OLCEK);
+  const [deneme, setDeneme] = useState(1);
   const [yakin, setYakin] = useState<Yakinlastirma | null>(null);
+  // Yeni istek sırasında düğme kalkar. Kişi başka bir alana geçtiyse odağı geri almayın.
+  const hatayiGoster = useCallback(
+    (kutu: HTMLDivElement | null) => {
+      if (!kutu || deneme === 1) return;
+      const belge = kutu.ownerDocument;
+      if (belge.activeElement !== belge.body && !kutu.contains(belge.activeElement)) return;
+      kutu.querySelector('button')?.focus({ preventScroll: true });
+      kutu.scrollIntoView?.({ block: 'nearest' });
+    },
+    [deneme],
+  );
   const sahneyiKur = useCallback((sahne: HTMLDivElement | null) => {
     if (!sahne) return undefined;
     const kol = yakinlastirmaKur(sahne, setOlcek);
@@ -42,14 +54,23 @@ export function KartResmi({ foto, ad }: { foto: KartFotosu; ad: string }) {
   const blob = yerel ? cihazdaki : sorgu.data;
   const { adres, cizilemedi } = useFotografAdresi(blob);
 
+  if (!yerel && sorgu.isFetching) return <YukleniyorDurumu metin={t('kartvizit:aciliyor')} />;
   if (adres === null || (!yerel && sorgu.isError)) {
+    const tekrarDene = () => {
+      void sorgu.refetch({ cancelRefetch: false }).then(() => setDeneme((sayi) => sayi + 1));
+    };
+    const baslik =
+      deneme === 1 ? t('kartvizit:acilamadi') : t('kartvizit:tekrarAcilamadi', { sayi: deneme });
+    const aciklama = sorgu.isError ? hataMesaji(sorgu.error) : t('kartvizit:dosyaSorunu');
     return (
-      <HataDurumu
-        baslik={t('kartvizit:acilamadi')}
-        aciklama={yerel ? t('kartvizit:yeniCekin') : hataMesaji(sorgu.error)}
-        {...(yerel ? {} : { tekrarDene: () => void sorgu.refetch() })}
-        yuzey="yok"
-      />
+      <div ref={hatayiGoster}>
+        <HataDurumu
+          baslik={baslik}
+          aciklama={yerel ? t('kartvizit:yeniCekin') : aciklama}
+          {...(yerel ? {} : { tekrarDene })}
+          yuzey="yok"
+        />
+      </div>
     );
   }
   if (!adres) return <YukleniyorDurumu metin={t('kartvizit:aciliyor')} />;

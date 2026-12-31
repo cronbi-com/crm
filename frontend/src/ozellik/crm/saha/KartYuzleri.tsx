@@ -1,4 +1,4 @@
-import { useRef } from 'react';
+import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSahaFotosu, type SahaKisisi, type Yuz } from '@/baglanti/saha';
 import { IkincilDugme } from '@/katalog/IkincilDugme';
@@ -38,30 +38,62 @@ export const cihazKarti = (kisi: SahaKisisi): Kart => ({
  * Kartın küçük resmi. Fotoğraf çekilmediyse taslak resim, hazırlanırken ya da okunurken parıltı görünür.
  * Fotoğraf açılamazsa kutuda bunu söyleyen yazı durur. Kutu dar ise yalnız uyarı simgesi görünür.
  */
-export function KucukKart({ kisi, yuz }: { kisi: SahaKisisi; yuz: Yuz }) {
+export function KucukKart({
+  kisi,
+  yuz,
+  buyut,
+}: {
+  kisi: SahaKisisi;
+  yuz: Yuz;
+  buyut?: { ad: string; ac: (dugme: HTMLButtonElement) => void };
+}) {
   const { t } = useTranslation();
   const cekilen = kisi.yuzler[yuz];
   const { adres, cizilemedi } = useFotografAdresi(useSahaFotosu(cekilen?.foto));
+  const [acilan, setAcilan] = useState<string>();
   if (!cekilen) return <KartSablonu yuz={yuz} />;
-  if (adres === null)
-    return (
+  const resim =
+    adres === null ? (
       <span className={stiller.acilamadi} data-parca="fotograf-acilamadi">
         <WarningIcon aria-hidden size={20} />
         <span>{t('kartvizit:acilamadi')}</span>
       </span>
+    ) : (
+      <span
+        className={stiller.parilti}
+        data-gecis={!adres || cekilen.okuma === 'bekliyor' ? 'parilti' : undefined}
+      >
+        {adres ? (
+          <img
+            src={adres}
+            alt=""
+            className={stiller.resim}
+            onLoad={buyut ? () => setAcilan(cekilen.foto) : undefined}
+            onError={cizilemedi}
+          />
+        ) : (
+          <span className={stiller.resim} data-parca="fotograf-hazirlaniyor" />
+        )}
+      </span>
     );
+  if (!buyut) return resim;
   return (
-    <span
-      className={stiller.parilti}
-      data-gecis={!adres || cekilen.okuma === 'bekliyor' ? 'parilti' : undefined}
-    >
-      {adres ? (
-        // Resmin adını saran düğme ya da satır söyler.
-        <img src={adres} alt="" className={stiller.resim} onError={cizilemedi} />
-      ) : (
-        <span className={stiller.resim} data-parca="fotograf-hazirlaniyor" />
-      )}
-    </span>
+    <>
+      <button
+        type="button"
+        className={stiller.fotografDugmesi}
+        aria-haspopup="dialog"
+        onClick={(olay) => buyut.ac(olay.currentTarget)}
+      >
+        {/* Ekran okuyucu düğmenin adından sonra fotoğraf hatasını da okur. */}
+        <span className={stiller.gizliAd}>{buyut.ad}</span> {resim}
+      </button>
+      {adres && acilan === cekilen.foto ? (
+        <p className={stiller.cekildi}>
+          <CheckIcon aria-hidden size={20} /> {t('saha:kartlar.cekildi')}
+        </p>
+      ) : null}
+    </>
   );
 }
 
@@ -182,23 +214,14 @@ export function KartYuzleri({
           <div key={yuz} className={stiller.yuz} data-yuz={yuz}>
             <YuzAdi yuz={yuz} />
             {kisi.yuzler[yuz] ? (
-              <>
-                <button
-                  type="button"
-                  className={stiller.fotografDugmesi}
-                  aria-haspopup="dialog"
-                  onClick={(olay) => ac(olay.currentTarget, yuz)}
-                >
-                  {/* Ad `aria-label` değildir. Yoksa "Fotoğraf açılamadı." yazısı okunmaz. */}
-                  <span className={stiller.gizliAd}>
-                    {t(yuz === 'on' ? 'saha:kartlar.buyut.on' : 'saha:kartlar.buyut.arka', { no })}
-                  </span>{' '}
-                  <KucukKart kisi={kisi} yuz={yuz} />
-                </button>
-                <p className={stiller.cekildi}>
-                  <CheckIcon aria-hidden size={20} /> {t('saha:kartlar.cekildi')}
-                </p>
-              </>
+              <KucukKart
+                kisi={kisi}
+                yuz={yuz}
+                buyut={{
+                  ad: t(yuz === 'on' ? 'saha:kartlar.buyut.on' : 'saha:kartlar.buyut.arka', { no }),
+                  ac: (dugme) => ac(dugme, yuz),
+                }}
+              />
             ) : (
               <>
                 <KartSablonu yuz={yuz} />

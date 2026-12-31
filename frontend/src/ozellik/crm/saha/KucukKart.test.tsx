@@ -52,8 +52,7 @@ describe('kartın küçük resmi', () => {
     expect(resim()).toBeNull();
   });
 
-  it('düğmenin adı açılamayan fotoğrafı da söyler', async () => {
-    cihaz.foto = null;
+  const yuzleriCiz = () => {
     const model = {
       cekim: { pencere: {} },
       mesgul: false,
@@ -63,10 +62,30 @@ describe('kartın küçük resmi', () => {
       oturum: ornekOturum('ortak'),
       yol: '/crm/hizli-kayit',
     });
+  };
+
+  it('yalnız açılan yüz için “Çekildi” yazar', async () => {
+    cihaz.foto = new Blob(['abc'], { type: 'image/jpeg' });
+    yuzleriCiz();
+    const dugme = await screen.findByRole('button', { name: '1. kartın ön yüzünü büyütün' });
+    await waitFor(() => expect(dugme.querySelector('img')).not.toBeNull());
+    const fotograf = dugme.querySelector('img') as HTMLImageElement;
+    expect(screen.queryByText('Çekildi')).not.toBeInTheDocument();
+    fireEvent.load(fotograf);
+    expect(screen.getByText('Çekildi')).toBeInTheDocument();
+    fireEvent.error(fotograf);
+    expect(screen.getByText('Fotoğraf açılamadı.')).toBeInTheDocument();
+    expect(screen.queryByText('Çekildi')).not.toBeInTheDocument();
+  });
+
+  it('düğmenin adı açılamayan fotoğrafı da söyler', async () => {
+    cihaz.foto = null;
+    yuzleriCiz();
     expect(
       await screen.findByRole('button', {
         name: '1. kartın ön yüzünü büyütün Fotoğraf açılamadı.',
       }),
     ).toBeInTheDocument();
+    expect(screen.queryByText('Çekildi')).not.toBeInTheDocument();
   });
 });

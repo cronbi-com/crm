@@ -301,6 +301,73 @@ test('panelin güvenlik kuralı altında kart fotoğrafı gerçekten açılır',
   await expect.poll(() => genislik(buyuk)).toBeGreaterThan(0);
 });
 
+for (const genislik of [IPHONE4, ...GENISLIKLER]) {
+  const hatayiKaydet = async (page: Page) => {
+    const { width, height } = genislik;
+    if (width === 1440 || height === 480) {
+      await page.screenshot({ path: test.info().outputPath(`hata-${width}x${height}.png`) });
+    }
+  };
+
+  test(`${genislik.ad}: kartın bir yüzü açılmazsa öteki yüz işaretlenir`, async ({ page }) => {
+    await ac(page, YOL, { rol: 'ortak', genislik });
+    await kartCevabi(page, KART);
+    await cek(page, ILK, await kartFotografi(page));
+    await cek(page, '1. kartın arka yüzünü çekin', await kartFotografi(page, 'Arka'));
+    const on = page.locator('[data-yuz="on"]');
+    const arka = page.locator('[data-yuz="arka"]');
+    await expect(on.getByText('Çekildi')).toBeVisible();
+    await expect(arka.getByText('Çekildi')).toBeVisible();
+    // Yalnız sayfadaki küçük resmi bozun. Cihazdaki dosya değişmez.
+    await on.locator('img').evaluate((resim) => {
+      resim.setAttribute('src', 'data:image/jpeg;base64,YWJj');
+    });
+    await expect(on.getByText('Fotoğraf açılamadı.')).toBeVisible();
+    await expect(on.getByText('Çekildi')).toHaveCount(0);
+    await expect(arka.getByText('Çekildi')).toBeVisible();
+    await yerlesimiDenetle(page);
+    await hatayiKaydet(page);
+  });
+
+  test(`${genislik.ad}: sunucudaki kart açılamazsa sonuç görünür`, async ({ page }) => {
+    await ac(page, '/crm/adaylar/ADY-0001', { rol: 'ortak', genislik });
+    await kartCevabi(page, KART);
+    await dugme(page, 'Kişi ekleyin').click();
+    await cek(page, ILK, await kartFotografi(page));
+    await expect(
+      page.getByRole('dialog').getByRole('textbox', { name: 'Ad ve soyad' }),
+    ).toHaveValue('Ege Kartlı');
+    // İlk 700 milisaniyede uygulama yeni dolan alanları kaydetmez.
+    await page.waitForTimeout(800);
+    await dugme(page, 'Kişiyi kaydedin').click();
+    const acan = dugme(page, 'Kartviziti açın: Ege Kartlı');
+    await expect(acan).toBeVisible();
+    // Örnek sunucu dosyayı verir ama tarayıcı içeriği resim olarak açamaz.
+    await page.evaluate(async () => {
+      const yol = '/src/baglanti/api/mock/crm.ts';
+      const { crmDeposu } = (await import(yol)) as {
+        crmDeposu: () => { ekler: { kayit_kodu: string; icerik: Uint8Array }[] };
+      };
+      const ek = crmDeposu().ekler.findLast((e) => e.kayit_kodu === 'ADY-0001');
+      if (!ek) throw new Error('Örnek kart fotoğrafı bulunamadı.');
+      ek.icerik = new Uint8Array([1, 2, 3]);
+    });
+    await acan.click();
+    await expect(page.getByText('Fotoğraf açılamadı.')).toBeVisible();
+    const tekrar = dugme(page, 'Tekrar deneyin');
+    await tekrar.click();
+    const sonuc = page.getByText('Fotoğraf 2. denemede de açılamadı.');
+    await expect(sonuc).toBeInViewport({ ratio: 1 });
+    await tekrar.press('Enter');
+    await expect(page.getByText('Fotoğraf 3. denemede de açılamadı.')).toBeInViewport({ ratio: 1 });
+    await expect(tekrar).toBeFocused();
+    await yerlesimiDenetle(page);
+    await hatayiKaydet(page);
+    await page.keyboard.press('Escape');
+    await expect(acan).toBeFocused();
+  });
+}
+
 test('kartın arkası aynı kişiye yazılır, yüzler şablonla ayrılır', async ({ page }) => {
   await ac(page, YOL, { rol: 'ortak', genislik: IPHONE4 });
   await kartCevabi(page, KART);
