@@ -251,7 +251,54 @@ test('büyük fotoğraf kapanınca odak döner, silinen son kart geri gelir', as
   await expect(page.getByText('Fotoğraf silindi.')).toBeVisible();
   await dugme(page, 'Geri alın').click();
   await expect(kucuk).toBeVisible();
-  await expect(kucuk.locator('img')).toHaveAttribute('src', /^blob:/);
+  await expect(kucuk.locator('img')).toHaveAttribute('src', /^data:image\/jpeg;base64,/);
+});
+
+/** Panelin güvenlik kuralı. Kaynağı istoc panelindeki `frontend/nginx.conf.template` dosyasıdır. */
+const PANEL_KURALI = [
+  "default-src 'self'",
+  "script-src 'self' 'unsafe-inline' 'unsafe-eval'",
+  "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+  "img-src 'self' data: https:",
+  "font-src 'self' data: https://fonts.gstatic.com",
+  "connect-src 'self'",
+  "frame-ancestors 'none'",
+].join('; ');
+
+test('panelin güvenlik kuralı altında kart fotoğrafı gerçekten açılır', async ({ page }) => {
+  await page.route(`**${YOL}`, async (yol) => {
+    if (yol.request().resourceType() !== 'document') return yol.fallback();
+    const yanit = await yol.fetch();
+    return yol.fulfill({
+      response: yanit,
+      headers: { ...yanit.headers(), 'content-security-policy': PANEL_KURALI },
+    });
+  });
+  await ac(page, YOL, { rol: 'ortak', genislik: { width: 360, height: 640 } });
+  // Kural gerçekten yürürlükte mi? `blob:` resmi bu sayfada açılmaz.
+  const blobAcildi = await page.evaluate(async () => {
+    const tuval = document.createElement('canvas');
+    const blob = await new Promise<Blob | null>((coz) => tuval.toBlob(coz));
+    const resim = new Image();
+    resim.src = URL.createObjectURL(blob as Blob);
+    return resim.decode().then(
+      () => true,
+      () => false,
+    );
+  });
+  expect(blobAcildi).toBe(false);
+
+  await kartCevabi(page, KART);
+  await cek(page, ILK, await kartFotografi(page));
+  await cek(page, '1. kartın arka yüzünü çekin', await kartFotografi(page, 'Arka'));
+  const genislik = (resim: Locator) =>
+    resim.evaluate((oge) => (oge as HTMLImageElement).naturalWidth);
+  const kucuk = dugme(page, '1. kartın ön yüzünü büyütün');
+  for (const acan of [kucuk, dugme(page, '1. kartın arka yüzünü büyütün')])
+    await expect.poll(() => genislik(acan.locator('img'))).toBeGreaterThan(0);
+  await kucuk.click();
+  const buyuk = page.getByRole('dialog').getByRole('img', { name: /kartının ön yüzü$/ });
+  await expect.poll(() => genislik(buyuk)).toBeGreaterThan(0);
 });
 
 test('kartın arkası aynı kişiye yazılır, yüzler şablonla ayrılır', async ({ page }) => {

@@ -2,7 +2,7 @@
  * Kabul cümlesi: Tek dokunuş kartvizitin fotoğrafını uygulamanın içinde açar.
  * Pencere kapanınca fotoğraf bellekten silinir.
  */
-import { screen, waitFor } from '@testing-library/react';
+import { fireEvent, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -16,18 +16,13 @@ import { SatirKartDugmesi } from './KartDugmesi';
 import { yakinlastirmaKur } from './yakinlastirma';
 
 const istenen: string[] = [];
-const birakilan: string[] = [];
+/** Uçtan gelen üç bayt. Resim bu adresle görünür, `blob:` adresini panelin güvenlik kuralı açmaz. */
+const RESIM = 'data:image/jpeg;base64,/9j/';
 
 beforeAll(() => sunucu.listen({ onUnhandledFrame: 'error' }));
 beforeEach(() => {
   ornekRolSec('ortak');
   istenen.length = 0;
-  birakilan.length = 0;
-  let sira = 0;
-  Object.assign(URL, {
-    createObjectURL: () => `blob:kart-${(sira += 1)}`,
-    revokeObjectURL: (adres: string) => birakilan.push(adres),
-  });
   sunucu.use(
     http.get('*/api/v1/crm/ekler/:kod', ({ params }) => {
       istenen.push(String(params.kod));
@@ -67,12 +62,11 @@ describe('kartvizit penceresi', () => {
 
     await k.click(dugme);
     const resim = await screen.findByRole('img', { name: 'Ege Kartlı kartının ön yüzü' });
-    expect(resim).toHaveAttribute('src', 'blob:kart-1');
+    expect(resim).toHaveAttribute('src', RESIM);
     expect(istenen).toEqual(['EKL-1']);
-    expect(birakilan).toEqual([]);
 
     await k.click(screen.getByRole('button', { name: 'Listeye dönün' }));
-    await waitFor(() => expect(birakilan).toEqual(['blob:kart-1']));
+    await waitFor(() => expect(document.querySelector('img')).toBeNull());
     // Odağın düğmeye dönmesi tarayıcıda denenir (`testler/e2e/kartlar.spec.ts`).
     // Test ortamı kapanma hareketinin bitişini bildirmez.
   });
@@ -89,7 +83,15 @@ describe('kartvizit penceresi', () => {
     // Yalnız okuyan kişiye olmayan yüz önerilmez.
     expect(screen.queryByRole('button', { name: 'Arka yüze bakın' })).not.toBeInTheDocument();
     await waitFor(() => expect(istenen).toEqual(['EKL-1', 'EKL-2', 'EKL-3']));
-    await waitFor(() => expect(birakilan).toEqual(['blob:kart-1', 'blob:kart-2']));
+  });
+
+  it('fotoğraf çizilemezse kırık resim yerine nedeni yazar', async () => {
+    const k = userEvent.setup();
+    ciz(kart('bir', 'Ege Kartlı', 'EKL-1'));
+    await k.click(await screen.findByRole('button', { name: 'Kartviziti açın: Ege Kartlı' }));
+    fireEvent.error(await screen.findByRole('img', { name: 'Ege Kartlı kartının ön yüzü' }));
+    expect(await screen.findByText('Fotoğraf açılamadı.')).toBeInTheDocument();
+    expect(document.querySelector('img')).toBeNull();
   });
 
   it('sunucu fotoğrafı vermezse nedeni yazar', async () => {
