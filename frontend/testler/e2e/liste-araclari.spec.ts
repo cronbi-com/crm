@@ -929,6 +929,10 @@ test('internet yokken filtre düğmesi eski sayıyı yazmaz', async ({ page, con
   await expect(uygulaDugmesi).toHaveAttribute('aria-busy', 'false');
   await expect(gsm).toHaveAccessibleName('GSM');
   await expect(gsm).toHaveAttribute('aria-pressed', 'true');
+  // En küçük telefonda da yazı ve düğme kaydırmadan okunur.
+  await page.setViewportSize({ width: 320, height: 480 });
+  await expect(p.getByRole('alert')).toBeInViewport({ ratio: 1 });
+  await expect(p.getByRole('button', { name: 'Yeniden deneyin' })).toBeInViewport({ ratio: 1 });
   await page.screenshot({ path: testInfo.outputPath('internet-yok.png') });
   await context.setOffline(false);
   await expect(uygulaDugmesi).toHaveText('9 kaydı gösterin');

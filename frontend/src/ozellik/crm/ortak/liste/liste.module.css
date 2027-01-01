@@ -927,6 +927,8 @@
 }
 
 .ozetHatasi {
+  /* Kısa telefonda iki satır yazı ve düğme birlikte sığar. */
+  max-block-size: max(20vh, 6.5rem);
   display: flex;
   flex-wrap: wrap;
   gap: var(--sp-bosluk-b2);

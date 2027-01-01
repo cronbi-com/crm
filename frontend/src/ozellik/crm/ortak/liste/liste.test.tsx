@@ -1063,7 +1063,7 @@ it('internet yokken duraklayan özet eski sayıyı yeni sonuç gibi göstermez',
   expect(uygula).toHaveAttribute('aria-busy', 'false');
   // Uyarı nedeni söyler. Düğme yerinde kalır, yoksa klavye kullanan kişi yerini kaybeder.
   expect(screen.getByRole('alert')).toHaveTextContent(
-    'İnternet yok. Sayılar ve arama sonuçları bağlantı gelince görünür.',
+    'İnternet yok. Sonuçlar bağlantı gelince görünür.',
   );
   const yenile = screen.getByRole('button', { name: 'Yeniden deneyin' });
   yenile.focus();
