@@ -85,25 +85,30 @@ export function FiltreHatasi({
 export function OzetHatasi({
   birinci,
   ikinci,
+  internetYok = false,
 }: {
   birinci: (() => unknown) | undefined;
   ikinci?: (() => unknown) | undefined;
+  /** İstek bağlantı gelince kendiliğinden gider. Bu yüzden düğme çıkmaz. */
+  internetYok?: boolean;
 }) {
   const { t } = useTranslation();
   if (!birinci && !ikinci) return null;
   return (
     <div className={stiller.ozetHatasi}>
       <p role="alert" className={stiller.hata}>
-        {t('crm:filtre.ozetHatasi')}
+        {internetYok ? t('crm:filtre.ozetInternetYok') : t('crm:filtre.ozetHatasi')}
       </p>
-      <IkincilDugme
-        onClick={() => {
-          void birinci?.();
-          if (ikinci !== birinci) void ikinci?.();
-        }}
-      >
-        {t('crm:filtre.ozetiYenile')}
-      </IkincilDugme>
+      {internetYok ? null : (
+        <IkincilDugme
+          onClick={() => {
+            void birinci?.();
+            if (ikinci !== birinci) void ikinci?.();
+          }}
+        >
+          {t('crm:filtre.ozetiYenile')}
+        </IkincilDugme>
+      )}
     </div>
   );
 }

@@ -196,7 +196,7 @@ export function SutunSuzgeci({ denetim, alan }: { denetim: ListeDenetimi; alan: 
               {t('crm:bolge.kalkti', { il: kural.deger.join(', '), adlar: kalkanlar.join(', ') })}
             </p>
           ) : null}
-          <OzetHatasi birinci={canli.yenidenDene} />
+          <OzetHatasi birinci={canli.yenidenDene} internetYok={canli.durakladi} />
           {hata ? (
             <p id={hataKimligi} className={stiller.hata} role="alert">
               {hata}

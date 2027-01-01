@@ -2767,6 +2767,7 @@
     "sonrakiSecenekler": "Sonraki {{sayi}} seçeneği gösterin",
     "oncekiSecenekler": "Önceki seçenekleri gösterin",
     "ozetHatasi": "Filtre özeti yüklenemedi. Seçim yapabilirsiniz.",
+    "ozetInternetYok": "İnternet yok. Sayılar ve arama sonuçları bağlantı gelince görünür.",
     "ozetiYenile": "Yeniden deneyin",
     "kisaTelefon": "Baştaki 0 veya +90 dışında en az {{sayi}} rakam yazın.",
     "aramaBos": "Bu aramayla eşleşen seçenek yok.",

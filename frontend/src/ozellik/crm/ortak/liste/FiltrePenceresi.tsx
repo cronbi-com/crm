@@ -243,7 +243,11 @@ export function FiltrePenceresi({
       genislik="46rem"
       alt={
         <>
-          <OzetHatasi birinci={canli.yenidenDene} ikinci={filtresiz.yenidenDene} />
+          <OzetHatasi
+            birinci={canli.yenidenDene}
+            ikinci={filtresiz.yenidenDene}
+            internetYok={canli.durakladi || filtresiz.durakladi}
+          />
           <p role="status" className={stiller.kalkanlar} data-parca="kalkan-secim">
             {bildirim}
           </p>

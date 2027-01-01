@@ -1050,7 +1050,7 @@ it('internet yokken duraklayan özet eski sayıyı yeni sonuç gibi göstermez',
           bekliyor={canli.bekliyor}
           onDegis={vi.fn()}
         />
-        <OzetHatasi birinci={canli.yenidenDene} />
+        <OzetHatasi birinci={canli.yenidenDene} internetYok={canli.durakladi} />
       </>
     );
   }
@@ -1061,9 +1061,11 @@ it('internet yokken duraklayan özet eski sayıyı yeni sonuç gibi göstermez',
   expect(screen.getByRole('button', { name: 'Akın' })).toBeVisible();
   // İstek yolda değildir. Ekran okuyucu düğmeyi meşgul duymaz.
   expect(uygula).toHaveAttribute('aria-busy', 'false');
-  expect(screen.getByRole('alert')).toBeVisible();
-  fireEvent.click(screen.getByRole('button', { name: 'Yeniden deneyin' }));
-  expect(refetch).toHaveBeenCalled();
+  // Uyarı nedeni söyler. İstek bağlantı gelince kendiliğinden gider, düğmenin yapacağı iş yoktur.
+  expect(screen.getByRole('alert')).toHaveTextContent(
+    'İnternet yok. Sayılar ve arama sonuçları bağlantı gelince görünür.',
+  );
+  expect(screen.queryByRole('button', { name: 'Yeniden deneyin' })).toBeNull();
 });
 
 it('özet beklerken seçenekler çalışır ve önceki satır sayıları görünmez', async () => {

@@ -172,7 +172,11 @@ export function BolgePenceresi({
     );
     alt = (
       <>
-        <OzetHatasi birinci={canli.yenidenDene} ikinci={bolgesiz.yenidenDene} />
+        <OzetHatasi
+          birinci={canli.yenidenDene}
+          ikinci={bolgesiz.yenidenDene}
+          internetYok={canli.durakladi || bolgesiz.durakladi}
+        />
         {hata ? (
           <p className={stiller.hata} role="alert">
             {hata}

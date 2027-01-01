@@ -71,10 +71,10 @@ export function KartResmi({ foto, ad }: { foto: KartFotosu; ad: string }) {
   const { adres, cizilemedi } = useFotografAdresi(blob);
 
   // İnternet yokken istek yola çıkmaz, duraklar. Bağlantı gelince kendiliğinden gider.
-  const durakladi = !yerel && !blob && sorgu.isPaused;
+  const durakladi = !yerel && sorgu.isPaused;
 
   if (!yerel && sorgu.isFetching) return <YukleniyorDurumu metin={t('kartvizit:aciliyor')} />;
-  if (adres === null || durakladi || (!yerel && sorgu.isError)) {
+  if (adres === null || (durakladi && !blob) || (!yerel && sorgu.isError)) {
     const tekrarDene = () => {
       if (durakladi) {
         setDeneme((sayi) => sayi + 1);
