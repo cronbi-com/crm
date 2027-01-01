@@ -158,6 +158,13 @@ def talepler(g: Gorunum, b) -> list:
     return g._rapor_talepleri
 
 
+def ortak_vergi_profili(g: Gorunum, talep: dict):
+    """Talebin ortağının vergi profili. Seçilmediyse `None` döner."""
+    from . import vergi
+
+    return vergi.profil_bul(g.vergi_profilleri, (g.ortaklar.get(talep["ortak_kodu"]) or {}).get("vergi_profili_kodu"))
+
+
 def vergi_dokumu(g: Gorunum, talep: dict):
     """Talebin vergi dökümü. Profil ortağın kaydından bulunur."""
     from . import vergi

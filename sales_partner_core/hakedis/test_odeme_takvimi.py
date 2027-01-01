@@ -544,6 +544,44 @@ class Inceleme(unittest.TestCase):
         d._dizinle()
         self.assertEqual(uo.odemeyi_isle(d, SAHIP, no, {"islem": "onayla"})[1]["durum"], "onaylandi")
 
+    def test_acilmayan_ayin_iadesi_eski_ayin_odemesini_geciktirmez(self):
+        d = depo_kur(kural(1, "2026-01-01", ayarlar=None), bugun="2026-10-20")
+        ode(d, "P0", "2026-10-05", 5000.0)
+        ay_ac(d, "2026-10", "2026-11-01")
+        ode(d, "P1", "2026-11-05", 10000.0)
+        ode(d, "P2", "2026-11-06", 2000.0)
+        # Ay kapandı ama ödeme talepleri henüz açılmadı.
+        d._bugun = "2026-12-01"
+        uo.kapanisi_baslat(d, SAHIP, "2026-11")
+        uo.kapanisi_ilerlet(d, SAHIP, "2026-11", {"islem": "kapat"})
+        olaylar.iade_isle(d, "P1")
+        self.assertEqual([t[2] for t in talepler(d)], [500.0])
+        self.assertEqual(Gorunum(d, "istoc").odeme_plani.devreden("O1"), 0)
+        uo.kapanisi_ilerlet(d, SAHIP, "2026-11", {"islem": "odeme_talebi_ac"})
+        self.assertEqual(sum(t[2] for t in talepler(d)), 700.0)
+        self.assertEqual(Gorunum(d, "istoc").odeme_plani.devreden("O1"), 0)
+
+    def test_vergi_profili_yokken_belge_istenmez_ve_neden_dogru_yazilir(self):
+        d = depo_kur(kural(1, "2026-01-01", ayarlar=None))
+        ode(d)
+        ay_ac(d, gun="2026-12-01")
+        no = next(t["no"] for t in d.odeme_talepleri() if t["tutar"] > 0)
+        self.assertEqual(len(uo.belgeler(Gorunum(d, "istoc"), SAHIP)), 1)
+        d._ortaklar[0]["vergi_profili_kodu"] = None
+        d._dizinle()
+        g = Gorunum(d, "istoc")
+        self.assertEqual(uo.belgeler(g, SAHIP), [])
+        self.assertEqual(vergi.eksik_neden(None), "Ortağın vergi profili henüz seçilmedi.")
+        self.assertEqual(vergi.eksik_neden({"kod": "gider-pusulasi"}), "Stopaj oranını muhasebe ekibi henüz belirlemedi.")
+        self.assertTrue(no)
+
+    def test_toplu_onay_yinelenen_numarayi_bir_kez_sayar(self):
+        d = depo_kur(kural(1, "2026-01-01", ayarlar=None))
+        ode(d)
+        ay_ac(d, gun="2026-12-01")
+        no = next(t["no"] for t in d.odeme_talepleri() if t["tutar"] > 0)
+        self.assertEqual(uo.odemeleri_toplu_onayla(d, SAHIP, {"nolar": [no, no]})[1]["onaylanan_sayisi"], 1)
+
     def test_eski_kodla_yayinlanan_surum_gecmise_uygulanmaz(self):
         d = depo_kur(kural(1, "2026-11-08", "onayli"))
         self.assertEqual(ode(d)["satirlar"], [])

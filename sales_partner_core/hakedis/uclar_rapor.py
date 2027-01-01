@@ -12,7 +12,7 @@ from __future__ import annotations
 
 import re
 
-from . import kapanis, odeme_plani, sayi
+from . import kapanis, odeme_plani, sayi, vergi
 from . import kural_metni as km
 from . import rapor_kayitlar as rk
 from . import rapor_kurallar as rkr
@@ -36,6 +36,7 @@ from .rapor_ortak import (
     talepler,
     tam,
     topla,
+    ortak_vergi_profili,
     vergi_dokumu,
     yuzde_metni,
 )
@@ -1088,7 +1089,7 @@ def _odeme_raporu(g: Gorunum, b, nesne: str, no: str):
         else:
             ciftler.append(
                 {
-                    "neden": "Stopaj oranını muhasebe ekibi henüz belirlemedi.",
+                    "neden": vergi.eksik_neden(ortak_vergi_profili(g, talep)),
                     "sonuc": "Hesaba yatacak tutar henüz belli değil.",
                 }
             )
@@ -1110,11 +1111,12 @@ def _odeme_raporu(g: Gorunum, b, nesne: str, no: str):
         },
         ay_kaynagi(b, talep["ay"], talep["ortak_kodu"] if b.personel else None),
     ]
-    if dokum:
+    profil = ortak_vergi_profili(g, talep)
+    if dokum and profil:
         kaynaklar.append(
             {
                 "tur": "vergi-profili",
-                "kimlik": (g.ortaklar.get(talep["ortak_kodu"]) or {}).get("vergi_profili_kodu") or "fatura",
+                "kimlik": profil["kod"],
                 "surum": None,
                 "baslik": "Vergi profili",
                 "adres": "/yonetim/vergi" if b.personel else "/profil",

@@ -354,6 +354,8 @@ Bir müşterinin 5 Kasım 2026 Perşembe günü ödediğini düşünün. İlk va
 
 - Talebin tutarı değişirse eski belge geçmez. Ortak belgeyi yeniden yükler.
 - Ortağın vergi profili yoksa nakit ödeme onaylanmaz. Sunucu 409 `vergi-profili-yok` döner.
+- Vergi profili seçilmeden ortaktan belge istenmez.
+- Aktarılan ortağın vergi profili türünden gelir. Aktarımdan önce türün vergi profilini muhasebe seçmelidir.
 
 ### Aynı anda gelen işler
 

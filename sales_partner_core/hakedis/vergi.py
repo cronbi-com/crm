@@ -101,6 +101,11 @@ def talep_secenekleri(durum: str, rol: str) -> list:
     return {"bekliyor": ["onayla", "beklet"], "bekletildi": ["onayla"]}.get(durum, [])
 
 
+def eksik_neden(profil) -> str:
+    """Ödenecek tutarın neden belli olmadığını söyler."""
+    return "Stopaj oranını muhasebe ekibi henüz belirlemedi." if profil else "Ortağın vergi profili henüz seçilmedi."
+
+
 def profil_gerekli_mi(talep: dict, profil) -> bool:
     """Nakit ödemede vergi profili eksik mi? Eksikse ödenecek tutar bilinemez ve onay verilmez."""
     return talep["odeme_bicimi"] == "nakit" and not profil

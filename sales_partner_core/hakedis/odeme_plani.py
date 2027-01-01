@@ -290,6 +290,9 @@ class OdemePlani:
             k = self.kapanislar.get(s["ay"])
             if s["ay"] in eski or (k and k["durum"] == "odeme_talebi_acildi" and s["ay"] not in planli_aylar):
                 continue
+            # Asıl satırın ayı açılmadıysa alacağı da yoktur. İade o ay açılınca düşülür.
+            if not self._acilis_gunu(s["ay"]) and not (ilgili is not None and self._acilis_gunu(ilgili["ay"])):
+                continue
             eksi -= _d(s["hakedis"])
 
         # 4. Başka aydaki satırı eksilten düzeltmeler. İki aydan biri açılınca eksi bir kez düşülür.

@@ -30,6 +30,7 @@ from .rapor_ortak import (
     karlilik_satirlari,
     kural_kaynagi,
     talepler,
+    ortak_vergi_profili,
     vergi_dokumu,
 )
 from .sayi import ay_metni, gun_metni, kurus, sayi_metni, tutar_metni
@@ -330,7 +331,7 @@ def _odeme(g: Gorunum, b, nesne: str, no: str):
                 )
             )
         elif dokum["stopaj"] is None:
-            adimlar.append(_adim("vergi", "Stopaj oranını muhasebe ekibi henüz belirlemedi."))
+            adimlar.append(_adim("vergi", vergi.eksik_neden(ortak_vergi_profili(g, talep))))
         if dokum["odenecek"] is not None:
             yatan = tutar_metni(dokum["odenecek"])
             adimlar.append(_adim("vergi", f"Hesabınıza {yatan} yatar." if siz else f"{ad} hesabına {yatan} yatar.", {"odenecek": dokum["odenecek"]}))
@@ -347,9 +348,9 @@ def _odeme(g: Gorunum, b, nesne: str, no: str):
         _kaynak("odeme-talebi", talep["no"], f"{talep['no']} numaralı ödeme talebi", "/yonetim/odemeler" if b.personel else "/odemeler"),
         ay_kaynagi(b, talep["ay"], talep["ortak_kodu"] if b.personel else None),
     ]
-    if dokum:
-        profil = (g.ortaklar.get(talep["ortak_kodu"]) or {}).get("vergi_profili_kodu") or "fatura"
-        kaynaklar.append(_kaynak("vergi-profili", profil, "Vergi profili", "/yonetim/vergi" if b.personel else "/profil"))
+    profil = ortak_vergi_profili(g, talep)
+    if dokum and profil:
+        kaynaklar.append(_kaynak("vergi-profili", profil["kod"], "Vergi profili", "/yonetim/vergi" if b.personel else "/profil"))
     if kapanis_kaydi:
         kaynaklar.append(kapanis_kaynagi(b, talep["ay"]))
     return _cevap(g, nesne, no, adimlar, kaynaklar)

@@ -187,7 +187,10 @@ def belgeler(g: Gorunum, b) -> list:
         if talep["belge_durumu"] == "gerekmiyor":
             continue
         profil = _profil(g, talep["ortak_kodu"])
-        tur = (profil or {}).get("belge_turu", "fatura")
+        if not profil:
+            # Vergi profili seçilmeden belgenin türü ve tutarı bilinmez. Ortaktan belge istenmez.
+            continue
+        tur = profil.get("belge_turu", "fatura")
         if tur in ("yok", "bordro"):
             continue
         dokum = vergi.vergi_dokumu(talep, profil) or {}
@@ -385,7 +388,7 @@ def odemeleri_toplu_onayla(depo, b, govde=None):
     depo.kilitle(b.proje)
     g = Gorunum(depo, b.proje)
     secilenler = []
-    for no in nolar:
+    for no in dict.fromkeys(nolar):
         talep = _acik_talep(g, no)
         ayrinti = _yonetim_talebi(g, talep, b.rol)
         if ayrinti["durum"] != "bekliyor":
