@@ -174,6 +174,291 @@ test('var olan numara kaydı bulur, not ve randevu o kayda yazılır', async ({ 
   await expect(page.getByText('Fiyat sordu.').first()).toBeVisible();
 });
 
+test('internet yokken uyarı not alanını ve alttaki düğmeleri örtmez', async ({
+  page,
+  context,
+  browserName,
+}) => {
+  await ac(page, YOL, { rol: 'ortak', genislik: IPHONE4 });
+  await musteriyiKaydet(page);
+  const satir = page.locator('[data-kaydirma] > [role="status"]:has(> [data-gecis="acilir"])');
+  const gecis = satir.locator('[data-gecis="acilir"]');
+  const sure = () => gecis.evaluate((oge) => parseFloat(getComputedStyle(oge).transitionDuration));
+  await expect(satir).toHaveCSS('position', 'absolute');
+  await context.setOffline(true);
+  await onay(page, 'Fiyat sordu.').click();
+  await expect(page.getByText('İnternet yok. Notunuz bekliyor.')).toBeVisible();
+  await expect(gecis).toHaveAttribute('data-acik', 'true');
+  const acilis = await sure();
+  expect(acilis).toBeGreaterThan(0);
+  await goruntude(page, 'Bağlantı uyarısını kapatın');
+  await goruntude(page, 'Randevu yok, bitirin');
+  await goruntude(page, 'Randevu verin');
+  await page.screenshot({ path: test.info().outputPath('320-uyari.png'), animations: 'disabled' });
+  await dugme(page, 'Başka not yazın').click();
+  const alan = page.getByRole('textbox', { name: 'Notunuz' });
+  await expect(alan).toBeFocused();
+  await page.setViewportSize(KLAVYE_ACIK);
+  await alan.pressSequentially('Teslim günü');
+  await expect(alan).toBeInViewport({ ratio: 1 });
+  await goruntude(page, 'Ekleyin');
+  await page.keyboard.press(browserName === 'webkit' ? 'Alt+Tab' : 'Tab');
+  await expect(dugme(page, 'Ekleyin')).toBeFocused();
+  await goruntude(page, 'Ekleyin');
+  await goruntude(page, 'Randevu yok, bitirin');
+  await goruntude(page, 'Randevu verin');
+  await page.screenshot({ path: test.info().outputPath('320-tab.png'), animations: 'disabled' });
+  await page.setViewportSize(IPHONE4);
+  await dugme(page, 'Bağlantı uyarısını kapatın').click();
+  await expect(page.getByText('İnternet yok. Notunuz bekliyor.')).toBeHidden();
+  await expect(gecis).toBeEmpty();
+  await expect(satir).toHaveCSS('position', 'absolute');
+  const kapanis = await sure();
+  expect(kapanis).toBeGreaterThan(0);
+  await test.info().attach('gecis.json', {
+    body: JSON.stringify({ acilis, kapanis }),
+    contentType: 'application/json',
+  });
+  await expect(page.getByRole('heading', { name: 'Ne konuştunuz?' })).toBeFocused();
+  await expect(alan).toHaveValue('Teslim günü');
+  await expect(onay(page, 'Fiyat sordu.')).toBeChecked();
+  await page.screenshot({ path: test.info().outputPath('320-kapali.png'), animations: 'disabled' });
+});
+
+test('büyütülen yazıda bağlantı uyarısı işlem düğmelerini kapatmaz', async ({ page, context }) => {
+  await ac(page, YOL, { rol: 'ortak', genislik: IPHONE4 });
+  await musteriyiKaydet(page);
+  await context.setOffline(true);
+  await onay(page, 'Fiyat sordu.').click();
+  const uyari = page.getByText('İnternet yok. Notunuz bekliyor.');
+  await expect(uyari).toBeVisible();
+  await page.addStyleTag({ content: '[data-sayfa="hizli-kayit"] { --sp-yazi-govde: 32px; }' });
+  await expect(uyari).toHaveCSS('font-size', '32px');
+  await goruntude(page, 'Randevu yok, bitirin');
+  await goruntude(page, 'Randevu verin');
+  await dugme(page, 'Randevu yok, bitirin').click({ trial: true });
+  await dugme(page, 'Randevu verin').click({ trial: true });
+  await dugme(page, 'Bağlantı uyarısını kapatın').scrollIntoViewIfNeeded();
+  await goruntude(page, 'Bağlantı uyarısını kapatın');
+  await page.screenshot({ path: test.info().outputPath('320-buyuk.png'), animations: 'disabled' });
+  await dugme(page, 'Bağlantı uyarısını kapatın').click();
+  await expect(uyari).toBeHidden();
+});
+
+test.describe('Bağlantı uyarısı', () => {
+  test.use({ hasTouch: true, reducedMotion: 'reduce' });
+
+  const dik = { width: 768, height: 1024 };
+  const yatay = { width: 1024, height: 768 };
+  test('çevrimdışı kayıtta 1024 pikselden 320 piksele geçilebilir', async ({ page, context }) => {
+    await ac(page, YOL, { rol: 'ortak', genislik: yatay });
+    await musteriyiKaydet(page);
+    await context.setOffline(true);
+    await onay(page, 'Fiyat sordu.').tap();
+    await expect(page.getByText('İnternet yok. Notunuz bekliyor.')).toBeVisible();
+    await page.setViewportSize(IPHONE4);
+    await page.screenshot({ path: test.info().outputPath('320.png'), scale: 'css' });
+    await yerlesimiDenetle(page);
+    await goruntude(page, 'Randevu verin');
+    await dugme(page, 'Bağlantı uyarısını kapatın').tap();
+    await expect(onay(page, 'Fiyat sordu.')).toBeChecked();
+  });
+
+  for (const [ilk, diger] of [
+    [dik, yatay],
+    [yatay, dik],
+  ] as const) {
+    test(`${ilk.width} pikselden çevrimdışı dönüşte not ve odak korunur`, async ({
+      page,
+      context,
+    }) => {
+      const kabuklar = new Set<string>();
+      page.on('request', (istek) => {
+        const yol = new URL(istek.url()).pathname;
+        if (/\/(Telefon|Masaustu)Kabugu(?:\.tsx|-[\w-]+\.js)$/.test(yol)) kabuklar.add(yol);
+      });
+      await ac(page, YOL, { rol: 'ortak', genislik: ilk });
+      await musteriyiKaydet(page);
+      await context.setOffline(true);
+      const hazir = onay(page, 'Fiyat sordu.');
+      await hazir.tap();
+      const uyari = page.getByText('İnternet yok. Notunuz bekliyor.');
+      await expect(uyari).toBeVisible();
+      await dugme(page, 'Başka not yazın').tap();
+      const not = page.getByRole('textbox', { name: 'Notunuz' });
+      await not.fill('Teslim günü');
+      await expect(not).toBeFocused();
+
+      for (const boyut of [diger, ilk, diger]) {
+        await page.setViewportSize(boyut);
+        await yerlesimiDenetle(page);
+        await expect(not).toBeFocused();
+        await expect(not).toHaveValue('Teslim günü');
+        await expect(not).toBeInViewport({ ratio: 1 });
+        // Ekranda kalan alanın üstünü sabit işlem çubuğu da örtemez.
+        await expect
+          .poll(() =>
+            not.evaluate((alan) => {
+              const kutu = alan.getBoundingClientRect();
+              return document.elementFromPoint(kutu.x + kutu.width / 2, kutu.bottom - 1) === alan;
+            }),
+          )
+          .toBe(true);
+        await expect(hazir).toBeChecked();
+        await expect(uyari).toBeVisible();
+        await goruntude(page, 'Randevu yok, bitirin');
+        await goruntude(page, 'Randevu verin');
+        await page.screenshot({ path: test.info().outputPath(`${boyut.width}.png`), scale: 'css' });
+      }
+      expect(kabuklar.size).toBe(1);
+      await dugme(page, 'Bağlantı uyarısını kapatın').tap();
+      await expect(uyari).toBeHidden();
+      await not.focus();
+      const gonderildi = page.waitForResponse(
+        (yanit) => yanit.url().endsWith('/crm/notlar') && yanit.request().method() === 'POST',
+      );
+      await context.setOffline(false);
+      expect((await gonderildi).ok()).toBe(true);
+      await expect(not).toBeFocused();
+      await expect(not).toHaveValue('Teslim günü');
+      await expect(hazir).toBeChecked();
+      await dugme(page, 'Randevu yok, bitirin').tap();
+      await soru(page, 'Kayıt tamam');
+      expect(kabuklar.size).toBe(1);
+      await dugme(page, 'Kaydı açın').tap();
+      await expect(page.getByText('Fiyat sordu.')).toHaveCount(1);
+      await expect(page.getByText('Teslim günü')).toHaveCount(1);
+    });
+  }
+
+  for (const genislik of GENISLIKLER) {
+    test(`${genislik.ad}: uyarı dokunarak kapanır ve bekleyen not korunur`, async ({
+      page,
+      context,
+    }) => {
+      await ac(page, YOL, { rol: 'ortak', genislik });
+      await musteriyiKaydet(page);
+      await context.setOffline(true);
+      await onay(page, 'Fiyat sordu.').tap();
+      await expect(page.getByText('İnternet yok. Notunuz bekliyor.')).toBeVisible();
+      await yerlesimiDenetle(page);
+      await dugme(page, 'Randevu yok, bitirin').tap({ trial: true });
+      await dugme(page, 'Randevu verin').tap({ trial: true });
+      await page.screenshot({ path: test.info().outputPath(`${genislik.ad}.png`), scale: 'css' });
+      const kapat = dugme(page, 'Bağlantı uyarısını kapatın');
+      await kapat.tap();
+      await expect(kapat).toBeHidden();
+      await expect(onay(page, 'Fiyat sordu.')).toBeChecked();
+    });
+  }
+});
+
+test('bağlantı gelince odak uyarıdan özet başlığına döner', async ({
+  page,
+  context,
+  browserName,
+}) => {
+  await ac(page, YOL, { rol: 'ortak', genislik: IPHONE4 });
+  await musteriyiKaydet(page);
+  await context.setOffline(true);
+  await onay(page, 'Fiyat sordu.').click();
+  await dugme(page, 'Randevu yok, bitirin').click();
+  await soru(page, 'Kayıt sırada');
+  const kapat = dugme(page, 'Bağlantı uyarısını kapatın');
+  await page.keyboard.press(browserName === 'webkit' ? 'Alt+Tab' : 'Tab');
+  await expect(kapat).toBeFocused();
+  await context.setOffline(false);
+  await soru(page, 'Kayıt tamam');
+  await expect(kapat).toBeHidden();
+  const odak = await page.evaluate(() => ({
+    oge: document.activeElement?.tagName,
+    adim: document.activeElement?.hasAttribute('data-adim-basligi'),
+  }));
+  await test.info().attach('odak.json', {
+    body: JSON.stringify(odak),
+    contentType: 'application/json',
+  });
+  await page.screenshot({ path: test.info().outputPath('ozet-otomatik.png') });
+  expect(odak).toEqual({ oge: 'H2', adim: true });
+  await expect(page.getByRole('heading', { name: 'Kayıt tamam' })).toBeFocused();
+});
+
+for (const hata of [false, true]) {
+  const durum = hata ? 'izin okunamazsa' : 'yazma izni yoksa';
+  test(`hızlı kayıtta ${durum} dar ekranda erişim bilgisi görünür`, async ({ page }) => {
+    if (hata) {
+      await page.addInitScript(() => {
+        const asil = window.fetch.bind(window);
+        window.fetch = (girdi, secenekler) => {
+          const adres = girdi instanceof Request ? girdi.url : String(girdi);
+          if (adres.endsWith('/crm/izinler')) {
+            return Promise.resolve(new Response(null, { status: 403 }));
+          }
+          return asil(girdi, secenekler);
+        };
+      });
+    }
+    await ac(page, YOL, { rol: 'muhasebe', genislik: { width: 1024, height: 768 } });
+    const bilgi = page.getByText(hata ? 'Bu bilgi şu an açılmadı.' : 'Bu bilgiyi göremezsiniz.');
+    await expect(bilgi).toBeVisible();
+    await page.setViewportSize(IPHONE4);
+    await expect(bilgi).toBeInViewport({ ratio: 1 });
+    await yerlesimiDenetle(page);
+    await expect(numara(page)).toHaveCount(0);
+    await page.screenshot({ path: test.info().outputPath('izin-320.png') });
+  });
+}
+
+for (const tus of ['Enter', 'Space']) {
+  test(`kayıt sıradayken ${tus} ile uyarı kapanır ve tek kayıt gider`, async ({
+    page,
+    context,
+    browserName,
+  }) => {
+    await ac(page, YOL, { rol: 'ortak', genislik: IPHONE4 });
+    await numara(page).pressSequentially('5550102030');
+    await dugme(page, 'Devam edin').click();
+    await page.getByRole('textbox', { name: 'Ad ve soyad' }).fill('Deniz Örnek');
+    let kayitSayisi = 0;
+    page.on('request', (istek) => {
+      if (istek.method() === 'POST' && new URL(istek.url()).pathname.endsWith('/crm/adaylar')) {
+        kayitSayisi += 1;
+      }
+    });
+    await context.setOffline(true);
+    await dugme(page, 'Müşteriyi kaydedin').click();
+    await soru(page, 'Ne konuştunuz?');
+    await onay(page, 'Fiyat sordu.').click();
+    await dugme(page, 'Randevu yok, bitirin').click();
+    const baslik = page.getByRole('heading', { name: 'Kayıt sırada' });
+    const uyari = page.getByText('İnternet yok. Kaydınız bekliyor.');
+    const kapat = dugme(page, 'Bağlantı uyarısını kapatın');
+    await expect(baslik).toBeFocused();
+    await expect(uyari).toBeVisible();
+    await page.keyboard.press(browserName === 'webkit' ? 'Alt+Tab' : 'Tab');
+    await expect(kapat).toBeFocused();
+    await expect(kapat).toBeInViewport({ ratio: 1 });
+    await page.screenshot({
+      path: test.info().outputPath('ozet-odak.png'),
+      animations: 'disabled',
+    });
+    await page.keyboard.press(tus);
+    await expect(uyari).toBeHidden();
+    await expect(baslik).toBeFocused();
+    await expect(baslik).toBeInViewport({ ratio: 1 });
+    await expect(page.getByText('1 not yazdınız.')).toBeVisible();
+    await goruntude(page, 'Sıradaki müşteri');
+    await yerlesimiDenetle(page);
+    await page.screenshot({ path: test.info().outputPath('ozet-kapali.png') });
+    expect(kayitSayisi).toBe(0);
+    await context.setOffline(false);
+    await soru(page, 'Kayıt tamam');
+    await dugme(page, 'Kaydı açın').click();
+    await expect(page.getByText('Fiyat sordu.')).toHaveCount(1);
+    expect(kayitSayisi).toBe(1);
+  });
+}
+
 test('internet kesilince yazılan bekler, bağlantı gelince bir kez gider', async ({
   page,
   context,

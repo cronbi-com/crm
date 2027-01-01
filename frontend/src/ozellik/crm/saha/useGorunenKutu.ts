@@ -8,7 +8,13 @@ export function etkinAlaniGoster(kutu: HTMLElement) {
   const etkin = document.activeElement;
   if (!(etkin instanceof HTMLElement) || !etkin.matches('input, textarea')) return;
   if (!kutu.contains(etkin)) return;
-  (etkin.closest('[data-alan-grubu]') ?? etkin).scrollIntoView({ block: 'nearest' });
+  const alan = etkin.closest('[data-alan-grubu]') ?? etkin;
+  const cubuk = etkin
+    .closest('[data-sayfa="hizli-kayit"]:not([data-tam-ekran])')
+    ?.querySelector('[data-kabuk-cubugu="alt"]');
+  // Masaüstünde alan ekrana sığsa da sabit düğmelerin arkasında kalabilir.
+  const ortulu = cubuk && etkin.getBoundingClientRect().bottom > cubuk.getBoundingClientRect().top;
+  alan.scrollIntoView({ block: ortulu ? 'center' : 'nearest' });
 }
 
 /**

@@ -37,9 +37,14 @@ export function simdikiYerlesim(): Yerlesim {
  * Genişlik 1024 CSS pikselden azsa telefon, değilse masaüstü olur.
  * Sunucuda ve matchMedia yoksa telefon döner.
  */
+export function useEkranYerlesimi(): Yerlesim {
+  return useSyncExternalStore<Yerlesim>(abone, simdikiYerlesim, () => 'telefon');
+}
+
+/** Sayfalar, açık form veya pencere boyunca kabukla aynı yerleşimde kalır. */
 export function useYerlesim(): Yerlesim {
-  const anlik = useSyncExternalStore<Yerlesim>(abone, simdikiYerlesim, () => 'telefon');
-  return useContext(KabukYerlesimi)?.yerlesim ?? anlik;
+  const ekran = useEkranYerlesimi();
+  return useContext(KabukYerlesimi)?.yerlesim ?? ekran;
 }
 
 /** Pencereyi kapatınca veya sayfadan ayrılınca genişliği yeniden izle. */

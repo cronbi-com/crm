@@ -1,10 +1,11 @@
 import { Link } from '@tanstack/react-router';
-import { useEffect, useRef, type ReactNode } from 'react';
+import { useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ORNEK_VERI_ETKIN } from '@/baglanti/api/ornekVeri';
 import { useSahaBaglantisi } from '@/baglanti/saha';
+import { Acilir } from '@/katalog/Gecis';
 import { IkincilDugme } from '@/katalog/IkincilDugme';
-import { useYerlesim } from '@/uygulama/hooks/useYerlesim';
+import { KabukYerlesimi, useEkranYerlesimi } from '@/uygulama/hooks/useYerlesim';
 import { ArrowLeftIcon, XIcon } from '@/tasarim/simge';
 import { etkinAlaniGoster, useGorunenKutu } from './useGorunenKutu';
 import stiller from './saha.module.css';
@@ -32,7 +33,11 @@ export function Govde({ baslik, children }: { baslik: string; children: ReactNod
 
 /** Ana düğmenin yeri. Telefonda ekranın altında, klavye açıkken klavyenin üstünde durur. */
 export function AltAlan({ children }: { children: ReactNode }) {
-  return <div className={stiller.altAlan}>{children}</div>;
+  return (
+    <div className={stiller.altAlan} data-kabuk-cubugu="alt">
+      {children}
+    </div>
+  );
 }
 
 export function Baglanti({ adres, children }: { adres: string; children: ReactNode }) {
@@ -43,25 +48,62 @@ export function Baglanti({ adres, children }: { adres: string; children: ReactNo
   );
 }
 
-/** Bağlantı kesilince ne olduğunu söyler. Bağlantı varken hiçbir şey çizmez. */
-export function BaglantiDurumu({ bekleyen, not = false }: { bekleyen: boolean; not?: boolean }) {
+function basligaDon(uyari: HTMLElement) {
+  const govde = uyari.closest('[data-kaydirma]');
+  govde?.querySelector<HTMLElement>('[data-adim-basligi]')?.focus();
+}
+
+/** Kapatma yalnız o kesintiyi gizler. Bekleyen işlem ve yeni uyarılar korunur. */
+export function BaglantiDurumu({
+  bekleyen,
+  not = false,
+  kapatilabilir = false,
+}: {
+  bekleyen: boolean;
+  not?: boolean;
+  kapatilabilir?: boolean;
+}) {
   const { t } = useTranslation();
   const baglanti = useSahaBaglantisi();
-  const goster = bekleyen && baglanti !== 'var';
+  const uyari = useRef<HTMLDivElement>(null);
+  const sorun = bekleyen && baglanti !== 'var' ? baglanti : null;
+  const [kapatilan, setKapatilan] = useState<typeof sorun>(null);
+  if (kapatilan && kapatilan !== sorun) setKapatilan(null);
+  const acik = sorun !== null && kapatilan !== sorun;
+
+  useLayoutEffect(() => {
+    const oge = uyari.current;
+    if (!acik && oge?.contains(document.activeElement)) basligaDon(oge);
+  }, [acik]);
+
   return (
-    <div role="status">
-      {goster ? (
-        <p className={stiller.bekleyen} data-parca="baglanti-durumu">
-          <strong>
-            {baglanti === 'oturum-yok'
-              ? t('saha:baglanti.oturumYok')
-              : baglanti === 'sunucu-yok'
-                ? t('saha:baglanti.sunucuYok')
-                : t(not ? 'saha:baglanti.notYok' : 'saha:baglanti.yok')}
-          </strong>{' '}
-          {t(baglanti === 'oturum-yok' ? 'saha:baglanti.girisYapin' : 'saha:baglanti.aciklama')}
-        </p>
-      ) : null}
+    <div ref={uyari} role="status" className={stiller.baglantiDurumu}>
+      <Acilir acik={acik}>
+        <div className={stiller.bekleyen} data-parca="baglanti-durumu">
+          <p>
+            <strong>
+              {baglanti === 'oturum-yok'
+                ? t('saha:baglanti.oturumYok')
+                : baglanti === 'sunucu-yok'
+                  ? t('saha:baglanti.sunucuYok')
+                  : t(not ? 'saha:baglanti.notYok' : 'saha:baglanti.yok')}
+            </strong>{' '}
+            {t(baglanti === 'oturum-yok' ? 'saha:baglanti.girisYapin' : 'saha:baglanti.aciklama')}
+          </p>
+          {kapatilabilir ? (
+            <IkincilDugme
+              yalnizSimge
+              aria-label={t('saha:baglanti.dismiss')}
+              title={t('saha:baglanti.dismiss')}
+              icon={<XIcon aria-hidden size={24} />}
+              onClick={(olay) => {
+                basligaDon(olay.currentTarget);
+                setKapatilan(sorun);
+              }}
+            />
+          ) : null}
+        </div>
+      </Acilir>
     </div>
   );
 }
@@ -87,7 +129,8 @@ export function Cerceve({
   children: ReactNode;
 }) {
   const { t } = useTranslation();
-  const telefonda = useYerlesim() === 'telefon';
+  const kabuk = useContext(KabukYerlesimi)?.yerlesim;
+  const telefonda = useEkranYerlesimi() === 'telefon' || kabuk === 'telefon';
   const kutu = useGorunenKutu<HTMLDivElement>();
   const oncekiAdim = useRef<string | null>(null);
 

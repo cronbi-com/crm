@@ -156,6 +156,7 @@
 /*
  * Canlı bölge boşken yer tutmaz ama ağaçta kalır. Söz gelince ekran okuyucu onu okur.
  */
+.baglantiDurumu:has(> :empty),
 .govde > :empty,
 .alanlar > :empty,
 .hizliParca > :empty,
@@ -366,11 +367,21 @@
 /* --- Durumlar --- */
 
 .bekleyen {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--sp-bosluk-b2);
   margin: 0;
   padding: var(--sp-bosluk-b2) var(--sp-bosluk-b3);
   border-radius: var(--sp-yaricap-orta);
   background: var(--sp-durum-uyari-zemin);
   color: var(--sp-durum-uyari-metin);
+}
+
+.bekleyen > p {
+  flex: 1;
+  min-inline-size: 0;
+  margin: 0;
+  overflow-wrap: break-word;
 }
 
 .silinecekler {
