@@ -11,6 +11,16 @@ import { ArrowLeftIcon, XIcon } from '@/tasarim/simge';
 import { etkinAlaniGoster, useGorunenKutu } from './useGorunenKutu';
 import stiller from './saha.module.css';
 
+/**
+ * Bazı tarayıcılar satıra dokununca kutuyu işaretten sonra odaklar. Arada uyarı açılıp liste
+ * kısalırsa kutuyu ekrana getirmek için listeyi kaydırır. Odak önce verilirse liste kaymaz.
+ */
+function oncedenOdakla(olay: MouseEvent) {
+  if (!(olay.target instanceof Element) || klavyeModuAcikMi()) return;
+  const kutu = olay.target.closest('label')?.control;
+  if (kutu?.matches('[type="checkbox"], [type="radio"]')) kutu.focus({ preventScroll: true });
+}
+
 /** Adımın kaydırılan içeriği. Başlık ekranın tek sorusudur. */
 export function Govde({ baslik, children }: { baslik: string; children: ReactNode }) {
   const govde = useRef<HTMLDivElement>(null);
@@ -20,7 +30,11 @@ export function Govde({ baslik, children }: { baslik: string; children: ReactNod
     // Yazmaya başlayınca alttaki ana düğme gelir ve bu alan kısalır. Yazılan alan örtülmez.
     const gozcu = new ResizeObserver(() => etkinAlaniGoster(oge));
     gozcu.observe(oge);
-    return () => gozcu.disconnect();
+    oge.addEventListener('click', oncedenOdakla, true);
+    return () => {
+      gozcu.disconnect();
+      oge.removeEventListener('click', oncedenOdakla, true);
+    };
   }, []);
   return (
     <div ref={govde} className={stiller.govde} data-kaydirma>
