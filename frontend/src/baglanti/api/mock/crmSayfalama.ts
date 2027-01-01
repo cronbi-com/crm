@@ -6,6 +6,8 @@
  * - Arama bütün kayıtlarda yapılır. Sayfa aramadan sonra kesilir.
  * - Sayaç cümlesini burası kurar. Ön yüz cümleyi olduğu gibi gösterir.
  */
+import { EN_KISA_KOD, telefonRakamlari } from '../crmTelefon';
+export { telefonRakamlari } from '../crmTelefon';
 import type { Sema } from './tipler';
 import { hata, type OrnekYanit } from './yardimci';
 
@@ -116,21 +118,6 @@ const ARANAN_ALANLAR: Record<AranilanListe, readonly string[]> = {
   // Talebin kodu harfle de aranır. Telefon satırda yoktur, talep listesi ekler.
   talep: ['konu', 'musteri_adi', 'musteri_eposta', 'kod'],
 };
-/** Daha kısa metin kodda ve telefonda aranmaz. Yoksa "a" araması bütün `ADY` kodlarını bulurdu. */
-const EN_KISA_KOD = 3;
-
-/** Telefonun ülke kodu ve baştaki sıfır olmadan rakamları. "+90 (532) 111 22 33" ile "05321112233" aynıdır. */
-export function telefonRakamlari(metin: string | null | undefined): string {
-  const yazi = (metin ?? '').trim();
-  let rakamlar = yazi.replace(/[^0-9]/g, '');
-  let ulkeli = yazi.startsWith('+');
-  if (rakamlar.startsWith('00')) {
-    rakamlar = rakamlar.slice(2);
-    ulkeli = true;
-  }
-  if (rakamlar.startsWith('90') && (ulkeli || rakamlar.length === 12)) return rakamlar.slice(2);
-  return rakamlar.startsWith('0') ? rakamlar.slice(1) : rakamlar;
-}
 
 /** Yazılan rakamlar telefonda geçiyor mu? Boşluk, ayraç, baştaki sıfır ve ülke kodu farkı önemsizdir. */
 export function telefonUyar(aranan: string, telefon: string | null | undefined): boolean {

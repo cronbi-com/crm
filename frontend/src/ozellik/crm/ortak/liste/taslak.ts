@@ -138,11 +138,18 @@ export function alaniYaz(
   kural: AlanKurali | null,
   kalkanlar?: string[],
 ): Taslak {
-  let yeni = sutunKuraliniYaz(
-    kosulaCevir(taslak, oldugu),
-    alan,
-    kural ? ({ alan, ...kural } as ListeKurali) : null,
-  );
+  const yeni = alanKosulunuYaz(kosulaCevir(taslak, oldugu), alanlar, alan, kural, kalkanlar);
+  return taslakKur(yeni, alanlar);
+}
+
+export function alanKosulunuYaz(
+  kosul: ListeKosulu | null,
+  alanlar: readonly ListeAlani[],
+  alan: string,
+  kural: AlanKurali | null,
+  kalkanlar?: string[],
+): ListeKosulu | null {
+  let yeni = sutunKuraliniYaz(kosul, alan, kural ? ({ alan, ...kural } as ListeKurali) : null);
   if (alan === 'sehir' && kural?.islem === 'biri' && Array.isArray(kural.deger)) {
     const iller = kural.deger.map(String);
     for (const ad of ['ilce', 'is_merkezi']) {
@@ -165,7 +172,7 @@ export function alaniYaz(
         yeni = sutunKuraliniYaz(yeni, ad, deger.length ? { alan: ad, islem: 'biri', deger } : null);
     }
   }
-  return taslakKur(yeni, alanlar);
+  return yeni;
 }
 
 export const taslakKurallari = (taslak: Taslak): TaslakKural[] =>

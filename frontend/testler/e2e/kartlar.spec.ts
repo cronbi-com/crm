@@ -2,7 +2,7 @@
  * Kabul cümlesi: Kişi kartları arka arkaya çeker. Bir firma tek müşteri olur, her kart bir kişi olur.
  * Kart önce cihazda saklanır. İnternet yokken çekilen kart kaybolmaz ve ikinci kez gitmez.
  */
-import { expect, test, type Locator, type Page } from '@playwright/test';
+import { expect, test, type BrowserContext, type Locator, type Page } from '@playwright/test';
 import {
   cek,
   dugme,
@@ -181,48 +181,65 @@ test('320 × 480: üç kart yedi dokunuşla tek müşteri ve üç kişi olur', a
   await axeDenetle(page);
 });
 
-test('internet yokken çekilen üç kart, sayfa yeniden açılınca bir kez gider', async ({ page }) => {
-  // Geliştirme sunucusu sayfayı internetten verir. Bu yüzden yalnız tarayıcının bağlantı bilgisi kapatılır.
-  await page.addInitScript(() => {
-    Object.defineProperty(navigator, 'onLine', {
-      get: () => window.localStorage.getItem('sinama-internet') !== 'yok',
-    });
-  });
-  const internet = (var_: boolean) =>
+test.describe('İnternet yokken çekilen üç kart', () => {
+  let oturum: BrowserContext;
+
+  const internet = (page: Page, var_: boolean) =>
     page.evaluate((v) => {
       if (v) window.localStorage.removeItem('sinama-internet');
       else window.localStorage.setItem('sinama-internet', 'yok');
       window.dispatchEvent(new Event(v ? 'online' : 'offline'));
     }, var_);
-  await ac(page, YOL, { rol: 'ortak', genislik: IPHONE4 });
-  await soru(page, 'Kartvizit var mı?');
-  await internet(false);
-  for (const no of [1, 2, 3]) {
-    await cek(page, no === 1 ? ILK : EKLE, await kartFotografi(page, `Kart ${no}`));
-    await expect(dugme(page, `${no}. kartın ön yüzünü büyütün`)).toBeVisible();
-  }
-  await expect(page.getByText('İnternet yok. Kartlar bu telefonda saklandı.')).toBeVisible();
-  await page.reload();
-  await soru(page, '3 kart çektiniz');
-  await dugme(page, KONTROL).click();
-  await soru(page, 'En çok kiminle konuştunuz?');
-  await secenek(page, '2. kart').click();
-  await dugme(page, 'Devam edin').click();
-  await page.getByRole('textbox', { name: 'Ad ve soyad' }).fill('Ece Örnek');
-  await page.getByRole('textbox', { name: 'Telefon' }).pressSequentially('5550102032');
-  await dugme(page, 'Devam edin').click();
-  await soru(page, 'Ne konuştunuz?');
-  await page.reload();
-  await soru(page, 'Ne konuştunuz?');
-  const once = (await sonAday(page)).adaySayisi;
-  expect((await saklananFotograflar(page)).length).toBe(3);
-  await internet(true);
-  await expect
-    .poll(async () => (await saklanan(page)).isler.every((i) => i.durum === 'bitti'), {
-      timeout: 20_000,
-    })
-    .toBe(true);
-  expect(await sonAday(page)).toMatchObject({ adaySayisi: once + 1, ad: 'Ece Örnek', foto: 3 });
+
+  // Aynı tarayıcıda sekmeyi kapatıp yeniden açın. Fotoğrafları yalnız uygulama saklar.
+  test.beforeAll(async ({ browser, baseURL }) => {
+    oturum = await browser.newContext({ baseURL });
+    // Geliştirme sunucusu sayfayı internetten verir. Bu yüzden yalnız tarayıcının bağlantı bilgisi kapatılır.
+    await oturum.addInitScript(() => {
+      Object.defineProperty(navigator, 'onLine', {
+        get: () => window.localStorage.getItem('sinama-internet') !== 'yok',
+      });
+    });
+    const page = await oturum.newPage();
+    await ac(page, YOL, { rol: 'ortak', genislik: IPHONE4 });
+    await soru(page, 'Kartvizit var mı?');
+    await internet(page, false);
+    for (const no of [1, 2, 3]) {
+      await cek(page, no === 1 ? ILK : EKLE, await kartFotografi(page, `Kart ${no}`));
+      await expect(dugme(page, `${no}. kartın ön yüzünü büyütün`)).toBeVisible();
+    }
+    await expect(page.getByText('İnternet yok. Kartlar bu telefonda saklandı.')).toBeVisible();
+    await page.close();
+  });
+
+  test.afterAll(async () => {
+    await oturum?.close();
+  });
+
+  test('sayfa yeniden açılınca kartlar bir kez gider', async () => {
+    const page = await oturum.newPage();
+    await ac(page, YOL, { rol: 'ortak', genislik: IPHONE4 });
+    await soru(page, '3 kart çektiniz');
+    await dugme(page, KONTROL).click();
+    await soru(page, 'En çok kiminle konuştunuz?');
+    await secenek(page, '2. kart').click();
+    await dugme(page, 'Devam edin').click();
+    await page.getByRole('textbox', { name: 'Ad ve soyad' }).fill('Ece Örnek');
+    await page.getByRole('textbox', { name: 'Telefon' }).pressSequentially('5550102032');
+    await dugme(page, 'Devam edin').click();
+    await soru(page, 'Ne konuştunuz?');
+    await page.reload();
+    await soru(page, 'Ne konuştunuz?');
+    const once = (await sonAday(page)).adaySayisi;
+    expect((await saklananFotograflar(page)).length).toBe(3);
+    await internet(page, true);
+    await expect
+      .poll(async () => (await saklanan(page)).isler.every((i) => i.durum === 'bitti'), {
+        timeout: 20_000,
+      })
+      .toBe(true);
+    expect(await sonAday(page)).toMatchObject({ adaySayisi: once + 1, ad: 'Ece Örnek', foto: 3 });
+  });
 });
 
 test('büyük fotoğraf kapanınca odak döner, silinen son kart geri gelir', async ({ page }) => {
@@ -299,6 +316,256 @@ test('panelin güvenlik kuralı altında kart fotoğrafı gerçekten açılır',
   await kucuk.click();
   const buyuk = page.getByRole('dialog').getByRole('img', { name: /kartının ön yüzü$/ });
   await expect.poll(() => genislik(buyuk)).toBeGreaterThan(0);
+});
+
+async function bozukKartiAc(page: Page, genislik: { width: number; height: number }) {
+  await ac(page, '/crm/adaylar/ADY-0001', { rol: 'ortak', genislik });
+  await kartCevabi(page, KART);
+  await dugme(page, 'Kişi ekleyin').click();
+  await cek(page, ILK, await kartFotografi(page));
+  await expect(page.getByRole('dialog').getByRole('textbox', { name: 'Ad ve soyad' })).toHaveValue(
+    'Ege Kartlı',
+  );
+  // İlk 700 milisaniyede uygulama yeni dolan alanları kaydetmez.
+  await page.waitForTimeout(800);
+  await dugme(page, 'Kişiyi kaydedin').click();
+  const acan = dugme(page, 'Kartviziti açın: Ege Kartlı');
+  await expect(acan).toBeVisible();
+  // Örnek sunucu dosyayı verir ama tarayıcı içeriği resim olarak açamaz.
+  await page.evaluate(async () => {
+    const yol = '/src/baglanti/api/mock/crm.ts';
+    const { crmDeposu } = (await import(yol)) as {
+      crmDeposu: () => { ekler: { kayit_kodu: string; icerik: Uint8Array }[] };
+    };
+    const ek = crmDeposu().ekler.findLast((e) => e.kayit_kodu === 'ADY-0001');
+    if (!ek) throw new Error('Örnek kart fotoğrafı bulunamadı.');
+    ek.icerik = new Uint8Array([1, 2, 3]);
+  });
+  await acan.click();
+  await expect(page.getByText('Fotoğraf açılamadı.')).toBeVisible();
+  const tekrar = dugme(page, 'Tekrar deneyin');
+  return { acan, tekrar };
+}
+
+/** Sayfa kökünü büyütmek sabit piksel değerlerini değiştirmez. Gerçek metin boyutlarını ikiye katın. */
+async function yaziyiBuyut(page: Page, ileti: Locator) {
+  const once = await ileti.evaluate((oge) => parseFloat(getComputedStyle(oge).fontSize));
+  await page.evaluate(() => {
+    const kok = document.documentElement;
+    const stil = getComputedStyle(kok);
+    for (const ad of ['taban', 'govde', 'buyuk', 'baslik3', 'baslik2', 'baslik1', 'cevap']) {
+      const anahtar = `--sp-yazi-${ad}`;
+      const deger = parseFloat(stil.getPropertyValue(anahtar));
+      kok.style.setProperty(anahtar, `${2 * deger}px`);
+    }
+  });
+  await expect(ileti).toHaveCSS('font-size', `${2 * once}px`);
+}
+
+test('kart hatasına Tab ile ulaşılır ve büyük yazıda deneme sonucu okunur', async ({
+  page,
+  browserName,
+}) => {
+  const { tekrar } = await bozukKartiAc(page, { width: 320, height: 640 });
+  for (let sira = 0; sira < 8; sira += 1) {
+    // WebKit'te tüm düğmeleri gezmek için Alt ve Tab birlikte kullanılır.
+    await page.keyboard.press(browserName === 'webkit' ? 'Alt+Tab' : 'Tab');
+    if (await tekrar.evaluate((oge) => oge === document.activeElement)) break;
+  }
+  await expect(tekrar).toBeFocused();
+  await expect(tekrar).toBeInViewport({ ratio: 1 });
+  await expect(tekrar).not.toHaveCSS('box-shadow', 'none');
+  await page.screenshot({ path: test.info().outputPath('tab.png'), animations: 'disabled' });
+  await yaziyiBuyut(page, page.getByText('Fotoğraf açılamadı.'));
+  await page.keyboard.press('Enter');
+  const sonuc = page.getByText('Fotoğraf 2. denemede de açılamadı.');
+  await expect(sonuc).toBeInViewport({ ratio: 1 });
+  await expect(tekrar).toBeFocused();
+  await yerlesimiDenetle(page);
+  await page.screenshot({ path: test.info().outputPath('buyuk-sonuc.png') });
+});
+
+test('açık kartın denemesi ekran değişince korunur, kapatıp açınca sıfırlanır', async ({
+  page,
+}) => {
+  const { acan, tekrar } = await bozukKartiAc(page, { width: 768, height: 1024 });
+  await tekrar.click();
+  const sonuc = page.getByText('Fotoğraf 2. denemede de açılamadı.');
+  await expect(sonuc).toBeVisible();
+  const adres = page.url();
+  await page.screenshot({ path: test.info().outputPath('tablet.png') });
+  await page.setViewportSize({ width: 1024, height: 768 });
+  await expect(page.getByRole('navigation', { name: 'Ana menü' })).toBeVisible();
+  await expect(tekrar).toBeVisible();
+  await expect(page).toHaveURL(adres);
+  await expect(sonuc).toBeInViewport({ ratio: 1 });
+  await expect(dugme(page, 'Yeniden çekin')).toBeVisible();
+  await page.screenshot({ path: test.info().outputPath('masaustu.png'), animations: 'disabled' });
+  await tekrar.click();
+  const ucuncu = page.getByText('Fotoğraf 3. denemede de açılamadı.');
+  await expect(ucuncu).toBeVisible();
+  await page.setViewportSize({ width: 768, height: 1024 });
+  await expect(page.getByRole('navigation', { name: 'Ana menü' })).toBeHidden();
+  await expect(ucuncu).toBeInViewport({ ratio: 1 });
+  await expect(dugme(page, 'Yeniden çekin')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(acan).toBeFocused();
+  await acan.click();
+  await expect(page.getByText('Fotoğraf açılamadı.')).toBeVisible();
+  await expect(sonuc).toHaveCount(0);
+});
+
+for (const genislik of [IPHONE4, ...GENISLIKLER]) {
+  const hatayiKaydet = async (page: Page) => {
+    const { width, height } = genislik;
+    if (width === 1440 || height === 480) {
+      await page.screenshot({ path: test.info().outputPath(`hata-${width}x${height}.png`) });
+    }
+  };
+
+  test(`${genislik.ad}: kartın bir yüzü açılmazsa öteki yüz işaretlenir`, async ({ page }) => {
+    await ac(page, YOL, { rol: 'ortak', genislik });
+    await kartCevabi(page, KART);
+    await cek(page, ILK, await kartFotografi(page));
+    await cek(page, '1. kartın arka yüzünü çekin', await kartFotografi(page, 'Arka'));
+    const on = page.locator('[data-yuz="on"]');
+    const arka = page.locator('[data-yuz="arka"]');
+    await expect(on.getByText('Çekildi', { exact: true })).toBeVisible();
+    await expect(arka.getByText('Çekildi', { exact: true })).toBeVisible();
+    // Yalnız sayfadaki küçük resmi bozun. Cihazdaki dosya değişmez.
+    await on.locator('img').evaluate((resim) => {
+      resim.setAttribute('src', 'data:image/jpeg;base64,YWJj');
+    });
+    await expect(on.getByText('Fotoğraf açılamadı.')).toBeVisible();
+    await expect(on.getByText('Çekildi')).toHaveCount(0);
+    await expect(arka.getByText('Çekildi', { exact: true })).toBeVisible();
+    await yerlesimiDenetle(page);
+    await hatayiKaydet(page);
+    if (genislik.ad === '320') {
+      const uyari = on.getByText('Fotoğraf açılamadı.');
+      await yaziyiBuyut(page, uyari);
+      await uyari.evaluate((oge) => oge.scrollIntoView({ block: 'center' }));
+      await page.screenshot({ path: test.info().outputPath('buyuk-kart.png') });
+      await expect(uyari).toHaveCSS('clip-path', 'none');
+      await expect(uyari).toBeInViewport({ ratio: 1 });
+      await yerlesimiDenetle(page);
+    }
+  });
+
+  test(`${genislik.ad}: sunucudaki kart açılamazsa sonuç görünür`, async ({ page }) => {
+    const { acan, tekrar } = await bozukKartiAc(page, genislik);
+    await tekrar.click();
+    const sonuc = page.getByText('Fotoğraf 2. denemede de açılamadı.');
+    await expect(sonuc).toBeInViewport({ ratio: 1 });
+    await tekrar.press('Enter');
+    await expect(page.getByText('Fotoğraf 3. denemede de açılamadı.')).toBeInViewport({ ratio: 1 });
+    await expect(tekrar).toBeFocused();
+    await yerlesimiDenetle(page);
+    await hatayiKaydet(page);
+    await page.keyboard.press('Escape');
+    await expect(acan).toBeFocused();
+  });
+}
+
+test('internet yokken açılan kart uyarı verir, bağlantı gelince fotoğraf açılır', async ({
+  page,
+  context,
+}) => {
+  await ac(page, '/crm/adaylar/ADY-0001', { rol: 'ortak', genislik: IPHONE4 });
+  await kartCevabi(page, KART);
+  await dugme(page, 'Kişi ekleyin').click();
+  await cek(page, ILK, await kartFotografi(page));
+  await expect(page.getByRole('dialog').getByRole('textbox', { name: 'Ad ve soyad' })).toHaveValue(
+    'Ege Kartlı',
+  );
+  await page.waitForTimeout(800);
+  await dugme(page, 'Kişiyi kaydedin').click();
+  const acan = dugme(page, 'Kartviziti açın: Ege Kartlı');
+  const resim = page.getByRole('img', { name: 'Ege Kartlı kartının ön yüzü' });
+  await acan.click();
+  await expect(resim).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog')).toBeHidden();
+
+  await context.setOffline(true);
+  await acan.click();
+  await expect(page.getByText('Fotoğraf açılamadı.')).toBeInViewport({ ratio: 1 });
+  await expect(page.getByText('İnternet yok. Bağlantı gelince yeniden deneyin.')).toBeVisible();
+  await expect(page.getByText('Fotoğraf açılıyor.')).toHaveCount(0);
+  const tekrar = dugme(page, 'Tekrar deneyin');
+  await tekrar.click();
+  await expect(page.getByText('Fotoğraf 2. denemede de açılamadı.')).toBeVisible();
+  await expect(tekrar).toBeFocused();
+  await yerlesimiDenetle(page);
+  await page.screenshot({ path: test.info().outputPath('internet-yok.png') });
+  await context.setOffline(false);
+  await expect(resim).toBeVisible();
+});
+
+test('ön yüz bozukken iki duyuru birer kez gelir ve odak başka düğmede kalır', async ({ page }) => {
+  await ac(page, YOL, { rol: 'ortak', genislik: IPHONE4 });
+  await kartCevabi(page, KART);
+  // Yalnız küçük resimlerin ilk yükleme olayını tutun. Kaydedilen dosyalar değişmez.
+  const birak = await page.evaluateHandle(() => {
+    const tut = (olay: Event) => {
+      if (olay.target instanceof HTMLImageElement && olay.target.closest('[data-yuz]')) {
+        olay.stopImmediatePropagation();
+      }
+    };
+    document.addEventListener('load', tut, true);
+    return () => document.removeEventListener('load', tut, true);
+  });
+  await cek(page, ILK, await kartFotografi(page));
+  await cek(page, '1. kartın arka yüzünü çekin', await kartFotografi(page, 'Arka'));
+  const on = page.locator('[data-yuz="on"]');
+  const arka = page.locator('[data-yuz="arka"]');
+  for (const yuz of [on, arka]) await expect(yuz.locator('img')).toBeVisible();
+  const kontrol = dugme(page, KONTROL);
+  await kontrol.focus();
+  await expect(kontrol).toBeFocused();
+  const sonuclar = await page.evaluateHandle(() => {
+    const odak = document.activeElement;
+    const iletiler: string[] = [];
+    const gozcu = new MutationObserver((degisimler) => {
+      for (const { target } of degisimler) {
+        const oge = target instanceof Element ? target : target.parentElement;
+        const bolge = oge?.closest('[role="status"], [role="alert"], [aria-live]');
+        const metin = bolge?.textContent?.trim();
+        if (metin && /çekildi|açılamadı/iu.test(metin)) iletiler.push(metin);
+      }
+    });
+    gozcu.observe(document.body, { subtree: true, childList: true, characterData: true });
+    return () => {
+      gozcu.disconnect();
+      return { iletiler, odakKorundu: document.activeElement === odak };
+    };
+  });
+  await birak.evaluate((devam) => devam());
+  await on.locator('img').evaluate((oge) => oge.setAttribute('src', 'data:image/jpeg;base64,YWJj'));
+  await expect(on.getByRole('status')).toHaveText('1. kartın ön yüzü açılamadı.');
+  await expect(kontrol).toBeFocused();
+  const foto = await kartFotografi(page, 'Arka yüz');
+  await arka
+    .locator('img')
+    .evaluate(
+      (oge, src) => oge.setAttribute('src', src),
+      `data:image/jpeg;base64,${foto.toString('base64')}`,
+    );
+  await expect(arka.getByRole('status')).toHaveText('1. kartın arka yüzü çekildi.');
+  await arka.locator('img').dispatchEvent('load');
+  await expect(kontrol).toBeFocused();
+  const kayit = await sonuclar.evaluate((oku) => oku());
+  expect(kayit).toEqual({
+    iletiler: ['1. kartın ön yüzü açılamadı.', '1. kartın arka yüzü çekildi.'],
+    odakKorundu: true,
+  });
+  const onYuz = await on.ariaSnapshot();
+  const arkaYuz = await arka.ariaSnapshot();
+  await test.info().attach('duyurular', {
+    body: JSON.stringify({ ...kayit, onYuz, arkaYuz }),
+    contentType: 'application/json',
+  });
+  await page.screenshot({ path: test.info().outputPath('duyurular.png'), animations: 'disabled' });
 });
 
 test('kartın arkası aynı kişiye yazılır, yüzler şablonla ayrılır', async ({ page }) => {

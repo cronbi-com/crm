@@ -22,6 +22,15 @@ const SURUM_BASLIGI = 'Kural sürümü';
 const expect = temelBeklenti.configure({ timeout: 20_000 });
 test.setTimeout(120_000);
 
+/** Başlangıç günü bugünden sonra olmalıdır. Sabit gün yazılırsa test o gün gelince düşer. */
+const GELECEK_YIL = new Date().getFullYear() + 1;
+const YIL_BASI = new Date(GELECEK_YIL, 0, 1).toLocaleDateString('tr-TR', {
+  day: 'numeric',
+  month: 'long',
+  year: 'numeric',
+  weekday: 'long',
+});
+
 type AxeSayfasi = ConstructorParameters<typeof AxeBuilder>[0]['page'];
 
 async function rolSec(page: Page, rol: string) {
@@ -145,13 +154,13 @@ test.describe('320 piksel kabul yolculukları', () => {
     await expect(page.getByText('Yürürlük tarihi henüz seçilmedi.')).toBeVisible();
     const tarih = page.getByLabel('Yürürlüğe giriş günü');
     await tarih.click();
-    await tarih.fill('2027-01-01');
+    await tarih.fill(`${GELECEK_YIL}-01-01`);
     await tarih.press('Enter');
     await page.getByRole('heading', { level: 2, name: 'Yürürlük tarihi' }).click();
-    await expect(tarih).toHaveValue('1 Ocak 2027 Cuma');
+    await expect(tarih).toHaveValue(YIL_BASI);
     await page.getByRole('button', { name: 'Tarihi kaydedin' }).click();
     await expect(
-      page.getByText('Bu taslak yayınlanırsa 1 Ocak 2027 Cuma günü yürürlüğe girer.'),
+      page.getByText(`Bu taslak yayınlanırsa ${YIL_BASI} günü yürürlüğe girer.`),
     ).toBeVisible();
     // Sözleşme: taslak değişince sunucu son senaryoyu boşaltır. Tarih de bir değişikliktir.
     // Bu yüzden tohum senaryo S-0001 düşer ve senaryo yeniden çalışır.

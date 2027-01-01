@@ -92,12 +92,23 @@ describe('BolgePenceresi', () => {
     const k = userEvent.setup();
     const denetim = ciz();
     await k.click(screen.getByRole('button', { name: /^İSTOÇ.*3 kayıt$/ }));
-    await k.click(screen.getByRole('button', { name: '3 kaydı gösterin' }));
+    await k.click(await screen.findByRole('button', { name: '3 kaydı gösterin' }));
     expect(denetim.kosulYaz).toHaveBeenCalledWith({
       bag: 've',
       kurallar: [biri('is_merkezi', 'İSTOÇ')],
     });
     expect(denetim.pencereKapat).toHaveBeenCalled();
+  });
+
+  it('sunucudan yalnız üç bölge alanının sayılarını ister', async () => {
+    const k = userEvent.setup();
+    ciz({ baglam: { durum: 'yeni' } });
+    await k.click(screen.getByRole('button', { name: /^İSTOÇ/ }));
+    const istekler = ozetSorgusu.mock.calls.filter(([, , etkin]) => etkin === true);
+    expect(istekler.length).toBeGreaterThan(1);
+    for (const [, sorgu] of istekler) {
+      expect(sorgu).toMatchObject({ durum: 'yeni', alanlar: 'sehir,ilce,is_merkezi' });
+    }
   });
 
   it('il Türkçe harf yazmadan bulunur, liste daralır ve kalkan seçim yazar', async () => {
@@ -166,7 +177,7 @@ describe('BolgePenceresi', () => {
     });
     expect(screen.getByRole('button', { name: /^İSTOÇ/ })).toHaveAttribute('aria-pressed', 'true');
     await k.click(screen.getByRole('button', { name: 'Temizleyin' }));
-    await k.click(screen.getByRole('button', { name: /gösterin$/ }));
+    await k.click(await screen.findByRole('button', { name: '3 kaydı gösterin' }));
     expect(denetim.kosulYaz).toHaveBeenCalledWith({ bag: 've', kurallar: [ad] });
   });
 

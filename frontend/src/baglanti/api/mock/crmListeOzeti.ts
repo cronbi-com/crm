@@ -2,6 +2,7 @@
  * Filtre penceresinin kayıt sayıları. Kurallar sunucudaki `crm/liste_ozeti.py` dosyasıyla aynıdır.
  * Bir alanın sayısı öteki alanların filtresine uyar, kendi filtresine uymaz.
  */
+import { telefonAnahtari } from '../crmTelefon';
 import type { components } from '../tipler';
 import {
   DONEMLER,
@@ -48,12 +49,12 @@ export function sayiDilimleri(sayilar: readonly number[]): Dilim[] {
 }
 
 /** Eşit sayıda önce görülen yazım ve sıra korunur. */
-function metinleriSay(degerler: readonly unknown[]) {
+function metinleriSay(degerler: readonly unknown[], anahtarBul: (x: string) => string) {
   const gruplar = new Map<string, { kod: string; sayi: number }>();
   for (const deger of degerler) {
     const x = String(deger);
-    if (x !== x.trim() || x.length > METIN_EN_UZUN) continue;
-    const anahtar = kucuk(x);
+    if (!x || x !== x.trim() || x.length > METIN_EN_UZUN) continue;
+    const anahtar = anahtarBul(x);
     const grup = gruplar.get(anahtar);
     if (grup) grup.sayi++;
     else gruplar.set(anahtar, { kod: x, sayi: 1 });
@@ -68,6 +69,7 @@ function alanOzeti(
   bugun: string,
   sinir: number,
   secili?: string,
+  baslangic = 0,
 ): AlanOzeti {
   const al = (liste: readonly Satir[]) => liste.map((s) => s[alan.alan]).filter((x) => !bosMu(x));
   const dolular = al(satirlar);
@@ -89,11 +91,21 @@ function alanOzeti(
       ];
       break;
     case 'metin': {
-      const tumu = metinleriSay(al(butun));
-      degerler = [...tumu.values()].sort((a, b) => b.sayi - a.sayi).slice(0, sinir);
-      const kayit = secili && tumu.get(kucuk(secili.trim()));
-      if (kayit && !degerler.includes(kayit)) degerler[degerler.length - 1] = kayit;
-      gizli = tumu.size - degerler.length;
+      const anahtar = alan.alan === 'telefon' ? telefonAnahtari : kucuk;
+      const metinler = al(butun);
+      const tumu = metinleriSay(
+        alan.alan === 'telefon' ? metinler.map((x) => String(x).trim()) : metinler,
+        anahtar,
+      );
+      const sirali = [...tumu.values()].sort((a, b) => b.sayi - a.sayi);
+      const kayit = secili && tumu.get(anahtar(secili.trim()));
+      if (kayit && sirali.indexOf(kayit) >= EN_COK_METIN) {
+        const son = EN_COK_METIN - 1;
+        sirali.splice(sirali.indexOf(kayit), 1);
+        sirali.splice(son, 0, kayit);
+      }
+      degerler = sirali.slice(baslangic, baslangic + sinir);
+      gizli = Math.max(0, tumu.size - baslangic - degerler.length);
       break;
     }
     case 'tarih':
@@ -128,6 +140,7 @@ export function ozetle(
   kosul: ListeKosulu | null,
   bugun: string,
   metinAlani: string | null = null,
+  metinBaslangici = 0,
 ): Ozet {
   const uyanlar = satirlar.filter((s) => uyar(kosul, s, alanlar, bugun));
   const tekTek = kosul !== null && (kosul.bag === 've' || kosul.kurallar.length === 1);
@@ -155,6 +168,7 @@ export function ozetle(
         bugun,
         a.alan === metinAlani ? 200 : EN_COK_METIN,
         metin?.islem === 'esit' ? String(metin.deger) : undefined,
+        a.alan === metinAlani ? metinBaslangici : 0,
       );
     }),
   };

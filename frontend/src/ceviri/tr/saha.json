@@ -136,6 +136,7 @@
     "siradakiFirmayaGec": "Sıradaki firmaya geçin"
   },
   "baglanti": {
+    "dismiss": "Bağlantı uyarısını kapatın",
     "yok": "İnternet yok. Kaydınız bekliyor.",
     "notYok": "İnternet yok. Notunuz bekliyor.",
     "sunucuYok": "Sunucuya ulaşılamadı. Kaydınız bekliyor.",
@@ -208,6 +209,10 @@
     "kontrolEdin": "Bilgileri kontrol edin",
     "ac": "Kartı açın",
     "cekildi": "Çekildi",
+    "onCekildi": "{{no}}. kartın ön yüzü çekildi.",
+    "arkaCekildi": "{{no}}. kartın arka yüzü çekildi.",
+    "onAcilamadi": "{{no}}. kartın ön yüzü açılamadı.",
+    "arkaAcilamadi": "{{no}}. kartın arka yüzü açılamadı.",
     "cek": {
       "on": "{{no}}. kartın ön yüzünü çekin",
       "arka": "{{no}}. kartın arka yüzünü çekin"

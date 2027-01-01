@@ -7,7 +7,7 @@ import { CaretDownIcon, PlusIcon } from '@/tasarim/simge';
 import { AlanSecenekleri, type AlanOzeti } from './AlanSecenekleri';
 import { kosullardaMi, type AlanKurali } from './alanSecimi';
 import { AlanSimgesi } from './AlanSimgesi';
-import { secilenIllerdekiler } from './bolgeSecimi';
+import { bolgeyiDaralt } from './bolgeSecimi';
 import { degerCumlesi } from './cumleler';
 import type { SutunDurumu } from './kosul';
 import stiller from './liste.module.css';
@@ -26,7 +26,8 @@ export function AlanListesi({
   ozet,
   filtresiz = ozet,
   genislet,
-  bildirim,
+  bekliyor,
+  baslangic,
   hata,
   yaz,
   kosullaraGit,
@@ -38,8 +39,9 @@ export function AlanListesi({
   durum: (alan: string) => SutunDurumu;
   /** Alan filtrede geçiyor mu? Grubun içindeki alan da geçer. */
   filtrede: (alan: string) => boolean;
-  genislet?: (ad: string) => void;
-  bildirim?: string;
+  genislet?: (ad: string, baslangic?: number) => void;
+  baslangic?: number;
+  bekliyor?: boolean;
   filtresiz?: (alan: string) => AlanOzeti | undefined;
   ozet: (alan: string) => AlanOzeti | undefined;
   /** Uygulanamayan alanın hata cümlesi. */
@@ -108,14 +110,6 @@ export function AlanListesi({
   const etkinMi = (ad: string) => filtrede(ad) || (turler.has(ad) && filtrede(ad + '_turu'));
   const secilen = anaAlan(acikAlan);
   const sehir = durum('sehir');
-  const iller =
-    sehir.tur === 'tek' && sehir.kural.islem === 'biri' && Array.isArray(sehir.kural.deger)
-      ? sehir.kural.deger.map(String)
-      : [];
-  const bolgeyiDaralt = (alan: ListeAlani) => {
-    if (!iller.length || !['ilce', 'is_merkezi'].includes(alan.alan)) return alan;
-    return { ...alan, secenekler: secilenIllerdekiler(alan.secenekler, iller) };
-  };
   const gorunen = sirali.filter(
     (a, i) =>
       hepsi ||
@@ -124,6 +118,15 @@ export function AlanListesi({
       etkinMi(a.alan),
   );
   const gizli = sirali.length - gorunen.length;
+  // Sütun sayısı değiştiğinde odaklı kutu yeni kaydırma alanının dışında kalabilir.
+  useLayoutEffect(() => {
+    const odak = kap.current?.querySelector<HTMLElement>(':focus');
+    if (!odak) return;
+    kap.current
+      ?.querySelector<HTMLElement>('[data-parca="filtre-alani"][aria-current="true"]')
+      ?.scrollIntoView({ block: 'nearest' });
+    odak.scrollIntoView({ block: 'center' });
+  }, [genis]);
   // Telefonda üstteki alan kapanınca satırlar yukarı kayar. Basılan alan ekranda kalır.
   // Pencere açılırken kaymaz. Bölüm düğmeleri ekranda kalır.
   const oncekiAlan = useRef(secilen);
@@ -142,6 +145,8 @@ export function AlanListesi({
     );
     if (!kapanan) return;
     const hizala = (olay: TransitionEvent) => {
+      // Kullanıcı açılan alanda yazmaya başladıysa başlığa geri dönme.
+      if (dugme.parentElement?.querySelector('input:focus')) return;
       if (olay.target === kapanan && olay.propertyName === 'opacity') {
         dugme.scrollIntoView({ block: 'start' });
       }
@@ -150,7 +155,6 @@ export function AlanListesi({
     return () => kapanan.removeEventListener('transitionend', hizala);
   }, [secilen, genis]);
 
-  let sagPanel: ReactNode = null;
   const satirlar: ReactNode[] = [];
   for (const [i, alan] of gorunen.entries()) {
     const acik = alan.alan === secilen || (genis && !secilen && i === 0);
@@ -177,11 +181,6 @@ export function AlanListesi({
           </div>
         ) : (
           <>
-            {alan.alan === 'sehir' ? (
-              <p role="status" className={stiller.kalkanlar} data-parca="kalkan-secim">
-                {bildirim}
-              </p>
-            ) : null}
             {turAcik ? (
               <div role="group" aria-label={tur.ad}>
                 <h3 className={stiller.not}>{tur.ad}</h3>
@@ -189,6 +188,7 @@ export function AlanListesi({
                   alan={tur}
                   bosGizle
                   kural={turKurali}
+                  bekliyor={bekliyor}
                   ozet={ozet(tur.alan)}
                   onDegis={(yeni) => yaz(tur.alan, yeni)}
                 />
@@ -202,10 +202,12 @@ export function AlanListesi({
               </h3>
             ) : null}
             <AlanSecenekleri
-              alan={bolgeyiDaralt(alan)}
+              alan={bolgeyiDaralt(alan, sehir)}
               kural={kural}
               ozet={bilgi}
               genislet={genislet}
+              baslangic={baslangic}
+              bekliyor={bekliyor}
               bosMesaji={geciciBos ? t('crm:filtre.geciciBos') : undefined}
               sadeceBos={hicYok}
               hataKimligi={buHata ? `${adKimligi}-hata` : undefined}
@@ -220,12 +222,6 @@ export function AlanListesi({
         ) : null}
       </div>
     ) : null;
-    if (genis && acik)
-      sagPanel = (
-        <div key={alan.alan} data-parca="alan-paneli" className={stiller.alanPaneli}>
-          {panel}
-        </div>
-      );
     satirlar.push(
       <div key={alan.alan} className={stiller.alanKabi}>
         <button
@@ -250,11 +246,15 @@ export function AlanListesi({
           </span>
           <CaretDownIcon aria-hidden className={stiller.ok} />
         </button>
-        {!genis ? (
-          <Acilir acik={acik} className={stiller.alanPaneli}>
+        {/* Ekran genişlediğinde panel yerinde kalır. Arama ve odak korunur. */}
+        <Acilir acik={acik}>
+          <div
+            data-parca={genis && acik ? 'alan-paneli' : undefined}
+            className={stiller.alanPaneli}
+          >
             {panel}
-          </Acilir>
-        ) : null}
+          </div>
+        </Acilir>
       </div>,
     );
   }
@@ -283,7 +283,6 @@ export function AlanListesi({
           </button>
         ) : null}
       </div>
-      {sagPanel}
     </div>
   );
 }

@@ -11,6 +11,7 @@ from bisect import bisect_left, bisect_right
 from collections import Counter
 
 from sales_partner_core.bicim import kucuk
+from sales_partner_core.crm.sayfalama import telefon_anahtari
 from sales_partner_core.crm.liste_suzgeci import (
     DONEMLER,
     METIN_EN_UZUN,
@@ -73,7 +74,8 @@ def _aralikta(sirali: list, bas, bit) -> int:
 
 
 def alan_ozeti(
-    alan: dict, satirlar: list[dict], butun: list[dict], bugun: str, sinir: int = EN_COK_METIN, secili: str | None = None
+    alan: dict, satirlar: list[dict], butun: list[dict], bugun: str, sinir: int = EN_COK_METIN,
+    secili: str | None = None, baslangic: int = 0,
 ) -> dict:
     """Bir alanın seçenekleri ve kayıt sayıları.
 
@@ -97,19 +99,26 @@ def alan_ozeti(
         degerler = [("evet", sum(x is True for x in dolular)), ("hayir", sum(x is False for x in dolular))]
     elif tur == "metin":
         tumu = dolular if satirlar is butun else [s[ad] for s in butun if not _bos_mu(s.get(ad))]
+        anahtar = telefon_anahtari if ad == "telefon" else kucuk
         yazimlar = {}
         sayilar = Counter()
         for x, adet in Counter(tumu).items():
-            x = str(x)
-            if x == x.strip() and len(x) <= METIN_EN_UZUN:
-                kod = kucuk(x)
+            x = str(x).strip() if ad == "telefon" else str(x)
+            if x and x == x.strip() and len(x) <= METIN_EN_UZUN:
+                kod = anahtar(x)
                 yazimlar.setdefault(kod, x)
                 sayilar[kod] += adet
-        # Eşit sayıda ilk görülen önce gelir. Tüm metinleri sıralamadan ilk 6 veya 200 değeri seç.
-        gizli = max(0, len(sayilar) - sinir)
-        ilk = [k for k, _ in sayilar.most_common(sinir)]
-        if secili in yazimlar and secili not in ilk:
-            ilk[-1] = secili
+        # Eşit sayıda ilk görülen önce gelir. Sonraki sayfalar aynı sırayı izler.
+        gizli = max(0, len(sayilar) - baslangic - sinir)
+        sirali = [k for k, _ in sayilar.most_common(min(len(sayilar), baslangic + sinir))]
+        if secili:
+            kod = anahtar(secili)
+            # Seçili metin ilk altıda kalır. Geniş listede aynı sıra sürer.
+            if kod in yazimlar and kod not in sirali[:EN_COK_METIN]:
+                if kod in sirali:
+                    sirali.remove(kod)
+                sirali.insert(EN_COK_METIN - 1, kod)
+        ilk = sirali[baslangic : baslangic + sinir]
         degerler = [(yazimlar[k], sayilar[k]) for k in ilk]
     elif tur == "tarih":
         gunler = sorted(str(x)[:10] for x in dolular)
@@ -128,7 +137,10 @@ def alan_ozeti(
     }
 
 
-def ozetle(alanlar: dict[str, dict], satirlar: list[dict], kosul: dict | None, bugun: str, metin_alani: str | None = None) -> dict:
+def ozetle(
+    alanlar: dict[str, dict], satirlar: list[dict], kosul: dict | None, bugun: str,
+    metin_alani: str | None = None, metin_baslangici: int = 0,
+) -> dict:
     """Filtrenin özeti. `alanlar` seçenekleri dolmuş tanımlardır, `kosul` `kosul_oku` işlevinden gelir."""
     uyanlar, takilanlar = _paylastir(kosul, satirlar, bugun)
     # Yazılan metni bütün listede ara. İlk 200 dışındaki bir değer de önerilebilsin.
@@ -144,7 +156,7 @@ def ozetle(alanlar: dict[str, dict], satirlar: list[dict], kosul: dict | None, b
         kaynak = satirlar
         if alan["tur"] == "metin":
             kaynak = uyanlar if kural.get("islem") == "icerir" else uygun
-        return alan_ozeti(alan, uygun, kaynak, bugun, sinir, secili)
+        return alan_ozeti(alan, uygun, kaynak, bugun, sinir, secili, metin_baslangici if ad == metin_alani else 0)
 
     return {
         "toplam": len(uyanlar),

@@ -15,7 +15,7 @@ import { ListChecksIcon, TreeStructureIcon } from '@/tasarim/simge';
 import { AlanListesi } from './AlanListesi';
 import { hazirMi } from './alanSecimi';
 import { kuralHatasi } from './cumleler';
-import { AlanlarYok } from './FiltreDurumlari';
+import { AlanlarYok, OzetHatasi } from './FiltreDurumlari';
 import { sutunDurumu } from './kosul';
 import { KosulListesi } from './KosulListesi';
 import stiller from './liste.module.css';
@@ -189,7 +189,8 @@ export function FiltrePenceresi({
               setAcikAlan(ad);
             }}
             genislet={canli.genislet}
-            bildirim={bildirim}
+            bekliyor={canli.bekliyor}
+            baslangic={canli.baslangic}
             durum={(alan) => taslakDurumu(taslak, alan)}
             filtrede={(alan) => kurallar.some((k) => k.alan === alan)}
             ozet={canli.alan}
@@ -235,12 +236,21 @@ export function FiltrePenceresi({
 
   return (
     <ListePenceresi
+      yerlesimiKoru
       acik={acik}
       kapat={denetim.pencereKapat}
       baslik={t('crm:filtre.baslik')}
       genislik="46rem"
       alt={
         <>
+          <OzetHatasi
+            birinci={canli.yenidenDene}
+            ikinci={filtresiz.yenidenDene}
+            internetYok={canli.durakladi || filtresiz.durakladi}
+          />
+          <p role="status" className={stiller.kalkanlar} data-parca="kalkan-secim">
+            {bildirim}
+          </p>
           {uzun ? (
             <p className={stiller.hata} role="alert">
               {t('crm:filtre.hata.uzun')}
@@ -270,7 +280,7 @@ export function GosterDugmesi({
   eksik,
   ...ozellikler
 }: {
-  canli: Pick<ReturnType<typeof useListeOzeti>, 'toplam' | 'bekliyor'>;
+  canli: Pick<ReturnType<typeof useListeOzeti>, 'toplam' | 'bekliyor'> & { durakladi?: boolean };
   /** Doğruysa düğme sayı sözü vermez: değer eksiktir ya da görünüm filtreyi kullanmaz. */
   eksik: boolean;
   disabled?: boolean;
@@ -278,12 +288,12 @@ export function GosterDugmesi({
   htmlType?: 'submit';
 }) {
   const { t } = useTranslation();
-  const toplam = eksik ? null : canli.toplam;
+  const toplam = eksik || canli.bekliyor ? null : canli.toplam;
   const yazi =
     toplam === null ? t('crm:filtre.uygula') : t('crm:filtre.goster', { sayi: sayi(toplam) });
   return (
     <>
-      <AnaDugme {...ozellikler} data-parca="uygula" aria-busy={canli.bekliyor}>
+      <AnaDugme {...ozellikler} data-parca="uygula" aria-busy={canli.bekliyor && !canli.durakladi}>
         {yazi}
       </AnaDugme>
       {/* Sayı değişince ekran okuyucu düğmeye dönmeden duyar. */}

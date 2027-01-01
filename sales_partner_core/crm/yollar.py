@@ -500,7 +500,10 @@ YOLLAR = [
     (
         "GET",
         r"crm/liste-ozeti",
-        uc(liste_sayfalari.liste_ozeti_getir, sorgu=("liste", "kosul", "durum", "ara", "kapsam", "oncelik", "adim", "metin_alani")),
+        uc(
+            liste_sayfalari.liste_ozeti_getir,
+            sorgu=("liste", "kosul", "durum", "ara", "kapsam", "oncelik", "adim", "metin_alani", "alanlar", "metin_baslangici"),
+        ),
     ),
     ("GET", r"crm/adaylar", uc(liste_sayfalari.aday_listesi, sorgu=("durum", "sayfa", "sayfa_boyutu", "ara", "kosul", "sirala", "adim"))),
     ("POST", r"crm/adaylar", uc(hizli_kayit.aday_ekle, 201, govdeli=True, anahtarli=True)),

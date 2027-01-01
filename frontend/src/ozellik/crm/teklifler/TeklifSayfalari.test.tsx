@@ -165,7 +165,8 @@ describe('yeni teklif', () => {
     expect(
       await screen.findByText('Eski teklifler yüklenemedi. Teklifi yine de hazırlayabilirsiniz.'),
     ).toBeInTheDocument();
-    expect(screen.getByRole('spinbutton', { name: /Miktar/ })).toBeInTheDocument();
+    // Eski teklifler ve formun alanları ayrı isteklerle yüklenir.
+    expect(await screen.findByRole('spinbutton', { name: /Miktar/ })).toBeInTheDocument();
     sunucu.resetHandlers();
     fireEvent.click(screen.getByRole('button', { name: 'Yeniden deneyin' }));
     expect(await screen.findByRole('combobox', ESKI)).toBeInTheDocument();

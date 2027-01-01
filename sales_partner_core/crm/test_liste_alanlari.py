@@ -180,6 +180,10 @@ class TestSuzme(SuzgecTesti):
         self.assertTrue(self.alanlar(SAHIP, "aday")["ozel.sinama_calisan_sayisi"]["ozel"])
         self.assertEqual(self.kodlar(SAHIP, "aday", kosul=kosul(("ozel.sinama_calisan_sayisi", "buyuk", 10))), [ikinci])
         self.assertEqual(self.kodlar(SAHIP, "aday", sirala="-ozel.sinama_calisan_sayisi")[:2], [ikinci, ilk])
+        tam = self.govde(SAHIP, "crm/liste-ozeti", liste="aday")
+        dar = self.govde(SAHIP, "crm/liste-ozeti", liste="aday", alanlar="ozel.sinama_calisan_sayisi")
+        self.assertEqual(dar["alanlar"], [a for a in tam["alanlar"] if a["alan"] == "ozel.sinama_calisan_sayisi"])
+        self.assertEqual(sum(d["sayi"] for d in dar["alanlar"][0]["dilimler"]), 2)
 
 
 class TestListeOzeti(SuzgecTesti):
@@ -223,7 +227,65 @@ class TestListeOzeti(SuzgecTesti):
         for liste, ek in (("aday", {"durum": "yeni", "ara": "a"}), ("kurum", {"ara": "a"}), ("talep", {"durum": "acik"}), ("gorev", {"durum": "acik"}), ("gorev", {"durum": "acik", "ara": "a"})):
             self.assertEqual(self.ozet(SAHIP, liste, **ek)["toplam"], len(self.kodlar(SAHIP, liste, **ek)), (liste, ek))
 
+    def test_dar_ozette_unvan_kaynagin_yazimini_korur(self):
+        kod = self.kodlar(SAHIP, "aday")[0]
+        kaynak = "Satış, Pazarlama"
+        frappe.db.set_value("CRM Lead", {"sp_kod": kod}, {"job_title": kaynak, "sp_unvan": "SATIŞ, PAZARLAMA"})
+        k = kosul(("unvan", "esit", kaynak))
+        tam = self.ozet(SAHIP, "aday", kosul=k, metin_alani="unvan")
+        dar = self.ozet(SAHIP, "aday", kosul=k, metin_alani="unvan", alanlar="unvan")
+        self.assertEqual(dar, {**tam, "alanlar": [a for a in tam["alanlar"] if a["alan"] == "unvan"]})
+        self.assertIn(kaynak, [d["kod"] for d in dar["alanlar"][0]["degerler"]])
+
+    def test_telefon_kosulu_baska_ulkenin_adayini_toplu_isleme_almaz(self):
+        ilk, ikinci = self.kodlar(SAHIP, "aday")[:2]
+        for kod, telefon in [(ilk, "+47 22 12 34 56"), (ikinci, "+90 472 212 34 56")]:
+            frappe.db.set_value("CRM Lead", {"sp_kod": kod}, "mobile_no", telefon)
+        frappe.set_user(SAHIP)
+        for numara, beklenen in [("004722123456", ilk), ("04722123456", ikinci)]:
+            k = kosul(("telefon", "esit", numara))
+            self.assertEqual(liste_sayfalari.secilen_kodlar(crm_baglami(), "aday", kosul=k), [beklenen])
+            self.assertEqual(self.ozet(SAHIP, "aday", kosul=k)["toplam"], 1)
+
+    def test_telefon_dis_bosluklari_toplu_islem_sayisini_degistirmez(self):
+        ilk, ikinci = self.kodlar(SAHIP, "aday")[:2]
+        for kod, telefon in [(ilk, "05550000102"), (ikinci, " 05550000102 ")]:
+            frappe.db.set_value("CRM Lead", {"sp_kod": kod}, "mobile_no", telefon)
+        frappe.set_user(SAHIP)
+        k = kosul(("telefon", "esit", "05550000102"))
+        secilen = liste_sayfalari.secilen_kodlar(crm_baglami(), "aday", kosul=k)
+        ozet = self.ozet(SAHIP, "aday", kosul=k, alanlar="telefon", metin_alani="telefon")
+        self.assertIn(ilk, secilen)
+        self.assertIn(ikinci, secilen)
+        self.assertEqual(ozet["toplam"], len(secilen))
+        self.assertIn(len(secilen), [x["sayi"] for x in ozet["alanlar"][0]["degerler"] if x["kod"].strip() == "05550000102"])
+
+    def test_istenen_alanlar_tam_yanitin_ayni_alanlarina_esittir(self):
+        """`alanlar` yalnız yanıtı daraltır. Sayılar, toplam ve alanların sırası değişmez."""
+        merkez = ("sehir", "dolu")
+        for kullanici in (SAHIP, LIDER, ORTAK):
+            for liste in LISTELER:
+                adlar = list(self.alanlar(kullanici, liste))
+                istekler = [{}, {"ara": "a"}, {"kosul": kosul((adlar[0], "dolu"), (adlar[2], "dolu"))}]
+                if "sehir" in adlar:
+                    istekler += [{"kosul": kosul(merkez)}, {"kosul": kosul(merkez, ("sahip_adi", "bos"), bag="veya")}]
+                if liste == "aday":
+                    istekler += [{"durum": "yeni", "kosul": kosul(merkez)}, {"adim": "arama", "ara": "a", "kosul": kosul(("son_temas_tarihi", "bos"), ("ihtiyac", "dolu"))}]
+                for istek in istekler:
+                    tam = self.ozet(kullanici, liste, **istek)
+                    for secilen in ([ad] for ad in adlar) if liste == "aday" else (adlar[:1], adlar[1:4]):
+                        # Yazılış sırası ve yineleme yanıtı değiştirmez.
+                        dar = self.ozet(kullanici, liste, alanlar=",".join([*reversed(secilen), secilen[0]]), **istek)
+                        beklenen = {**tam, "alanlar": [a for a in tam["alanlar"] if a["alan"] in secilen]}
+                        self.assertEqual(dar, beklenen, (kullanici, liste, istek, secilen))
+                    self.assertEqual(self.ozet(kullanici, liste, alanlar="", **istek), tam)
+                    self.assertEqual(self.ozet(kullanici, liste, alanlar=",".join(adlar), **istek), tam)
+
     def test_gecersiz_istek_400_doner(self):
+        for alanlar in ("olmayan", "sehir,olmayan", "sehir,", "_ad", "kod", "ozel.olmayan"):
+            durum, govde = self.al(SAHIP, "crm/liste-ozeti", liste="aday", alanlar=alanlar)
+            self.assertEqual((durum, govde["kod"]), (400, "suzgec-gecersiz"), alanlar)
+        self.assertEqual(self.al(SAHIP, "crm/liste-ozeti", liste="gorev", alanlar="sehir")[0], 400)
         for ek in ({}, {"liste": "urun"}, {"liste": "firsat", "kosul": "{"}, {"liste": "aday", "durum": "olmayan"}, {"liste": "gorev", "durum": "olmayan"}, {"liste": "aday", "kosul": kosul(("_sahip", "dolu"))}):
             self.assertEqual(self.al(SAHIP, "crm/liste-ozeti", **ek)[0], 400, ek)
 

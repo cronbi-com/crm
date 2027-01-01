@@ -189,10 +189,11 @@ function abone(dinleyici: Dinleyici): () => void {
   };
 }
 
-const anlikDeger = () => klavyeModu;
+/** Klavye odak modunun o anki değeri. Bileşen dışında kullanılır, değişimi izlemez. */
+export const klavyeModuAcikMi = (): boolean => klavyeModu;
 const sunucuDegeri = () => false;
 
 /** Klavye odak modu açıksa true verir. */
 export function useKlavyeModu(): boolean {
-  return useSyncExternalStore(abone, anlikDeger, sunucuDegeri);
+  return useSyncExternalStore(abone, klavyeModuAcikMi, sunucuDegeri);
 }

@@ -315,7 +315,7 @@ def aday_suzgec_dizini(d: Depo, s: Sorgular, alanlar: set[str] | None = None, is
         d.kisi_rehberi.adlari_yukle({x.lead_owner for x in satirlar if x.lead_owner})
     okuyucular = {
         **{a: (lambda x, ad=a: x.get("sp_" + ad) or None) for a in segment.ALANLAR},
-        "unvan": segment.gorunen_unvan if alanlar is None else lambda x: x.get("sp_unvan") or segment.gorunen_unvan(x),
+        "unvan": segment.gorunen_unvan,
         "eposta_turu": lambda x: segment.eposta_turu(x.get("sp_eposta_turu")),
         "taraf": lambda x: segment.IKI_TARAF if x.get("sp_taraf") == segment.ESKI_TARAF else x.get("sp_taraf"),
         "ad": lambda x: x.lead_name or "",
@@ -417,9 +417,12 @@ def _aday_durumu_denetle(b: Baglam, durum: str | None, adim: str | None) -> None
         raise ApiHatasi(400, "durum-gecersiz", "Durum listedeki durumlardan biri olmalı.")
 
 
-def _gereken_alanlar(durum, adim, aranan: str, suzgec) -> set[str]:
+def _gereken_alanlar(durum, adim, aranan: str, suzgec, istenen=()) -> set[str]:
     """Süzgecin, aramanın ve sıralamanın baktığı aday alanları."""
-    alanlar = {OZEL_DEGERLER if ad.startswith(liste_alanlari.OZEL) else ad for ad in (suzgec.kullanilan_alanlar() if suzgec else ())}
+    bakilan = set(istenen)
+    if suzgec:
+        bakilan.update(suzgec.kullanilan_alanlar())
+    alanlar = {OZEL_DEGERLER if ad.startswith(liste_alanlari.OZEL) else ad for ad in bakilan}
     if durum is not None:
         alanlar.add("durum")
     if adim is not None:
@@ -750,11 +753,11 @@ def talep_listesi(b: Baglam, durum, kapsam, oncelik, ara, sayfa=None, sayfa_boyu
 # --- Alanlar ve kodlar ----------------------------------------------------------------------
 
 
-def _butun_satirlar(b: Baglam, d: Depo, liste: str) -> list[dict]:
+def _butun_satirlar(b: Baglam, d: Depo, liste: str, alanlar: set[str] | None = None) -> list[dict]:
     """Listenin görünen bütün satırları. Aday satırı dizinden gelir: seçenekler ve kodlar için yeterlidir."""
     if liste == "aday":
         okuma_izni("CRM Lead")
-        return aday_suzgec_dizini(d, Sorgular(d, d.bugun))
+        return aday_suzgec_dizini(d, Sorgular(d, d.bugun), alanlar, is_gunu=alanlar is None or "siradaki_is_tarihi" in alanlar)
     is_, alan = {
         "firsat": (kayitlar.firsat_panosu, "firsatlar"),
         "kisi": (kayitlar.kisi_listesi, "kisiler"),
@@ -787,14 +790,14 @@ def liste_alanlari_getir(b: Baglam, liste: str | None) -> dict:
     return {"liste": liste, "alanlar": [kayitlar.acik_alanlar(a) for a in alanlar.values()]}
 
 
-def _listedeki_satirlar(b: Baglam, d: Depo, liste: str, durum, ara, kapsam, oncelik, adim=None) -> list[dict]:
+def _listedeki_satirlar(b: Baglam, d: Depo, liste: str, durum, ara, kapsam, oncelik, adim=None, alanlar=None) -> list[dict]:
     """Koşullu filtreden önce ekranda olan satırlar: durum seçimi ve arama uygulanmıştır."""
     if liste == "talep":
         return destek.talep_listesi(b, durum, kapsam, oncelik, ara)["talepler"]
     if liste == "gorev":
         satirlar = kayitlar.gorev_listesi(b, durum)["gorevler"]
     else:
-        satirlar = _butun_satirlar(b, d, liste)
+        satirlar = _butun_satirlar(b, d, liste, alanlar)
     if liste == "aday" and durum is not None:
         if durum not in ADAY_DURUM_ADLARI:
             raise ApiHatasi(400, "durum-gecersiz", "Durum listedeki durumlardan biri olmalı.")
@@ -807,17 +810,27 @@ def _listedeki_satirlar(b: Baglam, d: Depo, liste: str, durum, ara, kapsam, once
 
 
 def liste_ozeti_getir(
-    b: Baglam, liste: str | None, kosul=None, durum=None, ara=None, kapsam=None, oncelik=None, adim=None, metin_alani=None
+    b: Baglam, liste: str | None, kosul=None, durum=None, ara=None, kapsam=None, oncelik=None, adim=None,
+    metin_alani=None, alanlar=None, metin_baslangici=None,
 ) -> dict:
     """`GET /crm/liste-ozeti`. Filtre penceresinin sayıları: seçeneklerdeki kayıtlar ve filtreye uyan toplam."""
     if liste not in liste_alanlari.ALANLAR:
         raise liste_alanlari.liste_gecersiz()
     d = Depo(b)
     suzgec = liste_alanlari.suzgec_oku(d, liste, kosul, None)
-    satirlar = _listedeki_satirlar(b, d, liste, durum, ara, kapsam, oncelik, adim)
-    alanlar = liste_alanlari.secenekleri_doldur(liste_alanlari.tanimlar(d, liste), satirlar)
+    tanimlar = liste_alanlari.tanimlar(d, liste)
+    gereken = None
+    if alanlar:
+        tanimlar = liste_alanlari.istenenler(tanimlar, alanlar)
+        gereken = _gereken_alanlar(durum, adim, sayfalama.arama_oku(ara), suzgec, tanimlar)
+    baslangic = str(metin_baslangici) if metin_baslangici is not None else "0"
+    if not (baslangic.isascii() and baslangic.isdigit() and len(baslangic) <= 9):
+        raise ApiHatasi(400, "suzgec-gecersiz", "Seçeneklerin başlangıç sırasını kontrol edin.")
+    satirlar = _listedeki_satirlar(b, d, liste, durum, ara, kapsam, oncelik, adim, gereken)
+    tanimlar = liste_alanlari.secenekleri_doldur(tanimlar, satirlar)
     ozet = liste_ozeti.ozetle(
-        alanlar, [liste_alanlari.suzulen_degerler(s) for s in satirlar], suzgec.kosul if suzgec else None, d.bugun, metin_alani
+        tanimlar, [liste_alanlari.suzulen_degerler(s) for s in satirlar], suzgec.kosul if suzgec else None,
+        d.bugun, metin_alani, int(baslangic),
     )
     return {"liste": liste, **ozet}
 

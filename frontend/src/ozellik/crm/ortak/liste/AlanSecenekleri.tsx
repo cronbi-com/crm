@@ -4,6 +4,7 @@ import { useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { Sema } from '@/baglanti/api';
 import { METIN_EN_UZUN, type Donem, type ListeAlani } from '@/baglanti/api/crmListeIslemleri';
+import { EN_KISA_KOD, telefonAnahtari, telefonRakamlari } from '@/baglanti/api/crmTelefon';
 import { sadeMetin } from '@/baglanti/api/sadeMetin';
 import { IkincilDugme } from '@/katalog/IkincilDugme';
 import { sayi, tutar } from '@/uygulama/bicim';
@@ -23,6 +24,7 @@ export type AlanOzeti = Sema<'CrmListeAlanOzeti'>;
 
 /** Bundan çok seçenek varsa listenin üstünde arama kutusu çıkar. */
 const ARAMA_SINIRI = 8;
+const METIN_SAYFASI = 200;
 /** Üç satır: gün, hafta ve ay. Üç sütun: geçmiş, şimdi ve gelecek. */
 const DONEM_IZGARASI: readonly Donem[] = [
   'dun',
@@ -69,7 +71,7 @@ function Secenek({
   bas,
   odak,
 }: {
-  odak?: (dugme: HTMLButtonElement | null) => void;
+  odak?: ((dugme: HTMLButtonElement | null) => void) | undefined;
   ad: string;
   secili: boolean;
   /** Doğruysa birden çok satır seçilebilir. İşaret karedir. */
@@ -101,7 +103,7 @@ function Secenek({
         <>
           <span className={stiller.oran} aria-hidden="true">
             <span style={{ inlineSize: `${hepsi > 0 ? (adet / hepsi) * 100 : 0}%` }} />
-          </span>
+          </span>{' '}
           <KayitSayisi adet={adet} />
         </>
       )}
@@ -126,18 +128,43 @@ function useYeniSecenek() {
   };
 }
 
-function MetinSecenekleri({ alan, kural, ozet, onDegis, genislet }: Ozellikler) {
+/** Sayılar geç gelirse başka alana geçen kullanıcıyı geri kaydırma. */
+function aramaNotunuGoster(not: HTMLParagraphElement | null) {
+  if (!not) return;
+  const kare = requestAnimationFrame(() => {
+    if (not.parentElement?.querySelector('input[type="search"]') === document.activeElement)
+      not.scrollIntoView({ block: 'center' });
+  });
+  return () => cancelAnimationFrame(kare);
+}
+
+function MetinSecenekleri({
+  alan,
+  kural,
+  ozet,
+  onDegis,
+  genislet,
+  baslangic = 0,
+  bekliyor,
+}: Ozellikler) {
+  const telefon = alan.alan === 'telefon';
+  const anahtar = telefon ? telefonAnahtari : kucuk;
+  const arama = kural?.islem === 'icerir' && typeof kural.deger === 'string' ? kural.deger : '';
+  const kisa = telefon && arama.trim() !== '' && telefonRakamlari(arama).length < EN_KISA_KOD;
   const { t } = useTranslation();
-  const secili = kural?.islem === 'esit' ? kucuk(String(kural.deger)) : null;
+  const secili = kural?.islem === 'esit' ? anahtar(String(kural.deger)) : null;
   const [ilkSecim] = useState(secili);
-  const degerler = [...(ozet?.degerler ?? [])];
-  const sira = degerler.findIndex((d) => kucuk(d.kod) === ilkSecim);
+  const degerler = kisa || (arama && bekliyor) ? [] : [...(ozet?.degerler ?? [])];
+  const sira = degerler.findIndex((d) => anahtar(d.kod) === ilkSecim);
   if (sira > 0) degerler.unshift(...degerler.splice(sira, 1));
   const yeni = useYeniSecenek();
-  const gizli = ozet?.gizli ?? 0;
+  const gizli = kisa || (arama && bekliyor) ? 0 : (ozet?.gizli ?? 0);
   const adet = degerler.length;
+  const sonraki = baslangic > 0 || adet >= METIN_SAYFASI;
   const sik =
-    adet > 0 && degerler.every((d, i) => d.sayi > 1 && (degerler[i - 1]?.sayi ?? d.sayi) >= d.sayi);
+    !baslangic &&
+    adet > 0 &&
+    degerler.every((d, i) => d.sayi > 1 && (degerler[i - 1]?.sayi ?? d.sayi) >= d.sayi);
   const metinler: Record<string, [string, string]> = {
     kurum_adi: [t('crm:filtre.kurumAra'), t('crm:filtre.sikKurum', { sayi: adet })],
     unvan: [t('crm:filtre.unvanAra'), t('crm:filtre.sikUnvan', { sayi: adet })],
@@ -155,39 +182,64 @@ function MetinSecenekleri({ alan, kural, ozet, onDegis, genislet }: Ozellikler) 
         placeholder={metin?.[0] ?? t('crm:filtre.arayin')}
         maxLength={METIN_EN_UZUN}
         autoComplete="off"
-        value={kural?.islem === 'icerir' && typeof kural.deger === 'string' ? kural.deger : ''}
+        value={arama}
         onChange={(olay) => {
           const { value } = olay.target;
           onDegis(value === '' ? null : { islem: 'icerir', deger: value });
         }}
       />
+      {kisa ? (
+        <p role="status" ref={aramaNotunuGoster} className={stiller.not}>
+          {t('crm:filtre.kisaTelefon', { sayi: EN_KISA_KOD })}
+        </p>
+      ) : arama.trim() && !bekliyor && ozet && adet === 0 ? (
+        <p role="status" ref={aramaNotunuGoster} className={stiller.not}>
+          {t('crm:filtre.aramaBos')}
+        </p>
+      ) : null}
+      {baslangic > 0 && genislet ? (
+        <IkincilDugme
+          disabled={bekliyor}
+          onClick={() => {
+            yeni.bekle(0);
+            genislet(alan.alan, Math.max(0, baslangic - METIN_SAYFASI));
+          }}
+        >
+          {t('crm:filtre.oncekiSecenekler')}
+        </IkincilDugme>
+      ) : null}
       {metin && sik ? <h3 className={stiller.not}>{metin[1]}</h3> : null}
       {degerler.map((d, i) => (
         <Secenek
-          odak={yeni.odak(i)}
+          odak={bekliyor ? undefined : yeni.odak(i)}
           key={d.kod}
           ad={d.kod}
-          secili={secili === kucuk(d.kod)}
-          adet={d.sayi}
+          secili={secili === anahtar(d.kod)}
+          adet={bekliyor ? undefined : d.sayi}
           hepsi={ozet?.kayit ?? 0}
-          bas={() => onDegis(secili === kucuk(d.kod) ? null : { islem: 'esit', deger: d.kod })}
+          bas={() => onDegis(secili === anahtar(d.kod) ? null : { islem: 'esit', deger: d.kod })}
         />
       ))}
       {gizli > 0 ? (
         <>
           <p className={stiller.not}>
-            {adet >= 200
+            {sonraki
               ? t('crm:filtre.kalanSecenek', { sayi: sayi(gizli) })
               : t('crm:filtre.gizliSecenek', { sayi: sayi(gizli) })}
           </p>
-          {adet < 200 && genislet ? (
+          {genislet ? (
             <IkincilDugme
+              disabled={bekliyor}
               onClick={() => {
-                yeni.bekle(adet);
-                genislet(alan.alan);
+                yeni.bekle(sonraki ? 0 : adet);
+                genislet(alan.alan, sonraki ? baslangic + adet : 0);
               }}
             >
-              {t('crm:filtre.hepsiniGoster')}
+              {sonraki
+                ? t('crm:filtre.sonrakiSecenekler', { sayi: Math.min(gizli, METIN_SAYFASI) })
+                : gizli + adet > METIN_SAYFASI
+                  ? t('crm:filtre.ilkSecenekler', { sayi: METIN_SAYFASI })
+                  : t('crm:filtre.hepsiniGoster')}
             </IkincilDugme>
           ) : null}
         </>
@@ -196,7 +248,7 @@ function MetinSecenekleri({ alan, kural, ozet, onDegis, genislet }: Ozellikler) 
   );
 }
 
-function SecimSecenekleri({ alan, kural, ozet, onDegis }: Ozellikler) {
+function SecimSecenekleri({ alan, kural, ozet, bekliyor, onDegis }: Ozellikler) {
   const { t } = useTranslation();
   const [ara, setAra] = useState('');
   const [tumunuGoster, setTumunuGoster] = useState(false);
@@ -208,13 +260,18 @@ function SecimSecenekleri({ alan, kural, ozet, onDegis }: Ozellikler) {
   const ilkSayilar = new Map(ilkOzet?.degerler.map((d) => [d.kod, d.sayi]));
   // Panel açıkken yeni seçim yalnız işareti değiştirir.
   const [ilkSecim] = useState(() => new Set(secili));
+  // Seçimi kalkan satır, panel kapanana kadar işaretsiz yerinde kalır. Odak kaybolmaz.
+  const [secilenler, setSecilenler] = useState<ReadonlySet<string>>(ilkSecim);
+  if (secili.some((kod) => !secilenler.has(kod)))
+    setSecilenler(new Set([...secilenler, ...secili]));
   // Listeden kalkmış seçim kaybolmaz. Kullanıcı onu görür ve kaldırabilir.
   const kalkanlar = secili
     .filter((kod) => !alan.secenekler.some((s) => s.kod === kod))
     .map((kod) => ({ kod, ad: kod }));
   const hepsi = [...alan.secenekler, ...kalkanlar];
   if (hepsi.length === 0) return <p className={stiller.not}>{t('crm:filtre.secenekYok')}</p>;
-  const sayilar = new Map(ozet?.degerler.map((d) => [d.kod, d.sayi]));
+  const sayilar =
+    !ozet || bekliyor ? undefined : new Map(ozet.degerler.map((d) => [d.kod, d.sayi]));
   const aranan = sadeMetin(ara);
   const sirali = hepsi
     .filter((s) => sadeMetin(s.ad).includes(aranan))
@@ -226,7 +283,11 @@ function SecimSecenekleri({ alan, kural, ozet, onDegis }: Ozellikler) {
   const ilk = sirali
     .filter((s) => ilkSecim.has(s.kod) || !ilkOzet || (ilkSayilar.get(s.kod) ?? 0) > 0)
     .slice(0, Math.max(10, ilkSecim.size));
-  const gorunen = tumunuGoster || aranan ? sirali : ilk;
+  // Aramada seçilen satır kısa listenin sonunda kalır. İlk satırlar yer değiştirmez.
+  const gorunen =
+    tumunuGoster || aranan
+      ? sirali
+      : [...ilk, ...sirali.filter((s) => secilenler.has(s.kod) && !ilk.includes(s))];
   const yaz = (yeni: string[]) => onDegis(yeni.length > 0 ? { islem: 'biri', deger: yeni } : null);
   return (
     <>
@@ -248,7 +309,7 @@ function SecimSecenekleri({ alan, kural, ozet, onDegis }: Ozellikler) {
           ad={s.ad}
           coklu
           secili={secili.includes(s.kod)}
-          adet={ozet ? (sayilar.get(s.kod) ?? 0) : undefined}
+          adet={sayilar ? (sayilar.get(s.kod) ?? 0) : undefined}
           hepsi={ozet?.kayit ?? 0}
           bas={() =>
             yaz(secili.includes(s.kod) ? secili.filter((kod) => kod !== s.kod) : [...secili, s.kod])
@@ -258,7 +319,7 @@ function SecimSecenekleri({ alan, kural, ozet, onDegis }: Ozellikler) {
       {gorunen.length < sirali.length ? (
         <IkincilDugme
           onClick={() => {
-            yeniSecenek.bekle(gorunen.length);
+            yeniSecenek.bekle(sirali.findIndex((s) => !gorunen.includes(s)));
             setTumunuGoster(true);
           }}
         >
@@ -272,7 +333,7 @@ function SecimSecenekleri({ alan, kural, ozet, onDegis }: Ozellikler) {
   );
 }
 
-function SayiSecenekleri({ alan, kural, ozet, hataKimligi, onDegis }: Ozellikler) {
+function SayiSecenekleri({ alan, kural, ozet, bekliyor, hataKimligi, onDegis }: Ozellikler) {
   const { t } = useTranslation();
   const [enAz, enCok] = sayiUclari(kural);
   const dilimler = ozet?.dilimler ?? [];
@@ -287,7 +348,7 @@ function SayiSecenekleri({ alan, kural, ozet, hataKimligi, onDegis }: Ozellikler
             key={`${d.en_az}-${d.en_cok}`}
             ad={dilimAdi(t, alan, buKural)}
             secili={secili}
-            adet={d.sayi}
+            adet={bekliyor ? undefined : d.sayi}
             hepsi={ozet?.kayit ?? 0}
             bas={() => onDegis(secili ? null : buKural)}
           />
@@ -315,14 +376,14 @@ function SayiSecenekleri({ alan, kural, ozet, hataKimligi, onDegis }: Ozellikler
   );
 }
 
-function TarihSecenekleri({ kural, ozet, hataKimligi, onDegis }: Ozellikler) {
+function TarihSecenekleri({ kural, ozet, bekliyor, hataKimligi, onDegis }: Ozellikler) {
   const { t } = useTranslation();
   const uclar = gunUclari(kural);
   return (
     <>
       <div className={stiller.donemler}>
         {DONEM_IZGARASI.map((donem) => {
-          const adet = ozet?.degerler.find((d) => d.kod === donem)?.sayi;
+          const adet = bekliyor ? undefined : ozet?.degerler.find((d) => d.kod === donem)?.sayi;
           const secili = kural?.islem === 'donem' && kural.deger === donem;
           return (
             <button
@@ -357,7 +418,7 @@ function TarihSecenekleri({ kural, ozet, hataKimligi, onDegis }: Ozellikler) {
   );
 }
 
-function EvetHayirSecenekleri({ kural, ozet, onDegis }: Ozellikler) {
+function EvetHayirSecenekleri({ kural, ozet, bekliyor, onDegis }: Ozellikler) {
   const { t } = useTranslation();
   const satir = (deger: boolean, kod: string, ad: string) => {
     const secili = kural?.islem === 'esit' && kural.deger === deger;
@@ -365,7 +426,7 @@ function EvetHayirSecenekleri({ kural, ozet, onDegis }: Ozellikler) {
       <Secenek
         ad={ad}
         secili={secili}
-        adet={ozet?.degerler.find((d) => d.kod === kod)?.sayi}
+        adet={bekliyor ? undefined : ozet?.degerler.find((d) => d.kod === kod)?.sayi}
         hepsi={ozet?.kayit ?? 0}
         bas={() => onDegis(secili ? null : { islem: 'esit', deger })}
       />
@@ -380,7 +441,9 @@ function EvetHayirSecenekleri({ kural, ozet, onDegis }: Ozellikler) {
 }
 
 interface Ozellikler {
-  genislet?: ((ad: string) => void) | undefined;
+  genislet?: ((ad: string, baslangic?: number) => void) | undefined;
+  bekliyor?: boolean | undefined;
+  baslangic?: number | undefined;
   bosGizle?: boolean;
   sadeceBos?: boolean;
   bosMesaji?: string | undefined;
@@ -433,7 +496,7 @@ export function AlanSecenekleri(ozellikler: Ozellikler) {
           <Secenek
             ad={t('crm:filtre.bilgiGirilmemis')}
             secili={bosSecili}
-            adet={ozet?.bos}
+            adet={ozellikler.bekliyor ? undefined : ozet?.bos}
             hepsi={ozet?.kayit ?? 0}
             bas={() => onDegis(bosSecili ? null : { islem: 'bos' })}
           />

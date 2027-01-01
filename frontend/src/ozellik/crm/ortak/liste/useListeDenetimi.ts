@@ -33,7 +33,7 @@ export function useListeDenetimi(
   liste: ListeAdi,
   adres: string,
   /** Listenin filtre dışındaki seçimleri: arama ve durum. Pencerenin sayıları bunlara da uyar. */
-  baglam: Omit<ListeOzetiSorgusu, 'kosul'> = {},
+  baglam: Omit<ListeOzetiSorgusu, 'kosul' | 'alanlar'> = {},
 ) {
   const arama: Record<string, unknown> = useSearch({ strict: false });
   const gezin = useNavigate();
