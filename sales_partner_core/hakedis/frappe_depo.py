@@ -20,10 +20,11 @@ import json
 
 import frappe
 from sales_partner_core.bicim import json_kaydi
-from frappe.utils import today
+from frappe.utils import now_datetime, today
 
 from . import ornek
 from .depo import Depo
+from .hata import Hata
 
 BUGUN_AYARI = "sp_hk_bugun"
 # Örnek veri yüklüyken bu ayar doludur. Ayarı `tohum.py` yazar. Yol tablosu aynı adı kullanır.
@@ -93,6 +94,29 @@ class FrappeDepo(Depo):
     def bugun(self) -> str:
         # Örnek veri yüklüyken gün örnek verinin günüdür. Yoksa sunucunun günüdür.
         return frappe.db.get_default(BUGUN_AYARI) or today()
+
+    def simdi(self) -> str:
+        # Değişiklik izi gerçek zamanı yazar. Örnek verinin sabit günü ize girmez.
+        return now_datetime().replace(microsecond=0).isoformat()
+
+    def kilitle(self, proje: str) -> None:
+        """Proje kaydını kilitler. Kilit istek bitince kalkar.
+
+        MariaDB, isteğin ilk okumasındaki görüntüyü korur. Kilidi bekleyen istek bu yüzden eski kaydı görür.
+        Kilitli okuma ise son değeri verir. İki değer farklıysa araya başka bir iş girmiştir ve istek durur.
+        """
+        degisti = Hata(409, "kayit-degisti", "Bu sırada başka bir işlem yapıldı. Sayfayı yenileyip yeniden deneyin.")
+        try:
+            son = frappe.db.sql("select modified from `tabSP Proje` where name=%s for update", proje)
+        except frappe.QueryDeadlockError as h:
+            # Yeni MariaDB sürümleri değişen kaydı kendisi bildirir (hata 1020).
+            raise degisti from h
+        if not son:
+            return
+        gorunen = frappe.db.sql("select modified from `tabSP Proje` where name=%s", proje)
+        if son != gorunen:
+            raise degisti
+        frappe.db.sql("update `tabSP Proje` set modified=%s where name=%s", (now_datetime(), proje))
 
     def proje_bilgisi(self, proje: str) -> dict:
         """Projenin adı `SP Proje` kaydındadır. Alıcı şirket site ayarındaki `sp_hk_alici` sözlüğündedir."""
@@ -166,7 +190,8 @@ class FrappeDepo(Depo):
 
     def belge_dosyalari(self) -> dict:
         satirlar = frappe.get_all(TALEP, filters={"dosya": ["is", "set"]}, fields=["name", "dosya"])
-        return {s.name: json.loads(s.dosya) for s in satirlar if s.dosya}
+        dosyalar = {s.name: json.loads(s.dosya) for s in satirlar if s.dosya}
+        return {no: d for no, d in dosyalar.items() if not d.get("gecersiz")}
 
     def baglantilar(self, proje=None) -> list:
         return _oku(BAGLANTI, _suzgec(proje=proje))
@@ -232,12 +257,13 @@ class FrappeDepo(Depo):
         _yaz(OLAY, odeme["id"], odeme, sutunlar)
         return True
 
-    def odeme_iade_yaz(self, odeme_kimligi: str) -> None:
+    def odeme_iade_yaz(self, odeme_kimligi: str, alanlar=None) -> None:
+        alanlar = alanlar or {"iade": True}
         veri = frappe.db.get_value(OLAY, odeme_kimligi, "veri")
         if veri:
             belge = frappe.get_doc(OLAY, odeme_kimligi)
-            belge.iade = 1
-            belge.veri = _json({**json.loads(veri), "iade": True})
+            belge.iade = 1 if alanlar.get("iade") else 0
+            belge.veri = _json({**json.loads(veri), **alanlar})
             belge.save(ignore_permissions=True)
 
     def _satir_sutunlari(self, satir: dict, proje=None) -> dict:

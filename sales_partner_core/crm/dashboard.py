@@ -116,7 +116,7 @@ def tahsilat(gun: Gun, bas: str, bit: str) -> float:
     """Projenin aralıktaki tahsilatı: müşteri ödemelerinin toplamı. İade sayılmaz. Kural `GET /ozet` ile aynıdır."""
     musteriler = gun.g.musteriler
     return kurus(
-        sum(p["tutar"] for p in gun.g.odemeler if not p.get("iade") and p["musteri_kodu"] in musteriler and icinde(p["tarih"], bas, bit))
+        sum(p["tutar"] for p in gun.g.net_odemeler if not p.get("iade") and p["musteri_kodu"] in musteriler and icinde(p["tarih"], bas, bit))
     )
 
 

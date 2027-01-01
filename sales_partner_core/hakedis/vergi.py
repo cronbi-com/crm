@@ -32,11 +32,11 @@ def profil_bul(profiller, kod):
 
 
 def vergi_dokumu(talep: dict, profil) -> dict | None:
-    """Ortağın gördüğü vergi dökümü. Nakit olmayan ödemede döküm yoktur."""
+    """Ortağın gördüğü vergi dökümü. Nakit olmayan ödemede döküm yoktur. Profil seçilmediyse oranlar boş kalır."""
     if talep["odeme_bicimi"] != "nakit":
         return None
-    belge = (profil or {}).get("belge_turu", "fatura")
-    kdv_orani = None if belge == "gider_pusulasi" else KDV_ORANI
+    belge = profil.get("belge_turu", "fatura") if profil else None
+    kdv_orani = None if belge in (None, "gider_pusulasi") else KDV_ORANI
     kdv = None if kdv_orani is None else yuvarla(talep["tutar"] * kdv_orani)
     stopaj_orani = 0 if belge == "fatura" else (profil or {}).get("stopaj_orani")
     stopaj = None if stopaj_orani is None else yuvarla(talep["tutar"] * stopaj_orani)
@@ -101,15 +101,31 @@ def talep_secenekleri(durum: str, rol: str) -> list:
     return {"bekliyor": ["onayla", "beklet"], "bekletildi": ["onayla"]}.get(durum, [])
 
 
+def eksik_neden(profil) -> str:
+    """Ödenecek tutarın neden belli olmadığını söyler."""
+    return "Stopaj oranını muhasebe ekibi henüz belirlemedi." if profil else "Ortağın vergi profili henüz seçilmedi."
+
+
+def profil_gerekli_mi(talep: dict, profil) -> bool:
+    """Nakit ödemede vergi profili eksik mi? Eksikse ödenecek tutar bilinemez ve onay verilmez."""
+    return talep["odeme_bicimi"] == "nakit" and not profil
+
+
 def yonetim_talebi(talep: dict, profil, fark, rol: str) -> dict:
     """Sözleşmedeki `YonetimOdemeTalebi` gövdesi. Ön kapanış farkı varsa tutar yeni tutardır."""
-    tutar = fark["yeni_tutar"] if fark else talep["tutar"]
+    # İade eski talebi azaltmış olabilir. Bu yüzden fark talebin güncel tutarına eklenir.
+    tutar = max(0, yuvarla(talep["tutar"] + fark["fark"])) if fark else talep["tutar"]
     ayrinti = profil_ayrintisi(profil, 0) if profil else None
     kdv_orani = ayrinti["kdv_orani"] if ayrinti else None
     stopaj_orani = ayrinti["stopaj_orani"] if ayrinti else None
     kdv = None if kdv_orani is None else yuvarla(tutar * kdv_orani)
     stopaj = None if stopaj_orani is None else yuvarla(tutar * stopaj_orani)
     odenecek = yuvarla(tutar + (kdv or 0) - (stopaj or 0))
+    cumle = vergi_cumlesi(tutar, kdv_orani, kdv, stopaj_orani, stopaj, odenecek)
+    secenekler = talep_secenekleri(talep["durum"], rol)
+    if profil_gerekli_mi(talep, profil):
+        cumle = f"KDV hariç tutar {tutar_metni(tutar)}. Ortağın vergi profili seçilmedi. Profil seçilmeden ödeme onaylanamaz."
+        secenekler = [s for s in secenekler if s != "onayla"]
     return {
         **talep,
         "tutar": tutar,
@@ -120,6 +136,6 @@ def yonetim_talebi(talep: dict, profil, fark, rol: str) -> dict:
         "stopaj_tutari": stopaj,
         "odenecek_tutar": odenecek,
         "belge_turu": ayrinti["belge_turu"] if ayrinti else "fatura",
-        "vergi_cumlesi": vergi_cumlesi(tutar, kdv_orani, kdv, stopaj_orani, stopaj, odenecek),
-        "secenekler": talep_secenekleri(talep["durum"], rol),
+        "vergi_cumlesi": cumle,
+        "secenekler": secenekler,
     }

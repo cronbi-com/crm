@@ -243,6 +243,9 @@ export const ortaklarIsleyicileri: HttpHandler[] = [
     const talepler = gorunenTalepler(b)
       .filter((t) => t.ortak_kodu === ortak.kod)
       .map((t) => ({ ...t, dokum: vergiDokumu(t) }));
-    return yanit({ odeme_talepleri: talepler } satisfies Sema<'OdemeTalebiListesi'>);
+    return yanit({
+      odeme_talepleri: talepler,
+      devreden_bakiye: 0,
+    } satisfies Sema<'OdemeTalebiListesi'>);
   }),
 ];

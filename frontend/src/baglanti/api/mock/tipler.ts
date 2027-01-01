@@ -33,7 +33,7 @@ type ProjeAlani = { proje: Proje };
 export type IzKaydi = Omit<Sema<'IzAdimi'>, 'sira' | 'kural_surumu'>;
 export type HakedisKaydi = Omit<
   Sema<'HakedisSatiri'>,
-  'ortak_adi' | 'proje' | 'musteri_adi' | 'kural_surumu' | 'iz'
+  'ortak_adi' | 'proje' | 'musteri_adi' | 'kural_surumu' | 'iz' | 'odeme_plani'
 > & { iz: IzKaydi[] };
 /** Dosyada olmayan alanları işleyici ekler. */
 export type MusteriKaydi = Omit<

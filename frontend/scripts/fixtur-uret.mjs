@@ -537,14 +537,48 @@ const BLOK_KATALOGU = [
     ayar_semasi: {
       $schema: SEMA_SURUMU,
       type: 'object',
+      required: ['olay', 'kosul', 'taksitler'],
       properties: {
-        ilk_odeme_orani: { type: 'number', title: 'İlk ödemenin oranı', minimum: 0, maximum: 1 },
-        ilk_odeme_gunu: { type: 'integer', title: 'İlk ödemenin günü', minimum: 1 },
-        kalan_odeme_gunu: { type: 'integer', title: 'Kalan ödemenin günü', minimum: 1 },
+        olay: {
+          type: 'string',
+          title: 'Gün sayımını başlatan olay',
+          enum: ['musteri_odemesi', 'ay_kapanisi'],
+          'x-etiketler': {
+            musteri_odemesi: 'Müşterinin ödemesi',
+            ay_kapanisi: 'Ay kapanışı',
+          },
+          default: 'musteri_odemesi',
+        },
+        kosul: {
+          type: 'string',
+          title: 'Koşul',
+          enum: ['iade_yoksa'],
+          'x-etiketler': { iade_yoksa: 'İade yoksa' },
+          default: 'iade_yoksa',
+        },
+        taksitler: {
+          type: 'array',
+          title: 'Taksitler',
+          description: 'Oranların toplamı %100 olmalı. Günler artmalı.',
+          minItems: 1,
+          maxItems: 6,
+          default: [
+            { oran: 0.7, gun: 14 },
+            { oran: 0.3, gun: 60 },
+          ],
+          items: {
+            type: 'object',
+            required: ['oran', 'gun'],
+            properties: {
+              oran: { type: 'number', title: 'Oran', exclusiveMinimum: 0, maximum: 1 },
+              gun: { type: 'integer', title: 'Kaçıncı gün', minimum: 1, maximum: 365 },
+            },
+          },
+        },
         asgari_tutar: {
           type: ['number', 'null'],
           title: 'Asgari ödeme tutarı',
-          description: 'Bu tutarın altındaki hakediş sonraki aya kalır.',
+          description: 'Bu tutarın altındaki ödeme sonraki ödemeye eklenir.',
           minimum: 0,
         },
       },
@@ -671,12 +705,20 @@ function kuralSetleri(proje) {
       ],
       bloklar: [
         ...ortakBloklar,
-        blok(8, 'odeme-takvimi', 'Hakedişin %70 kısmı 14. gün, kalanı 60. gün ödenir.', {
-          ilk_odeme_orani: 0.7,
-          ilk_odeme_gunu: 14,
-          kalan_odeme_gunu: 60,
-          asgari_tutar: null,
-        }),
+        blok(
+          8,
+          'odeme-takvimi',
+          'Müşterinin ödemesinden sonraki 14. gün hakedişin %70 kısmı ödenir. 60. gün %30 kısmı ödenir. Tutar ay kapanınca kesinleşir. Vade erken gelirse taksit, tutar kesinleşince ödenir. İade olursa taksit azalır ya da iptal olur.',
+          {
+            olay: 'musteri_odemesi',
+            kosul: 'iade_yoksa',
+            taksitler: [
+              { oran: 0.7, gun: 14 },
+              { oran: 0.3, gun: 60 },
+            ],
+            asgari_tutar: null,
+          },
+        ),
       ],
     },
     {

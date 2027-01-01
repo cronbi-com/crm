@@ -23,8 +23,28 @@ EN_COK = 20
 # ---------------------------------------------------------------------------
 
 
-def hakedis_ay_durumu(g: Gorunum, ay: str) -> str:
-    """Ödeme günü geçtiyse ay ödendi sayılır. Yoksa ay kapanışının durumu kullanılır."""
+def ay_taksitli_mi(g: Gorunum, ay: str, ortak_kodu=None) -> bool:
+    return bool(g.odeme_plani.ay_odeme_gunleri(ay, ortak_kodu))
+
+
+def ay_odeme_tarihi(g: Gorunum, ay: str, ortak_kodu=None) -> str:
+    """Ayın sıradaki ödeme günü. Taksitli ayda gelecek ilk taksitin günüdür. Yoksa sonraki ayın son günüdür."""
+    gunler = g.odeme_plani.ay_odeme_gunleri(ay, ortak_kodu)
+    if not gunler:
+        return odeme_tarihi(ay)
+    return next((x for x in gunler if x >= g.bugun), gunler[-1])
+
+
+def hakedis_ay_durumu(g: Gorunum, ay: str, ortak_kodu=None) -> str:
+    """Ödeme günü geçtiyse ay ödendi sayılır. Yoksa ay kapanışının durumu kullanılır.
+
+    Taksitli ayda bütün talepler onaylanıp son ödeme günü geçince ay ödendi sayılır.
+    """
+    if ay_taksitli_mi(g, ay, ortak_kodu):
+        k = kapanis.kapanis_bul(g, ay) or {"durum": "acik"}
+        if k["durum"] in ("acik", "on_kapanis"):
+            return k["durum"]
+        return "odendi" if k["durum"] == "odeme_talebi_acildi" and g.odeme_plani.ay_bitti_mi(ay, ortak_kodu) else "onayli"
     if odeme_tarihi(ay) < g.bugun:
         return "odendi"
     k = kapanis.kapanis_bul(g, ay)
@@ -68,7 +88,7 @@ def satir_kur(g: Gorunum, kayit: dict, no: int) -> dict:
         kural = g.hesap.kural_seti(kayit["ortak_kodu"], kayit["tarih"])
         surum = kural["surum"] if kural else None
     ilgili = g.satir_haritasi.get(kayit.get("ilgili_id")) if kayit.get("ilgili_id") else None
-    satir = {a: d for a, d in kayit.items() if a not in ("ilgili_id", "satir_turu", "iz", "kural_surumu")}
+    satir = {a: d for a, d in kayit.items() if a not in ("ilgili_id", "satir_turu", "iz", "kural_surumu", "odeme_takvimi", "olay_tarihi")}
     satir.update(
         {
             "ortak_adi": ortak.get("ad", kayit["ortak_kodu"]),
@@ -87,6 +107,7 @@ def satir_kur(g: Gorunum, kayit: dict, no: int) -> dict:
                 for i, adim in enumerate(kayit.get("iz") or [], start=1)
             ],
             "no": no,
+            "odeme_plani": g.odeme_plani.satir_plani(kayit),
             "satir_turu": kayit.get("satir_turu", "hakedis"),
             "ilgili_satir": {"id": ilgili["id"], "ay": ilgili["ay"], "no": satir_numarasi(g, ilgili)} if ilgili else None,
         }
@@ -140,7 +161,7 @@ def personel_ayi(g: Gorunum, ay: str) -> dict:
         "ay": ay,
         "toplam_hakedis": yuvarla(kayit.get("ortaklara_odenecek", 0) + g.proje_ek_toplami(ay)),
         "satir_sayisi": satir_sayisi,
-        "odeme_tarihi": odeme_tarihi(ay),
+        "odeme_tarihi": ay_odeme_tarihi(g, ay),
         "durum": hakedis_ay_durumu(g, ay),
         "odeme_bicimi": "nakit",
         **_BOS_AY,
@@ -179,8 +200,8 @@ def ortak_ayi_ozeti(g: Gorunum, ortak_kodu: str, ay: str) -> dict:
         "ay": ay,
         "toplam_hakedis": yuvarla(kayit.get("toplam_hakedis", 0) + g.ek_toplam(ortak_kodu, ay)),
         "satir_sayisi": len(ortak_ay_kayitlari(g, ortak_kodu, ay)),
-        "odeme_tarihi": odeme_tarihi(ay),
-        "durum": hakedis_ay_durumu(g, ay),
+        "odeme_tarihi": ay_odeme_tarihi(g, ay, ortak_kodu),
+        "durum": hakedis_ay_durumu(g, ay, ortak_kodu),
         "odeme_bicimi": bicim,
         **_BOS_AY,
         "tahsilat": kayit.get("tahsilat"),
@@ -332,7 +353,7 @@ def yonetim_ozeti(g: Gorunum) -> dict:
         "bekleyen_karar_sayisi": kapanis.bekleyen_karar_sayisi(g),
         "ay_kapanisi_durumu": (kapanis.kapanis_bul(g, g.bu_ay) or {}).get("durum", "acik"),
         "ortak_odemesi_turleri": ortak_odemesi_turleri(g),
-        "odeme_gunleri": [{"ay": a, "tarih": odeme_tarihi(a)} for a in (g.onceki_ay, g.bu_ay)],
+        "odeme_gunleri": [{"ay": a, "tarih": ay_odeme_tarihi(g, a)} for a in (g.onceki_ay, g.bu_ay)],
         "yapilacaklar": yonetim_isleri(g),
     }
 
@@ -360,8 +381,9 @@ def rol_icin_yonetim_ozeti(ozet: dict, izinler) -> dict:
 
 
 def _guncel_belge_durumu(g: Gorunum, talep: dict) -> str:
-    yuklendi = talep["no"] in g.depo.belge_dosyalari() and talep["belge_durumu"] == "bekleniyor"
-    return "geldi" if yuklendi else talep["belge_durumu"]
+    from .uclar_odeme import _guncel_talep
+
+    return _guncel_talep(g, talep)["belge_durumu"]
 
 
 def _bordro_ozeti(g: Gorunum, kod: str) -> dict:
@@ -475,6 +497,7 @@ def ortak_ozeti(g: Gorunum, kod: str) -> dict:
     isler.append(PROFIL_ISI)
     return {
         **_ortak_ozeti_bos(g),
+        "odeme_tarihi": ay_odeme_tarihi(g, g.bu_ay, kod),
         "bu_ay_hakedis": yuvarla(ay.get("toplam_hakedis", 0) + g.ek_toplam(kod, g.bu_ay)),
         "tahsilat": ay.get("tahsilat", 0),
         "oran": ay.get("oran"),
@@ -535,7 +558,7 @@ def olaylar(g: Gorunum, b, sinir: int) -> list:
                 "kayit": {"nesne": "musteri", "kimlik": m["kod"]},
             }
         )
-    for o in g.odemeler:
+    for o in g.net_odemeler:
         if o.get("iade"):
             continue
         m = g.musteriler.get(o["musteri_kodu"])

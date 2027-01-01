@@ -32,7 +32,7 @@ from sales_partner_core.crm.depo import Depo
 from sales_partner_core.crm.erpnext_randevu import randevu_mu
 from sales_partner_core.crm.ozet_sorgulari import Sorgular, kayit_adi, okuma_izni
 from sales_partner_core.crm.yetki import izinler
-from sales_partner_core.hakedis import kapanis
+from sales_partner_core.hakedis import kapanis, odeme_plani
 from sales_partner_core.hakedis import uclar_aciklama as aciklama
 from sales_partner_core.hakedis import uclar_hakedis, uclar_odeme
 from sales_partner_core.hakedis.frappe_depo import FrappeDepo
@@ -233,11 +233,13 @@ class Gun:
         """Ödenmemiş ödeme talepleri, aya göre toplanmış. Yalnız muhasebe içindir."""
         aylar: dict[str, dict] = {}
         for t in self.odeme_talepleri:
-            if t["durum"] == "odendi":
+            # Ödeme günü gelmeyen taksit henüz onaylanamaz. Bu yüzden bugünün işi sayılmaz.
+            if t["durum"] == "odendi" or not odeme_plani.onaya_hazir_mi(t, self.g.bugun):
                 continue
             ay = aylar.setdefault(t["ay"], {"ay": t["ay"], "adet": 0, "toplam": 0.0, "tarih": t["odeme_tarihi"]})
             ay["adet"] += 1
             ay["toplam"] += t["tutar"]
+            ay["tarih"] = min(ay["tarih"], t["odeme_tarihi"])
         return [{**a, "toplam": round(a["toplam"], 2)} for _, a in sorted(aylar.items())]
 
     def talepleri_acik(self, ay: str) -> bool:

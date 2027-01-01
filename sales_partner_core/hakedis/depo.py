@@ -26,6 +26,16 @@ class Depo:
         """Bugünün tarihi, `2026-11-18` biçiminde. Örnek veride gün sabittir."""
         raise NotImplementedError
 
+    def simdi(self) -> str:
+        """Şu anki zaman, `2026-11-18T09:00:00` biçiminde. Değişiklik izi bu zamanı yazar."""
+        raise NotImplementedError
+
+    def kilitle(self, proje: str) -> None:
+        """Projenin para işlerini sıraya koyar. İade, ödeme, ay kapanışı ve onay yazmadan önce çağırır.
+
+        Bekleme sırasında başka bir iş yazdıysa 409 verir. Bellek deposunda tek istek çalışır, kilit gerekmez.
+        """
+
     def proje_bilgisi(self, proje: str) -> dict:
         """Projenin adı ve belgelerin kesileceği şirket: `{ad, alici: {unvan, vergi_dairesi, vergi_no, adres}}`."""
         raise NotImplementedError
@@ -46,7 +56,10 @@ class Depo:
 
     def kural_setleri(self, proje=None) -> list:
         """Kural setleri, bloklarıyla. Alanlar: `proje`, `tur`, `surum`, `durum`, `yururluk_tarihi`,
-        `aciklama`, `degisiklikler`, `bloklar` ve `son_senaryo_no`."""
+        `aciklama`, `degisiklikler`, `bloklar`, `son_senaryo_no`, `gecmis` ve `yayin_zamani`.
+
+        `durum` kayıttaki durumdur. Bugünkü durumu `motor.guncel_durumlar` hesaplar.
+        """
         raise NotImplementedError
 
     def kural_bloklari(self) -> list:
@@ -60,7 +73,10 @@ class Depo:
         raise NotImplementedError
 
     def odemeler(self, proje=None) -> list:
-        """Müşteri ödemeleri (gelir olayları). Alanlar: `id`, `musteri_kodu`, `tarih`, `tutar`, `iade`."""
+        """Müşteri ödemeleri (gelir olayları). Alanlar: `id`, `musteri_kodu`, `tarih`, `tutar`, `iade`.
+
+        Kısmi iadesi olan ödeme `iade_tutari` ve `iadeler` alanlarını da taşır.
+        """
         raise NotImplementedError
 
     # -- defter ----------------------------------------------------------------
@@ -141,7 +157,11 @@ class Depo:
         """Müşteri ödemesini ekler. Aynı `id` daha önce eklendiyse eklemez ve `False` döner."""
         raise NotImplementedError
 
-    def odeme_iade_yaz(self, odeme_kimligi: str) -> None:
+    def odeme_iade_yaz(self, odeme_kimligi: str, alanlar=None) -> None:
+        """Ödemenin iadesini yazar. `alanlar` verilmezse ödemenin tamamı iade edilmiş sayılır.
+
+        Kısmi iadede `alanlar` şunları taşır: `iade`, `iade_tutari` ve `iadeler`.
+        """
         raise NotImplementedError
 
     def hakedis_satirlarini_yenile(self, proje: str, ay: str, satirlar: list) -> None:

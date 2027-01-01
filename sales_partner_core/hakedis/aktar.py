@@ -31,7 +31,7 @@ import json
 import frappe
 from frappe.utils import getdate
 
-from . import olaylar, sayi
+from . import odeme_plani, olaylar, sayi
 from .frappe_depo import MUSTERI, ORTAK, SATIR, TUR, FrappeDepo
 from .gorunum import Gorunum
 from .kancalar import _ortak_kodu, _tablo_var, musteri_kaydi, satis_ekibi_var
@@ -280,10 +280,14 @@ def _durumu_tamamla(depo: FrappeDepo, k, kimlik: str, rapor: dict) -> None:
     if not ek or frappe.db.exists(SATIR, f"{kimlik}-OD") or frappe.db.exists(SATIR, f"{kimlik}-RD"):
         return
     satir = json.loads(frappe.db.get_value(SATIR, kimlik, "veri"))
-    g = Gorunum(depo, frappe.db.get_value(SATIR, kimlik, "proje"))
+    proje = frappe.db.get_value(SATIR, kimlik, "proje")
+    depo.kilitle(proje)
+    g = Gorunum(depo, proje)
     if not olaylar.ay_acik_mi(g, satir["ay"]):
         satir = {**satir, "ay": g.bugun[:7], "tarih": g.bugun}
     depo.hakedis_satiri_ekle(_eksi_satir(k, satir, ek), ESKI_TABLO, k.name)
+    # Asıl satırın talebi açıldıysa eksi tutar bekleyen talepten hemen düşülür. Aynı tutar iki kez önerilmez.
+    odeme_plani.esitle(depo, Gorunum(depo, proje), {satir["ortak_kodu"]}, eski_talepler=True)
     rapor["odenmis_satirlar" if ek == "OD" else "geri_alinan_satirlar"].append(k.name)
 
 

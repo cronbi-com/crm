@@ -11,7 +11,7 @@ from __future__ import annotations
 import copy
 import re
 
-from . import ozetler, sayi
+from . import odeme_plani, ozetler, sayi
 from .hata import Hata, ay_gecersiz, gecersiz_govde, kayit_yok
 from .sayi import ay_metni, yuvarla
 
@@ -55,7 +55,8 @@ def kapanis_bul(g, ay: str):
     if kayit:
         return kayit
     proje_ayi = g.proje_ayi(ay)
-    if not proje_ayi and ay != g.bu_ay:
+    # Ayda yalnız geri alma ya da düzeltme satırı da olabilir. Bu ay da kapanır. Yoksa düzeltme hiç ödenmez.
+    if not proje_ayi and ay != g.bu_ay and not any(s["ay"] == ay for s in g.ek_satirlar):
         return None
     kurulan = ozetler.ay_kapanislari_uret(
         [proje_ayi or {"proje": g.proje, "ay": ay, "ortaklara_odenecek": 0}],
@@ -84,8 +85,8 @@ def sonraki_islem(k: dict):
 
 
 def yanit(k: dict, rol: str) -> dict:
-    """Sözleşmedeki `AyKapanisi` gövdesi. `proje` alanı gövdede yoktur."""
-    govde = {a: d for a, d in k.items() if a != "proje"}
+    """Sözleşmedeki `AyKapanisi` gövdesi. `proje` ve `odeme_plani` alanları gövdede yoktur."""
+    govde = {a: d for a, d in k.items() if a not in ("proje", "odeme_plani")}
     islem = sonraki_islem(k)
     govde["sonraki_islem"] = islem
     govde["islem_yapabilir"] = islem is not None and rol in ISLEM_ROLLERI[islem]
@@ -181,9 +182,12 @@ def ilerlet(depo, g, b, ay: str, islem) -> dict:
             "gecmis": [*k["gecmis"], {"durum": yeni_durum, "tarih": g.bugun, "kisi": b.ad}],
         }
     )
-    if islem == "odeme_talebi_ac":
-        _talepleri_kur(depo, g, ay)
+    if islem == "odeme_talebi_ac" and not any(t["ay"] == ay for t in g.butun_talepler):
+        # Ayın talebi yoksa talepleri ödeme planı kurar. Talep varsa plan o aya dokunmaz.
+        yeni["odeme_plani"] = True
     _yaz(depo, g, b, yeni, f"ay-kapanisi-{islem}")
+    if islem == "odeme_talebi_ac":
+        odeme_plani.talep_ac(depo, g, ay)
     return yeni
 
 
@@ -193,26 +197,6 @@ def _yaz(depo, g, b, kayit: dict, islem: str) -> None:
     depo.denetim_yaz(
         b, islem, "SP HK Ay Kapanisi", f"{g.proje}|{kayit['ay']}", f"{ay_metni(kayit['ay'])} kapanışı: {kayit['durum']}"
     )
-
-
-def _talepleri_kur(depo, g, ay: str) -> None:
-    """Ayın ödeme talepleri yoksa ortakların ay toplamlarından kurar. Talep varsa dokunmaz."""
-    if ay_talepleri(g, ay):
-        return
-    # Talebin tutarı normal satırlarla geri alma ve düzeltme satırlarının toplamıdır.
-    ayin_ozetleri = [
-        {**a, "toplam_hakedis": yuvarla(a["toplam_hakedis"] + g.ek_toplam(a["ortak_kodu"], ay))}
-        for a in g.ortak_aylari
-        if a["ay"] == ay
-    ]
-    yeni = ozetler.odeme_talepleri_uret(ayin_ozetleri, g.ortaklar, g.turler, sayi.ay_ekle(ay, 1))
-    # Numara ay içinde bütün projeler için tektir. Sayım var olan en büyük numaradan sürer.
-    onek = f"OT-{ay}-"
-    en_buyuk = max((int(t["no"][len(onek) :]) for t in depo.odeme_talepleri(None) if t["no"].startswith(onek)), default=0)
-    for i, t in enumerate(yeni, start=1):
-        t["no"] = f"{onek}{en_buyuk + i:04d}"
-        depo.odeme_talebi_yaz(t)
-    g.__dict__.pop("odeme_talepleri", None)
 
 
 # ---------------------------------------------------------------------------

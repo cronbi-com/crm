@@ -1,7 +1,21 @@
 OdemeTalebi:
   type: object
-  description: Bir ortağa bir ay için açılan ödeme talebi.
-  required: [no, ortak_kodu, ortak_adi, ay, tutar, odeme_bicimi, durum, odeme_tarihi, belge_durumu]
+  description: |
+    Bir ortağa açılan ödeme talebi. Taksitli ödemede ortak aynı ay için birden çok talep alabilir.
+    Aynı ayın aynı gün ödenecek taksitleri tek talepte toplanır.
+  required:
+    - 'no'
+    - ortak_kodu
+    - ortak_adi
+    - ay
+    - tutar
+    - odeme_bicimi
+    - durum
+    - odeme_tarihi
+    - belge_durumu
+    - plan_turu
+    - taksitler
+    - dusulen
   properties:
     no:
       type: string
@@ -29,6 +43,17 @@ OdemeTalebi:
       type: string
       description: Ortağın belgesinin durumu.
       enum: [bekleniyor, geldi, gerekmiyor]
+    plan_turu:
+      $ref: '../openapi.yaml#/components/schemas/OdemePlanTuru'
+    taksitler:
+      type: array
+      description: Talebin içindeki taksitler. Ay toplamı talebinde boştur.
+      items:
+        $ref: '../openapi.yaml#/components/schemas/TalepTaksiti'
+    dusulen:
+      type: number
+      minimum: 0
+      description: Talepten düşülen eksi bakiye. `tutar` bu düşüşten sonraki tutardır. Düşüş yoksa 0 olur.
     dokum:
       type: [object, 'null']
       description: |
@@ -58,6 +83,28 @@ OdemeTalebi:
         odenecek:
           type: [number, 'null']
           description: Hesaba yatacak tutar. Stopaj belli değilse boştur.
+OdemePlanTuru:
+  type: string
+  description: >-
+    `taksit` ödeme takviminden gelen taksitlerdir. `ay_toplami` ayın toplamıdır ve sonraki ayın son
+    günü ödenir.
+  enum: [taksit, ay_toplami]
+TalepTaksiti:
+  type: object
+  description: Ödeme talebinin içindeki tek taksit.
+  required: [satir_id, sira, tutar]
+  properties:
+    satir_id:
+      type: string
+      description: Hakediş satırının kimliği.
+      examples: [HS-000004]
+    sira:
+      type: integer
+      minimum: 1
+      description: Taksitin satırdaki sırası.
+    tutar:
+      type: number
+      description: Taksitin tutarı. Eksi bakiye bu tutardan düşülmemiştir.
 OdemeGunBasligi:
   type: object
   description: |
@@ -128,6 +175,12 @@ OdemeTalebiListesi:
     Bekleyen listede ödeme günü yakın olan önce gelir. Yapılan listede yeni ödeme önce gelir.
   required: [odeme_talepleri]
   properties:
+    devreden_bakiye:
+      type: number
+      minimum: 0
+      description: |
+        İadeden doğan ve henüz düşülmeyen eksi bakiye. Artı sayı olarak gelir. Sonraki ödemeden düşülür.
+        Yönetim ekibi görebildiği ortakların toplamını alır.
     durum_ozeti:
       $ref: '../openapi.yaml#/components/schemas/OdemeDurumOzeti'
     gunler:

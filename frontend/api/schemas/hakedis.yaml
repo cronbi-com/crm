@@ -159,6 +159,7 @@ HakedisSatiri:
     - hakedis
     - kural_surumu
     - iz
+    - odeme_plani
   properties:
     id:
       type: string
@@ -220,6 +221,122 @@ HakedisSatiri:
       description: Hesap izi. Adımlar sırasıyla gelir.
       items:
         $ref: '../openapi.yaml#/components/schemas/IzAdimi'
+    odeme_plani:
+      description: >-
+        Satırın taksitleri. Satırın kural sürümünde ödeme takvimi yoksa boştur. O zaman hakediş
+        sonraki ayın son günü ödenir. Geri alma satırında da boştur.
+      oneOf:
+        - $ref: '../openapi.yaml#/components/schemas/OdemePlani'
+        - type: 'null'
+OdemePlani:
+  type: object
+  description: Bir hakediş satırının ödeme planı. Plan satırın kendi kural sürümünden gelir.
+  examples:
+    - olay: musteri_odemesi
+      kosul: iade_yoksa
+      kural_surumu: 2
+      taksitler:
+        - sira: 1
+          oran: 0.7
+          gun: 14
+          ilk_tutar: 700
+          tutar: 700
+          vade: '2026-11-19'
+          geri_alinan: 0
+          odeme_tarihi: '2026-12-02'
+          durum: odenebilir
+          aciklama: Ödeme günü geldi. İşletme sahibinin onayı bekleniyor.
+          talep_no: OT-2026-11-0001
+        - sira: 2
+          oran: 0.3
+          gun: 60
+          ilk_tutar: 300
+          tutar: 300
+          vade: '2027-01-04'
+          geri_alinan: 0
+          odeme_tarihi: '2027-01-04'
+          durum: vade_bekliyor
+          aciklama: Ödeme günü bekleniyor.
+          talep_no: OT-2026-11-0002
+  required: [olay, kosul, kural_surumu, taksitler]
+  properties:
+    olay:
+      $ref: '../openapi.yaml#/components/schemas/OdemeOlayi'
+    kosul:
+      $ref: '../openapi.yaml#/components/schemas/OdemeKosulu'
+    kural_surumu:
+      type: [integer, 'null']
+      description: Planın geldiği kural sürümü.
+    taksitler:
+      type: array
+      description: Taksitler, ödeme sırasıyla.
+      items:
+        $ref: '../openapi.yaml#/components/schemas/Taksit'
+Taksit:
+  type: object
+  description: Planın tek taksiti. Bütün tutarları sunucu hesaplar.
+  required:
+    [sira, oran, gun, ilk_tutar, tutar, vade, geri_alinan, odeme_tarihi, durum, aciklama, talep_no]
+  properties:
+    sira:
+      type: integer
+      minimum: 1
+      description: Taksitin sırası.
+    oran:
+      $ref: '../openapi.yaml#/components/schemas/Oran'
+    gun:
+      type: integer
+      minimum: 1
+      description: Olaydan sonraki kaçıncı gün.
+    ilk_tutar:
+      type: number
+      description: Taksitin iadeden önceki tutarı.
+    tutar:
+      type: number
+      description: Taksitin güncel tutarı. Kuruş farkı son taksittedir. Onaylanan taksitin tutarı değişmez.
+    vade:
+      $ref: '../openapi.yaml#/components/schemas/Tarih'
+      description: Olaydan sayılan gün. Tutar o gün kesinleşmediyse ödeme daha sonra yapılır.
+    geri_alinan:
+      type: number
+      description: Onaylanan taksitin iade yüzünden geri alınacak kısmı. Yoksa 0 olur.
+    odeme_tarihi:
+      description: Taksitin ödeme talebindeki gün. Talep yoksa boştur.
+      oneOf:
+        - $ref: '../openapi.yaml#/components/schemas/Tarih'
+        - type: 'null'
+    durum:
+      $ref: '../openapi.yaml#/components/schemas/TaksitDurumu'
+    aciklama:
+      type: string
+      description: Durumu anlatan yalın cümle. Ekran bu cümleyi olduğu gibi gösterir.
+      examples: ['Ay kapanmadı. Tutar kesinleşince ödenir.']
+    talep_no:
+      type: [string, 'null']
+      description: Taksitin ödeme talebinin numarası. Talep yoksa boştur.
+TaksitDurumu:
+  type: string
+  description: |
+    Taksitin durumu.
+    - `tutar_bekliyor`: ay kapanmadı ve tutar kesinleşmedi. Vade geçse de ödeme önerilmez.
+    - `talep_bekliyor`: tutar kesinleşti. Ayın ödeme talepleri henüz açılmadı.
+    - `vade_bekliyor`: ödeme günü gelmedi.
+    - `odenebilir`: ödeme günü geldi. İşletme sahibinin onayı bekleniyor.
+    - `onaylandi`: işletme sahibi ödemeyi onayladı.
+    - `odendi`: taksit ödendi.
+    - `sonraya_kaldi`: tutar asgari ödeme tutarının altında. Sonraki ödemeye eklenir.
+    - `mahsup`: taksit eksi bakiyeye sayıldı. Ayrıca ödeme yapılmaz.
+    - `iptal`: müşteri parasını geri aldı.
+  enum:
+    - tutar_bekliyor
+    - talep_bekliyor
+    - vade_bekliyor
+    - odenebilir
+    - onaylandi
+    - odendi
+    - sonraya_kaldi
+    - mahsup
+    - iptal
 HakedisAyi:
   type: object
   description: Bir ayın hakediş satırları.

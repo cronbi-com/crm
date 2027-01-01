@@ -141,6 +141,9 @@ class BellekDepo(Depo):
     def bugun(self) -> str:
         return self._bugun
 
+    def simdi(self) -> str:
+        return f"{self._bugun}T09:00:00"
+
     def proje_bilgisi(self, proje: str) -> dict:
         return ORNEK_PROJELER.get(proje) or {"ad": proje, "alici": dict(BOS_ALICI)}
 
@@ -206,7 +209,7 @@ class BellekDepo(Depo):
         return self._ortak_suz(self._talepler, proje)
 
     def belge_dosyalari(self) -> dict:
-        return self._belgeler
+        return {no: b for no, b in self._belgeler.items() if not b.get("gecersiz")}
 
     def baglantilar(self, proje=None) -> list:
         return self._ortak_suz(self._baglantilar, proje)
@@ -264,10 +267,10 @@ class BellekDepo(Depo):
         self._odemeler.append(copy.deepcopy(odeme))
         return True
 
-    def odeme_iade_yaz(self, odeme_kimligi: str) -> None:
+    def odeme_iade_yaz(self, odeme_kimligi: str, alanlar=None) -> None:
         for p in self._odemeler:
             if p["id"] == odeme_kimligi:
-                p["iade"] = True
+                p.update(copy.deepcopy(alanlar or {"iade": True}))
 
     def hakedis_satirlarini_yenile(self, proje: str, ay: str, satirlar: list) -> None:
         def normal(s):

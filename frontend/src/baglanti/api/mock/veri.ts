@@ -55,7 +55,11 @@ export const kadrolu = dosya<Sema<'KadroluAyi'>[]>('kadrolu');
 export const oduller = dosya<Sema<'UcretsizKullanimOdulu'>[]>('oduller');
 export const aylikOzetler = dosya<AylikOzetler>('aylik-ozetler');
 export const kararlar = dosya<KararKaydi[]>('kararlar');
-export const odemeTalepleri = dosya<Sema<'OdemeTalebi'>[]>('odeme-talepleri');
+type PlanAlanlari = 'plan_turu' | 'taksitler' | 'dusulen';
+/** Örnek talepler ayın toplamıdır. Yürürlükteki örnek kurallarda ödeme takvimi yoktur. */
+export const odemeTalepleri: Sema<'OdemeTalebi'>[] = dosya<
+  Omit<Sema<'OdemeTalebi'>, PlanAlanlari>[]
+>('odeme-talepleri').map((t) => ({ ...t, plan_turu: 'ay_toplami', taksitler: [], dusulen: 0 }));
 export const vergiProfilleri = dosya<Sema<'VergiProfili'>[]>('vergi-profilleri');
 export const baglantilar = dosya<BaglantiKaydi[]>('baglantilar');
 export const senaryolar = dosya<SenaryoKaydi[]>('senaryolar');
@@ -108,6 +112,8 @@ export function hakedisSatiri(kayit: HakedisKaydi): Sema<'HakedisSatiri'> {
   const musteri = musteriHaritasi.get(kayit.musteri_kodu);
   return {
     ...kayit,
+    // Yürürlükteki örnek kurallarda ödeme takvimi yoktur. Satırlar ay sonunda ödenir.
+    odeme_plani: null,
     ortak_adi: ortak?.ad ?? kayit.ortak_kodu,
     proje: projesi(kayit.ortak_kodu),
     musteri_adi: musteri?.ad ?? kayit.musteri_kodu,

@@ -488,7 +488,22 @@ function yonetimTalebi(t: OdemeTalebi, proje: Proje, rol: Rol): YonetimOdemeTale
     durum,
     vergi_cumlesi: vergiCumlesi(tutar, kdvOrani, kdvTutari, stopajOrani, stopajTutari, odenecek),
     secenekler: talepSecenekleri(durum, rol),
+    vadesi_geldi: true,
   };
+}
+
+/** Başka aylarda onay bekleyen talepler. Eski ay önce gelir. */
+function digerAylar(proje: Proje, ay: string): Sema<'YonetimOdemeTalebiListesi'>['diger_aylar'] {
+  const aylar = new Map<string, { ay: string; talep_sayisi: number; toplam: number }>();
+  for (const t of odemeTalepleri) {
+    if (t.ay === ay || projesi(t.ortak_kodu) !== proje || talepDurumu(t) !== 'bekliyor') continue;
+    if (!talepleriAcikMi(proje, t.ay)) continue;
+    const k = aylar.get(t.ay) ?? { ay: t.ay, talep_sayisi: 0, toplam: 0 };
+    k.talep_sayisi += 1;
+    k.toplam = yuvarla(k.toplam + t.tutar);
+    aylar.set(t.ay, k);
+  }
+  return [...aylar.values()].sort((x, y) => x.ay.localeCompare(y.ay));
 }
 
 // ---------------------------------------------------------------------------
@@ -673,6 +688,11 @@ export const yonetimIsleyicileri: HttpHandler[] = [
       bekleyen_sayisi: bekleyenler.length,
       bekleyen_toplam: yuvarla(bekleyenler.reduce((toplam, t) => toplam + t.odenecek_tutar, 0)),
       toplu_onay_yapabilir: b.rol === 'sahip' && bekleyenler.length > 0,
+      // Örnek veride taksitli talep ve eksi bakiye yoktur.
+      planlanan_talepler: [],
+      planlanan_toplam: 0,
+      diger_aylar: digerAylar(b.proje, ay),
+      devreden_bakiyeler: [],
     } satisfies Sema<'YonetimOdemeTalebiListesi'>);
   }),
 

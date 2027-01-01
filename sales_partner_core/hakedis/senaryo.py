@@ -15,7 +15,7 @@ import copy
 
 from sales_partner_core.bicim import kucuk
 
-from . import kural_metni
+from . import kural_metni, taksit
 from .sayi import ay_ekle, ay_metni, kurus, tam_sayi_yaz
 
 MOTOR_YOK_NOTLARI = (
@@ -172,7 +172,7 @@ def hesapla(g, tur_kodu: str, surum) -> dict:
         s = satir(ay, denenen["eski_aylar"].get(ay, 0), denenen["yeni_aylar"].get(ay, 0))
         aylar.append({"ay": ay, "eski_tutar": s["eski_tutar"], "yeni_tutar": s["yeni_tutar"], "fark": s["fark"]})
     notlar = [] if prim is not None else list(MOTOR_YOK_NOTLARI)
-    if kural and any(b["tur"] == "odeme-takvimi" for b in kural["bloklar"]):
+    if kural and any(b["tur"] == taksit.BLOK for b in kural["bloklar"]):
         notlar.append(ODEME_TAKVIMI_NOTU)
     return {
         "satirlar": denenen["satirlar"],

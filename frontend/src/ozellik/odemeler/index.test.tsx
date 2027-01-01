@@ -29,6 +29,9 @@ const BORDRO: Sema<'OdemeTalebi'> = {
   odeme_tarihi: '2026-11-30',
   belge_durumu: 'gerekmiyor',
   dokum: null,
+  plan_turu: 'ay_toplami',
+  taksitler: [],
+  dusulen: 0,
 };
 
 function ozetKur(parca: Partial<Sema<'OdemeDurumOzeti'>>): Sema<'OdemeDurumOzeti'> {

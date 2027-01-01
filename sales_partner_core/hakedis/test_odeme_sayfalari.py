@@ -88,7 +88,7 @@ class TestOdemeSayfalari(OdemeSayfaTesti):
     def test_liste_istenmezse_eski_cevap_gelir(self):
         for rol in ("ortak", "muhasebe"):
             govde = self.liste(ROLLER[rol])
-            self.assertEqual(sorted(govde), ["durum_ozeti", "odeme_talepleri", "ozet"])
+            self.assertEqual(sorted(govde), ["devreden_bakiye", "durum_ozeti", "odeme_talepleri", "ozet"])
             for alan in YENI_ALANLAR:
                 self.assertNotIn(alan, govde)
             aylar = [t["ay"] for t in govde["odeme_talepleri"]]

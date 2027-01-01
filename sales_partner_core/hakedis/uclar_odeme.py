@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import re
 
-from . import kapanis, odeme_listesi, ozetler, sayi, vergi
+from . import kapanis, odeme_listesi, odeme_plani, ozetler, sayi, vergi
 from .eylem import izinli, izinsiz
 from .gorunum import Gorunum
 from .hata import Hata, ay_gecersiz, gecersiz_govde, kayit_yok, yalniz_sahip
@@ -52,11 +52,13 @@ def kapanisi_ilerlet(depo, b, ay, govde=None):
     if not sayi.ay_gecerli(ay):
         raise ay_gecersiz()
     islem = govde.get("islem") if isinstance(govde, dict) else None
+    depo.kilitle(b.proje)
     return 200, kapanis.yanit(kapanis.ilerlet(depo, Gorunum(depo, b.proje), b, ay, islem), b.rol)
 
 
 def kapanisi_baslat(depo, b, ay):
     """`POST /ay-kapanisi/{ay}/baslat`. Ön kapanışı yalnız Sahip başlatır."""
+    depo.kilitle(b.proje)
     return 200, kapanis.yanit(kapanis.baslat(depo, Gorunum(depo, b.proje), b, ay), b.rol)
 
 
@@ -69,7 +71,11 @@ def _guncel_talep(g: Gorunum, talep: dict, belgeler: dict | None = None) -> dict
     """Yüklenen belge talebin belge durumunu "geldi" yapar. `belgeler` verilirse yüklenen belgeler yeniden okunmaz."""
     belgeler = g.depo.belge_dosyalari() if belgeler is None else belgeler
     yuklendi = talep["no"] in belgeler and talep["belge_durumu"] == "bekleniyor"
-    return {**talep, "belge_durumu": "geldi" if yuklendi else talep["belge_durumu"]}
+    durum = "geldi" if yuklendi else talep["belge_durumu"]
+    # Vergi profili seçilmeden belgenin türü ve tutarı bilinmez. Ortaktan belge istenmez.
+    if durum == "bekleniyor" and vergi.profil_gerekli_mi(talep, _profil(g, talep["ortak_kodu"])):
+        durum = "gerekmiyor"
+    return {**talep, "belge_durumu": durum, **odeme_plani.talep_alanlari(talep)}
 
 
 def _ortak_gorunumu(talep: dict) -> dict:
@@ -114,7 +120,11 @@ def odemeleri_getir(depo, b, durum=None, sayfa=None):
     def dokumlu(talep: dict) -> dict:
         return {**talep, "dokum": vergi.vergi_dokumu(talep, _profil(g, talep["ortak_kodu"]))}
 
-    return 200, odeme_listesi.yanit(b, talepler, odeme_ozeti(g, talepler), durum, sayfa, dokumlu)
+    govde = odeme_listesi.yanit(b, talepler, odeme_ozeti(g, talepler), durum, sayfa, dokumlu)
+    # Eksi bakiye sonraki ödemeden düşülür. Ortak yalnız kendi bakiyesini görür.
+    kodlar = [k for k in g.ortaklar if gorebilir(g, b, k)] if b.personel else [b.ortak_kodu]
+    govde["devreden_bakiye"] = yuvarla(sum(g.odeme_plani.devreden(k) for k in kodlar))
+    return 200, govde
 
 
 # ---------------------------------------------------------------------------
@@ -180,7 +190,10 @@ def belgeler(g: Gorunum, b) -> list:
         if talep["belge_durumu"] == "gerekmiyor":
             continue
         profil = _profil(g, talep["ortak_kodu"])
-        tur = (profil or {}).get("belge_turu", "fatura")
+        if not profil:
+            # Vergi profili seçilmeden belgenin türü ve tutarı bilinmez. Ortaktan belge istenmez.
+            continue
+        tur = profil.get("belge_turu", "fatura")
         if tur in ("yok", "bordro"):
             continue
         dokum = vergi.vergi_dokumu(talep, profil) or {}
@@ -239,6 +252,8 @@ def belge_yukle(depo, b, belge_no=None, dosya=None):
         raise Hata(403, "yetki-yok", SAHIBI_YUKLER)
     if not isinstance(belge_no, str) or belge_no == "":
         raise Hata(400, "belge-no-eksik", "Hangi belgeyi yüklediğinizi seçin.")
+    # İade aynı anda tutarı değiştirirse eski belge geçerli sayılmasın.
+    depo.kilitle(b.proje)
     g = Gorunum(depo, b.proje)
     belge = next((x for x in belgeler(g, b) if x["no"] == belge_no), None)
     if not belge:
@@ -276,9 +291,34 @@ def belge_yukle(depo, b, belge_no=None, dosya=None):
 
 def _yonetim_talebi(g: Gorunum, talep: dict, rol: str) -> dict:
     k = kapanis.kapanis_bul(g, talep["ay"]) or {}
-    fark = next((f for f in k.get("farklar") or [] if f["ortak_kodu"] == talep["ortak_kodu"]), None)
-    kod = "bordro" if talep["odeme_bicimi"] == "bordro" else ((g.ortaklar.get(talep["ortak_kodu"]) or {}).get("vergi_profili_kodu") or "fatura")
-    return vergi.yonetim_talebi(talep, vergi.profil_bul(g.vergi_profilleri, kod), fark, rol)
+    # Planın kurduğu talebin tutarında ön kapanış farkı zaten vardır.
+    farklar = [] if "plan_turu" in talep else k.get("farklar") or []
+    fark = next((f for f in farklar if f["ortak_kodu"] == talep["ortak_kodu"]), None)
+    kod = "bordro" if talep["odeme_bicimi"] == "bordro" else (g.ortaklar.get(talep["ortak_kodu"]) or {}).get("vergi_profili_kodu")
+    yanit = vergi.yonetim_talebi(
+        {**talep, **odeme_plani.talep_alanlari(talep)}, vergi.profil_bul(g.vergi_profilleri, kod), fark, rol
+    )
+    yanit["vadesi_geldi"] = odeme_plani.onaya_hazir_mi(talep, g.bugun)
+    if not yanit["vadesi_geldi"]:
+        yanit["secenekler"] = []
+    return yanit
+
+
+def _planlanan(g: Gorunum, talep: dict) -> bool:
+    """Taksitin ödeme günü henüz gelmedi mi? Bu talep onay listesine girmez."""
+    return not odeme_plani.onaya_hazir_mi(talep, g.bugun)
+
+
+def _diger_aylar(g: Gorunum, ay: str) -> list:
+    """Başka aylarda onay bekleyen talepler. Uzun vadeli taksit, ayı geçtikten sonra da böylece görünür."""
+    aylar: dict = {}
+    for t in g.odeme_talepleri:
+        if t["ay"] == ay or t["durum"] != "bekliyor" or _planlanan(g, t) or not kapanis.talepleri_acik_mi(g, t["ay"]):
+            continue
+        k = aylar.setdefault(t["ay"], {"ay": t["ay"], "talep_sayisi": 0, "toplam": 0})
+        k["talep_sayisi"] += 1
+        k["toplam"] = yuvarla(k["toplam"] + t["tutar"])
+    return [aylar[a] for a in sorted(aylar)]
 
 
 def yonetim_odemelerini_getir(depo, b, ay=None, durum=None, belge=None):
@@ -294,13 +334,17 @@ def yonetim_odemelerini_getir(depo, b, ay=None, durum=None, belge=None):
         raise Hata(400, "belge-gecersiz", "Belge durumu bekleniyor, geldi ya da gerekmiyor olmalı.")
     k = kapanis.kapanis_bul(g, ay)
     acik = bool(k) and k["durum"] == "odeme_talebi_acildi"
-    liste = []
+    liste, planlanan = [], []
     if acik:
-        liste = [_yonetim_talebi(g, t, b.rol) for t in kapanis.ay_talepleri(g, ay)]
+        planlanan = [_yonetim_talebi(g, t, b.rol) for t in kapanis.ay_talepleri(g, ay) if _planlanan(g, t)]
+        planlanan.sort(key=lambda t: (t["odeme_tarihi"], t["no"]))
+        liste = [_yonetim_talebi(g, t, b.rol) for t in kapanis.ay_talepleri(g, ay) if not _planlanan(g, t)]
         liste = [
             t for t in liste if (durum is None or t["durum"] == durum) and (belge is None or t["belge_durumu"] == belge)
         ]
-    bekleyenler = [t for t in liste if t["durum"] == "bekliyor"]
+    # Vergi profili olmayan talep onaylanamaz. Toplu onayın sayısına ve toplamına girmez.
+    profilsiz = {t["no"] for t in g.odeme_talepleri if vergi.profil_gerekli_mi(t, _profil(g, t["ortak_kodu"]))}
+    bekleyenler = [t for t in liste if t["durum"] == "bekliyor" and t["no"] not in profilsiz]
     return 200, {
         "ay": ay,
         "ay_kapanisi_durumu": k["durum"] if k else "acik",
@@ -310,6 +354,10 @@ def yonetim_odemelerini_getir(depo, b, ay=None, durum=None, belge=None):
         "bekleyen_sayisi": len(bekleyenler),
         "bekleyen_toplam": yuvarla(sum(t["odenecek_tutar"] for t in bekleyenler)),
         "toplu_onay_yapabilir": b.rol == "sahip" and len(bekleyenler) > 0,
+        "planlanan_talepler": planlanan,
+        "planlanan_toplam": yuvarla(sum(t["tutar"] for t in planlanan)),
+        "diger_aylar": _diger_aylar(g, ay),
+        "devreden_bakiyeler": g.odeme_plani.devredenler(),
     }
 
 
@@ -317,6 +365,9 @@ def _acik_talep(g: Gorunum, no) -> dict:
     talep = next((t for t in g.odeme_talepleri if t["no"] == no), None)
     if not talep or not kapanis.talepleri_acik_mi(g, talep["ay"]):
         raise kayit_yok()
+    if _planlanan(g, talep):
+        gun = sayi.gun_metni(talep["odeme_tarihi"])
+        raise Hata(409, "vade-gelmedi", f"{no} numaralı talebin ödeme günü {gun}. Talebi o gün onaylayabilirsiniz.")
     return talep
 
 
@@ -327,6 +378,12 @@ def _durum_yaz(depo, b, talep: dict, durum: str) -> dict:
     return yeni
 
 
+def _profil_sart(g: Gorunum, talep: dict) -> None:
+    """Vergi profili olmayan ortağın nakit ödemesi onaylanmaz."""
+    if vergi.profil_gerekli_mi(talep, _profil(g, talep["ortak_kodu"])):
+        raise Hata(409, "vergi-profili-yok", f"{talep['no']} numaralı talepte ortağın vergi profili yok. Önce profili seçin.")
+
+
 def odemeleri_toplu_onayla(depo, b, govde=None):
     """`PATCH /yonetim/odemeler`. Toplu onayı yalnız Sahip yapar. Bir talep beklemiyorsa hiçbiri onaylanmaz."""
     personel_sart(b)
@@ -335,13 +392,15 @@ def odemeleri_toplu_onayla(depo, b, govde=None):
     nolar = govde.get("nolar") if isinstance(govde, dict) else None
     if not isinstance(nolar, list) or not nolar or not all(isinstance(no, str) for no in nolar):
         raise gecersiz_govde()
+    depo.kilitle(b.proje)
     g = Gorunum(depo, b.proje)
     secilenler = []
-    for no in nolar:
+    for no in dict.fromkeys(nolar):
         talep = _acik_talep(g, no)
         ayrinti = _yonetim_talebi(g, talep, b.rol)
         if ayrinti["durum"] != "bekliyor":
             raise Hata(409, "talep-beklemiyor", f"{no} numaralı talep onay beklemiyor.")
+        _profil_sart(g, talep)
         secilenler.append((talep, ayrinti))
     for talep, _ in secilenler:
         _durum_yaz(depo, b, talep, "onaylandi")
@@ -359,8 +418,11 @@ def odemeyi_isle(depo, b, no, govde=None):
     islem = govde.get("islem") if isinstance(govde, dict) else None
     if islem not in ("onayla", "beklet"):
         raise gecersiz_govde()
+    depo.kilitle(b.proje)
     g = Gorunum(depo, b.proje)
     talep = _acik_talep(g, no)
+    if islem == "onayla":
+        _profil_sart(g, talep)
     if islem not in _yonetim_talebi(g, talep, b.rol)["secenekler"]:
         raise Hata(409, "islem-yapilamaz", f"{no} numaralı talepte bu iş yapılamaz.")
     yeni = _durum_yaz(depo, b, talep, "onaylandi" if islem == "onayla" else "bekletildi")
@@ -414,7 +476,24 @@ def takvim_olaylari(g: Gorunum, ay: str) -> list:
     olaylar = []
     onceki_ay = sayi.ay_ekle(ay, -1)
     onceki = kapanis.kapanis_bul(g, onceki_ay)
-    if onceki and odeme_tarihi(onceki_ay).startswith(ay):
+    # Taksitli ödemeler gün gün görünür. Planla açılan ayda ay sonu ödemesi de talebinden okunur.
+    planli = [t for t in g.odeme_talepleri if "plan_turu" in t]
+    gunler: dict = {}
+    for t in planli:
+        if t["odeme_tarihi"].startswith(ay):
+            gunler.setdefault((t["odeme_tarihi"], t["ay"]), []).append(t)
+    for (tarih, ilgili_ay), talepler in sorted(gunler.items()):
+        olaylar.append(
+            olay(
+                f"odeme-{ilgili_ay}-{tarih}",
+                tarih,
+                "odeme_gunu",
+                ilgili_ay=ilgili_ay,
+                tutar=yuvarla(sum(t["tutar"] for t in talepler)),
+                ortak_sayisi=len({t["ortak_kodu"] for t in talepler}),
+            )
+        )
+    if onceki and odeme_tarihi(onceki_ay).startswith(ay) and not any(t["ay"] == onceki_ay for t in planli):
         olaylar.append(
             olay(
                 f"odeme-{onceki_ay}",
@@ -508,7 +587,7 @@ def karliligi_getir(depo, b):
 def _ortak_karliligi(g: Gorunum) -> list:
     """Ortak başına karlılık. Müşteri, onu getiren ortağa yazılır."""
     musteri_cirosu: dict = {}
-    for p in g.odemeler:
+    for p in g.net_odemeler:
         if not p.get("iade"):
             musteri_cirosu[p["musteri_kodu"]] = musteri_cirosu.get(p["musteri_kodu"], 0) + p["tutar"]
     getirdikleri: dict = {}

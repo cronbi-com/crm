@@ -248,7 +248,8 @@ Karar verilmesi gereken yerler şunlardır:
 1. Kota bonusu (`Bonus`) satıra çevrilmedi. Bu modülde kota oranı motorun içindedir.
 2. Aktarılan müşteri bundan sonra ödeme yaparsa hakediş bu modülün kurallarıyla doğar.
 3. Aktarım ortağa kullanıcı profili açmaz. Ortağın CRM'e girmesi için profil ayrıca açılır.
-4. Düzeltme satırı ödeme talebine yalnız ortağın o ay normal satırı ya da primi varsa girer. Bu, modülün bugünkü kuralıdır.
+4. Artı düzeltme satırı, ortağın o ay başka satırı olmasa da ödeme talebine girer.
+5. Ortağa vergi profili atayan ekran henüz yoktur. İlk nakit ödemeden önce profil kaydı açılmalı ve ortağa atanmalıdır.
 
 ## İki sistemin bundan sonraki tutarlılığı
 
@@ -305,7 +306,86 @@ Bu değişiklik yapılmazsa iki ekran farklı kapanış durumu gösterir. Örne�
 - Ön kapanış başlayınca ayın satırları kesinleşir. Kesin satır değişmez ve silinmez.
 - Kapanan aya gelen iade bu aya ters kayıt olarak yazılır.
 - Kapanan aya geç gelen ödeme bu aya düzeltme satırı olarak yazılır.
-- Motor `ag-payi`, `odeme-takvimi` ve `kosullu-kural` bloklarını uygulamaz. Yürürlükteki kural setlerinde bu bloklar yok.
+- Motor `ag-payi` ve `kosullu-kural` bloklarını uygulamaz. Yürürlükteki kural setlerinde bu bloklar yok.
+- `odeme-takvimi` bloğu tutarı değiştirmez. Blok ödeme günlerini belirler. Ayrıntı "Ödeme takvimi" bölümündedir.
+- Onaylı sürüm yürürlük günü gelince geçerli olur. Sunucu bunu kaydı okurken hesaplar. Zamanlanmış iş yoktur.
+- Kesin satır kendi kural sürümüyle kalır. Yeni sürüm eski satırı değiştirmez.
+
+## Ödeme takvimi
+
+Bu bölüm 29 Aralık 2026 Salı günü yazıldı. Hesap `taksit.py` ve `odeme_plani.py` dosyalarındadır.
+
+### Kural
+
+Kural üç parçadan oluşur:
+
+- `olay` gün sayımını başlatır. Değer `musteri_odemesi` ya da `ay_kapanisi` olur. `ay_kapanisi` ayın son günüdür.
+- `kosul` yalnız `iade_yoksa` olur.
+- `taksitler` oranları ve günleri taşır. Örnek: `[{"oran": 0.7, "gun": 14}, {"oran": 0.3, "gun": 60}]`.
+
+Sunucu her kayıtta ayarı denetler. Oranların toplamı tam %100 olmalı. Günler artmalı. En çok 6 taksit ve 365 gün yazılabilir. Yanlış ayar 400 `takvim-gecersiz` hatası alır.
+
+Eski iki taksitli ayar da okunur. Yanıt her zaman yeni biçimi verir.
+
+### Taksit ne zaman ödenir?
+
+**Vade olaydan sayılır. Ancak taksit, tutar kesinleşmeden ödenmez.**
+
+Kota oranı ay bitene kadar değişebilir. Bu yüzden ay açıkken hakedişin tutarı kesin değildir. Ayın kapanışı bitip ödeme talepleri açılınca taksit talep listesine düşer. Vade daha erken geldiyse ödeme günü, taleplerin açıldığı gün olur.
+
+Bir müşterinin 5 Kasım 2026 Perşembe günü ödediğini düşünün. İlk vade 19 Kasım 2026 Perşembe günüdür. Talepler 2 Aralık 2026 Çarşamba günü açıldı. İlk taksitin ödeme günü 2 Aralık 2026 Çarşamba olur.
+
+Ödeme takvimi olmayan sürümde eski kural sürer. Ayın toplamı sonraki ayın son günü ödenir.
+
+### Ödeme talebi
+
+- Aynı ortağın, aynı ayın ve aynı günün taksitleri tek talepte toplanır.
+- İşletme sahibi taksit talebini ödeme günü gelmeden onaylayamaz. Sunucu 409 `vade-gelmedi` döner.
+- Sistem para göndermez. Talebi işletme sahibi onaylar.
+- Asgari tutarın altındaki ödeme sonraki ödemeye eklenir. Sonraki ödeme yoksa bekler.
+
+### İade
+
+- `kancalar.odeme_iade_et(kimlik)` ödemenin tamamını geri alır.
+- `kancalar.odeme_iade_et(kimlik, tutar, iade_kimligi)` bir kısmını geri alır. Aynı iade kimliği ikinci kez işlenmez.
+- Bekleyen taksit azalır ya da iptal olur.
+- Onaylanan taksit değişmez. Fazlası eksi bakiyeye yazılır.
+- Eksi bakiye en yakın bekleyen ödemeden düşülür. Kalan bakiye sonraki ödemeye devreder.
+- Başka aydaki satırı eksilten düzeltme yalnız bir kez düşülür. Ay toplamına ayrıca girmez.
+
+- Talebin tutarı değişirse eski belge geçmez. Ortak belgeyi yeniden yükler.
+- Ortağın vergi profili yoksa nakit ödeme onaylanmaz. Sunucu 409 `vergi-profili-yok` döner.
+- Vergi profili seçilmeden ortaktan belge istenmez.
+- Aktarılan ortağın vergi profili türünden gelir. Aktarımdan önce türün vergi profilini muhasebe seçmelidir.
+
+### Aynı anda gelen işler
+
+Ödeme, iade, ay kapanışı ve onay önce projeyi kilitler. İkinci iş ilk işin bitmesini bekler. Arada kayıt değiştiyse sunucu 409 `kayit-degisti` döner. Kullanıcı sayfayı yenileyip işi yeniden yapar.
+
+`odeme_kaydet` ve `odeme_iade_et` de bu hatayı verebilir. Bu işlevleri çağıran kod isteği yeniden göndermelidir.
+
+### Yeni alanlar nerede durur?
+
+Yeni alanlar kayıtların `veri` alanındadır. Yeni tablo ve sütun yoktur. Bu yüzden göç gerekmez.
+
+### Boş sitede kurulum
+
+Şu komut iki türü ve 70/30 taslağını ekler:
+
+```
+bench --site <site> execute sales_partner_core.hakedis.kurulum.calistir --kwargs "{'proje': 'istoc'}"
+```
+
+- Komut var olan türe ve sürüme dokunmaz. Yeniden çalıştırabilirsiniz.
+- Sürüm taslak kalır. Yürürlük tarihi boştur. Taslağı yalnız işletme sahibi yayınlar.
+- Türün vergi profili boş kalır. Vergi kararını muhasebe verir.
+- Komut proje kaydı ister. Proje yoksa bunu yazar ve hiçbir şey eklemez.
+
+### Gerçek ödemeyi bağlamak için gerekenler
+
+1. Abonelik ödemesi kaydında müşterinin kodu durmalı. Alanın adı `sp_musteri_kodu` olur.
+2. `hooks.py` dosyasına `abonelik_odemesi` kancası yazılmalı.
+3. İade için ayrı bir kaynak gerekir. Bu kaynak `odeme_iade_et` işlevini çağırmalı.
 
 ## Testler
 

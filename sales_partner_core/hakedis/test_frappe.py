@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import re
 import unittest
+from unittest import mock
 
 try:
     import frappe
@@ -24,9 +25,9 @@ except ImportError as hata:
 from sales_partner_core import kararlar, rest, sinama
 from sales_partner_core.crm import kayitlar
 from sales_partner_core.crm.test_crm import LIDER, MUHASEBE, OPERASYON, ORTAK, SAHIP, CrmTesti
-from sales_partner_core.hakedis import kancalar, tohum, yollar
+from sales_partner_core.hakedis import kancalar, kurulum, taksit, tohum, yollar
 from sales_partner_core.hakedis import test_yollar as yol_testi
-from sales_partner_core.hakedis.frappe_depo import MUSTERI, OLAY, SATIR
+from sales_partner_core.hakedis.frappe_depo import MUSTERI, OLAY, SATIR, FrappeDepo
 
 ROLLER = {"sahip": SAHIP, "muhasebe": MUHASEBE, "operasyon": OPERASYON, "ag-lideri": LIDER, "ortak": ORTAK}
 YONETIM = {"sahip": 200, "muhasebe": 200, "operasyon": 200, "ag-lideri": 403, "ortak": 403}
@@ -248,3 +249,90 @@ class TestKancalar(HakedisTesti):
         # Kanca `hooks.py` dosyasına bağlı değildir. Başka uygulamanın kendi kancaları bu denetime girmez.
         bagli = str(frappe.get_hooks("doc_events").get("Subscription Payment", {}))
         self.assertNotIn("sales_partner_core", bagli)
+
+
+# Bu ortağın örnek veride geri alma satırı yoktur. Böylece sayılar yalnız testin ödemesinden gelir.
+ORTAK_KODU = "istoc-cozum-01"
+
+
+class TestOdemeTakvimi(HakedisTesti):
+    """Ödeme takviminin gerçek tablolardaki yolu: kural, ödeme, kapanış, onay, iade ve devir."""
+
+    def gun(self, tarih: str):
+        """Sunucunun "bugün" saydığı günü test boyunca değiştirir."""
+        yama = mock.patch.object(FrappeDepo, "bugun", return_value=tarih)
+        yama.start()
+        self.addCleanup(yama.stop)
+
+    def test_kurulum_taslak_acar_ve_ikinci_kez_dokunmaz(self):
+        frappe.set_user("Administrator")
+        frappe.get_doc({"doctype": "SP Proje", "kod": "kurulum-denemesi", "ad": "Kurulum denemesi"}).insert()
+        depo = FrappeDepo()
+        self.assertEqual(kurulum.kur(depo, "kurulum-denemesi")["taslaklar"], ["cozum-ortagi", "marka-elcisi"])
+        kurallar = depo.kural_setleri("kurulum-denemesi")
+        self.assertEqual({(k["durum"], k["yururluk_tarihi"]) for k in kurallar}, {("taslak", None)})
+        self.assertEqual(taksit.kuralin_takvimi(kurallar[0]), taksit.denetle(kurulum.TAKVIM))
+        self.assertEqual(kurulum.kur(FrappeDepo(), "kurulum-denemesi"), {"turler": [], "taslaklar": []})
+        self.assertEqual(FrappeDepo().kural_setleri("kurulum-denemesi"), kurallar)
+
+    def test_yanlis_takvim_400_ve_yetkisiz_rol_403_alir(self):
+        yol = "turler/cozum-ortagi/kurallar/2"
+        govde = {"yururluk_tarihi": "2027-02-01", "bloklar": [{"tur": "odeme-takvimi", "ayarlar": {"taksitler": [{"oran": 0.9, "gun": 14}]}}]}
+        durum, yanit, _ = self.cagir("sahip", "PUT", yol, govde)
+        self.assertEqual([durum, yanit["kod"]], [400, "takvim-gecersiz"])
+        govde["bloklar"][0]["ayarlar"]["taksitler"][0]["oran"] = 1
+        for rol in ("muhasebe", "operasyon", "ag-lideri", "ortak"):
+            self.assertEqual(self.cagir(rol, "PUT", yol, govde)[0], 403, rol)
+        durum, yanit, _ = self.cagir("sahip", "PUT", yol, govde)
+        self.assertEqual(durum, 200, yanit)
+        self.assertEqual(yanit["odeme_takvimi"]["taksitler"], [{"oran": 1, "gun": 14}])
+        self.assertEqual(yanit["gecmis"][0]["islem"], "kaydedildi")
+        self.assertTrue(yanit["gecmis"][0]["kisi"])
+
+    def test_taksit_onaylanir_ve_iade_eksi_bakiye_birakir(self):
+        frappe.set_user("Administrator")
+        depo = FrappeDepo()
+        eski = next(k for k in depo.kural_setleri("istoc") if k["tur"] == "cozum-ortagi" and k["surum"] == 1)
+        blok = {"sira": 99, "tur": "odeme-takvimi", "ad": "Ödeme takvimi", "aciklama": "", "ayar_semasi": {}, "ayarlar": kurulum.TAKVIM}
+        depo.kural_seti_yaz(
+            {**eski, "surum": 3, "durum": "onayli", "yururluk_tarihi": "2026-11-20", "yayin_zamani": "x", "bloklar": [*eski["bloklar"], blok]}
+        )
+        musteri = next(m for m in depo.musteriler("istoc") if m["kapatan_kodu"] == ORTAK_KODU and not m.get("tanistiran_kodu"))
+        self.gun("2026-11-25")
+        self.assertTrue(kancalar.odeme_kaydet("TAKSIT-DENEME", musteri["kod"], "2026-11-20", 10000)["eklendi"])
+        self.gun("2026-12-02")
+        for islem in (None, "kapat", "odeme_talebi_ac"):
+            yol = "ay-kapanisi/2026-11/baslat" if islem is None else "yonetim/ay-kapanisi/2026-11"
+            durum, yanit, _ = self.cagir("sahip", "POST" if islem is None else "PATCH", yol, {"islem": islem} if islem else {})
+            self.assertEqual(durum, 200, yanit)
+
+        def satir():
+            durum, ay, _ = self.cagir("sahip", "GET", "hakedis", sorgu={"ay": "2026-11", "ortak": ORTAK_KODU})
+            self.assertEqual(durum, 200, ay)
+            return next(s for s in ay["satirlar"] if s["odeme_kimligi"] == "TAKSIT-DENEME")
+
+        s = satir()
+        self.assertEqual(s["kural_surumu"], 3)
+        ilk, ikinci = s["odeme_plani"]["taksitler"]
+        self.assertEqual([ilk["vade"], ikinci["vade"]], ["2026-12-04", "2027-01-19"])
+        self.assertAlmostEqual(ilk["tutar"] + ikinci["tutar"], s["hakedis"], places=2)
+        self.assertEqual({ilk["durum"], ikinci["durum"]}, {"vade_bekliyor"})
+        onay = ("PATCH", f"yonetim/odemeler/{ilk['talep_no']}", {"islem": "onayla"})
+        durum, yanit, _ = self.cagir("sahip", *onay)
+        self.assertEqual([durum, yanit["kod"]], [409, "vade-gelmedi"])
+        self.gun("2026-12-04")
+        self.assertEqual(self.cagir("muhasebe", *onay)[0], 403)
+        self.assertEqual(self.cagir("sahip", *onay)[0], 200)
+        frappe.set_user("Administrator")
+        kancalar.odeme_iade_et("TAKSIT-DENEME")
+        self.assertEqual([t["durum"] for t in satir()["odeme_plani"]["taksitler"]], ["onaylandi", "iptal"])
+        odemeler = ("sahip", "GET", f"ortaklar/{ORTAK_KODU}/odemeler")
+        durum, yanit, _ = self.cagir(*odemeler)
+        self.assertEqual(durum, 200)
+        # Onaylanan taksitin tamamı geri alınır. Tutar öteki bekleyen taksitlerden düşülür ya da devreder.
+        dusulen = sum(t["dusulen"] for t in yanit["odeme_talepleri"])
+        self.assertAlmostEqual(dusulen + yanit["devreden_bakiye"], ilk["tutar"], places=2)
+        # İkinci iade çağrısı hiçbir şeyi değiştirmez.
+        frappe.set_user("Administrator")
+        kancalar.odeme_iade_et("TAKSIT-DENEME")
+        self.assertEqual(self.cagir(*odemeler)[1], yanit)

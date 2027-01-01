@@ -765,6 +765,12 @@ components:
       $ref: ./schemas/hakedis.yaml#/AyListesi
     IzAdimi:
       $ref: ./schemas/hakedis.yaml#/IzAdimi
+    OdemePlani:
+      $ref: ./schemas/hakedis.yaml#/OdemePlani
+    Taksit:
+      $ref: ./schemas/hakedis.yaml#/Taksit
+    TaksitDurumu:
+      $ref: ./schemas/hakedis.yaml#/TaksitDurumu
     HakedisSatiri:
       $ref: ./schemas/hakedis.yaml#/HakedisSatiri
     HakedisAyi:
@@ -855,6 +861,10 @@ components:
       $ref: ./schemas/odemeler.yaml#/OdemeTalebi
     OdemeGunBasligi:
       $ref: ./schemas/odemeler.yaml#/OdemeGunBasligi
+    TalepTaksiti:
+      $ref: ./schemas/odemeler.yaml#/TalepTaksiti
+    OdemePlanTuru:
+      $ref: ./schemas/odemeler.yaml#/OdemePlanTuru
     OdemeDurumOzeti:
       $ref: ./schemas/odemeler.yaml#/OdemeDurumOzeti
     OdemeTalebiListesi:
@@ -929,6 +939,16 @@ components:
       $ref: ./schemas/kurallar.yaml#/KuralBloguTuru
     KuralSetiOzeti:
       $ref: ./schemas/kurallar.yaml#/KuralSetiOzeti
+    KuralIzi:
+      $ref: ./schemas/kurallar.yaml#/KuralIzi
+    KuralDegisikligi:
+      $ref: ./schemas/kurallar.yaml#/KuralDegisikligi
+    OdemeTakvimiAyari:
+      $ref: ./schemas/kurallar.yaml#/OdemeTakvimiAyari
+    OdemeOlayi:
+      $ref: ./schemas/kurallar.yaml#/OdemeOlayi
+    OdemeKosulu:
+      $ref: ./schemas/kurallar.yaml#/OdemeKosulu
     KuralSeti:
       $ref: ./schemas/kurallar.yaml#/KuralSeti
     KuralBlogu:

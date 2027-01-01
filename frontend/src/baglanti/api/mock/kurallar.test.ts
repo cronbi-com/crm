@@ -125,7 +125,9 @@ describe('blok anlatımları', () => {
         ilk_odeme_gunu: 10,
         asgari_tutar: 500.5,
       }),
-    ).toBe('Hakedişin tamamı 10. gün ödenir. 500,50 ₺ altındaki hakediş sonraki aya kalır.');
+    ).toBe(
+      'Müşterinin ödemesinden sonraki 10. gün hakedişin tamamı ödenir. Tutar ay kapanınca kesinleşir. Vade erken gelirse taksit, tutar kesinleşince ödenir. İade olursa taksit azalır ya da iptal olur. 500,50 ₺ altındaki ödeme sonraki ödemeye eklenir.',
+    );
   });
 });
 
@@ -352,5 +354,47 @@ describe('koşullu kural denetimi ve senaryo durumu', () => {
     expect(data?.yayin_engeli).toBe('Senaryo henüz bitmedi. Sonucu bekleyin.');
     const engel = await hataAl(yayinla('kadrolu-uzman', 2));
     expect(engel.mesaj).toBe('Senaryo henüz bitmedi. Sonucu bekleyin.');
+  });
+});
+
+describe('ödeme takvimi ve değişiklik izi', () => {
+  const takvim = (taksitler: Array<{ oran: number; gun: number }>): Blok[] => [
+    { tur: 'odeme-takvimi', ayarlar: { taksitler } },
+  ];
+
+  it('kaydın izinde kişi, zaman, eski ve yeni değer vardır', async () => {
+    const ilk = await kuralAl('cozum-ortagi', 2);
+    expect(ilk.data?.gecmis).toEqual([]);
+    expect(ilk.data?.odeme_takvimi?.taksitler).toEqual([
+      { oran: 0.7, gun: 14 },
+      { oran: 0.3, gun: 60 },
+    ]);
+    const { data } = await kaydet(
+      'cozum-ortagi',
+      2,
+      '2027-01-01',
+      takvim([
+        { oran: 0.5, gun: 10 },
+        { oran: 0.5, gun: 40 },
+      ]),
+    );
+    const iz = data?.gecmis[0];
+    expect(iz).toMatchObject({ islem: 'kaydedildi', zaman: '2026-11-18T09:00:00' });
+    expect(iz?.kisi).toBeTruthy();
+    const degisen = iz?.degisiklikler.find((x) => x.alan === 'odeme-takvimi');
+    expect(degisen?.eski_deger).toMatchObject({ taksitler: [{ gun: 14 }, { gun: 60 }] });
+    expect(degisen?.yeni_deger).toMatchObject({ taksitler: [{ gun: 10 }, { gun: 40 }] });
+    expect(degisen?.yeni).toContain('%50');
+  });
+
+  it('toplamı %100 olmayan ve ikinci kez eklenen takvimi reddeder', async () => {
+    const eksik = await hataAl(
+      kaydet('cozum-ortagi', 2, '2027-01-01', takvim([{ oran: 0.9, gun: 14 }])),
+    );
+    expect(eksik.durum).toBe(400);
+    expect(eksik.message).toBe('Taksitlerin toplamı %100 olmalı. Şimdi toplam %90.');
+    const tek = takvim([{ oran: 1, gun: 14 }]);
+    expect((await hataAl(kaydet('cozum-ortagi', 2, null, [...tek, ...tek]))).durum).toBe(400);
+    expect((await kuralAl('cozum-ortagi', 2)).data?.gecmis).toEqual([]);
   });
 });

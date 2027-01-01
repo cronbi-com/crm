@@ -17,20 +17,22 @@ Motorun okuduğu bloklar şunlardır:
 - `geri-alma`: iade edilen ödemeden hakediş doğmaz.
 - `maas-prim`: kadrolu uzmanın kota üstü primi.
 - `ucretsiz-kullanim`: mevcut müşterinin tavsiye ödülü.
+- `odeme-takvimi`: hakedişin taksitleri. Motor takvimi satıra yazar. Taksitleri `odeme_plani.py` hesaplar.
 
-Motorun okumadığı bloklar: `ag-payi`, `odeme-takvimi` ve `kosullu-kural`.
-Örnek verinin yürürlükteki kural setlerinde bu üç blok yoktur.
+Motorun okumadığı bloklar: `ag-payi` ve `kosullu-kural`.
+Örnek verinin yürürlükteki kural setlerinde bu iki blok ve `odeme-takvimi` bloğu yoktur.
 """
 
 from __future__ import annotations
 
 import datetime
 
-from . import sayi
+from . import sayi, taksit
 from .sayi import ay_metni, gun_metni, kurussuz_tutar_metni as para, yuzde_metni
 
 NAKIT_BLOKLARI = ("kota", "taban-oran")
 GECERLI_DURUMLAR = ("yururlukte", "eski")
+YAYINLANAN_DURUMLAR = ("onayli", "yururlukte", "eski")
 
 
 # ---------------------------------------------------------------------------
@@ -48,11 +50,52 @@ def blok_ayarlari(kural_seti, tur: str):
     return None
 
 
+def _yururluk_sirasi(kural: dict):
+    return (kural["yururluk_tarihi"], kural["surum"])
+
+
+def guncel_durumlar(kural_setleri, bugun: str) -> list:
+    """Kural setlerini `bugun` günündeki durumlarıyla döner. Kayıtları değiştirmez.
+
+    Yürürlük günü gelen onaylı sürüm "yururlukte" olur. Aynı türün önceki sürümü "eski" olur.
+    Durum her okumada hesaplanır. Bu yüzden zamanlanmış iş gerekmez.
+    """
+    # Onaylı sürüm panelden yayınlanmıştır. Eski kod yayın zamanını yazmıyordu. Boş zaman burada dolar.
+    # Böylece sürüm yürürlük gününden önceki güne uygulanmaz: `gecerli_kural_seti`.
+    liste = [
+        {**k, "yayin_zamani": k["yururluk_tarihi"]} if k.get("durum") == "onayli" and not k.get("yayin_zamani") else k
+        for k in kural_setleri
+    ]
+    gelen: dict = {}
+    for k in liste:
+        if k.get("durum") in ("onayli", "yururlukte") and k.get("yururluk_tarihi") and k["yururluk_tarihi"] <= bugun:
+            gelen.setdefault((k.get("proje"), k.get("tur")), []).append(k)
+    # Yalnız günü gelen onaylı sürümü olan türde durum değişir.
+    secilen = {
+        anahtar: max(adaylar, key=_yururluk_sirasi)
+        for anahtar, adaylar in gelen.items()
+        if any(k["durum"] == "onayli" for k in adaylar)
+    }
+    sonuc = []
+    for k in liste:
+        yeni = secilen.get((k.get("proje"), k.get("tur")))
+        if yeni is None or k.get("durum") not in ("onayli", "yururlukte"):
+            sonuc.append(k)
+        elif k is yeni:
+            sonuc.append({**k, "durum": "yururlukte"})
+        elif k["durum"] == "yururlukte" or k["yururluk_tarihi"] <= bugun:
+            sonuc.append({**k, "durum": "eski"})
+        else:
+            sonuc.append(k)
+    return sonuc
+
+
 def gecerli_kural_seti(kural_setleri, proje: str, tur: str, gun: str | None = None):
     """Türün `gun` günü geçerli olan kural seti.
 
     Yayınlanmış sürümler arasından yürürlük günü `gun` gününü geçmeyen en yeni sürüm seçilir.
-    Böyle bir sürüm yoksa yürürlükteki sürüm döner.
+    Böyle bir sürüm yoksa yürürlüğe ilk giren sürüm döner. Panelden yayınlanan sürüm bunun dışındadır:
+    o sürüm yürürlük gününden önceki güne hiç uygulanmaz.
     """
     adaylar = [
         k
@@ -62,7 +105,12 @@ def gecerli_kural_seti(kural_setleri, proje: str, tur: str, gun: str | None = No
     if gun is not None:
         uygun = [k for k in adaylar if k.get("yururluk_tarihi") and k["yururluk_tarihi"] <= gun]
         if uygun:
-            return max(uygun, key=lambda k: (k["yururluk_tarihi"], k["surum"]))
+            return max(uygun, key=_yururluk_sirasi)
+        ilkler = [k for k in adaylar if not k.get("yayin_zamani")]
+        tarihli = [k for k in ilkler if k.get("yururluk_tarihi")]
+        if tarihli:
+            return min(tarihli, key=_yururluk_sirasi)
+        return next((k for k in ilkler if k["durum"] == "yururlukte"), None)
     for k in adaylar:
         if k["durum"] == "yururlukte":
             return k
@@ -112,6 +160,13 @@ def seviye_bul(esikler, ciro: float) -> int:
 # ---------------------------------------------------------------------------
 
 
+def net_odeme(odeme: dict) -> dict:
+    """Kısmi iadesi olan ödemenin kalan tutarlı hâli. Hesap yalnız kalan tutarı görür."""
+    if odeme.get("iade") or not odeme.get("iade_tutari"):
+        return odeme
+    return {**odeme, "tutar": sayi.yuvarla(odeme["tutar"] - odeme["iade_tutari"])}
+
+
 class Hesap:
     """Bir veri kümesinin hesap bağlamı: ortaklar, müşteriler, ödemeler ve kural setleri.
 
@@ -121,8 +176,8 @@ class Hesap:
     def __init__(self, ortaklar, musteriler, odemeler, kural_setleri, bugun: str):
         self.ortaklar = {o["kod"]: o for o in ortaklar}
         self.musteriler = {m["kod"]: m for m in musteriler}
-        self.odemeler = list(odemeler)
-        self.kural_setleri = list(kural_setleri)
+        self.odemeler = [net_odeme(p) for p in odemeler]
+        self.kural_setleri = guncel_durumlar(kural_setleri, bugun)
         self.bugun = bugun
         self._ciro = None
         self._k1 = None
@@ -176,17 +231,22 @@ class Hesap:
 
     # -- hak kazanma ----------------------------------------------------------
 
-    def hak_kazanma(self, ortak_kodu: str):
-        """Ortak ilk aylarında eşiği geçti mi? Kural setinde şart yoksa `None` döner."""
+    def hak_kazanma(self, ortak_kodu: str, gun: str | None = None):
+        """Ortak ilk aylarında eşiği geçti mi? Kural setinde şart yoksa `None` döner.
+
+        `gun` verilirse o günün kural sürümü kullanılır. Yeni sürüm önceki günlerin şartını değiştirmez.
+        """
         if self._k1 is None:
             self._k1 = {}
-        if ortak_kodu not in self._k1:
-            self._k1[ortak_kodu] = self._hak_kazanma_hesapla(ortak_kodu)
-        return self._k1[ortak_kodu]
+        kural = self.kural_seti(ortak_kodu, gun)
+        anahtar = (ortak_kodu, kural["surum"] if kural else None)
+        if anahtar not in self._k1:
+            self._k1[anahtar] = self._hak_kazanma_hesapla(ortak_kodu, kural)
+        return self._k1[anahtar]
 
-    def _hak_kazanma_hesapla(self, ortak_kodu: str):
+    def _hak_kazanma_hesapla(self, ortak_kodu: str, kural):
         ortak = self.ortaklar.get(ortak_kodu)
-        a = blok_ayarlari(self.kural_seti(ortak_kodu), "hak-kazanma")
+        a = blok_ayarlari(kural, "hak-kazanma")
         if not ortak or a is None:
             return None
         ilk_ay = ortak["baslangic_tarihi"][:7]
@@ -329,7 +389,7 @@ class Hesap:
                 oran = max(0.0, round(oran - self.kidem_orani(self.kural_seti(dusulen, gun), "tanistir", yil), 4))
             sart = blok_ayarlari(kural, "hak-kazanma")
             if sart is not None:
-                if not self.hak_kazanma(kisi):
+                if not self.hak_kazanma(kisi, gun):
                     return None
                 iz.append(
                     {
@@ -368,6 +428,7 @@ class Hesap:
                 "aciklama": f"{para(tutar)} × {yuzde_metni(oran)} = {para(hakedis)} hakediş kazandınız.",
             }
         )
+        takvim = taksit.kuralin_takvimi(kural)
         return {
             "ortak_kodu": kisi,
             "ay": ay,
@@ -383,6 +444,8 @@ class Hesap:
             "hakedis": hakedis,
             "kural_surumu": kural.get("surum") if kural else None,
             "iz": iz,
+            # Takvim satırda saklanır. Yeni kural sürümü ve tür değişikliği eski satırın ödemesini değiştirmez.
+            **({"odeme_takvimi": takvim} if takvim else {}),
         }
 
     # -- toplu hesap --------------------------------------------------------
@@ -412,18 +475,21 @@ class Hesap:
         """Kadrolu uzmanların aylık maaş, kota ve prim satırları.
 
         Kota maaşın katıdır. Prim, kotayı aşan cironun yüzdesidir. Oranlar `maas-prim` bloğundadır.
-        Maaş ortağın `alanlar.maas` alanından okunur.
+        Maaş ortağın `alanlar.maas` alanından okunur. Her ay, ayın son günü geçerli olan sürümle hesaplanır.
         """
         bu_ay = bu_ay or self.bugun[:7]
         satirlar = []
         for ortak in self.ortaklar.values():
-            a = blok_ayarlari(self.kural_seti(ortak["kod"]), "maas-prim")
             maas = (ortak.get("alanlar") or {}).get("maas")
-            if a is None or maas is None:
+            if maas is None:
                 continue
-            kota = maas * a.get("kota_carpani", 0)
-            ay = ortak["baslangic_tarihi"][:7]
-            while ay <= bu_ay:
+            ilk_ay = ortak["baslangic_tarihi"][:7]
+            for i in range(sayi.ay_farki(f"{ilk_ay}-01", f"{bu_ay}-01") + 1):
+                ay = sayi.ay_ekle(ilk_ay, i)
+                a = blok_ayarlari(self.kural_seti(ortak["kod"], sayi.ayin_son_gunu(ay)), "maas-prim")
+                if a is None:
+                    continue
+                kota = maas * a.get("kota_carpani", 0)
                 c = self.ciro(ortak["kod"], ay)
                 satirlar.append(
                     {
@@ -436,7 +502,6 @@ class Hesap:
                         "prim": round(max(0.0, c - kota) * a.get("prim_orani", 0), 2),
                     }
                 )
-                ay = sayi.ay_ekle(ay, 1)
         return satirlar
 
     # -- mevcut müşteri -------------------------------------------------------
@@ -508,16 +573,32 @@ def satir_kimligi(no: int) -> str:
 # ---------------------------------------------------------------------------
 
 
-def geri_alma_satiri(satir: dict, musteri_adi: str, gun: str) -> dict:
+def geri_alma_satiri(satir: dict, musteri_adi: str, gun: str, iade_tutari=None, hakedis=None, sira: int = 1) -> dict:
     """Bir satırın ters kaydını kurar. Eski satır silinmez.
 
-    Müşteri ödemeyi geri alınca hakediş de geri alınır. Ters kaydın tutarı eski tutarın eksisidir.
+    Müşteri ödemeyi geri alınca hakediş de geri alınır. Tam iadede ters kaydın tutarı eski tutarın eksisidir.
+    Kısmi iadede `iade_tutari` iadenin, `hakedis` geri alınan hakedişin tutarıdır.
+    `sira` aynı satırın kaçıncı ters kaydı olduğudur.
     """
-    iade_kimligi = f"{satir['odeme_kimligi']}-IADE"
-    tutar = satir["odeme_tutari"]
-    hakedis = satir["hakedis"]
+    ek = "" if sira == 1 else str(sira)
+    iade_kimligi = f"{satir['odeme_kimligi']}-IADE{ek}"
+    kismi = hakedis is not None and hakedis != satir["hakedis"]
+    tutar = satir["odeme_tutari"] if iade_tutari is None else iade_tutari
+    hakedis = satir["hakedis"] if hakedis is None else hakedis
+    if kismi:
+        olay = f"{musteri_adi} {gun_metni(gun)} günü ödemesinin {sayi.tutar_metni(tutar)} kısmını geri aldı."
+        neden = (
+            f"Bu ödemeden {sayi.tutar_metni(satir['hakedis'])} hakediş kazandınız. Müşteri ödemenin bir kısmını geri aldı. "
+            f"Bu yüzden hakedişin {sayi.tutar_metni(hakedis)} kısmını geri aldık."
+        )
+    else:
+        olay = f"{musteri_adi} {gun_metni(gun)} günü {sayi.tutar_metni(tutar)} ödemesini geri aldı."
+        neden = (
+            f"Bu ödemeden {sayi.tutar_metni(hakedis)} hakediş kazandınız. Müşteri ödemeyi geri aldı. "
+            "Bu yüzden hakedişi de geri aldık."
+        )
     return {
-        "id": f"{satir['id']}-GA",
+        "id": f"{satir['id']}-GA{ek}",
         "ortak_kodu": satir["ortak_kodu"],
         "ay": gun[:7],
         "tarih": gun,
@@ -538,16 +619,13 @@ def geri_alma_satiri(satir: dict, musteri_adi: str, gun: str) -> dict:
                 "blok": "olay",
                 "girdi": {"odeme_kimligi": iade_kimligi, "tarih": gun},
                 "sonuc": {"tutar": -tutar},
-                "aciklama": f"{musteri_adi} {gun_metni(gun)} günü {sayi.tutar_metni(tutar)} ödemesini geri aldı.",
+                "aciklama": olay,
             },
             {
                 "blok": "geri-alma",
                 "girdi": {"ilgili_satir": satir["id"], "hakedis": hakedis},
                 "sonuc": {"hakedis": -hakedis},
-                "aciklama": (
-                    f"Bu ödemeden {sayi.tutar_metni(hakedis)} hakediş kazandınız. Müşteri ödemeyi geri aldı. "
-                    "Bu yüzden hakedişi de geri aldık."
-                ),
+                "aciklama": neden,
             },
             {
                 "blok": "sonuc",

@@ -582,7 +582,7 @@ def _musteri_ozeti_raporu(g: Gorunum, b, kimlik: str):
     aylar = aralik(g.bu_ay, 12)
     odemeler: dict = {}
     odeme_toplami = 0
-    for o in g.odemeler:
+    for o in g.net_odemeler:
         if o.get("iade") or o["musteri_kodu"] not in kodlar:
             continue
         ay = o["tarih"][:7]
