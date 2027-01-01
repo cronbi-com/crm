@@ -350,8 +350,10 @@ Bir müşterinin 5 Kasım 2026 Perşembe günü ödediğini düşünün. İlk va
 - Bekleyen taksit azalır ya da iptal olur.
 - Onaylanan taksit değişmez. Fazlası eksi bakiyeye yazılır.
 - Eksi bakiye en yakın bekleyen ödemeden düşülür. Kalan bakiye sonraki ödemeye devreder.
+- Başka aydaki satırı eksilten düzeltme yalnız bir kez düşülür. Ay toplamına ayrıca girmez.
 
 - Talebin tutarı değişirse eski belge geçmez. Ortak belgeyi yeniden yükler.
+- Ortağın vergi profili yoksa nakit ödeme onaylanmaz. Sunucu 409 `vergi-profili-yok` döner.
 
 ### Aynı anda gelen işler
 

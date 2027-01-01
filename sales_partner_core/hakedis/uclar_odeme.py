@@ -286,7 +286,7 @@ def _yonetim_talebi(g: Gorunum, talep: dict, rol: str) -> dict:
     # Planın kurduğu talebin tutarında ön kapanış farkı zaten vardır.
     farklar = [] if "plan_turu" in talep else k.get("farklar") or []
     fark = next((f for f in farklar if f["ortak_kodu"] == talep["ortak_kodu"]), None)
-    kod = "bordro" if talep["odeme_bicimi"] == "bordro" else ((g.ortaklar.get(talep["ortak_kodu"]) or {}).get("vergi_profili_kodu") or "fatura")
+    kod = "bordro" if talep["odeme_bicimi"] == "bordro" else (g.ortaklar.get(talep["ortak_kodu"]) or {}).get("vergi_profili_kodu")
     yanit = vergi.yonetim_talebi(
         {**talep, **odeme_plani.talep_alanlari(talep)}, vergi.profil_bul(g.vergi_profilleri, kod), fark, rol
     )
@@ -368,6 +368,12 @@ def _durum_yaz(depo, b, talep: dict, durum: str) -> dict:
     return yeni
 
 
+def _profil_sart(g: Gorunum, talep: dict) -> None:
+    """Vergi profili olmayan ortağın nakit ödemesi onaylanmaz."""
+    if vergi.profil_gerekli_mi(talep, _profil(g, talep["ortak_kodu"])):
+        raise Hata(409, "vergi-profili-yok", f"{talep['no']} numaralı talepte ortağın vergi profili yok. Önce profili seçin.")
+
+
 def odemeleri_toplu_onayla(depo, b, govde=None):
     """`PATCH /yonetim/odemeler`. Toplu onayı yalnız Sahip yapar. Bir talep beklemiyorsa hiçbiri onaylanmaz."""
     personel_sart(b)
@@ -384,6 +390,7 @@ def odemeleri_toplu_onayla(depo, b, govde=None):
         ayrinti = _yonetim_talebi(g, talep, b.rol)
         if ayrinti["durum"] != "bekliyor":
             raise Hata(409, "talep-beklemiyor", f"{no} numaralı talep onay beklemiyor.")
+        _profil_sart(g, talep)
         secilenler.append((talep, ayrinti))
     for talep, _ in secilenler:
         _durum_yaz(depo, b, talep, "onaylandi")
@@ -404,6 +411,8 @@ def odemeyi_isle(depo, b, no, govde=None):
     depo.kilitle(b.proje)
     g = Gorunum(depo, b.proje)
     talep = _acik_talep(g, no)
+    if islem == "onayla":
+        _profil_sart(g, talep)
     if islem not in _yonetim_talebi(g, talep, b.rol)["secenekler"]:
         raise Hata(409, "islem-yapilamaz", f"{no} numaralı talepte bu iş yapılamaz.")
     yeni = _durum_yaz(depo, b, talep, "onaylandi" if islem == "onayla" else "bekletildi")

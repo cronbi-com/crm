@@ -10,7 +10,7 @@ import random
 import unittest
 from decimal import Decimal
 
-from sales_partner_core.hakedis import kapanis, kurulum, motor, odeme_plani, olaylar, taksit
+from sales_partner_core.hakedis import kapanis, kurulum, motor, odeme_plani, olaylar, taksit, vergi
 from sales_partner_core.hakedis import uclar_hakedis as uh
 from sales_partner_core.hakedis import uclar_kurallar as uc
 from sales_partner_core.hakedis import uclar_odeme as uo
@@ -486,6 +486,63 @@ class Inceleme(unittest.TestCase):
         self.assertEqual(talepler(d), [])
         ay_ac(d, "2026-12", "2027-01-02")
         self.assertEqual((talepler(d), Gorunum(d, "istoc").odeme_plani.devreden("O1")), ([], 0))
+
+    def test_baska_aya_yazilan_eksi_duzeltme_yalniz_bir_kez_duser(self):
+        # Kasım: 1.000 aktarılan satır ve 800 kazanç. Aktarılan satır eski sistemde ödendi. Aralık: 1.500 kazanç.
+        # Doğru toplam 800 + 1.500 = 2.300 olur. Kasım talebinin onaylı olması sonucu değiştirmez.
+        for onayli in (False, True):
+            with self.subTest(onayli=onayli):
+                d = depo_kur(kural(1, "2026-01-01", ayarlar=None), bugun="2026-12-01")
+                self.duzeltme(d, "HS-FC-1", "2026-11", 1000.0)
+                self.duzeltme(d, "HS-K", "2026-11", 800.0)
+                ay_ac(d, gun="2026-12-01")
+                self.duzeltme(d, "HS-FC-1-OD", "2026-12", -1000.0, "HS-FC-1")
+                odeme_plani.esitle(d, Gorunum(d, "istoc"), {"O1"}, eski_talepler=True)
+                self.assertEqual([t[2] for t in talepler(d)], [800.0])
+                if onayli:
+                    onayla(d, "2026-12-31")
+                self.duzeltme(d, "HS-A", "2026-12", 1500.0)
+                ay_ac(d, "2026-12", "2027-01-02")
+                self.assertEqual([t[2] for t in talepler(d)], [800.0, 1500.0])
+                self.assertEqual(Gorunum(d, "istoc").odeme_plani.devreden("O1"), 0)
+
+    def test_eski_talepten_dusulen_duzeltme_yeni_ayda_yeniden_dusmez(self):
+        d = depo_kur(kural(1, "2026-01-01", ayarlar=None), bugun="2026-12-01")
+        self.duzeltme(d, "HS-FC-1", "2026-11", 1000.0)
+        self.duzeltme(d, "HS-K", "2026-11", 800.0)
+        ay_ac(d, gun="2026-12-01")
+        # Bu plandan önce açılan ayın kaydında plan alanları yoktur.
+        for k in d._kapanislar:
+            k.pop("odeme_plani", None)
+        for t in d.odeme_talepleri():
+            d.odeme_talebi_yaz({a: v for a, v in t.items() if a not in ("plan_turu", "taksitler", "dusulen")})
+        self.duzeltme(d, "HS-FC-1-OD", "2026-12", -1000.0, "HS-FC-1")
+        odeme_plani.esitle(d, Gorunum(d, "istoc"), {"O1"}, eski_talepler=True)
+        self.duzeltme(d, "HS-A", "2026-12", 1500.0)
+        ay_ac(d, "2026-12", "2027-01-02")
+        self.assertEqual([t[2] for t in talepler(d)], [800.0, 1500.0])
+
+    def test_vergi_profili_yoksa_odeme_onaylanmaz_ve_vergi_uydurulmaz(self):
+        d = depo_kur(kural(1, "2026-01-01", ayarlar=None))
+        ode(d)
+        ay_ac(d, gun="2026-12-01")
+        no = next(t["no"] for t in d.odeme_talepleri() if t["tutar"] > 0)
+        for profil in (None, "olmayan-profil"):
+            with self.subTest(profil=profil):
+                d._ortaklar[0]["vergi_profili_kodu"] = profil
+                d._dizinle()
+                talep = uo.yonetim_odemelerini_getir(d, SAHIP, "2026-11")[1]["odeme_talepleri"][0]
+                self.assertEqual((talep["kdv_orani"], talep["stopaj_orani"], talep["secenekler"]), (None, None, ["beklet"]))
+                self.assertIn("vergi profili", talep["vergi_cumlesi"])
+                for is_ in (lambda: uo.odemeyi_isle(d, SAHIP, no, {"islem": "onayla"}), lambda: uo.odemeleri_toplu_onayla(d, SAHIP, {"nolar": [no]})):
+                    with self.assertRaises(Hata) as h:
+                        is_()
+                    self.assertEqual((h.exception.durum, h.exception.kod), (409, "vergi-profili-yok"))
+                dokum = vergi.vergi_dokumu({"odeme_bicimi": "nakit", "tutar": 700}, None)
+                self.assertEqual((dokum["kdv"], dokum["stopaj"], dokum["odenecek"]), (None, None, None))
+        d._ortaklar[0]["vergi_profili_kodu"] = "fatura"
+        d._dizinle()
+        self.assertEqual(uo.odemeyi_isle(d, SAHIP, no, {"islem": "onayla"})[1]["durum"], "onaylandi")
 
     def test_eski_kodla_yayinlanan_surum_gecmise_uygulanmaz(self):
         d = depo_kur(kural(1, "2026-11-08", "onayli"))

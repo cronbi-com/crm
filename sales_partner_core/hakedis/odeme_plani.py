@@ -221,12 +221,19 @@ class OdemePlani:
             tur = satir_turu(s)
             if tur == "hakedis" and taksitli_mi(s) and not primli:
                 toplam -= _d(s["hakedis"])
-            elif tur == "duzeltme" and not taksitli_mi(s):
+            elif tur == "duzeltme" and not taksitli_mi(s) and not self._baska_ayin_eksisi(s):
                 toplam += _d(s["hakedis"])
         for f in self.kapanislar[ay].get("farklar") or []:
             if f["ortak_kodu"] == kod:
                 toplam += _d(f["fark"])
         return toplam
+
+    def _baska_ayin_eksisi(self, s: dict) -> bool:
+        """Satır başka aydaki bir satırı eksilten düzeltme mi? Bu eksi ay toplamına girmez, yalnız eksi bakiyede sayılır."""
+        if satir_turu(s) != "duzeltme" or s["hakedis"] >= 0:
+            return False
+        ilgili = self.g.satir_haritasi.get(s.get("ilgili_id"))
+        return ilgili is not None and ilgili["ay"] != s["ay"]
 
     def _fark(self, kod: str, ay: str) -> Decimal:
         farklar = (self.kapanislar.get(ay) or {}).get("farklar") or []
@@ -285,13 +292,15 @@ class OdemePlani:
                 continue
             eksi -= _d(s["hakedis"])
 
-        # 4. Ayı henüz açılmamış eksi düzeltmeler. Asıl satırın ayı açıldıysa eksi hemen düşülür.
-        # Ay açılınca aynı eksi ay toplamına girer ve burada sayılmaz.
+        # 4. Başka aydaki satırı eksilten düzeltmeler. İki aydan biri açılınca eksi bir kez düşülür.
+        # Eski yolla açılan ayın toplamında bu eksi zaten sayıldı.
         for s in self.satirlar.get(kod, []):
-            if satir_turu(s) != "duzeltme" or s["hakedis"] >= 0 or self._acilis_gunu(s["ay"]):
+            if not self._baska_ayin_eksisi(s):
                 continue
-            ilgili = satir_haritasi.get(s.get("ilgili_id"))
-            if ilgili is not None and self._acilis_gunu(ilgili["ay"]):
+            acildi = self._acilis_gunu(s["ay"])
+            if s["ay"] in eski or (acildi and s["ay"] not in planli_aylar):
+                continue
+            if acildi or self._acilis_gunu(satir_haritasi[s["ilgili_id"]]["ay"]):
                 eksi -= _d(s["hakedis"])
 
         # 5. Taksitler.
