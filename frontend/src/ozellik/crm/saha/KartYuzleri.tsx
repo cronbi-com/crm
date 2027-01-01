@@ -1,4 +1,4 @@
-import { useCallback, useRef } from 'react';
+import { useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSahaFotosu, type SahaKisisi, type Yuz } from '@/baglanti/saha';
 import { IkincilDugme } from '@/katalog/IkincilDugme';
@@ -10,6 +10,7 @@ import {
   WarningIcon,
 } from '@/tasarim/simge';
 import { FotografSecici } from '../ortak/kartvizit/FotografSecici';
+import { useFotografAdresi } from '../ortak/kartvizit/fotografAdresi';
 import type { Kart } from '../ortak/kartvizit/kart';
 import { KartPenceresi } from '../ortak/kartvizit/KartPenceresi';
 import { KartSablonu, YuzAdi } from '../ortak/kartvizit/KartSablonu';
@@ -33,27 +34,33 @@ export const cihazKarti = (kisi: SahaKisisi): Kart => ({
   }),
 });
 
-/** Kartın küçük resmi. Fotoğraf çekilmediyse taslak resim, okunurken parıltı görünür. */
+/**
+ * Kartın küçük resmi. Fotoğraf çekilmediyse taslak resim, hazırlanırken ya da okunurken parıltı görünür.
+ * Fotoğraf açılamazsa kutuda bunu söyleyen yazı durur. Kutu dar ise yalnız uyarı simgesi görünür.
+ */
 export function KucukKart({ kisi, yuz }: { kisi: SahaKisisi; yuz: Yuz }) {
+  const { t } = useTranslation();
   const cekilen = kisi.yuzler[yuz];
-  const blob = useSahaFotosu(cekilen?.foto);
-  const bagla = useCallback(
-    (resim: HTMLImageElement | null) => {
-      if (!resim || !blob) return undefined;
-      const adres = URL.createObjectURL(blob);
-      resim.src = adres;
-      return () => URL.revokeObjectURL(adres);
-    },
-    [blob],
-  );
+  const { adres, cizilemedi } = useFotografAdresi(useSahaFotosu(cekilen?.foto));
   if (!cekilen) return <KartSablonu yuz={yuz} />;
+  if (adres === null)
+    return (
+      <span className={stiller.acilamadi} data-parca="fotograf-acilamadi">
+        <WarningIcon aria-hidden size={20} />
+        <span>{t('kartvizit:acilamadi')}</span>
+      </span>
+    );
   return (
     <span
       className={stiller.parilti}
-      data-gecis={cekilen.okuma === 'bekliyor' ? 'parilti' : undefined}
+      data-gecis={!adres || cekilen.okuma === 'bekliyor' ? 'parilti' : undefined}
     >
-      {/* Resmin adını saran düğme ya da satır söyler. */}
-      <img ref={bagla} alt="" className={stiller.resim} />
+      {adres ? (
+        // Resmin adını saran düğme ya da satır söyler.
+        <img src={adres} alt="" className={stiller.resim} onError={cizilemedi} />
+      ) : (
+        <span className={stiller.resim} data-parca="fotograf-hazirlaniyor" />
+      )}
     </span>
   );
 }
@@ -180,14 +187,12 @@ export function KartYuzleri({
                   type="button"
                   className={stiller.fotografDugmesi}
                   aria-haspopup="dialog"
-                  aria-label={t(
-                    yuz === 'on' ? 'saha:kartlar.buyut.on' : 'saha:kartlar.buyut.arka',
-                    {
-                      no,
-                    },
-                  )}
                   onClick={(olay) => ac(olay.currentTarget, yuz)}
                 >
+                  {/* Ad `aria-label` değildir. Yoksa "Fotoğraf açılamadı." yazısı okunmaz. */}
+                  <span className={stiller.gizliAd}>
+                    {t(yuz === 'on' ? 'saha:kartlar.buyut.on' : 'saha:kartlar.buyut.arka', { no })}
+                  </span>{' '}
                   <KucukKart kisi={kisi} yuz={yuz} />
                 </button>
                 <p className={stiller.cekildi}>

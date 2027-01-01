@@ -10,6 +10,7 @@ import { YukleniyorDurumu } from '@/katalog/YukleniyorDurumu';
 import { MagnifyingGlassMinusIcon, MagnifyingGlassPlusIcon } from '@/tasarim/simge';
 import { ekGetir } from '../../sorgular';
 import { hataMesaji } from '../model';
+import { useFotografAdresi } from './fotografAdresi';
 import { ADIM, EN_AZ_OLCEK, EN_COK_OLCEK, type KartFotosu } from './kart';
 import stiller from './kartvizit.module.css';
 import { yakinlastirmaKur, type Yakinlastirma } from './yakinlastirma';
@@ -39,18 +40,9 @@ export function KartResmi({ foto, ad }: { foto: KartFotosu; ad: string }) {
     retry: false,
   });
   const blob = yerel ? cihazdaki : sorgu.data;
-  const bagla = useCallback(
-    (resim: HTMLImageElement | null) => {
-      if (!resim || !blob) return undefined;
-      // Sunucu dosyayı indirme türüyle verir. Fotoğrafın gerçek türünü tarayıcı kendisi okur.
-      const adres = URL.createObjectURL(blob.slice(0, blob.size, 'image/jpeg'));
-      resim.src = adres;
-      return () => URL.revokeObjectURL(adres);
-    },
-    [blob],
-  );
+  const { adres, cizilemedi } = useFotografAdresi(blob);
 
-  if (yerel ? cihazdaki === null : sorgu.isError) {
+  if (adres === null || (!yerel && sorgu.isError)) {
     return (
       <HataDurumu
         baslik={t('kartvizit:acilamadi')}
@@ -60,7 +52,7 @@ export function KartResmi({ foto, ad }: { foto: KartFotosu; ad: string }) {
       />
     );
   }
-  if (!blob) return <YukleniyorDurumu metin={t('kartvizit:aciliyor')} />;
+  if (!adres) return <YukleniyorDurumu metin={t('kartvizit:aciliyor')} />;
 
   return (
     <>
@@ -73,7 +65,13 @@ export function KartResmi({ foto, ad }: { foto: KartFotosu; ad: string }) {
         data-olcek={olcek.toFixed(1)}
         onDoubleClick={(olay) => yakin?.degistir(olay)}
       >
-        <img ref={bagla} alt={ad} className={stiller.resim} draggable={false} />
+        <img
+          src={adres}
+          alt={ad}
+          className={stiller.resim}
+          draggable={false}
+          onError={cizilemedi}
+        />
       </div>
       <EylemSatiri>
         <IkincilDugme
