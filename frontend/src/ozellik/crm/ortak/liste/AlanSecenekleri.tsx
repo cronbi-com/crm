@@ -260,6 +260,10 @@ function SecimSecenekleri({ alan, kural, ozet, bekliyor, onDegis }: Ozellikler) 
   const ilkSayilar = new Map(ilkOzet?.degerler.map((d) => [d.kod, d.sayi]));
   // Panel açıkken yeni seçim yalnız işareti değiştirir.
   const [ilkSecim] = useState(() => new Set(secili));
+  // Seçimi kalkan satır, panel kapanana kadar işaretsiz yerinde kalır. Odak kaybolmaz.
+  const [secilenler, setSecilenler] = useState<ReadonlySet<string>>(ilkSecim);
+  if (secili.some((kod) => !secilenler.has(kod)))
+    setSecilenler(new Set([...secilenler, ...secili]));
   // Listeden kalkmış seçim kaybolmaz. Kullanıcı onu görür ve kaldırabilir.
   const kalkanlar = secili
     .filter((kod) => !alan.secenekler.some((s) => s.kod === kod))
@@ -283,7 +287,7 @@ function SecimSecenekleri({ alan, kural, ozet, bekliyor, onDegis }: Ozellikler) 
   const gorunen =
     tumunuGoster || aranan
       ? sirali
-      : [...ilk, ...sirali.filter((s) => secili.includes(s.kod) && !ilk.includes(s))];
+      : [...ilk, ...sirali.filter((s) => secilenler.has(s.kod) && !ilk.includes(s))];
   const yaz = (yeni: string[]) => onDegis(yeni.length > 0 ? { islem: 'biri', deger: yeni } : null);
   return (
     <>

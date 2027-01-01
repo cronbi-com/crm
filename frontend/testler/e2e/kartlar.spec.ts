@@ -467,6 +467,41 @@ for (const genislik of [IPHONE4, ...GENISLIKLER]) {
   });
 }
 
+test('internet yokken açılan kart uyarı verir, bağlantı gelince fotoğraf açılır', async ({
+  page,
+  context,
+}) => {
+  await ac(page, '/crm/adaylar/ADY-0001', { rol: 'ortak', genislik: IPHONE4 });
+  await kartCevabi(page, KART);
+  await dugme(page, 'Kişi ekleyin').click();
+  await cek(page, ILK, await kartFotografi(page));
+  await expect(page.getByRole('dialog').getByRole('textbox', { name: 'Ad ve soyad' })).toHaveValue(
+    'Ege Kartlı',
+  );
+  await page.waitForTimeout(800);
+  await dugme(page, 'Kişiyi kaydedin').click();
+  const acan = dugme(page, 'Kartviziti açın: Ege Kartlı');
+  const resim = page.getByRole('img', { name: 'Ege Kartlı kartının ön yüzü' });
+  await acan.click();
+  await expect(resim).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog')).toBeHidden();
+
+  await context.setOffline(true);
+  await acan.click();
+  await expect(page.getByText('Fotoğraf açılamadı.')).toBeInViewport({ ratio: 1 });
+  await expect(page.getByText('İnternet yok. Bağlantı gelince yeniden deneyin.')).toBeVisible();
+  await expect(page.getByText('Fotoğraf açılıyor.')).toHaveCount(0);
+  const tekrar = dugme(page, 'Tekrar deneyin');
+  await tekrar.click();
+  await expect(page.getByText('Fotoğraf 2. denemede de açılamadı.')).toBeVisible();
+  await expect(tekrar).toBeFocused();
+  await yerlesimiDenetle(page);
+  await page.screenshot({ path: test.info().outputPath('internet-yok.png') });
+  await context.setOffline(false);
+  await expect(resim).toBeVisible();
+});
+
 test('ön yüz bozukken iki duyuru birer kez gelir ve odak başka düğmede kalır', async ({ page }) => {
   await ac(page, YOL, { rol: 'ortak', genislik: IPHONE4 });
   await kartCevabi(page, KART);

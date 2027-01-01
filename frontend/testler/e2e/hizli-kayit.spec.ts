@@ -3,6 +3,7 @@
  * Yarım kalan, internetsiz kalan ve saati dolan kayıt kaybolmaz ve ikinci kez açılmaz.
  */
 import { expect, test, type Page } from '@playwright/test';
+import { hareketBitsin } from '../hareketYardimci';
 import {
   ac,
   anaDugmeSayisi,
@@ -181,7 +182,9 @@ test('internet yokken uyarı not alanını ve alttaki düğmeleri örtmez', asyn
 }) => {
   await ac(page, YOL, { rol: 'ortak', genislik: IPHONE4 });
   await musteriyiKaydet(page);
-  const satir = page.locator('[data-kaydirma] > [role="status"]:has(> [data-gecis="acilir"])');
+  const satir = page.locator(
+    '[data-kabuk-cubugu="alt"] > [role="status"]:has(> [data-gecis="acilir"])',
+  );
   const gecis = satir.locator('[data-gecis="acilir"]');
   const sure = () => gecis.evaluate((oge) => parseFloat(getComputedStyle(oge).transitionDuration));
   await expect(satir).toHaveCSS('position', 'absolute');
@@ -223,6 +226,113 @@ test('internet yokken uyarı not alanını ve alttaki düğmeleri örtmez', asyn
   await expect(alan).toHaveValue('Teslim günü');
   await expect(onay(page, 'Fiyat sordu.')).toBeChecked();
   await page.screenshot({ path: test.info().outputPath('320-kapali.png'), animations: 'disabled' });
+});
+
+/** Hazır not satırlarının ve alttaki düğmelerin ekrandaki yeri. */
+const yerler = (page: Page) =>
+  page
+    .locator('[data-sayfa="hizli-kayit"]')
+    .evaluate((kok) =>
+      [
+        ...kok.querySelectorAll<HTMLElement>(
+          '[data-kaydirma] label, [data-kabuk-cubugu="alt"] > button',
+        ),
+      ].map((oge) => `${oge.textContent}: ${Math.round(oge.getBoundingClientRect().top)}`),
+    );
+
+for (const genislik of [
+  IPHONE4,
+  { width: 320, height: 640 },
+  { width: 640, height: 320 },
+  { width: 768, height: 1024 },
+  { width: 1024, height: 500 },
+  { width: 1440, height: 900 },
+]) {
+  for (const sonda of [false, true]) {
+    const ad = `${genislik.width} × ${genislik.height}${sonda ? ', liste sonunda' : ''}`;
+    test(`${ad}: bağlantı uyarısı gelince ve gidince satırlar ve düğmeler yerinde kalır`, async ({
+      page,
+      context,
+    }) => {
+      await ac(page, YOL, { rol: 'ortak', genislik });
+      await musteriyiKaydet(page);
+      const satirlar = page.locator('[data-kaydirma] label');
+      const kaydir = () =>
+        page.locator('[data-kaydirma]').evaluate((oge) => {
+          oge.scrollTop = oge.scrollHeight;
+          window.scrollTo(0, document.documentElement.scrollHeight);
+        });
+      const satir = sonda ? satirlar.last() : satirlar.first();
+      if (sonda) await kaydir();
+      await satir.scrollIntoViewIfNeeded();
+      const once = await yerler(page);
+      expect(once.length).toBeGreaterThan(4);
+      const uyari = page.locator('[data-parca="baglanti-durumu"]');
+
+      await context.setOffline(true);
+      await satir.click();
+      await expect(uyari).toBeInViewport({ ratio: 1 });
+      await hareketBitsin(page);
+      expect(await yerler(page)).toEqual(once);
+      await page.screenshot({ path: test.info().outputPath('uyari.png') });
+      // Uyarı içeriğin ve düğmelerin arasındadır. Hiçbirinin üstüne binmez.
+      const kutu = (secici: string) =>
+        page
+          .locator(secici)
+          .first()
+          .evaluate((oge) => {
+            const { top, bottom } = oge.getBoundingClientRect();
+            return { top, bottom };
+          });
+      const kutular = {
+        govde: await kutu('[data-kaydirma]'),
+        uyari: await kutu('[data-parca="baglanti-durumu"]'),
+        dugme: await kutu('[data-kabuk-cubugu="alt"] > button'),
+      };
+      expect(kutular.uyari.bottom).toBeLessThanOrEqual(kutular.dugme.top);
+      if (genislik.width < 1024) {
+        expect(kutular.uyari.top).toBeGreaterThanOrEqual(kutular.govde.bottom);
+      }
+
+      // Kişi uyarı açıkken listenin sonuna iner. Uyarı gidince liste yine kaymaz.
+      if (sonda) await kaydir();
+      const acikken = await yerler(page);
+      await context.setOffline(false);
+      await expect(uyari).toHaveCount(0);
+      await hareketBitsin(page);
+      expect(await yerler(page)).toEqual(acikken);
+
+      await context.setOffline(true);
+      // Gönderilmiş notun işareti kalkar ve yeniden konur. Gerçek dokunuş görünen satıra gider.
+      await satir.click();
+      await satir.click();
+      await expect(uyari).toBeVisible();
+      // Uyarı ilk dokunuşta gelirse Playwright ikinci dokunuşta listeyi kaydırabilir.
+      const kapanmadan = await yerler(page);
+      await dugme(page, 'Bağlantı uyarısını kapatın').click();
+      await expect(uyari).toHaveCount(0);
+      expect(await yerler(page)).toEqual(kapanmadan);
+    });
+  }
+}
+
+test('klavyeyle işaretlenen not bağlantı uyarısının arkasında kalmaz', async ({
+  page,
+  context,
+  browserName,
+}) => {
+  await ac(page, YOL, { rol: 'ortak', genislik: IPHONE4 });
+  await musteriyiKaydet(page);
+  const kutular = page.getByRole('checkbox');
+  await context.setOffline(true);
+  await page.keyboard.press(browserName === 'webkit' ? 'Alt+Tab' : 'Tab');
+  await expect(kutular.first()).toBeFocused();
+  await page.keyboard.press(browserName === 'webkit' ? 'Alt+Tab' : 'Tab');
+  await page.keyboard.press(browserName === 'webkit' ? 'Alt+Tab' : 'Tab');
+  await expect(kutular.nth(2)).toBeFocused();
+  await page.keyboard.press('Space');
+  await expect(page.getByText('İnternet yok. Notunuz bekliyor.')).toBeVisible();
+  await expect(page.locator('[data-kaydirma] label').nth(2)).toBeInViewport({ ratio: 1 });
 });
 
 test('büyütülen yazıda bağlantı uyarısı işlem düğmelerini kapatmaz', async ({ page, context }) => {

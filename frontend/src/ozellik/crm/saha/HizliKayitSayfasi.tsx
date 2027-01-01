@@ -89,11 +89,6 @@ function NotAdimi({ model }: { model: HizliKayitModeli }) {
           </p>
         ) : null}
         <IcinSatiri model={model} />
-        <BaglantiDurumu
-          bekleyen={model.isler.some((i) => i.durum === 'bekliyor' && i.govde.tur === 'not')}
-          not
-          kapatilabilir
-        />
         <Notlar
           musteri={model.taslak.musteri}
           hazir={model.secenek?.hazir_notlar ?? []}
@@ -103,6 +98,11 @@ function NotAdimi({ model }: { model: HizliKayitModeli }) {
         />
       </Govde>
       <AltAlan>
+        <BaglantiDurumu
+          bekleyen={model.isler.some((i) => i.durum === 'bekliyor' && i.govde.tur === 'not')}
+          not
+          kapatilabilir
+        />
         {model.randevuOlur ? (
           <>
             <IkincilDugme

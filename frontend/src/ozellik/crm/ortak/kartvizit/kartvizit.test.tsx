@@ -2,6 +2,7 @@
  * Kabul cümlesi: Tek dokunuş kartvizitin fotoğrafını uygulamanın içinde açar.
  * Pencere kapanınca fotoğraf bellekten silinir.
  */
+import { onlineManager } from '@tanstack/react-query';
 import { fireEvent, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
@@ -31,6 +32,7 @@ beforeEach(() => {
   );
 });
 afterEach(() => {
+  onlineManager.setOnline(true);
   sunucu.resetHandlers();
   oturumDurumunuSifirla();
   ornekRolSec('sahip');
@@ -135,6 +137,30 @@ describe('kartvizit penceresi', () => {
     await k.click(await screen.findByRole('button', { name: 'Kartviziti açın: Ege Kartlı' }));
     expect(await screen.findByText('Fotoğraf açılamadı.')).toBeInTheDocument();
     expect(screen.getByText('Dosya bulunamadı.')).toBeInTheDocument();
+  });
+
+  it('internet yokken uyarı çıkar, bağlantı gelince yeniden denenir ve fotoğraf açılır', async () => {
+    const k = userEvent.setup();
+    ciz(kart('bir', 'Ege Kartlı', 'EKL-1'));
+    const ac = await screen.findByRole('button', { name: 'Kartviziti açın: Ege Kartlı' });
+    onlineManager.setOnline(false);
+    await k.click(ac);
+    expect(await screen.findByText('Fotoğraf açılamadı.')).toBeInTheDocument();
+    expect(screen.getByText('İnternet yok. Bağlantı gelince yeniden deneyin.')).toBeInTheDocument();
+    expect(screen.queryByText('Fotoğraf açılıyor.')).not.toBeInTheDocument();
+    expect(istenen).toEqual([]);
+
+    // Bağlantı hâlâ yokken basılan düğme sonucu söyler, ekran takılı kalmaz.
+    await k.click(screen.getByRole('button', { name: 'Tekrar deneyin' }));
+    expect(await screen.findByText('Fotoğraf 2. denemede de açılamadı.')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Tekrar deneyin' })).toBeEnabled();
+
+    onlineManager.setOnline(true);
+    await k.click(screen.getByRole('button', { name: 'Tekrar deneyin' }));
+    expect(await screen.findByRole('img', { name: 'Ege Kartlı kartının ön yüzü' })).toHaveAttribute(
+      'src',
+      RESIM,
+    );
   });
 });
 

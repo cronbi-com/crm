@@ -1,4 +1,4 @@
-import { lazy, Suspense, useMemo, useState, type ReactNode } from 'react';
+import { lazy, Suspense, useCallback, useMemo, useState, type ReactNode } from 'react';
 import { useHizliKayitIzni } from '@/baglanti/saha';
 import { useAktifAdres } from '@/uygulama/hooks/useAktifAdres';
 import { KabukYerlesimi, useYerlesim, type Yerlesim } from '@/uygulama/hooks/useYerlesim';
@@ -27,15 +27,21 @@ export function Kabuk({ children }: { children: ReactNode }) {
   const hizliKayit = kayitEkrani && yazabilir;
   const ekran = useYerlesim();
   const [kayitYerlesimi, kayitYerlesimiSec] = useState(ekran);
-  const [sabit, sabitle] = useState<Yerlesim | null>(null);
+  const [sabitler, setSabitler] = useState<readonly { deger: Yerlesim }[]>([]);
+  // Her pencere yalnız kendi kaydını kaldırır. Öteki açık pencerenin yerleşimi değişmez.
+  const sabitle = useCallback((deger: Yerlesim) => {
+    const kayit = { deger };
+    setSabitler((eski) => [...eski, kayit]);
+    return () => setSabitler((eski) => eski.filter((x) => x !== kayit));
+  }, []);
 
   // Kabuk veya sayfa değişirse açık form yeniden kurulur ve odak kaybolur.
   // Hızlı kayıttan çıkana kadar yüklü kabuk kalır. İnternet kesilse de form çalışır.
   if (!hizliKayit && kayitYerlesimi !== ekran) kayitYerlesimiSec(ekran);
 
   // Açık pencere de kendi yerleşimini sabitler (useYerlesimiKoru).
-  const yerlesim = sabit ?? (hizliKayit ? kayitYerlesimi : ekran);
-  const baglam = useMemo(() => ({ yerlesim, sabitle }), [yerlesim]);
+  const yerlesim = sabitler[0]?.deger ?? (hizliKayit ? kayitYerlesimi : ekran);
+  const baglam = useMemo(() => ({ yerlesim, sabitle }), [yerlesim, sabitle]);
 
   return (
     <KabukYerlesimi.Provider value={baglam}>

@@ -12,7 +12,7 @@ import { testSorguIstemcisi } from '@/test/cizim';
 import { matchMediaKur } from '@/test/matchMediaTaklidi';
 import { EtkinFiltreler, FILTRE_DUGMESI } from './EtkinFiltreler';
 import { FiltrePenceresi } from './FiltrePenceresi';
-import { FiltreBos } from './FiltreDurumlari';
+import { FiltreBos, OzetHatasi } from './FiltreDurumlari';
 import { KayitTablosu } from './KayitTablosu';
 import { ListeEkleri } from './ListeEkleri';
 import { SiralamaPenceresi } from './SiralamaPenceresi';
@@ -994,6 +994,76 @@ it('özet beklerken önceki kayıt sayısı görünmez', async () => {
   expect(screen.getByRole('status')).toBeEmptyDOMElement();
   rerender(<GosterDugmesi eksik={false} canli={{ toplam: 2, bekliyor: false }} />);
   expect(screen.getByRole('button')).toHaveTextContent('2 kaydı gösterin');
+});
+
+it('sonradan seçilen satır seçimi kalkınca yerinde kalır, odak kaybolmaz', async () => {
+  const { AlanSecenekleri } = await import('./AlanSecenekleri');
+  const secenekler = Array.from({ length: 14 }, (_, i) => ({ kod: String(i), ad: 'İlçe ' + i }));
+  const ilce = alan('ilce', 'secim', { secenekler });
+  function Panel() {
+    const [kural, setKural] = useState<Parameters<typeof AlanSecenekleri>[0]['kural']>(null);
+    return <AlanSecenekleri alan={ilce} ozet={undefined} kural={kural} onDegis={setKural} />;
+  }
+  const { unmount } = render(<Panel />);
+  const ara = screen.getByRole('searchbox');
+  fireEvent.change(ara, { target: { value: 'İlçe 13' } });
+  fireEvent.click(screen.getByRole('button', { name: 'İlçe 13' }));
+  fireEvent.change(ara, { target: { value: '' } });
+  const satir = screen.getByRole('button', { name: 'İlçe 13', pressed: true });
+  satir.focus();
+  fireEvent.click(satir);
+  expect(satir).toBeInTheDocument();
+  expect(satir).toHaveAttribute('aria-pressed', 'false');
+  expect(satir).toHaveFocus();
+  fireEvent.click(satir);
+  expect(satir).toHaveAttribute('aria-pressed', 'true');
+  // Panel yeniden açılınca işaretsiz satır kısa listede yer almaz.
+  fireEvent.click(satir);
+  unmount();
+  render(<Panel />);
+  expect(screen.queryByRole('button', { name: 'İlçe 13' })).toBeNull();
+});
+
+it('internet yokken duraklayan özet eski sayıyı yeni sonuç gibi göstermez', async () => {
+  const { AlanSecenekleri } = await import('./AlanSecenekleri');
+  const { useListeOzeti } = await import('./useListeOzeti');
+  const { GosterDugmesi } = await import('./FiltrePenceresi');
+  const refetch = vi.fn();
+  // TanStack Query internet yokken isteği duraklatır: ne yoldadır ne de hatalıdır.
+  ozetSorgusu.mockReturnValue({
+    data: OZET,
+    isError: false,
+    isFetching: false,
+    fetchStatus: 'paused',
+    refetch,
+  });
+  const denetim = denetimKur();
+  function Dugme() {
+    const canli = useListeOzeti(denetim, null, true);
+    return (
+      <>
+        <GosterDugmesi canli={canli} eksik={false} />
+        <AlanSecenekleri
+          alan={alan('ad', 'metin')}
+          kural={null}
+          ozet={canli.alan('ad')}
+          bekliyor={canli.bekliyor}
+          onDegis={vi.fn()}
+        />
+        <OzetHatasi birinci={canli.yenidenDene} />
+      </>
+    );
+  }
+  render(<Dugme />);
+  const uygula = document.querySelector('[data-parca="uygula"]');
+  expect(uygula).toHaveTextContent('Uygulayın');
+  // Seçenek yerinde kalır, eski sayısı yazılmaz.
+  expect(screen.getByRole('button', { name: 'Akın' })).toBeVisible();
+  // İstek yolda değildir. Ekran okuyucu düğmeyi meşgul duymaz.
+  expect(uygula).toHaveAttribute('aria-busy', 'false');
+  expect(screen.getByRole('alert')).toBeVisible();
+  fireEvent.click(screen.getByRole('button', { name: 'Yeniden deneyin' }));
+  expect(refetch).toHaveBeenCalled();
 });
 
 it('özet beklerken seçenekler çalışır ve önceki satır sayıları görünmez', async () => {

@@ -276,7 +276,7 @@ export function GosterDugmesi({
   eksik,
   ...ozellikler
 }: {
-  canli: Pick<ReturnType<typeof useListeOzeti>, 'toplam' | 'bekliyor'>;
+  canli: Pick<ReturnType<typeof useListeOzeti>, 'toplam' | 'bekliyor'> & { durakladi?: boolean };
   /** Doğruysa düğme sayı sözü vermez: değer eksiktir ya da görünüm filtreyi kullanmaz. */
   eksik: boolean;
   disabled?: boolean;
@@ -289,7 +289,7 @@ export function GosterDugmesi({
     toplam === null ? t('crm:filtre.uygula') : t('crm:filtre.goster', { sayi: sayi(toplam) });
   return (
     <>
-      <AnaDugme {...ozellikler} data-parca="uygula" aria-busy={canli.bekliyor}>
+      <AnaDugme {...ozellikler} data-parca="uygula" aria-busy={canli.bekliyor && !canli.durakladi}>
         {yazi}
       </AnaDugme>
       {/* Sayı değişince ekran okuyucu düğmeye dönmeden duyar. */}

@@ -30,7 +30,7 @@ export function useListeOzeti(
     return () => clearTimeout(zamanlayici);
   }, [metin]);
   const baslangic = genis?.baslangic ?? 0;
-  const { data, isError, isFetching, refetch } = useListeOzetiSorgusu(
+  const { data, isError, isFetching, fetchStatus, refetch } = useListeOzetiSorgusu(
     denetim.liste,
     {
       ...denetim.baglam,
@@ -41,15 +41,19 @@ export function useListeOzeti(
     },
     etkin,
   );
+  // İnternet yokken istek ne yoldadır ne de hatalıdır, duraklar. Eldeki sayı eski filtrenindir.
+  const durakladi = etkin && fetchStatus === 'paused';
   return {
     genislet: (alan: string, baslangic = 0) =>
       setGenis({ panel: acikAlan, alan, baslangic, metin }),
     baslangic,
-    yenidenDene: etkin && isError ? refetch : undefined,
+    yenidenDene: (etkin && isError) || durakladi ? refetch : undefined,
     /** Alanın verisi. Sunucu cevap vermediyse boştur, seçenekler sayısız görünür. */
     alan: (ad: string) => (isError ? undefined : data?.alanlar.find((a) => a.alan === ad)),
-    toplam: isError || !data ? null : data.toplam,
-    /** Yeni sayı yoldaysa doğrudur. Ekrandaki sayı eski olabilir. */
-    bekliyor: gonderilen !== metin || isFetching,
+    toplam: isError || durakladi || !data ? null : data.toplam,
+    /** Yeni sayı gelmediyse doğrudur. Eldeki sayı eski olabilir, ekranda yazılmaz. */
+    bekliyor: gonderilen !== metin || isFetching || durakladi,
+    /** İstek internet gelene kadar yola çıkmıyorsa doğrudur. */
+    durakladi,
   };
 }

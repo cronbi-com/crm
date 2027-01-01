@@ -912,3 +912,25 @@ test('telefon filtresinde yanıt beklerken eski satır sayısı görünmez', asy
   await expect(gsm).toHaveAccessibleName('GSM 9 kayıt');
   await page.screenshot({ path: testInfo.outputPath('telefon-geldi.png') });
 });
+
+test('internet yokken filtre düğmesi eski sayıyı yazmaz', async ({ page, context }, testInfo) => {
+  await ac(page, '/crm/adaylar', { genislik: TELEFON });
+  await page.getByRole('button', { name: 'Filtre', exact: true }).click();
+  const p = pencere(page, 'Filtre');
+  await alanAc(p, 'Telefon');
+  const gsm = p.getByRole('button', { name: /^GSM\b/ });
+  await expect(gsm).toHaveAccessibleName('GSM 9 kayıt');
+  const uygulaDugmesi = p.locator('[data-parca="uygula"]');
+  await expect(uygulaDugmesi).toHaveText(/kaydı gösterin$/);
+  await context.setOffline(true);
+  await gsm.click();
+  await expect(p.getByRole('alert')).toBeVisible();
+  await expect(uygulaDugmesi).toHaveText('Uygulayın');
+  await expect(uygulaDugmesi).toHaveAttribute('aria-busy', 'false');
+  await expect(gsm).toHaveAccessibleName('GSM');
+  await expect(gsm).toHaveAttribute('aria-pressed', 'true');
+  await page.screenshot({ path: testInfo.outputPath('internet-yok.png') });
+  await context.setOffline(false);
+  await expect(uygulaDugmesi).toHaveText('9 kaydı gösterin');
+  await expect(p.getByRole('alert')).toHaveCount(0);
+});

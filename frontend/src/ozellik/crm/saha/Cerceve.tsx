@@ -6,6 +6,7 @@ import { useSahaBaglantisi } from '@/baglanti/saha';
 import { Acilir } from '@/katalog/Gecis';
 import { IkincilDugme } from '@/katalog/IkincilDugme';
 import { KabukYerlesimi, useEkranYerlesimi } from '@/uygulama/hooks/useYerlesim';
+import { klavyeModuAcikMi } from '@/tasarim/odak';
 import { ArrowLeftIcon, XIcon } from '@/tasarim/simge';
 import { etkinAlaniGoster, useGorunenKutu } from './useGorunenKutu';
 import stiller from './saha.module.css';
@@ -48,12 +49,18 @@ export function Baglanti({ adres, children }: { adres: string; children: ReactNo
   );
 }
 
+/** Klavyeyle gelen kişi başlığı görür. Dokunan kişinin listesi yerinden oynamaz. */
 function basligaDon(uyari: HTMLElement) {
-  const govde = uyari.closest('[data-kaydirma]');
-  govde?.querySelector<HTMLElement>('[data-adim-basligi]')?.focus();
+  uyari
+    .closest('[data-sayfa="hizli-kayit"]')
+    ?.querySelector<HTMLElement>('[data-adim-basligi]')
+    ?.focus({ preventScroll: !klavyeModuAcikMi() });
 }
 
-/** Kapatma yalnız o kesintiyi gizler. Bekleyen işlem ve yeni uyarılar korunur. */
+/**
+ * Kapatma yalnız o kesintiyi gizler. Bekleyen işlem ve yeni uyarılar korunur.
+ * Not adımında `AltAlan` içinde, düğmelerin üstünde durur. Gelince satırlar ve düğmeler kaymaz.
+ */
 export function BaglantiDurumu({
   bekleyen,
   not = false,
@@ -74,6 +81,20 @@ export function BaglantiDurumu({
   useLayoutEffect(() => {
     const oge = uyari.current;
     if (!acik && oge?.contains(document.activeElement)) basligaDon(oge);
+    const adim = oge?.closest<HTMLElement>('[data-kabuk-cubugu="alt"]')?.parentElement;
+    if (!acik || !adim) return undefined;
+    // Uyarı düğmelerin üstünde açılınca liste alttan kısalır. Uyarı gidince aynı yer listenin
+    // sonunda kalır. Böylece listenin sonuna inen kişinin gördüğü satırlar kaymaz.
+    let boy = 0;
+    adim.style.removeProperty('--uyari-payi');
+    const gozcu = new ResizeObserver(() => {
+      boy = oge?.offsetHeight ?? 0;
+    });
+    if (oge) gozcu.observe(oge);
+    return () => {
+      gozcu.disconnect();
+      adim.style.setProperty('--uyari-payi', `calc(${boy}px + var(--sp-bosluk-b2))`);
+    };
   }, [acik]);
 
   return (

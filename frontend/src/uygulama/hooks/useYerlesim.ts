@@ -6,7 +6,8 @@ export type Yerlesim = 'telefon' | 'masaustu';
 /** Açık pencere kapanana kadar aynı kabuğu ve içindeki sayfayı korur. */
 export const KabukYerlesimi = createContext<{
   yerlesim: Yerlesim;
-  sabitle: (deger: Yerlesim | null) => void;
+  /** Yerleşimi sabitler. Dönen işlev yalnız bu sabitlemeyi kaldırır. */
+  sabitle: (deger: Yerlesim) => () => void;
 } | null>(null);
 
 const SORGU = `(min-width: ${yerlesim.masaustuEsigi}px)`;
@@ -51,8 +52,7 @@ export function useYerlesim(): Yerlesim {
 export function useYerlesimiKoru(koru: boolean): void {
   const { yerlesim, sabitle } = useContext(KabukYerlesimi) ?? {};
   useLayoutEffect(() => {
-    if (!koru || !yerlesim || !sabitle) return;
-    sabitle(yerlesim);
-    return () => sabitle(null);
+    if (!koru || !yerlesim || !sabitle) return undefined;
+    return sabitle(yerlesim);
   }, [koru, yerlesim, sabitle]);
 }

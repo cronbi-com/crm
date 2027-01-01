@@ -70,14 +70,22 @@ export function KartResmi({ foto, ad }: { foto: KartFotosu; ad: string }) {
   const blob = yerel ? cihazdaki : sorgu.data;
   const { adres, cizilemedi } = useFotografAdresi(blob);
 
+  // İnternet yokken istek yola çıkmaz, duraklar. Bağlantı gelince kendiliğinden gider.
+  const durakladi = !yerel && !blob && sorgu.isPaused;
+
   if (!yerel && sorgu.isFetching) return <YukleniyorDurumu metin={t('kartvizit:aciliyor')} />;
-  if (adres === null || (!yerel && sorgu.isError)) {
+  if (adres === null || durakladi || (!yerel && sorgu.isError)) {
     const tekrarDene = () => {
+      if (durakladi) {
+        setDeneme((sayi) => sayi + 1);
+        return;
+      }
       void sorgu.refetch({ cancelRefetch: false }).then(() => setDeneme((sayi) => sayi + 1));
     };
     const baslik =
       deneme === 1 ? t('kartvizit:acilamadi') : t('kartvizit:tekrarAcilamadi', { sayi: deneme });
-    const aciklama = sorgu.isError ? hataMesaji(sorgu.error) : t('kartvizit:dosyaSorunu');
+    const dosyaSorunu = sorgu.isError ? hataMesaji(sorgu.error) : t('kartvizit:dosyaSorunu');
+    const aciklama = durakladi ? t('kartvizit:internetYok') : dosyaSorunu;
     return (
       <div ref={hatayiGoster}>
         <HataDurumu
