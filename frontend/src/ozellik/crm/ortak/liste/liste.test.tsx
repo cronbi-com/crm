@@ -1061,11 +1061,15 @@ it('internet yokken duraklayan özet eski sayıyı yeni sonuç gibi göstermez',
   expect(screen.getByRole('button', { name: 'Akın' })).toBeVisible();
   // İstek yolda değildir. Ekran okuyucu düğmeyi meşgul duymaz.
   expect(uygula).toHaveAttribute('aria-busy', 'false');
-  // Uyarı nedeni söyler. İstek bağlantı gelince kendiliğinden gider, düğmenin yapacağı iş yoktur.
+  // Uyarı nedeni söyler. Düğme yerinde kalır, yoksa klavye kullanan kişi yerini kaybeder.
   expect(screen.getByRole('alert')).toHaveTextContent(
     'İnternet yok. Sayılar ve arama sonuçları bağlantı gelince görünür.',
   );
-  expect(screen.queryByRole('button', { name: 'Yeniden deneyin' })).toBeNull();
+  const yenile = screen.getByRole('button', { name: 'Yeniden deneyin' });
+  yenile.focus();
+  fireEvent.click(yenile);
+  expect(refetch).toHaveBeenCalled();
+  expect(yenile).toHaveFocus();
 });
 
 it('özet beklerken seçenekler çalışır ve önceki satır sayıları görünmez', async () => {

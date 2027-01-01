@@ -89,7 +89,7 @@ export function OzetHatasi({
 }: {
   birinci: (() => unknown) | undefined;
   ikinci?: (() => unknown) | undefined;
-  /** İstek bağlantı gelince kendiliğinden gider. Bu yüzden düğme çıkmaz. */
+  /** Uyarı nedeni söyler. İstek bağlantı gelince kendiliğinden gider. */
   internetYok?: boolean;
 }) {
   const { t } = useTranslation();
@@ -99,16 +99,14 @@ export function OzetHatasi({
       <p role="alert" className={stiller.hata}>
         {internetYok ? t('crm:filtre.ozetInternetYok') : t('crm:filtre.ozetHatasi')}
       </p>
-      {internetYok ? null : (
-        <IkincilDugme
-          onClick={() => {
-            void birinci?.();
-            if (ikinci !== birinci) void ikinci?.();
-          }}
-        >
-          {t('crm:filtre.ozetiYenile')}
-        </IkincilDugme>
-      )}
+      <IkincilDugme
+        onClick={() => {
+          void birinci?.();
+          if (ikinci !== birinci) void ikinci?.();
+        }}
+      >
+        {t('crm:filtre.ozetiYenile')}
+      </IkincilDugme>
     </div>
   );
 }

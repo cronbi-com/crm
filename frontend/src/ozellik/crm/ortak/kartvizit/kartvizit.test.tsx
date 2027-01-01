@@ -163,7 +163,7 @@ describe('kartvizit penceresi', () => {
     );
   });
 
-  it('bozuk fotoğraf internetsizken yeniden denenirse neden değişir, bir istek bir kez sayılır', async () => {
+  it('bozuk fotoğraf internetsizken yeniden denenirse neden değişir, istek bir kez gider', async () => {
     const k = userEvent.setup();
     ciz(kart('bir', 'Ege Kartlı', 'EKL-1'));
     await k.click(await screen.findByRole('button', { name: 'Kartviziti açın: Ege Kartlı' }));
@@ -180,7 +180,7 @@ describe('kartvizit penceresi', () => {
 
     onlineManager.setOnline(true);
     fireEvent.error(await screen.findByRole('img', { name: 'Ege Kartlı kartının ön yüzü' }));
-    // İlk açılış ve iki dokunuş: üç deneme.
+    // Her dokunuş bir denemedir: ilk açılış ve iki dokunuş.
     expect(await screen.findByText('Fotoğraf 3. denemede de açılamadı.')).toBeInTheDocument();
     expect(istenen).toHaveLength(2);
   });
