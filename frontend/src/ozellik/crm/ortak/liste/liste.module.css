@@ -7,6 +7,18 @@
   min-inline-size: 0;
 }
 
+/* Başlık ve alt alan kendi yüksekliğini alır. Kalan alanda yalnız gövde kayar. */
+.pencereKutusu.pencereKutusu {
+  display: flex;
+  flex-direction: column;
+  max-block-size: calc(100dvh - 2 * var(--sp-bosluk-b4) - var(--klavye-payi, 0px));
+}
+
+.pencereGovdesi {
+  min-block-size: 0;
+  overflow-y: auto;
+}
+
 /* Koşullar tek satırdır. Satırlar yalnız boşlukla ayrılır. */
 .satirlar {
   display: flex;
@@ -377,6 +389,7 @@
 
 /* Alanın gerçek verisi. Her satır aynı dört sütundadır: işaret, ad, oran ve sayı. */
 .secenekler {
+  container-type: inline-size;
   display: flex;
   flex-direction: column;
   min-inline-size: 0;
@@ -405,7 +418,7 @@
   background: transparent;
   color: var(--sp-renk-metin);
   font: inherit;
-  font-size: var(--sp-yazi-govde);
+  font-size: max(var(--sp-yazi-govde), 1rem);
   line-height: var(--sp-satir-baslik);
   text-align: start;
   cursor: pointer;
@@ -552,13 +565,13 @@
 }
 
 /* Uzun listede yalnız seçenekler kayar. Düğmeler hep görünür. */
-.sutunFormu > .secenekler {
+.sutunSecenekleri {
   min-block-size: 0;
   overflow-y: auto;
 }
 
-.sutunFormu > .secenekler > * {
-  flex: none;
+.sutunSecenekleri > [role='group'] > h4 {
+  margin-block: var(--sp-bosluk-b2);
 }
 
 .sutunDugmesi {
@@ -790,10 +803,19 @@
   }
 }
 
+/* Kısa ekranda iki sütun, başlıkla alt düğmelerden kalan yere sığar. */
+:global(.ant-drawer-body):has(> .pencere > .filtre > .alanlar),
+.pencereGovdesi:has(> .pencere > .filtre > .alanlar),
+.pencere:has(> .filtre > .alanlar) {
+  display: flex;
+  flex-direction: column;
+  min-block-size: 0;
+}
+
 /* Geniş pencerede alanlar solda, seçenekler sağdadır. Sağ taraf bütün satırları kaplar. */
 @container (min-width: 34rem) {
   .filtre:has(.alanlar) {
-    block-size: min(60dvh, calc(100dvh - 18rem));
+    block-size: 60dvh;
     min-block-size: 0;
   }
 
@@ -803,6 +825,7 @@
 
   .alanlar {
     --iki-sutun: 1;
+    position: relative;
     flex: 1;
     min-block-size: 0;
     grid-template-columns: 15rem minmax(0, 1fr);
@@ -824,6 +847,13 @@
     scroll-padding-block: var(--sp-odak-kalinlik);
   }
 
+  /* Sağ sütun, alan listesinden bağımsız kayar. */
+  .alanPaneli {
+    position: absolute;
+    inset: 0;
+    grid-column: 2;
+  }
+
   .alanPaneli > * {
     padding-block: 0;
   }
@@ -832,6 +862,23 @@
     grid-template-columns: auto minmax(0, 1fr) 6rem minmax(4.5rem, max-content);
     gap: var(--sp-bosluk-b3);
     padding-inline: var(--sp-bosluk-b3);
+  }
+}
+
+/* Büyük yazıda ad üst satıra, oran ve sayı alt satıra geçer. */
+@container (max-width: 15rem) {
+  .secenek {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    column-gap: var(--sp-bosluk-b1);
+    row-gap: 0;
+  }
+
+  .secenekAdi {
+    grid-column: 2 / -1;
+  }
+
+  .secenek > .oran {
+    grid-column: 2;
   }
 }
 
@@ -871,8 +918,29 @@
   line-height: var(--sp-satir-govde);
 }
 
-.alanPaneli .kalkanlar:empty {
-  margin-block-start: 0;
+.pencereAlti > .kalkanlar:not(:empty),
+.ozetHatasi {
+  flex-basis: 100%;
+  max-block-size: 20vh;
+  overflow-y: auto;
+  overflow-wrap: break-word;
+}
+
+.ozetHatasi {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-bosluk-b2);
+  align-items: center;
+}
+
+.ozetHatasi > p {
+  flex: 1 1 12rem;
+  margin: 0;
+}
+
+.pencereAlti > .kalkanlar:empty {
+  position: absolute;
+  margin: 0;
 }
 
 .kalkanlar:empty {

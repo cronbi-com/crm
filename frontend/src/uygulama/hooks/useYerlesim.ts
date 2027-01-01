@@ -1,7 +1,13 @@
-import { useSyncExternalStore } from 'react';
+import { createContext, useContext, useLayoutEffect, useSyncExternalStore } from 'react';
 import { yerlesim } from '@/tasarim/tokenlar';
 
 export type Yerlesim = 'telefon' | 'masaustu';
+
+/** Açık pencere kapanana kadar aynı kabuğu ve içindeki sayfayı korur. */
+export const KabukYerlesimi = createContext<{
+  yerlesim: Yerlesim;
+  sabitle: (deger: Yerlesim | null) => void;
+} | null>(null);
 
 const SORGU = `(min-width: ${yerlesim.masaustuEsigi}px)`;
 
@@ -32,5 +38,16 @@ export function simdikiYerlesim(): Yerlesim {
  * Sunucuda ve matchMedia yoksa telefon döner.
  */
 export function useYerlesim(): Yerlesim {
-  return useSyncExternalStore(abone, simdikiYerlesim, () => 'telefon');
+  const anlik = useSyncExternalStore<Yerlesim>(abone, simdikiYerlesim, () => 'telefon');
+  return useContext(KabukYerlesimi)?.yerlesim ?? anlik;
+}
+
+/** Pencereyi kapatınca veya sayfadan ayrılınca genişliği yeniden izle. */
+export function useYerlesimiKoru(koru: boolean): void {
+  const { yerlesim, sabitle } = useContext(KabukYerlesimi) ?? {};
+  useLayoutEffect(() => {
+    if (!koru || !yerlesim || !sabitle) return;
+    sabitle(yerlesim);
+    return () => sabitle(null);
+  }, [koru, yerlesim, sabitle]);
 }

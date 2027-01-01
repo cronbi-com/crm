@@ -6,6 +6,7 @@
  * - "Son 7 gün" bugünü de sayar. Hafta pazartesi başlar.
  * - Boş değer iki sıralama yönünde de sondadır.
  */
+import { telefonAnahtari } from '../crmTelefon';
 import { telefonUyar } from './crmSayfalama';
 import { sehirYaz } from './crmBolge';
 import {
@@ -166,6 +167,8 @@ function metneUyar({ alan, islem, deger }: ListeKurali, x: string): boolean {
   const aranan = kucuk(deger).trim();
   if (alan === 'telefon' && (islem === 'icerir' || islem === 'icermez'))
     return telefonUyar(aranan, x) === (islem === 'icerir');
+  if (alan === 'telefon' && (islem === 'esit' || islem === 'esit-degil'))
+    return (telefonAnahtari(aranan) === telefonAnahtari(x)) === (islem === 'esit');
   if (islem === 'icerir') return x.includes(aranan);
   if (islem === 'icermez') return !x.includes(aranan);
   if (islem === 'esit') return x === aranan;

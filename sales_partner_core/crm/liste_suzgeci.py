@@ -227,6 +227,9 @@ def _kurala_uyar(kural: dict, satir: dict, bugun: str) -> bool:
         if kural["alan"] == "telefon" and islem in ("icerir", "icermez"):
             rakamlar = kural["telefon_aranan"] if "telefon_aranan" in kural else sayfalama.telefon_aramasi(aranan)
             return bool(rakamlar and rakamlar in sayfalama.telefon_rakamlari(deger)) == (islem == "icerir")
+        if kural["alan"] == "telefon" and islem in ("esit", "esit-degil"):
+            ayni = sayfalama.telefon_anahtari(str(deger)) == sayfalama.telefon_anahtari(aranan)
+            return ayni == (islem == "esit")
         return _metne_uyar(islem, kucuk(str(deger)), aranan)
     if kural["tur"] in ("sayi", "tutar"):
         return _sayi_mi(deger) and _sayiya_uyar(islem, deger, aranan)

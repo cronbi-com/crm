@@ -235,20 +235,26 @@ test.describe('Liste araçları: masaüstü', () => {
     await expect(p).toBeHidden();
   });
 
-  test('uyan kayıt yoksa ve filtre geçersizse çıkış yolu görünür', async ({ page }) => {
-    const filtre = (alan: string) =>
-      encodeURIComponent(
-        JSON.stringify({ bag: 've', kurallar: [{ alan, islem: 'icerir', deger: 'zzzz' }] }),
-      );
+  const filtre = (alan: string) =>
+    encodeURIComponent(
+      JSON.stringify({ bag: 've', kurallar: [{ alan, islem: 'icerir', deger: 'zzzz' }] }),
+    );
+
+  test('filtreye uyan kayıt yoksa kullanıcıya bilgi verilir', async ({ page }) => {
     await ac(page, `/crm/kisiler?filtre=${filtre('ad')}`, { genislik: MASAUSTU });
     await expect(page.getByText('Filtreye uyan kayıt yok')).toBeVisible({ timeout: 20_000 });
-    for (const { yol } of LISTELER) {
-      await page.goto(`${yol}${yol.includes('?') ? '&' : '?'}filtre=${filtre('olmayan')}`);
+  });
+
+  for (const { yol } of LISTELER) {
+    test(`${yol}: kullanıcı geçersiz filtreyi kaldırınca kayıtlar görünür`, async ({ page }) => {
+      await ac(page, `${yol}${yol.includes('?') ? '&' : '?'}filtre=${filtre('olmayan')}`, {
+        genislik: MASAUSTU,
+      });
       await expect(page.getByText('Filtre uygulanamadı')).toBeVisible({ timeout: 20_000 });
       await page.getByRole('button', { name: 'Filtreyi ve sıralamayı kaldırın' }).click();
       await expect(satirlar(page).first()).toBeVisible({ timeout: 20_000 });
-    }
-  });
+    });
+  }
 
   test('sütun formunda Escape önce takvimi kapatır, sıfır sonuçta odak filtre düğmesine gelir', async ({
     page,
@@ -441,6 +447,63 @@ for (const yol of ['/crm/adaylar', '/crm/kisiler']) {
   });
 }
 
+test('ilçe araması, odak ve açık seçenekler ekran genişliği değişince korunur', async ({
+  page,
+}, testInfo) => {
+  // Örnek listede üç ilçe var. Arama ve genişletme için yalnız bu testte on iki ilçe kullan.
+  await page.addInitScript(() => {
+    const asil = window.fetch;
+    window.fetch = async (istek, ayar) => {
+      const yanit = await asil(istek, ayar);
+      const url = new URL(istek instanceof Request ? istek.url : istek.toString(), location.href);
+      if (!url.pathname.endsWith('/crm/liste-alanlari') || !yanit.ok) return yanit;
+      const veri = await yanit.json();
+      const ilce = veri.alanlar.find((a: { alan: string }) => a.alan === 'ilce');
+      ilce.secenekler = [
+        'Bağcılar',
+        'Şişli',
+        'Yenimahalle',
+        'Beykoz',
+        'Adalar',
+        'Avcılar',
+        'Beşiktaş',
+        'Beyoğlu',
+        'Kadıköy',
+        'Üsküdar',
+        'Bakırköy',
+        'Ataşehir',
+      ].map((ad) => ({ ad, kod: ad }));
+      return Response.json(veri);
+    };
+  });
+  await ac(page, '/crm/adaylar', { genislik: TELEFON });
+  await page.getByRole('button', { name: 'Filtre', exact: true }).click();
+  const p = pencere(page, 'Filtre');
+  await alanAc(p, 'İlçe');
+  await hareketBitsin(page);
+  const ilce = p.getByRole('group', { name: 'İlçe', exact: true });
+  await ilce.getByRole('button', { name: 'Hepsini gösterin' }).click();
+  const secenekler = ilce.locator('button[aria-pressed]');
+  const adet = await secenekler.count();
+  expect(adet).toBeGreaterThan(10);
+  const arama = ilce.getByRole('searchbox', { name: 'Seçenek arayın' });
+  await arama.fill('Bağcı');
+  await expect(ilce.getByText('Bağcılar', { exact: true })).toBeVisible();
+  await expect(arama).toBeFocused();
+  await page.screenshot({ path: testInfo.outputPath('ilce-320.png') });
+  for (const boyut of [{ width: 720, height: 450 }, TELEFON]) {
+    await page.setViewportSize(boyut);
+    await hareketBitsin(page);
+    await expect(p.locator('[data-parca="alan-paneli"]')).toHaveCount(boyut.width === 720 ? 1 : 0);
+    await page.screenshot({ path: testInfo.outputPath('ilce-gecis-' + boyut.width + '.png') });
+    await expect(arama).toHaveValue('Bağcı');
+    await expect(arama).toBeFocused();
+    await expect(arama).toBeInViewport();
+  }
+  await arama.clear();
+  await expect(secenekler).toHaveCount(adet);
+});
+
 for (const yol of ['/crm/adaylar', '/crm/kisiler']) {
   for (const [width, height] of [
     [320, 480],
@@ -590,4 +653,262 @@ test('320 pikselde sayı sütunu hizalanır ve arama kutusu geri dönülen seçe
         (await kutu.evaluate((el) => el.getBoundingClientRect().bottom)),
     )
     .toBeGreaterThanOrEqual(0);
+});
+
+test('320 pikselde kısa telefon araması ve eşleşmeyen arama açıklanır', async ({
+  page,
+}, testInfo) => {
+  await ac(page, '/crm/adaylar', { genislik: TELEFON });
+  await page.getByRole('button', { name: 'Filtre', exact: true }).click();
+  const p = pencere(page, 'Filtre');
+  await alanAc(p, 'Telefon');
+  const kutu = p.getByPlaceholder('Rakamları yazın');
+  await kutu.fill('053');
+  const uyari = p.getByText('Baştaki 0 veya +90 dışında en az 3 rakam yazın.');
+  await expect(uyari).toBeVisible();
+  await expect(p.locator('[data-parca="uygula"]')).toHaveAttribute('aria-busy', 'false');
+  await hareketBitsin(page);
+  await expect(uyari).toBeInViewport();
+  await page.screenshot({ path: testInfo.outputPath('telefon-320.png') });
+  await kutu.fill('555000019999999');
+  await expect(p.getByText('Bu aramayla eşleşen seçenek yok.')).toBeInViewport();
+  await kutu.clear();
+  await expect(p.locator('[data-parca="uygula"]')).toHaveAttribute('aria-busy', 'false');
+  await expect(secenek(p, 'GSM')).toBeVisible();
+  await page.evaluate(() => {
+    document.documentElement.style.fontSize = '200%';
+  });
+  const ad = secenek(p, 'GSM').getByText('GSM', { exact: true });
+  await expect(ad).toHaveCSS('font-size', '32px');
+  await expect
+    .poll(() => ad.evaluate((el) => el.clientWidth / parseFloat(getComputedStyle(el).fontSize)))
+    .toBeGreaterThan(2.3);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+  await ad.scrollIntoViewIfNeeded();
+  await page.screenshot({ path: testInfo.outputPath('telefon-320-buyuk.png') });
+});
+
+for (const genislik of [TELEFON, MASAUSTU]) {
+  test('şehir değişince kalkan seçim görünür ' + genislik.width, async ({ page }, testInfo) => {
+    const filtre = encodeURIComponent(
+      JSON.stringify({
+        bag: 've',
+        kurallar: [{ alan: 'is_merkezi', islem: 'biri', deger: ['İSTOÇ'] }],
+      }),
+    );
+    await ac(page, '/crm/adaylar?filtre=' + filtre, { genislik });
+    if (genislik === MASAUSTU)
+      await page.emulateMedia({ colorScheme: 'dark', reducedMotion: 'reduce' });
+    await page.getByRole('button', { name: 'Filtre', exact: true }).click();
+    const p = pencere(page, 'Filtre');
+    await alanAc(p, 'Şehir');
+    await hareketBitsin(page);
+    const sehir = p.getByRole('group', { name: 'Şehir', exact: true });
+    const ankara = sehir.getByRole('button', { name: /^Ankara/ });
+    if (!(await ankara.count())) await sehir.getByText('Hepsini gösterin').click();
+    await ankara.click();
+    const bilgi = p.locator('[data-parca="kalkan-secim"]');
+    await expect(bilgi).toContainText('İSTOÇ');
+    const boyutlar =
+      genislik === TELEFON
+        ? ([
+            [320, 480],
+            [360, 640],
+            [375, 667],
+            [390, 844],
+            [720, 450],
+            [768, 1024],
+            [1023, 900],
+            [1024, 900],
+            [1440, 900],
+          ] as const)
+        : ([
+            [1440, 900],
+            [1025, 900],
+            [1024, 900],
+            [1023, 900],
+            [768, 1024],
+          ] as const);
+    for (const [width, height] of boyutlar) {
+      await page.setViewportSize({ width, height });
+      await hareketBitsin(page);
+      await expect(bilgi).toBeInViewport({ ratio: 1 });
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
+        width,
+      );
+      expect(
+        await bilgi.evaluate((el) => parseFloat(getComputedStyle(el).fontSize)),
+      ).toBeGreaterThanOrEqual(14);
+      await page.screenshot({ path: testInfo.outputPath('sehir-' + width + '.png') });
+    }
+  });
+}
+
+test('geniş listede son seçenek görünür ve ilk sayfaya dönülür', async ({ page }, testInfo) => {
+  await ac(page, '/crm/adaylar', { genislik: TELEFON });
+  // Yalnız yerel örnek veride 208 farklı telefon olsun.
+  await page.evaluate(() => {
+    const asil = window.fetch;
+    window.fetch = async (istek, ayar) => {
+      const yanit = await asil(istek, ayar);
+      const url = new URL(istek instanceof Request ? istek.url : istek.toString(), location.href);
+      if (!url.pathname.endsWith('/crm/liste-ozeti') || !yanit.ok) return yanit;
+      const veri = await yanit.json();
+      const baslangic = Number(url.searchParams.get('metin_baslangici') ?? 0);
+      const adet = url.searchParams.get('metin_alani') === 'telefon' ? 200 : 6;
+      const alan = veri.alanlar.find((a: { alan: string }) => a.alan === 'telefon');
+      if (!alan)
+        return new Response(JSON.stringify(veri), {
+          headers: { 'Content-Type': 'application/json' },
+        });
+      alan.kayit = 208;
+      alan.gizli = Math.max(0, 208 - baslangic - adet);
+      alan.degerler = Array.from({ length: Math.min(adet, 208 - baslangic) }, (_, i) => ({
+        kod: '05550000' + String(baslangic + i).padStart(3, '0'),
+        sayi: 1,
+      }));
+      return new Response(JSON.stringify(veri), {
+        headers: { 'Content-Type': 'application/json' },
+      });
+    };
+  });
+  await page.getByRole('button', { name: 'Filtre', exact: true }).click();
+  const p = pencere(page, 'Filtre');
+  await alanAc(p, 'Telefon');
+  await p.getByText('İlk 200 seçeneği gösterin').click();
+  await p.getByText('Sonraki 8 seçeneği gösterin').click();
+  await expect(secenek(p, '05550000200')).toBeFocused();
+  const son = secenek(p, '05550000207');
+  await son.scrollIntoViewIfNeeded();
+  await expect(son).toBeInViewport();
+  await page.screenshot({ path: testInfo.outputPath('son-sayfa.png') });
+  await p.getByText('Önceki seçenekleri gösterin').click();
+  await expect(secenek(p, '05550000000')).toBeFocused();
+});
+
+test('filtre penceresi ve odak 1023 ve 1024 arasında korunur', async ({ page }, testInfo) => {
+  await ac(page, '/crm/adaylar', { genislik: { width: 1023, height: 900 } });
+  await page.getByRole('button', { name: 'Filtre', exact: true }).click();
+  const p = pencere(page, 'Filtre');
+  await alanAc(p, 'Telefon');
+  const kutu = p.getByPlaceholder('Rakamları yazın');
+  await kutu.fill('0532');
+  await expect(kutu).toBeFocused();
+  for (const width of [1024, 1023, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    await hareketBitsin(page);
+    await expect(p).toBeVisible();
+    await expect(kutu).toBeFocused();
+    await expect(kutu).toHaveValue('0532');
+    await page.screenshot({ path: testInfo.outputPath('odak-' + width + '.png') });
+  }
+  await page.keyboard.press('Escape');
+  await expect(p).toBeHidden();
+  await expect(page.locator('[data-denetci]')).toBeVisible();
+  await page.getByRole('button', { name: 'Filtre', exact: true }).click();
+  await alanAc(p, 'Telefon');
+  await expect(kutu).toHaveValue('');
+});
+
+test('kullanıcı yazıyı büyütünce seçenek adı aynı oranda büyür', async ({ page }, testInfo) => {
+  await ac(page, '/crm/adaylar', { genislik: TELEFON });
+  await page.getByRole('button', { name: 'Filtre', exact: true }).click();
+  const p = pencere(page, 'Filtre');
+  await alanAc(p, 'Telefon');
+  const metin = secenek(p, 'GSM').getByText('GSM', { exact: true });
+  await expect(metin).toHaveCSS('font-size', '16px');
+  await page.evaluate(() => {
+    document.documentElement.style.fontSize = '200%';
+  });
+  await expect(metin).toHaveCSS('font-size', '32px');
+  await expect(metin).toBeInViewport();
+  await page.screenshot({ path: testInfo.outputPath('yazi-200.png') });
+});
+
+/** Örnek sunucuda yalnız seçime bağlı yanıtı beklet. Diğer istekler normal çalışsın. */
+async function secimYanitiniBeklet(page: Page) {
+  await page.evaluate(() => {
+    const asil = window.fetch;
+    const izin = new Promise<void>((bitir) =>
+      window.addEventListener('telefon-ozetini-getir', () => bitir(), { once: true }),
+    );
+    window.fetch = async (istek, ayar) => {
+      const url = new URL(istek instanceof Request ? istek.url : istek.toString(), location.href);
+      if (
+        url.pathname.endsWith('/crm/liste-ozeti') &&
+        url.searchParams.get('kosul')?.includes('telefon_turu')
+      ) {
+        await izin;
+      }
+      return asil(istek, ayar);
+    };
+  });
+}
+
+for (const boyut of [TELEFON, { width: 640, height: 320 }, { width: 1440, height: 500 }]) {
+  const daralt = boyut === TELEFON;
+  test('büyük yazıyla GSM seçimi ve uygulama ' + boyut.width, async ({ page }, testInfo) => {
+    await ac(page, '/crm/adaylar', { genislik: daralt ? MASAUSTU : boyut });
+    await page.evaluate(() => {
+      document.documentElement.style.fontSize = '200%';
+    });
+    await secimYanitiniBeklet(page);
+    await page.getByRole('button', { name: 'Filtre', exact: true }).click();
+    const p = pencere(page, 'Filtre');
+    await hareketBitsin(page);
+    await expect(p).toBeVisible();
+    await alanAc(p, 'Telefon');
+    const gsm = p.getByRole('button', { name: /^GSM\b/ });
+    await expect(gsm).toHaveAccessibleName(/^GSM \d+ kayıt$/);
+    await expect(gsm.getByText('GSM', { exact: true })).toHaveCSS('font-size', '32px');
+    await gsm.click({ timeout: 8000 });
+    await expect(gsm).toHaveAttribute('aria-pressed', 'true');
+    if (daralt) {
+      await page.setViewportSize(boyut);
+      await hareketBitsin(page);
+    }
+    await expect(p).toBeVisible();
+    await expect(gsm).toHaveAttribute('aria-pressed', 'true');
+    await gsm.scrollIntoViewIfNeeded({ timeout: 6000 });
+    await expect(gsm).toBeInViewport();
+    const uygulaDugmesi = p.locator('[data-parca="uygula"]');
+    await expect(uygulaDugmesi).toHaveText('Uygulayın');
+    await expect(uygulaDugmesi).toBeEnabled();
+    await expect(uygulaDugmesi).toBeInViewport({ ratio: 1 });
+    expect(await p.evaluate((e) => e.scrollWidth - e.clientWidth)).toBeLessThanOrEqual(1);
+    await page.screenshot({ path: testInfo.outputPath('gsm-secili.png') });
+    await uygulaDugmesi.click();
+    await page.evaluate(() => window.dispatchEvent(new Event('telefon-ozetini-getir')));
+    await expect(p).toBeHidden();
+    await expect(etkin(page)).toContainText('GSM', { timeout: 15000 });
+    await page.screenshot({ path: testInfo.outputPath('gsm-uygulandi.png') });
+  });
+}
+
+test('telefon filtresinde yanıt beklerken eski satır sayısı görünmez', async ({
+  page,
+}, testInfo) => {
+  await ac(page, '/crm/adaylar', { genislik: TELEFON });
+  await secimYanitiniBeklet(page);
+  await page.getByRole('button', { name: 'Filtre', exact: true }).click();
+  const p = pencere(page, 'Filtre');
+  await alanAc(p, 'Telefon');
+  const gsm = p.getByRole('button', { name: /^GSM\b/ });
+  await expect(gsm).toHaveAccessibleName('GSM 9 kayıt');
+  await gsm.click();
+  const uygulaDugmesi = p.locator('[data-parca="uygula"]');
+  await expect(uygulaDugmesi).toHaveAttribute('aria-busy', 'true');
+  await expect(uygulaDugmesi).toHaveText('Uygulayın');
+  await expect(gsm).toHaveAccessibleName('GSM');
+  await expect(gsm).toHaveAttribute('aria-pressed', 'true');
+  await expect(
+    p
+      .getByRole('group', { name: 'Telefon', exact: true })
+      .getByRole('button', { name: /\d+ kayıt$/ }),
+  ).toHaveCount(0);
+  await page.screenshot({ path: testInfo.outputPath('telefon-bekleme.png') });
+  await page.evaluate(() => window.dispatchEvent(new Event('telefon-ozetini-getir')));
+  await expect(uygulaDugmesi).toHaveText('9 kaydı gösterin');
+  await expect(gsm).toHaveAccessibleName('GSM 9 kayıt');
+  await page.screenshot({ path: testInfo.outputPath('telefon-geldi.png') });
 });

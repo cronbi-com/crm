@@ -12,6 +12,7 @@ Kaynak: frontend deposundaki `src/baglanti/api/mock/crmSayfalama.ts` dosyası.
 import re
 
 from sales_partner_core.bicim import kucuk
+from sales_partner_core.crm.segment import numara
 
 VARSAYILAN_SAYFA_BOYUTU = 50
 EN_BUYUK_SAYFA_BOYUTU = 200
@@ -106,6 +107,13 @@ def telefon_rakamlari(metin) -> str:
     if rakamlar.startswith("90") and (ulkeli or len(rakamlar) == 12):
         return rakamlar[2:]
     return rakamlar[1:] if rakamlar.startswith("0") else rakamlar
+
+
+def telefon_anahtari(metin: str) -> str:
+    """Telefon yazımlarını birleştir. Telefon olmayan değerler birbirinden ayrı kalsın."""
+    # Liste aramasında alan kodundan sonraki eğik çizgi de ayraçtır.
+    sayi = numara(metin.replace("/", ""))
+    return f"tel:{sayi}" if sayi and sayi != "hatali" else f"metin:{kucuk(metin.strip())}"
 
 
 def telefon_aramasi(aranan: str) -> str:

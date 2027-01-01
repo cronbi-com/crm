@@ -157,3 +157,73 @@ it('arama ile seçilen tekil kurum ilk altı dışındaysa yeniden açıldığı
   expect(liste).toHaveLength(6);
   expect(liste).toContainEqual({ kod: 'Kurum 219', sayi: 1 });
 });
+
+it('telefonu bir kez önerir ve aynı numaranın tüm yazımlarını bulur', () => {
+  const alanlar = [alan('telefon', 'metin')];
+  const yazimlar = [
+    '+90 (555) 000 01 02',
+    '05550000102',
+    '5550000102',
+    '0555/000 01 02',
+    'yok',
+    'gizli',
+  ];
+  const veri = yazimlar.map((telefon) => ({ telefon }));
+  const sonuc = ozetle(alanlar, veri, null, BUGUN);
+  expect(sonuc.alanlar[0]?.degerler).toEqual([
+    { kod: '+90 (555) 000 01 02', sayi: 4 },
+    { kod: 'yok', sayi: 1 },
+    { kod: 'gizli', sayi: 1 },
+  ]);
+  for (const islem of ['esit', 'esit-degil'] as const) {
+    const kosul: ListeKosulu = {
+      bag: 've',
+      kurallar: [{ alan: 'telefon', islem, deger: '05550000102' }],
+    };
+    expect(ozetle(alanlar, veri, kosul, BUGUN).toplam).toBe(islem === 'esit' ? 4 : 2);
+  }
+});
+
+it('geniş listede sonraki metin sayfasını getirir', () => {
+  const veri = Array.from({ length: 205 }, (_, i) => ({ ad: 'Firma ' + i }));
+  const sonuc = ozetle([alan('ad', 'metin')], veri, null, BUGUN, 'ad', 200);
+  expect(sonuc.alanlar[0]?.degerler.map((d) => d.kod)).toEqual(veri.slice(200).map((d) => d.ad));
+  expect(sonuc.alanlar[0]?.gizli).toBe(0);
+});
+
+it('yabancı ülke kodunu yerel numaranın başı sanmaz', async () => {
+  const { uyar } = await import('./crmListeSuzgeci');
+  const alanlar = [alan('telefon', 'metin')];
+  const norvec = ['+47 22 12 34 56', '0047 22 12 34 56'];
+  const turkiye = ['+90 472 212 34 56', '0090 4722123456', '04722123456', '4722123456'];
+  const satirlar = [...norvec, ...turkiye].map((telefon, kod) => ({ telefon, kod }));
+  expect(ozetle(alanlar, satirlar, null, BUGUN).alanlar[0]?.degerler).toEqual([
+    { kod: turkiye[0], sayi: 4 },
+    { kod: norvec[0], sayi: 2 },
+  ]);
+  for (const { telefon } of satirlar) {
+    for (const islem of ['esit', 'esit-degil'] as const) {
+      const kosul: ListeKosulu = {
+        bag: 've',
+        kurallar: [{ alan: 'telefon', islem, deger: telefon }],
+      };
+      const kodlar = norvec.includes(telefon) === (islem === 'esit') ? [0, 1] : [2, 3, 4, 5];
+      expect(satirlar.filter((s) => uyar(kosul, s, alanlar, BUGUN)).map((s) => s.kod)).toEqual(
+        kodlar,
+      );
+      expect(ozetle(alanlar, satirlar, kosul, BUGUN).toplam).toBe(kodlar.length);
+    }
+  }
+});
+
+it('telefonun dışındaki boşluğu sayım ve filtre aynı işler', () => {
+  const alanlar = [alan('telefon', 'metin')];
+  const satirlar = [{ telefon: ' 05550000102 ' }, { telefon: '05550000102' }];
+  const kosul: ListeKosulu = {
+    bag: 've',
+    kurallar: [{ alan: 'telefon', islem: 'esit', deger: '05550000102' }],
+  };
+  const sonuc = ozetle(alanlar, satirlar, kosul, BUGUN);
+  expect(sonuc.alanlar[0]?.degerler).toEqual([{ kod: '05550000102', sayi: 2 }]);
+  expect(sonuc.toplam).toBe(2);
+});

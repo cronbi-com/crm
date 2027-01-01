@@ -9,7 +9,7 @@ import {
   type ListeKosulu,
 } from '@/baglanti/api/crmListeIslemleri';
 import { CRM_KIPI } from '@/baglanti/kip';
-import { alanFiltrede, ogeyiCikar, sutunDurumu, sutunKuraliniYaz } from './kosul';
+import { alanFiltrede, ogeyiCikar, sutunDurumu, sutunKuraliniYaz, type SutunDurumu } from './kosul';
 
 export interface BolgeSecimi {
   il: string | null;
@@ -19,6 +19,8 @@ export interface BolgeSecimi {
 export const BOS_BOLGE: BolgeSecimi = { il: null, ilceler: [], merkezler: [] };
 
 const ADLAR = ['sehir', 'ilce', 'is_merkezi'] as const;
+/** Pencerenin sayılarını istediği alanlar. */
+export const BOLGE_ALAN_ADLARI = ADLAR.join(',');
 export type BolgeAlanlari = Record<(typeof ADLAR)[number], ListeAlani>;
 type Secenekler = ListeAlani['secenekler'];
 
@@ -32,6 +34,21 @@ export function bolgeAlanlari(alanlar: readonly ListeAlani[]): BolgeAlanlari | n
 /** Seçilen ilde görülen ilçeler ya da iş merkezleri. İl yoksa hepsi kalır. */
 export const ildekiler = (secenekler: Secenekler, il: string | null): Secenekler =>
   il === null ? secenekler : secenekler.filter((s) => !s.sehirler || s.sehirler.includes(il));
+
+/** Hem sütun hem ayrıntılı filtre aynı şehirlerin ilçelerini ve iş merkezlerini gösterir. */
+export function bolgeyiDaralt(alan: ListeAlani, sehir: SutunDurumu): ListeAlani {
+  if (
+    !['ilce', 'is_merkezi'].includes(alan.alan) ||
+    sehir.tur !== 'tek' ||
+    sehir.kural.islem !== 'biri' ||
+    !Array.isArray(sehir.kural.deger)
+  )
+    return alan;
+  return {
+    ...alan,
+    secenekler: secilenIllerdekiler(alan.secenekler, sehir.kural.deger.map(String)),
+  };
+}
 
 /** Birden çok şehir seçildiğinde her şehrin seçeneklerini bir kez getirir. */
 export function secilenIllerdekiler(secenekler: Secenekler, iller: string[]): Secenekler {
