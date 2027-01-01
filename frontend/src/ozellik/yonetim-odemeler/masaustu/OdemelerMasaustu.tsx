@@ -113,7 +113,8 @@ export function OdemelerMasaustu({ adresKimligi }: { adresKimligi: string }) {
   const satirlar = model.satirlar;
   const secili = satirlar.find((s) => s.no === seciliTalepNo) ?? satirlar[0] ?? null;
   // Yalnız onay bekleyen talepler topluca onaylanır. Sunucu da yalnız bunları kabul eder.
-  const secilebilirMi = (s: TalepSatiri) => s.durumKodu === 'bekliyor';
+  const secilebilirMi = (s: TalepSatiri) =>
+    s.durumKodu === 'bekliyor' && s.secenekler.includes('onayla');
   const topluSecilenler = satirlar.filter((s) => seciliNolar.includes(s.no) && secilebilirMi(s));
   const topluVar = topluOnay.yapabilir && ozet.talepleriAcik;
 

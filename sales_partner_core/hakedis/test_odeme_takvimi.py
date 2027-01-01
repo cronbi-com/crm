@@ -582,6 +582,32 @@ class Inceleme(unittest.TestCase):
         no = next(t["no"] for t in d.odeme_talepleri() if t["tutar"] > 0)
         self.assertEqual(uo.odemeleri_toplu_onayla(d, SAHIP, {"nolar": [no, no]})[1]["onaylanan_sayisi"], 1)
 
+    def test_atlanan_ayin_iadesi_sonraki_ayin_kazancindan_dusulmez(self):
+        d = depo_kur(kural(1, "2026-01-01", ayarlar=None), bugun="2026-11-20")
+        ode(d, "P1", "2026-11-05", 10000.0)
+        # Kasım kapandı ama talepleri açılmadı.
+        d._bugun = "2026-12-01"
+        uo.kapanisi_baslat(d, SAHIP, "2026-11")
+        uo.kapanisi_ilerlet(d, SAHIP, "2026-11", {"islem": "kapat"})
+        d._bugun = "2026-12-20"
+        ode(d, "P2", "2026-12-05", 8000.0)
+        olaylar.iade_isle(d, "P1")
+        ay_ac(d, "2026-12", "2027-01-02")
+        self.assertEqual([(t[1], t[2]) for t in talepler(d)], [("2027-01-31", 800.0)])
+        self.assertEqual(Gorunum(d, "istoc").odeme_plani.devreden("O1"), 0)
+
+    def test_profilsiz_talep_belge_istemez_ve_toplu_onay_sayisina_girmez(self):
+        d = depo_kur(kural(1, "2026-01-01", ayarlar=None))
+        ode(d)
+        ay_ac(d, gun="2026-12-20")
+        self.assertEqual(uo.yonetim_odemelerini_getir(d, SAHIP, "2026-11")[1]["bekleyen_sayisi"], 1)
+        d._ortaklar[0]["vergi_profili_kodu"] = None
+        d._dizinle()
+        govde = uo.yonetim_odemelerini_getir(d, SAHIP, "2026-11")[1]
+        self.assertEqual(len(govde["odeme_talepleri"]), 1)
+        self.assertEqual((govde["bekleyen_sayisi"], govde["bekleyen_toplam"], govde["toplu_onay_yapabilir"]), (0, 0, False))
+        self.assertEqual({t["belge_durumu"] for t in uo.gorunen_talepler(Gorunum(d, "istoc"), SAHIP)}, {"gerekmiyor"})
+
     def test_eski_kodla_yayinlanan_surum_gecmise_uygulanmaz(self):
         d = depo_kur(kural(1, "2026-11-08", "onayli"))
         self.assertEqual(ode(d)["satirlar"], [])

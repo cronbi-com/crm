@@ -291,19 +291,18 @@ class OdemePlani:
             if s["ay"] in eski or (k and k["durum"] == "odeme_talebi_acildi" and s["ay"] not in planli_aylar):
                 continue
             # Asıl satırın ayı açılmadıysa alacağı da yoktur. İade o ay açılınca düşülür.
-            if not self._acilis_gunu(s["ay"]) and not (ilgili is not None and self._acilis_gunu(ilgili["ay"])):
+            if not self._acilis_gunu(ilgili["ay"] if ilgili is not None else s["ay"]):
                 continue
             eksi -= _d(s["hakedis"])
 
-        # 4. Başka aydaki satırı eksilten düzeltmeler. İki aydan biri açılınca eksi bir kez düşülür.
+        # 4. Başka aydaki satırı eksilten düzeltmeler. Asıl satırın ayı açılınca eksi bir kez düşülür.
         # Eski yolla açılan ayın toplamında bu eksi zaten sayıldı.
         for s in self.satirlar.get(kod, []):
             if not self._baska_ayin_eksisi(s):
                 continue
-            acildi = self._acilis_gunu(s["ay"])
-            if s["ay"] in eski or (acildi and s["ay"] not in planli_aylar):
+            if s["ay"] in eski or (self._acilis_gunu(s["ay"]) and s["ay"] not in planli_aylar):
                 continue
-            if acildi or self._acilis_gunu(satir_haritasi[s["ilgili_id"]]["ay"]):
+            if self._acilis_gunu(satir_haritasi[s["ilgili_id"]]["ay"]):
                 eksi -= _d(s["hakedis"])
 
         # 5. Taksitler.

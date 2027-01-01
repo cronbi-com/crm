@@ -248,7 +248,8 @@ Karar verilmesi gereken yerler şunlardır:
 1. Kota bonusu (`Bonus`) satıra çevrilmedi. Bu modülde kota oranı motorun içindedir.
 2. Aktarılan müşteri bundan sonra ödeme yaparsa hakediş bu modülün kurallarıyla doğar.
 3. Aktarım ortağa kullanıcı profili açmaz. Ortağın CRM'e girmesi için profil ayrıca açılır.
-4. Düzeltme satırı ödeme talebine yalnız ortağın o ay normal satırı ya da primi varsa girer. Bu, modülün bugünkü kuralıdır.
+4. Artı düzeltme satırı, ortağın o ay başka satırı olmasa da ödeme talebine girer.
+5. Ortağa vergi profili atayan ekran henüz yoktur. İlk nakit ödemeden önce profil kaydı açılmalı ve ortağa atanmalıdır.
 
 ## İki sistemin bundan sonraki tutarlılığı
 

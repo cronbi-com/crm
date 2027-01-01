@@ -296,7 +296,7 @@ export function useOdemeTalepleri(arama: Record<string, unknown>) {
       pencereyiKapat: () => setPencereAcik(false),
       onayla: () => {
         const nolar = talepler
-          .filter((talep) => talep.durum === 'bekliyor')
+          .filter((talep) => talep.durum === 'bekliyor' && talep.secenekler.includes('onayla'))
           .map((talep) => talep.no);
         onay.mutate(nolar, { onSettled: () => setPencereAcik(false) });
       },

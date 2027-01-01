@@ -381,8 +381,9 @@ def rol_icin_yonetim_ozeti(ozet: dict, izinler) -> dict:
 
 
 def _guncel_belge_durumu(g: Gorunum, talep: dict) -> str:
-    yuklendi = talep["no"] in g.depo.belge_dosyalari() and talep["belge_durumu"] == "bekleniyor"
-    return "geldi" if yuklendi else talep["belge_durumu"]
+    from .uclar_odeme import _guncel_talep
+
+    return _guncel_talep(g, talep)["belge_durumu"]
 
 
 def _bordro_ozeti(g: Gorunum, kod: str) -> dict:

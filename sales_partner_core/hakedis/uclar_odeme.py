@@ -72,6 +72,9 @@ def _guncel_talep(g: Gorunum, talep: dict, belgeler: dict | None = None) -> dict
     belgeler = g.depo.belge_dosyalari() if belgeler is None else belgeler
     yuklendi = talep["no"] in belgeler and talep["belge_durumu"] == "bekleniyor"
     durum = "geldi" if yuklendi else talep["belge_durumu"]
+    # Vergi profili seçilmeden belgenin türü ve tutarı bilinmez. Ortaktan belge istenmez.
+    if durum == "bekleniyor" and vergi.profil_gerekli_mi(talep, _profil(g, talep["ortak_kodu"])):
+        durum = "gerekmiyor"
     return {**talep, "belge_durumu": durum, **odeme_plani.talep_alanlari(talep)}
 
 
@@ -249,6 +252,8 @@ def belge_yukle(depo, b, belge_no=None, dosya=None):
         raise Hata(403, "yetki-yok", SAHIBI_YUKLER)
     if not isinstance(belge_no, str) or belge_no == "":
         raise Hata(400, "belge-no-eksik", "Hangi belgeyi yüklediğinizi seçin.")
+    # İade aynı anda tutarı değiştirirse eski belge geçerli sayılmasın.
+    depo.kilitle(b.proje)
     g = Gorunum(depo, b.proje)
     belge = next((x for x in belgeler(g, b) if x["no"] == belge_no), None)
     if not belge:
@@ -337,7 +342,9 @@ def yonetim_odemelerini_getir(depo, b, ay=None, durum=None, belge=None):
         liste = [
             t for t in liste if (durum is None or t["durum"] == durum) and (belge is None or t["belge_durumu"] == belge)
         ]
-    bekleyenler = [t for t in liste if t["durum"] == "bekliyor"]
+    # Vergi profili olmayan talep onaylanamaz. Toplu onayın sayısına ve toplamına girmez.
+    profilsiz = {t["no"] for t in g.odeme_talepleri if vergi.profil_gerekli_mi(t, _profil(g, t["ortak_kodu"]))}
+    bekleyenler = [t for t in liste if t["durum"] == "bekliyor" and t["no"] not in profilsiz]
     return 200, {
         "ay": ay,
         "ay_kapanisi_durumu": k["durum"] if k else "acik",
