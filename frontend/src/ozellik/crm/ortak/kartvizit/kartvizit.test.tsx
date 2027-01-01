@@ -94,6 +94,36 @@ describe('kartvizit penceresi', () => {
     expect(document.querySelector('img')).toBeNull();
   });
 
+  it('yeniden gelen fotoğraf da açılmazsa sonucu yazar ve sağlam fotoğrafı açar', async () => {
+    const k = userEvent.setup();
+    ciz(kart('bir', 'Ege Kartlı', 'EKL-1'));
+    await k.click(await screen.findByRole('button', { name: 'Kartviziti açın: Ege Kartlı' }));
+    const getir = () => screen.findByRole('img', { name: 'Ege Kartlı kartının ön yüzü' });
+    const dene = () => k.click(screen.getByRole('button', { name: 'Tekrar deneyin' }));
+    fireEvent.error(await getir());
+    await dene();
+    fireEvent.error(await getir());
+    expect(await screen.findByText('Fotoğraf 2. denemede de açılamadı.')).toBeInTheDocument();
+    await dene();
+    expect(await getir()).toHaveAttribute('src', RESIM);
+    expect(istenen).toEqual(['EKL-1', 'EKL-1', 'EKL-1']);
+  });
+
+  it('deneme bilgisi başka bir karta taşınmaz', async () => {
+    const k = userEvent.setup();
+    ciz(kart('bir', 'Ege Kartlı', 'EKL-1'), kart('iki', 'Ece Kartlı', 'EKL-2'));
+    const ac = async (ad: string) => {
+      await k.click(await screen.findByRole('button', { name: `Kartviziti açın: ${ad}` }));
+      return screen.findByRole('img', { name: `${ad} kartının ön yüzü` });
+    };
+    fireEvent.error(await ac('Ege Kartlı'));
+    await k.click(await screen.findByRole('button', { name: 'Tekrar deneyin' }));
+    fireEvent.error(await screen.findByRole('img', { name: 'Ege Kartlı kartının ön yüzü' }));
+    expect(await screen.findByText('Fotoğraf 2. denemede de açılamadı.')).toBeInTheDocument();
+    fireEvent.error(await ac('Ece Kartlı'));
+    expect(await screen.findByText('Fotoğraf açılamadı.')).toBeInTheDocument();
+  });
+
   it('sunucu fotoğrafı vermezse nedeni yazar', async () => {
     sunucu.use(
       http.get('*/api/v1/crm/ekler/:kod', () =>

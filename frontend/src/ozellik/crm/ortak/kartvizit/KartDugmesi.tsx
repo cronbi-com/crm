@@ -1,4 +1,4 @@
-import { useRef, useState, type RefObject } from 'react';
+import { useEffect, useRef, useState, type RefObject } from 'react';
 import { useTranslation } from 'react-i18next';
 import { CRM_KIPI } from '@/baglanti/kip';
 import { IkincilDugme } from '@/katalog/IkincilDugme';
@@ -43,6 +43,11 @@ export function KartAcDugmesi({
     kapaninca: () => acikDegisti?.(false),
   });
 
+  // Ekran değiştiğinde pencere düğmeye basılmadan da açılır. Dosya iznini yine sorgulayın.
+  useEffect(() => {
+    if (pencere.acik) acikDegisti?.(true);
+  }, [acikDegisti, pencere.acik]);
+
   if (kartlar.length === 0 && !cizilir) return null;
   return (
     <>
@@ -55,10 +60,7 @@ export function KartAcDugmesi({
           aria-label={adiyla ? t('kartvizit:acAdi', { ad }) : undefined}
           aria-haspopup="dialog"
           data-eylem="kartvizit"
-          onClick={(olay) => {
-            acikDegisti?.(true);
-            ac(olay.currentTarget);
-          }}
+          onClick={(olay) => ac(olay.currentTarget)}
         >
           {simge ? null : t('kartvizit:ac')}
         </IkincilDugme>
