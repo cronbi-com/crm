@@ -14,6 +14,7 @@ import { IkincilDugme } from '@/katalog/IkincilDugme';
 import { MarkaliCokluSecim, MarkaliSecim } from '@/katalog/MarkaliSecim';
 import { AlanSecenekleri, KayitSayisi, type AlanOzeti } from './AlanSecenekleri';
 import {
+  BOLGE_ALAN_ADLARI,
   BOS_BOLGE,
   bolgeAlanlari,
   bolgeFiltrede,
@@ -25,7 +26,7 @@ import {
   type BolgeAlanlari,
   type BolgeSecimi,
 } from './bolgeSecimi';
-import { AlanlarYok } from './FiltreDurumlari';
+import { AlanlarYok, OzetHatasi } from './FiltreDurumlari';
 import { GosterDugmesi } from './FiltrePenceresi';
 import { kuralSayisi } from './kosul';
 import { ListePenceresi } from './ListePenceresi';
@@ -95,12 +96,14 @@ export function BolgePenceresi({
   }
   const secim = taslak?.secim ?? BOS_BOLGE;
   const yeniKosul = ayrintili ? kosul : bolgeyiYaz(kosul, secim);
-  const canli = useListeOzeti(denetim, yeniKosul, acik && !ayrintili);
+  const canli = useListeOzeti(denetim, yeniKosul, acik && !ayrintili, undefined, BOLGE_ALAN_ADLARI);
   const secimVar = secim.ilceler.length + secim.merkezler.length > 0;
   const bolgesiz = useListeOzeti(
     denetim,
     bolgeyiYaz(kosul, BOS_BOLGE),
     acik && !ayrintili && secimVar,
+    undefined,
+    BOLGE_ALAN_ADLARI,
   );
   /** O il seçilince gelecek kayıt sayısı. Bilinmiyorsa yazılmaz. */
   const ilSayisi = (il: string): number | undefined => {
@@ -162,12 +165,18 @@ export function BolgePenceresi({
         alanlar={alanlar}
         taslak={{ secim, kalkanlar: taslak?.kalkanlar ?? [] }}
         ozet={canli.alan}
+        bekliyor={canli.bekliyor}
         ilSayisi={ilSayisi}
         degistir={degistir}
       />
     );
     alt = (
       <>
+        <OzetHatasi
+          birinci={canli.yenidenDene}
+          ikinci={bolgesiz.yenidenDene}
+          internetYok={canli.durakladi || bolgesiz.durakladi}
+        />
         {hata ? (
           <p className={stiller.hata} role="alert">
             {hata}
@@ -188,6 +197,7 @@ export function BolgePenceresi({
 
   return (
     <ListePenceresi
+      yerlesimiKoru
       acik={acik}
       kapat={denetim.pencereKapat}
       baslik={t('crm:bolge.baslik')}
@@ -209,12 +219,14 @@ function BolgeAlani({
   alanlar,
   taslak: { secim, kalkanlar },
   ozet,
+  bekliyor,
   ilSayisi,
   degistir,
 }: {
   alanlar: BolgeAlanlari;
   taslak: Taslak;
   ozet: (alan: string) => AlanOzeti | undefined;
+  bekliyor: boolean;
   ilSayisi: (il: string) => number | undefined;
   degistir: (yeni: Taslak) => void;
 }) {
@@ -233,7 +245,7 @@ function BolgeAlani({
   const ilceler = seciliyleTamamla(ildekiler(alanlar.ilce.secenekler, secim.il), secim.ilceler);
   const merkezler = ildekiler(alanlar.is_merkezi.secenekler, secim.il);
   const merkezOzeti = ozet('is_merkezi');
-  const ilceOzeti = ozet('ilce');
+  const ilceOzeti = bekliyor ? undefined : ozet('ilce');
   const ilceSayisi = (kod: string) =>
     ilceOzeti && (ilceOzeti.degerler.find((d) => d.kod === kod)?.sayi ?? 0);
   /** Açık listede ad ve kayıt sayısı görünür. Sayı bilinmiyorsa yalnız ad yazar. */
@@ -307,6 +319,7 @@ function BolgeAlani({
             }
             // "Boş" satırı burada sorulmaz. O koşul ayrıntılı filtrededir.
             ozet={merkezOzeti && { ...merkezOzeti, bos: 0 }}
+            bekliyor={bekliyor}
             onDegis={(kural) =>
               degistir({
                 secim: {

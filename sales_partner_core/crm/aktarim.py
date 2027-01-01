@@ -433,7 +433,10 @@ def kisi_anahtarlari(ad, kurum_kodu, eposta) -> list[str]:
 
 def _aday_denetle(d: Depo, ham: dict, baglam: dict, ozel: dict) -> tuple[str | None, list[str], dict]:
     temsilci = {"sahip_kodu": baglam["temsilci"]} if baglam["temsilci"] else {}
+    etiket = ham.pop("segment_kaynak", "")
     alanlar, mesaj = aday_alanlarini_dogrula(d, {**ham, "kaynak": baglam["kaynak"], **temsilci, **ozel}, baglam["sema"])
+    if not mesaj and etiket:
+        alanlar["segment_kaynak"] = etiket
     return (mesaj, [], {}) if mesaj else (None, aday_anahtarlari(alanlar), alanlar)
 
 
@@ -544,9 +547,17 @@ LISTE_KURALLARI = {
     "aday": {
         "ad": "aday",
         "adi": "adayı",
-        "basliklar": {**KISI_BASLIKLARI, **BOLGE_BASLIKLARI},
+        "basliklar": {**KISI_BASLIKLARI, **BOLGE_BASLIKLARI, "etiket": "segment_kaynak", "unvan": "unvan"},
         "form": "aday",
-        "alanlar": (("ad", "Ad"), ("kurum_adi", "Kurum"), ("telefon", "Telefon"), ("eposta", "E-posta"), *BOLGE_ALANLARI),
+        "alanlar": (
+            ("ad", "Ad"),
+            ("kurum_adi", "Kurum"),
+            ("telefon", "Telefon"),
+            ("eposta", "E-posta"),
+            *BOLGE_ALANLARI,
+            ("unvan", "Unvan"),
+            ("segment_kaynak", "Etiket"),
+        ),
         "zorunlu": ("ad",),
         "baslik_cumlesi": 'Dosyanın ilk satırında "Ad" başlığı olmalı.',
         "ozet": ("ad", "kurum_adi"),

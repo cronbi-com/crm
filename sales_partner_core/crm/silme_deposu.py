@@ -452,7 +452,7 @@ def sakla(satir: dict) -> str:
     return belge.name
 
 
-def sil(silinen_kod: str, satirlar: list[dict]) -> None:
+def sil(silinen_kod: str, satirlar: list[dict], *, plan_geri_alma: bool = False) -> None:
     """Satırları saklar ve tablolardan siler. Kancalar silmeden hemen önce çalışır."""
     _bekleyen_epostalari_durdur(satirlar)
     dosyalar = _dosyalari_bul(satirlar)
@@ -463,6 +463,8 @@ def sil(silinen_kod: str, satirlar: list[dict]) -> None:
         "dis": _dis_kayitlar(satirlar),
         "dosyalar": dosyalar,
     }
+    if plan_geri_alma:
+        veri["plan_geri_alma"] = True
     # ERPNext kişi silinirken `Issue.contact` alanını kendi kancasında boşaltır. Bağ kancadan önce okunur.
     sorunlar = [k for k in kopanlari_bul(satirlar) if k["tablo"] == "Issue"]
     for s in satirlar:

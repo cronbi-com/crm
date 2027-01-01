@@ -445,3 +445,53 @@ for (const width of [320, 360, 390, 1280]) {
     }
   });
 }
+
+test('bölge özeti gecikince yalnız bölge alanlarını ister ve eski toplamı göstermez', async ({
+  page,
+}, testInfo) => {
+  await ac(page, '/crm/adaylar', { genislik: { width: 320, height: 480 } });
+  type Istek = { alanlar: string; kosullu: boolean };
+  const istekler: Istek[] = [];
+  await page.exposeFunction('bolgeAlanlariniKaydet', (istek: Istek) => istekler.push(istek));
+  await page.evaluate(() => {
+    const asil = window.fetch;
+    const deneme = window as Window & { bolgeAlanlariniKaydet?: (istek: Istek) => Promise<void> };
+    const izin = new Promise<void>((bitir) =>
+      window.addEventListener('ozeti-serbest-birak', () => bitir(), { once: true }),
+    );
+    window.fetch = async (istek, ayar) => {
+      const url = new URL(istek instanceof Request ? istek.url : istek.toString(), location.href);
+      if (url.pathname.endsWith('/crm/liste-ozeti')) {
+        const kosullu = url.searchParams.has('kosul');
+        await deneme.bolgeAlanlariniKaydet?.({
+          alanlar: url.searchParams.get('alanlar') ?? '',
+          kosullu,
+        });
+        if (kosullu) await izin;
+      }
+      return asil(istek, ayar);
+    };
+  });
+  await dugme(page).click();
+  await expect(uygula(page)).toHaveText(/^[0-9]+ kaydı gösterin$/);
+  await pencere(page)
+    .getByRole('button', { name: /^İSTOÇ/ })
+    .click();
+  await expect.poll(() => istekler.some((x) => x.kosullu)).toBe(true);
+  expect(istekler.some((x) => !x.kosullu)).toBe(true);
+  expect(istekler.every((x) => x.alanlar === 'sehir,ilce,is_merkezi')).toBe(true);
+  await testInfo.attach('bolge-istekleri', {
+    body: JSON.stringify(istekler),
+    contentType: 'application/json',
+  });
+  await expect(uygula(page)).toHaveAttribute('aria-busy', 'true');
+  await page.screenshot({ path: testInfo.outputPath('bolge-beklerken.png') });
+  expect(await uygula(page).innerText()).toBe('Uygulayın');
+  await expect(pencere(page).getByRole('button', { name: /^İSTOÇ/ })).toHaveAccessibleName('İSTOÇ');
+  await page.evaluate(() => window.dispatchEvent(new Event('ozeti-serbest-birak')));
+  await sayiyiBekle(page, 3);
+  await expect(pencere(page).getByRole('button', { name: /^İSTOÇ/ })).toHaveAccessibleName(
+    'İSTOÇ 3 kayıt',
+  );
+  await page.screenshot({ path: testInfo.outputPath('bolge-sonuc.png') });
+});

@@ -1,5 +1,7 @@
 /** Kartvizit fotoğrafını cihazda küçültür. Büyük fotoğraf zayıf bağlantıda gitmez. */
 
+import { veriAdresi } from '../ortak/kartvizit/fotografAdresi';
+
 /** Uzun kenar bu kadar piksel olur. Kartvizitin yazısı bu boyda okunur. */
 const UZUN_KENAR = 1400;
 const NITELIK = 0.72;
@@ -13,15 +15,10 @@ async function resmiAc(dosya: File): Promise<ImageBitmap | HTMLImageElement> {
       // Eski tarayıcı bu biçimi açamayabilir. Aşağıdaki yol denenir.
     }
   }
-  const adres = URL.createObjectURL(dosya);
-  try {
-    const resim = new Image();
-    resim.src = adres;
-    await resim.decode();
-    return resim;
-  } finally {
-    URL.revokeObjectURL(adres);
-  }
+  const resim = new Image();
+  resim.src = await veriAdresi(dosya);
+  await resim.decode();
+  return resim;
 }
 
 export function olcekle(en: number, boy: number): { en: number; boy: number } {

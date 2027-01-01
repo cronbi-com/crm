@@ -240,7 +240,7 @@ function ekrandakiKodlar(
   if (adim && !adimlar(b.proje).some((x) => x.kod === adim)) {
     return hata(400, 'durum-gecersiz', 'Durum listedeki durumlardan biri olmalı.');
   }
-  const satirlar: { kod: string; durum?: string; adim?: string }[] = listeSatirlari(
+  const satirlar: { kod: string; durum?: string | null; adim?: string }[] = listeSatirlari(
     b,
     tur,
     aramaOku(sorgu),

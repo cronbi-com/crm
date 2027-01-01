@@ -42,6 +42,17 @@ function Sayfa() {
   return <HizliKayitSayfasi />;
 }
 
+class NodeOkuyucusu {
+  result: string | null = null;
+  onload: (() => void) | null = null;
+  readAsDataURL(veri: NodeBlobu) {
+    void veri.arrayBuffer().then((baytlar) => {
+      this.result = `data:${veri.type};base64,${Buffer.from(baytlar).toString('base64')}`;
+      this.onload?.();
+    });
+  }
+}
+
 const TarayiciDosyasi = File;
 beforeAll(async () => {
   sunucu.listen({ onUnhandledFrame: 'error' });
@@ -50,6 +61,8 @@ beforeAll(async () => {
   vi.stubGlobal('FormData', yerelFormData);
   vi.stubGlobal('File', NodeDosyasi);
   vi.stubGlobal('Blob', NodeBlobu);
+  // jsdom okuyucusu Node'un `Blob` sınıfını tanımaz. Fotoğrafı aynı sınıfı bilen okuyucu okur.
+  vi.stubGlobal('FileReader', NodeOkuyucusu);
 });
 beforeEach(() => ornekRolSec('ortak'));
 afterEach(() => {

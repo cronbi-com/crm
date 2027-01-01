@@ -206,6 +206,18 @@ const ADAY_BOLGELERI: Record<number, Pick<AdayKaydi, 'sehir' | 'ilce' | 'is_merk
   8: { sehir: 'İstanbul', ilce: 'Şişli', is_merkezi: 'PERPA' },
 };
 
+function iletisimOrnegi(no: number, seri: string) {
+  const sira = String(no).padStart(2, '0');
+  const kod = no === 4 ? '212' : no === 5 ? '850' : '555';
+  return {
+    telefon: `+90 ${kod} 000 ${seri} ${sira}`,
+    telefon_turu: no === 4 ? 'Sabit' : no === 5 ? 'Müşteri hizmetleri' : 'GSM',
+    taraf: no === 1 ? 'Satıcı' : no === 2 ? 'Alıcı|Satıcı' : 'Alıcı',
+    isletme_turu: no === 2 ? 'Toptancı' : null,
+    eposta_turu: 'Kurumsal',
+  };
+}
+
 function aday(
   no: number,
   ad: string,
@@ -220,9 +232,24 @@ function aday(
   const sira = String(no).padStart(2, '0');
   return {
     kod: `ADY-00${sira}`,
+    ...iletisimOrnegi(no, '01'),
+    ...(!telefonVar ? { telefon: null, telefon_turu: null } : {}),
+    sektor: no === 1 ? 'Züccaciye' : null,
+    unvan: no === 2 ? 'Satış müdürü' : null,
+    ...(no === 10
+      ? {
+          gruplar: {
+            arama: 'gorusuldu',
+            ilgi: 'ilgileniyor',
+            abonelik: 'denemede',
+            konu: 'yeni-alici',
+          },
+        }
+      : {}),
+    ...(no === 6 ? { gruplar: { arama: 'gorusuldu', ilgi: 'istemiyor', neden: 'fiyat' } } : {}),
+    etiket: 'Örnek liste',
     ad,
     kurum_adi,
-    telefon: telefonVar ? `+90 555 000 01 ${sira}` : null,
     eposta: `aday${sira}@ornek.test`,
     kaynak,
     durum,
@@ -304,10 +331,13 @@ function kisi(
   const sira = String(no).padStart(2, '0');
   return {
     kod: `KSI-00${sira}`,
+    ...iletisimOrnegi(no, '02'),
+    sektor: no === 1 ? 'Mobilya' : null,
     ad,
     unvan,
+    durum: 'Açık',
+    etiket: 'Örnek liste',
     kurum_kodu,
-    telefon: `+90 555 000 02 ${sira}`,
     eposta: `kisi${sira}@ornek.test`,
     sahip_kodu,
   };

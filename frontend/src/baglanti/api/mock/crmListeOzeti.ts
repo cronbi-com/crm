@@ -2,17 +2,17 @@
  * Filtre penceresinin kayıt sayıları. Kurallar sunucudaki `crm/liste_ozeti.py` dosyasıyla aynıdır.
  * Bir alanın sayısı öteki alanların filtresine uyar, kendi filtresine uymaz.
  */
+import { telefonAnahtari } from '../crmTelefon';
 import type { components } from '../tipler';
 import {
   DONEMLER,
   grupMu,
   METIN_EN_UZUN,
   sayiMi,
-  trSirala,
   type ListeAlani,
   type ListeKosulu,
 } from '../crmListeIslemleri';
-import { bosMu, donemAraligi, uyar, type Satir } from './crmListeSuzgeci';
+import { secimDegerleri, bosMu, donemAraligi, uyar, type Satir } from './crmListeSuzgeci';
 
 type Ozet = Omit<components['schemas']['CrmListeOzeti'], 'liste'>;
 type AlanOzeti = components['schemas']['CrmListeAlanOzeti'];
@@ -48,20 +48,18 @@ export function sayiDilimleri(sayilar: readonly number[]): Dilim[] {
   return [null, ...adaylar].map((bas, i) => [bas, adaylar[i] ?? null]);
 }
 
-/** Birden çok kayıtta geçen metinler. En sık geçen önce gelir. */
-function sikMetinler(degerler: readonly string[]): string[] {
-  const gruplar = new Map<string, string[]>();
-  for (const x of degerler) {
-    // Kural olamayacak metin önerilmez.
-    if (x !== x.trim() || x.length > METIN_EN_UZUN) continue;
-    gruplar.set(kucuk(x), [...(gruplar.get(kucuk(x)) ?? []), x]);
+/** Eşit sayıda önce görülen yazım ve sıra korunur. */
+function metinleriSay(degerler: readonly unknown[], anahtarBul: (x: string) => string) {
+  const gruplar = new Map<string, { kod: string; sayi: number }>();
+  for (const deger of degerler) {
+    const x = String(deger);
+    if (!x || x !== x.trim() || x.length > METIN_EN_UZUN) continue;
+    const anahtar = anahtarBul(x);
+    const grup = gruplar.get(anahtar);
+    if (grup) grup.sayi++;
+    else gruplar.set(anahtar, { kod: x, sayi: 1 });
   }
-  return [...gruplar.values()]
-    .filter((g) => g.length > 1)
-    .map((g) => ({ ad: g[0] ?? '', sayi: g.length }))
-    .sort((x, y) => y.sayi - x.sayi || trSirala(x.ad, y.ad))
-    .slice(0, EN_COK_METIN)
-    .map((g) => g.ad);
+  return gruplar;
 }
 
 function alanOzeti(
@@ -69,15 +67,22 @@ function alanOzeti(
   satirlar: readonly Satir[],
   butun: readonly Satir[],
   bugun: string,
+  sinir: number,
+  secili?: string,
+  baslangic = 0,
 ): AlanOzeti {
   const al = (liste: readonly Satir[]) => liste.map((s) => s[alan.alan]).filter((x) => !bosMu(x));
   const dolular = al(satirlar);
   const say = (uygun: (x: unknown) => boolean) => dolular.filter(uygun).length;
+  let gizli: number | undefined;
   let degerler: AlanOzeti['degerler'] = [];
   let dilimler: AlanOzeti['dilimler'] = [];
   switch (alan.tur) {
     case 'secim':
-      degerler = alan.secenekler.map(({ kod }) => ({ kod, sayi: say((x) => x === kod) }));
+      degerler = alan.secenekler.map(({ kod }) => ({
+        kod,
+        sayi: say((x) => secimDegerleri(alan.alan, x).includes(kod)),
+      }));
       break;
     case 'evet-hayir':
       degerler = [
@@ -85,12 +90,24 @@ function alanOzeti(
         { kod: 'hayir', sayi: say((x) => x === false) },
       ];
       break;
-    case 'metin':
-      degerler = sikMetinler(al(butun).map(String)).map((kod) => ({
-        kod,
-        sayi: say((x) => kucuk(String(x)) === kucuk(kod)),
-      }));
+    case 'metin': {
+      const anahtar = alan.alan === 'telefon' ? telefonAnahtari : kucuk;
+      const metinler = al(butun);
+      const tumu = metinleriSay(
+        alan.alan === 'telefon' ? metinler.map((x) => String(x).trim()) : metinler,
+        anahtar,
+      );
+      const sirali = [...tumu.values()].sort((a, b) => b.sayi - a.sayi);
+      const kayit = secili && tumu.get(anahtar(secili.trim()));
+      if (kayit && sirali.indexOf(kayit) >= EN_COK_METIN) {
+        const son = EN_COK_METIN - 1;
+        sirali.splice(sirali.indexOf(kayit), 1);
+        sirali.splice(son, 0, kayit);
+      }
+      degerler = sirali.slice(baslangic, baslangic + sinir);
+      gizli = Math.max(0, tumu.size - baslangic - degerler.length);
       break;
+    }
     case 'tarih':
       degerler = DONEMLER.map((kod) => {
         const [bas, bit] = donemAraligi(kod, bugun);
@@ -109,6 +126,7 @@ function alanOzeti(
   }
   return {
     alan: alan.alan,
+    ...(gizli === undefined ? {} : { gizli }),
     kayit: satirlar.length,
     degerler,
     dilimler,
@@ -121,6 +139,8 @@ export function ozetle(
   satirlar: readonly Satir[],
   kosul: ListeKosulu | null,
   bugun: string,
+  metinAlani: string | null = null,
+  metinBaslangici = 0,
 ): Ozet {
   const uyanlar = satirlar.filter((s) => uyar(kosul, s, alanlar, bugun));
   const tekTek = kosul !== null && (kosul.bag === 've' || kosul.kurallar.length === 1);
@@ -133,6 +153,23 @@ export function ozetle(
   };
   return {
     toplam: uyanlar.length,
-    alanlar: alanlar.map((a) => alanOzeti(a, alaninSatirlari(a.alan), satirlar, bugun)),
+    alanlar: alanlar.map((a) => {
+      const uygun = alaninSatirlari(a.alan);
+      const kural = tekTek
+        ? kosul.kurallar.findLast((k) => !grupMu(k) && k.alan === a.alan)
+        : undefined;
+      const metin = kural && !grupMu(kural) ? kural : undefined;
+      let kaynak = satirlar;
+      if (a.tur === 'metin') kaynak = metin?.islem === 'icerir' ? uyanlar : uygun;
+      return alanOzeti(
+        a,
+        uygun,
+        kaynak,
+        bugun,
+        a.alan === metinAlani ? 200 : EN_COK_METIN,
+        metin?.islem === 'esit' ? String(metin.deger) : undefined,
+        a.alan === metinAlani ? metinBaslangici : 0,
+      );
+    }),
   };
 }

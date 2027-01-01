@@ -79,8 +79,39 @@ const CIZGI_PAYI = 12;
 const GORUNEN_BAS = 44;
 
 /**
+ * Bileşik antd denetimlerinin kabukları. Odak içteki girdidedir, çizgi kabuğun altındadır.
+ * `odak.css` aynı listeyi kullanır. İki listenin aynı kaldığını test denetler.
+ */
+export const CIZGI_KABUKLARI = [
+  '.ant-input-affix-wrapper',
+  '.ant-input-number',
+  '.ant-input-number-affix-wrapper',
+  '.ant-picker',
+  '.ant-select',
+  '.ant-mentions',
+  '.ant-checkbox-wrapper',
+  '.ant-radio-wrapper',
+  '.ant-radio-button-wrapper',
+] as const;
+const KABUK = CIZGI_KABUKLARI.join(',');
+
+/** Odak çizgisinin altına çizildiği öğe: en dıştaki kabuk ya da öğenin kendisi. */
+export function cizgiSahibi(hedef: Element): Element {
+  let sahip = hedef;
+  for (
+    let kabuk = hedef.parentElement?.closest(KABUK);
+    kabuk;
+    kabuk = kabuk.parentElement?.closest(KABUK)
+  ) {
+    sahip = kabuk;
+  }
+  return sahip;
+}
+
+/**
  * Klavyeyle odaklanan öğeyi ekrana getirir.
  * Sığan öğe en yakın kenara gelir. Zaten görünen öğe yerinden oynamaz.
+ * Çizgi öğenin kabuğundaysa kabuk da ekrana gelir. Yoksa çizgi ekranın dışında kalırdı.
  * Görünen alandan uzun bölge başından getirilir: odak çizgisi bölgenin başındadır.
  * Tarayıcılar uzun öğede farklı davranır. Chromium en yakın kenarı seçer ve
  * bölgenin başı üst çubuğun altında kalır.
@@ -95,6 +126,8 @@ export function odaktaGetir(hedef: Element, ekranYuksekligi: number): void {
   const gorunen = ekranYuksekligi - ust - alt;
   if (kutu.height + CIZGI_PAYI <= gorunen) {
     hedef.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    const sahip = cizgiSahibi(hedef);
+    if (sahip !== hedef) sahip.scrollIntoView({ block: 'nearest', inline: 'nearest' });
     return;
   }
   const basGorunur =

@@ -12,6 +12,7 @@ Kaynak: frontend deposundaki `src/baglanti/api/mock/crmSayfalama.ts` dosyası.
 import re
 
 from sales_partner_core.bicim import kucuk
+from sales_partner_core.crm.segment import numara
 
 VARSAYILAN_SAYFA_BOYUTU = 50
 EN_BUYUK_SAYFA_BOYUTU = 200
@@ -108,12 +109,25 @@ def telefon_rakamlari(metin) -> str:
     return rakamlar[1:] if rakamlar.startswith("0") else rakamlar
 
 
+def telefon_anahtari(metin: str) -> str:
+    """Telefon yazımlarını birleştir. Telefon olmayan değerler birbirinden ayrı kalsın."""
+    # Liste aramasında alan kodundan sonraki eğik çizgi de ayraçtır.
+    sayi = numara(metin.replace("/", ""))
+    return f"tel:{sayi}" if sayi and sayi != "hatali" else f"metin:{kucuk(metin.strip())}"
+
+
+def telefon_aramasi(aranan: str) -> str:
+    """Aramaya uygun telefon parçası. Koşul okunurken bir kez hazırlanır."""
+    if not _TELEFON_YAZISI.fullmatch(aranan):
+        return ""
+    rakamlar = telefon_rakamlari(aranan)
+    return rakamlar if len(rakamlar) >= EN_KISA_KOD else ""
+
+
 def telefon_uyar(aranan: str, telefon) -> bool:
     """Yazılan rakamlar telefonda geçiyor mu? Boşluk, ayraç, baştaki sıfır ve ülke kodu farkı önemsizdir."""
-    if not telefon or not _TELEFON_YAZISI.fullmatch(aranan):
-        return False
-    rakamlar = telefon_rakamlari(aranan)
-    return len(rakamlar) >= EN_KISA_KOD and rakamlar in telefon_rakamlari(telefon)
+    rakamlar = telefon_aramasi(aranan)
+    return bool(telefon and rakamlar and rakamlar in telefon_rakamlari(telefon))
 
 
 def kod_uyar(aranan: str, kod) -> bool:

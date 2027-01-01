@@ -1,14 +1,26 @@
 import { useEffect, useRef, type RefObject } from 'react';
+import { klavyeModuAcikMi } from '@/tasarim/odak';
 
 /** Bu yükseklikten kısa alanda başlık gizlenir. Etkin alan ve ana düğme görünür kalır. */
 const KISA_ALAN = 300;
 
-/** Yazılan alan, etiketi ve altındaki cümle görünür kalır. */
+/**
+ * Yazılan alan, etiketi ve altındaki cümle görünür kalır.
+ * İşaretlenen satır yalnız klavyeyle gezilirken ekrana getirilir. Dokunan kişinin listesi kaymaz.
+ */
 export function etkinAlaniGoster(kutu: HTMLElement) {
   const etkin = document.activeElement;
   if (!(etkin instanceof HTMLElement) || !etkin.matches('input, textarea')) return;
   if (!kutu.contains(etkin)) return;
-  (etkin.closest('[data-alan-grubu]') ?? etkin).scrollIntoView({ block: 'nearest' });
+  const isaret = etkin.matches('[type="checkbox"], [type="radio"]');
+  if (isaret && !klavyeModuAcikMi()) return;
+  const alan = etkin.closest(isaret ? 'label' : '[data-alan-grubu]') ?? etkin;
+  const cubuk = etkin
+    .closest('[data-sayfa="hizli-kayit"]:not([data-tam-ekran])')
+    ?.querySelector('[data-kabuk-cubugu="alt"]');
+  // Masaüstünde alan ekrana sığsa da sabit düğmelerin arkasında kalabilir.
+  const ortulu = cubuk && etkin.getBoundingClientRect().bottom > cubuk.getBoundingClientRect().top;
+  alan.scrollIntoView({ block: ortulu ? 'center' : 'nearest' });
 }
 
 /**

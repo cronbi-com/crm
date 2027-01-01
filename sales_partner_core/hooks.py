@@ -106,6 +106,7 @@ _KOD_VER = {"before_insert": "sales_partner_core.crm.kodlar.kod_ver"}
 _KOD_VE_SAHIP = {
     "before_insert": ["sales_partner_core.crm.kodlar.kod_ver", "sales_partner_core.crm.proje_izni.sahip_yaz"],
 }
+_SEGMENT = "sales_partner_core.crm.segment_doldurma.kaydet"
 doc_events = {
     # Siteden giden her sistem e-postası projenin logosunu ve bilgisini taşır. Frappe ve ERPNext adı e-postada yazmaz.
     "Email Queue": {"before_insert": "sales_partner_core.crm.eposta_kabugu.kuyruga_girerken"},
@@ -116,6 +117,7 @@ doc_events = {
     },
     "CRM Lead": {
         **_KOD_VE_SAHIP,
+        "before_save": _SEGMENT,
         "validate": "sales_partner_core.crm.aday_durumu.durum_alanlarini_koru",
         # Aday başka temsilciye geçince randevusu onun takvimine taşınır.
         "on_update": "sales_partner_core.crm.baglanti.sahip_degisti",
@@ -128,10 +130,11 @@ doc_events = {
         "on_update": ["sales_partner_core.hakedis.kancalar.firsat_degisti", "sales_partner_core.crm.baglanti.sahip_degisti"],
         "before_rename": _ADLANDIRMA,
     },
-    "CRM Organization": {**_KOD_VER, "before_rename": _ADLANDIRMA},
+    "CRM Organization": {**_KOD_VER, "before_save": _SEGMENT, "before_rename": _ADLANDIRMA},
     # Kişi değişince sorumlusunun Google ya da Microsoft rehberi de güncellenir. Zamanlanmış iş yoktur.
     "Contact": {
         **_KOD_VER,
+        "before_save": _SEGMENT,
         "on_update": "sales_partner_core.crm.rehber.kisi_degisti",
         "on_trash": "sales_partner_core.crm.rehber.kisi_degisti",
         "before_rename": _ADLANDIRMA,

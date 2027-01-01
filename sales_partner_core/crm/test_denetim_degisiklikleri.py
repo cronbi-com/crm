@@ -294,7 +294,11 @@ class TestSinirlar(DegerTesti):
         self.assertFalse(frappe.get_meta(denetim.TABLO).has_field("degisiklikler"))
         self.yaz("adaylar", ADAY, {"telefon": "+90 555 414 02 02"})
         self.assertEqual(self.son(), [])
-        for tur, kod in self.ornekler().items():
+        destek = "helpdesk" in frappe.get_installed_apps()
+        if not destek:
+            durum, yanit = self.istek(SAHIP, "GET", "crm/destek/talepler")
+            self.assertEqual((durum, yanit["kod"]), (409, "kurulum-eksik"))
+        for tur, kod in self.ornekler(destek=destek).items():
             eylem = "ayar" if tur == "urunler" else "kayit-degisikligi"
             with self.subTest(tur):
                 self.geri_al(self.sil(tur, kod)["silinen_kod"])

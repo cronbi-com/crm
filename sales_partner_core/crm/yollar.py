@@ -497,7 +497,14 @@ YOLLAR = [
     # İl, ilçe ve iş merkezi listesi. Form önerileri buradan gelir. Kayıt bilgisi taşımaz.
     ("GET", r"crm/bolgeler", uc(lambda b: bolge.bolgeler())),
     ("GET", r"crm/liste-alanlari", uc(liste_sayfalari.liste_alanlari_getir, sorgu=("liste",))),
-    ("GET", r"crm/liste-ozeti", uc(liste_sayfalari.liste_ozeti_getir, sorgu=("liste", "kosul", "durum", "ara", "kapsam", "oncelik", "adim"))),
+    (
+        "GET",
+        r"crm/liste-ozeti",
+        uc(
+            liste_sayfalari.liste_ozeti_getir,
+            sorgu=("liste", "kosul", "durum", "ara", "kapsam", "oncelik", "adim", "metin_alani", "alanlar", "metin_baslangici"),
+        ),
+    ),
     ("GET", r"crm/adaylar", uc(liste_sayfalari.aday_listesi, sorgu=("durum", "sayfa", "sayfa_boyutu", "ara", "kosul", "sirala", "adim"))),
     ("POST", r"crm/adaylar", uc(hizli_kayit.aday_ekle, 201, govdeli=True, anahtarli=True)),
     ("GET", rf"crm/adaylar/{KOD}", uc(kayitlar.aday_getir)),

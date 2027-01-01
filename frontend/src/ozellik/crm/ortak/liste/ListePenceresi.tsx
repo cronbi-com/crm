@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { altSayfaStilleri } from '@/katalog/altSayfa';
 import { useKapanincaKaldir } from '@/katalog/useKapanincaKaldir';
-import { useYerlesim } from '@/uygulama/hooks/useYerlesim';
+import { useYerlesim, useYerlesimiKoru } from '@/uygulama/hooks/useYerlesim';
 import crmStilleri from '../crm.module.css';
 import stiller from './liste.module.css';
 
@@ -19,6 +19,7 @@ export function ListePenceresi({
   genislik,
   alt,
   mesgul = false,
+  yerlesimiKoru = false,
   kapaninca,
   children,
 }: {
@@ -30,6 +31,8 @@ export function ListePenceresi({
   alt: ReactNode;
   /** İşlem sürüyor. Pencere bitene kadar kapanmaz: düğme, Escape ve dışarı dokunma çalışmaz. */
   mesgul?: boolean;
+  /** Açık pencerenin taslağını ve odağını yerleşim değişiminde koru. */
+  yerlesimiKoru?: boolean;
   /** Pencere ekrandan bütünüyle kalkınca çağrılır. Odağı o zaman başka yere taşımak güvenlidir. */
   kapaninca?: (() => void) | undefined;
   children: ReactNode;
@@ -39,6 +42,7 @@ export function ListePenceresi({
   const yasam = useKapanincaKaldir(acik, (gorunur) => {
     if (!gorunur) kapaninca?.();
   });
+  useYerlesimiKoru(yerlesimiKoru && !yasam.destroyOnHidden);
   const icerik = <div className={stiller.pencere}>{children}</div>;
   const altAlan = <div className={stiller.pencereAlti}>{alt}</div>;
   if (genis) {
@@ -48,13 +52,17 @@ export function ListePenceresi({
         onCancel={mesgul ? undefined : kapat}
         keyboard={!mesgul}
         mask={{ closable: !mesgul }}
-        afterClose={kapaninca}
+        afterClose={() => yasam.afterOpenChange(false)}
         title={baslik}
-        width={`min(100vw - 2rem, ${genislik})`}
+        centered
+        width={`min(100vw - 2 * var(--sp-bosluk-b4), ${genislik})`}
         closable={{ 'aria-label': t('crm:islem.kapat'), disabled: mesgul }}
-        classNames={{ close: crmStilleri.pencereKapat }}
+        classNames={{
+          close: crmStilleri.pencereKapat,
+          container: stiller.pencereKutusu,
+          body: stiller.pencereGovdesi,
+        }}
         destroyOnHidden
-        styles={{ body: { maxBlockSize: 'calc(100dvh - 18rem)', overflowY: 'auto' } }}
         footer={altAlan}
       >
         {icerik}

@@ -15,7 +15,7 @@ import { ListChecksIcon, TreeStructureIcon } from '@/tasarim/simge';
 import { AlanListesi } from './AlanListesi';
 import { hazirMi } from './alanSecimi';
 import { kuralHatasi } from './cumleler';
-import { AlanlarYok } from './FiltreDurumlari';
+import { AlanlarYok, OzetHatasi } from './FiltreDurumlari';
 import { sutunDurumu } from './kosul';
 import { KosulListesi } from './KosulListesi';
 import stiller from './liste.module.css';
@@ -72,7 +72,19 @@ export function FiltrePenceresi({
   const [acikKosul, setAcikKosul] = useState<string | null>(null);
   const [hatalilar, setHatalilar] = useState<readonly string[]>([]);
   const [uzun, setUzun] = useState(false);
+  const [bildirim, setBildirim] = useState('');
+  const kosulaOdaklan = useRef(false);
   const icerik = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (bolum === 'kosullar' && kosulaOdaklan.current) {
+      kosulaOdaklan.current = false;
+      icerik.current
+        ?.querySelector<HTMLElement>(
+          '[data-parca="satirlar"] fieldset :is(input,button):not([disabled])',
+        )
+        ?.focus();
+    }
+  }, [bolum]);
   // Uygulanamayan filtrede odak ilk hatalı değere gider. Uzun listede hata ekranın dışında kalabilir.
   useEffect(() => {
     if (hatalilar.length === 0) return;
@@ -90,22 +102,26 @@ export function FiltrePenceresi({
   }
   if (acik && acik === oncekiAcik && !taslak && alanlar.length > 0) {
     setTaslak(taslakKur(kosul, alanlar));
+    setBildirim('');
     setBolum(ilkBolum(kosul));
     setAcikAlan(ilkAlan(kosul, alanlar));
     setAcikKosul(null);
     setHatalilar([]);
     setUzun(false);
   }
+  const filtresiz = useListeOzeti(denetim, null, acik);
   const canli = useListeOzeti(
     denetim,
     taslak ? kosulaCevir(tamamlar(taslak, alanlar)) : kosul,
     acik,
+    bolum === 'alanlar' ? acikAlan : null,
   );
 
   const kurallar = taslak ? taslakKurallari(taslak) : [];
   const dolu = kurallar.length >= EN_COK_KURAL;
   const degistir = (islem: (eski: Taslak) => Taslak) => {
     setUzun(false);
+    setBildirim('');
     setTaslak((eski) => (eski ? islem(eski) : eski));
   };
   const alanHatasi = (alan: ListeAlani) => {
@@ -168,17 +184,37 @@ export function FiltrePenceresi({
             liste={denetim.liste}
             alanlar={alanlar}
             acikAlan={acikAlan}
-            ac={setAcikAlan}
+            ac={(ad) => {
+              setBildirim('');
+              setAcikAlan(ad);
+            }}
+            genislet={canli.genislet}
+            bekliyor={canli.bekliyor}
+            baslangic={canli.baslangic}
             durum={(alan) => taslakDurumu(taslak, alan)}
             filtrede={(alan) => kurallar.some((k) => k.alan === alan)}
             ozet={canli.alan}
+            filtresiz={filtresiz.alan}
             hata={alanHatasi}
             yaz={(alan, kural) => {
               // Sınır dolunca yeni alan eklenmez. Var olan alan değişebilir.
               if (dolu && kural && taslakDurumu(taslak, alan).tur === 'yok') return;
-              degistir((eski) => alaniYaz(eski, alanlar, alan, kural));
+              const kalkanlar: string[] = [];
+              const yeni = alaniYaz(taslak, alanlar, alan, kural, kalkanlar);
+              degistir(() => yeni);
+              if (kalkanlar.length && Array.isArray(kural?.deger)) {
+                setBildirim(
+                  t('crm:bolge.kalkti', {
+                    il: kural.deger.join(', '),
+                    adlar: kalkanlar.join(', '),
+                  }),
+                );
+              }
             }}
-            kosullaraGit={() => setBolum('kosullar')}
+            kosullaraGit={() => {
+              kosulaOdaklan.current = true;
+              setBolum('kosullar');
+            }}
           />
         ) : (
           <KosulListesi
@@ -200,12 +236,21 @@ export function FiltrePenceresi({
 
   return (
     <ListePenceresi
+      yerlesimiKoru
       acik={acik}
       kapat={denetim.pencereKapat}
       baslik={t('crm:filtre.baslik')}
       genislik="46rem"
       alt={
         <>
+          <OzetHatasi
+            birinci={canli.yenidenDene}
+            ikinci={filtresiz.yenidenDene}
+            internetYok={canli.durakladi || filtresiz.durakladi}
+          />
+          <p role="status" className={stiller.kalkanlar} data-parca="kalkan-secim">
+            {bildirim}
+          </p>
           {uzun ? (
             <p className={stiller.hata} role="alert">
               {t('crm:filtre.hata.uzun')}
@@ -235,7 +280,7 @@ export function GosterDugmesi({
   eksik,
   ...ozellikler
 }: {
-  canli: Pick<ReturnType<typeof useListeOzeti>, 'toplam' | 'bekliyor'>;
+  canli: Pick<ReturnType<typeof useListeOzeti>, 'toplam' | 'bekliyor'> & { durakladi?: boolean };
   /** Doğruysa düğme sayı sözü vermez: değer eksiktir ya da görünüm filtreyi kullanmaz. */
   eksik: boolean;
   disabled?: boolean;
@@ -243,12 +288,12 @@ export function GosterDugmesi({
   htmlType?: 'submit';
 }) {
   const { t } = useTranslation();
-  const toplam = eksik ? null : canli.toplam;
+  const toplam = eksik || canli.bekliyor ? null : canli.toplam;
   const yazi =
     toplam === null ? t('crm:filtre.uygula') : t('crm:filtre.goster', { sayi: sayi(toplam) });
   return (
     <>
-      <AnaDugme {...ozellikler} data-parca="uygula" aria-busy={canli.bekliyor}>
+      <AnaDugme {...ozellikler} data-parca="uygula" aria-busy={canli.bekliyor && !canli.durakladi}>
         {yazi}
       </AnaDugme>
       {/* Sayı değişince ekran okuyucu düğmeye dönmeden duyar. */}

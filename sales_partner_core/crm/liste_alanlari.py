@@ -13,7 +13,12 @@ from dataclasses import dataclass
 
 from sales_partner_core.baglam import ApiHatasi
 from sales_partner_core.bicim import tr_anahtar
-from sales_partner_core.crm import durum_gruplari, liste_suzgeci
+from sales_partner_core.crm import (
+    durum_gruplari,
+    liste_suzgeci,
+    segment,
+    segment_sutunlari,
+)
 from sales_partner_core.crm.depo import BELIRTILMEDI, Depo
 from sales_partner_core.crm.sabitler import (
     ADAY_DURUM_ADLARI,
@@ -39,9 +44,19 @@ BEKLEYEN_ADLARI = {"biz": "Sıra bizde", "musteri": "Sıra müşteride", "yok": 
 GRUPTAN = "gruptan"
 
 # Liste -> alanlar: (alan, ad, tür, seçenekler, ilk açılışta görünür mü).
+SEGMENTLER = (
+    ("taraf", segment.ALANLAR["taraf"], "secim", {"Alıcı": "Alıcı", "Satıcı": "Satıcı"}, False),
+    ("sektor", "Sektör", "secim", SATIRDAN, False),
+    ("isletme_turu", "İşletme türü", "secim", SATIRDAN, False),
+    ("telefon_turu", "Telefon türü", "secim", SATIRDAN, False),
+    ("etiket", "Kaynak etiketi", "metin", None, False),
+    ("eposta_turu", "E-posta türü", "secim", SATIRDAN, False),
+)
 ALANLAR = {
     "aday": (
         ("ad", "Aday", "metin", None, True),
+        *SEGMENTLER,
+        ("unvan", "Unvan", "metin", None, False),
         ("kurum_adi", "Kurum", "metin", None, True),
         ("adim", "Durum", "secim", GRUPTAN, True),
         ("siradaki_is_tarihi", "Sıradaki iş", "tarih", None, True),
@@ -84,6 +99,8 @@ ALANLAR = {
     ),
     "kisi": (
         ("ad", "Kişi", "metin", None, True),
+        *SEGMENTLER,
+        ("durum", "Durum", "secim", SATIRDAN, False),
         ("unvan", "Unvan", "metin", None, True),
         ("kurum_adi", "Kurum", "metin", None, True),
         ("telefon", "Telefon", "metin", None, True),
@@ -157,6 +174,16 @@ def tanimlar(d: Depo, liste: str) -> dict[str, dict]:
         }
         for alan, ad, tur, secenekler, varsayilan in ALANLAR[liste]
     }
+    if liste in ("aday", "kisi"):
+        tablo = "CRM Lead" if liste == "aday" else "Contact"
+        ek = set(segment.ALANLAR)
+        if liste == "kisi":
+            ek.remove("unvan")
+            ek.update(("sehir", "ilce", "is_merkezi"))
+        olan = segment_sutunlari.mevcut(tablo, ["sp_" + ad for ad in ek])
+        for ad in ek:
+            if "sp_" + ad not in olan:
+                sonuc.pop(ad, None)
     for t in d.ozel_gruplari.get(liste, []):
         if t["tur"] not in liste_suzgeci.ISLEMLER:
             continue
@@ -170,6 +197,16 @@ def tanimlar(d: Depo, liste: str) -> dict[str, dict]:
             "_satirdan": False,
         }
     return sonuc
+
+
+def istenenler(alanlar: dict[str, dict], adlar: str) -> dict[str, dict]:
+    """Virgülle ayrılan adların tanımları, listenin sırasıyla. Listede olmayan ad 400 verir."""
+    if not isinstance(adlar, str) or len(adlar) > 2000:
+        raise ApiHatasi(400, "suzgec-gecersiz", "Alan adlarını kontrol edin.")
+    istenen = set(adlar.split(","))
+    if not istenen <= set(alanlar):
+        raise ApiHatasi(400, "suzgec-gecersiz", "İstenen alan bu listede yok.")
+    return {ad: alan for ad, alan in alanlar.items() if ad in istenen}
 
 
 def suzulen_degerler(satir: dict) -> dict:
@@ -188,6 +225,8 @@ def secenekleri_doldur(alanlar: dict[str, dict], satirlar: list[dict]) -> dict[s
     for ad, alan in alanlar.items():
         if alan["_satirdan"]:
             gorulen = {s.get(ad) for s in satirlar} - {None, "", BELIRTILMEDI}
+            if ad in segment.COKLU:
+                gorulen = {parca for x in gorulen for parca in x.split("|") if parca}
             secenekler = [{"kod": x, "ad": x} for x in sorted(gorulen, key=lambda x: (tr_anahtar(x), x))]
             if ad in SEHRE_BAGLI:
                 sehirler: dict[str, set] = {}
@@ -208,6 +247,11 @@ class ListeSuzgeci:
     kosul: dict | None
     siralar: list
     bugun: str
+
+    def kullanilan_alanlar(self) -> set[str]:
+        """Filtrenin ve sıralamanın baktığı alanlar."""
+        kurallar = self.kosul["kurallar"] if self.kosul else []
+        return {ad for ad, _ in self.siralar} | {k["alan"] for x in kurallar for k in x.get("kurallar", [x])}
 
     def uygula(self, satirlar: list[dict]) -> list[dict]:
         """Satırları süzer ve sıralar. Sıralama seçilmediyse satırlar geldikleri sırada kalır."""

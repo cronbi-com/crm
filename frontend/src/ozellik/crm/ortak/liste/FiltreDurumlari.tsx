@@ -5,6 +5,7 @@ import { IkincilDugme } from '@/katalog/IkincilDugme';
 import { YukleniyorDurumu } from '@/katalog/YukleniyorDurumu';
 import { hataMesaji } from '../model';
 import { FILTRE_DUGMESI } from './EtkinFiltreler';
+import stiller from './liste.module.css';
 import type { ListeDenetimi } from './useListeDenetimi';
 
 /** Basılan düğme kaybolacaksa odak filtre düğmesine gider. Düğme yoksa sayfanın içeriğine gider. */
@@ -77,5 +78,35 @@ export function FiltreHatasi({
         </IkincilDugme>
       }
     />
+  );
+}
+
+/** İki sorgu aynı özeti paylaşıyorsa yeniden deneme tek istek gönderir. */
+export function OzetHatasi({
+  birinci,
+  ikinci,
+  internetYok = false,
+}: {
+  birinci: (() => unknown) | undefined;
+  ikinci?: (() => unknown) | undefined;
+  /** Uyarı nedeni söyler. İstek bağlantı gelince kendiliğinden gider. */
+  internetYok?: boolean;
+}) {
+  const { t } = useTranslation();
+  if (!birinci && !ikinci) return null;
+  return (
+    <div className={stiller.ozetHatasi}>
+      <p role="alert" className={stiller.hata}>
+        {internetYok ? t('crm:filtre.ozetInternetYok') : t('crm:filtre.ozetHatasi')}
+      </p>
+      <IkincilDugme
+        onClick={() => {
+          void birinci?.();
+          if (ikinci !== birinci) void ikinci?.();
+        }}
+      >
+        {t('crm:filtre.ozetiYenile')}
+      </IkincilDugme>
+    </div>
   );
 }

@@ -100,7 +100,8 @@
 }
 
 .tamEkran .govde {
-  padding: var(--sp-bosluk-b2) var(--sp-sayfa-kenari) var(--sp-bosluk-b4);
+  padding: var(--sp-bosluk-b2) var(--sp-sayfa-kenari);
+  padding-block-end: calc(var(--sp-bosluk-b4) + var(--uyari-payi, 0px));
   overflow-y: auto;
   overscroll-behavior: contain;
 }
@@ -146,6 +147,10 @@
   .tamEkran .altAlan > * {
     flex: 1 1 12rem;
   }
+
+  .tamEkran .altAlan > .baglantiDurumu {
+    flex: none;
+  }
 }
 
 .alan,
@@ -154,8 +159,64 @@
 }
 
 /*
+ * Not adımında bağlantı uyarısı düğmelerin üstünde durur. Liste alttan kısalır, satırlar kaymaz.
+ * Büyük yazıda uyarı kendi içinde kayar.
+ */
+.tamEkran .altAlan > .baglantiDurumu {
+  inline-size: 100%;
+  max-block-size: calc(var(--gorunen-boy, 100dvh) * 0.3);
+  overflow-y: auto;
+}
+
+.altAlan .bekleyen {
+  align-items: center;
+}
+
+/* Yer yetmezse önce uyarı kısalır. Düğmeler bütün kalır, listeye bir satırlık yer kalır. */
+@media not all and (max-height: 420px) and (orientation: landscape) {
+  .tamEkran .altAlan:has(> .baglantiDurumu > [data-acik]) {
+    flex-shrink: 1;
+    min-block-size: 0;
+  }
+}
+
+.tamEkran .altAlan:has(> .baglantiDurumu) > button {
+  flex-shrink: 0;
+}
+
+.tamEkran .adim:has(> .altAlan > .baglantiDurumu > [data-acik]) > .govde {
+  min-block-size: var(--sp-dokunma-alani);
+}
+
+/* Klavye açıkken yer azdır. Uyarı tek satıra iner. Kapatma düğmesi klavye kapanınca döner. */
+.tamEkran[data-kisa] .altAlan .bekleyen {
+  padding-block: 0;
+}
+
+.tamEkran[data-kisa] .altAlan .bekleyen > p {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tamEkran[data-kisa] .altAlan .bekleyen > button {
+  display: none;
+}
+
+/* Masaüstünde iki satırlık yer baştan ayrılır. Düğmeler uyarıyla aşağı inmez. */
+.sutun .altAlan > .baglantiDurumu {
+  position: static;
+  min-block-size: calc(2em * var(--sp-satir-govde) + 2 * var(--sp-bosluk-b2));
+}
+
+.sutun .altAlan:has(> .baglantiDurumu) {
+  margin-block-start: 0;
+}
+
+/*
  * Canlı bölge boşken yer tutmaz ama ağaçta kalır. Söz gelince ekran okuyucu onu okur.
  */
+.baglantiDurumu:has(> :empty),
 .govde > :empty,
 .alanlar > :empty,
 .hizliParca > :empty,
@@ -366,11 +427,21 @@
 /* --- Durumlar --- */
 
 .bekleyen {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--sp-bosluk-b2);
   margin: 0;
   padding: var(--sp-bosluk-b2) var(--sp-bosluk-b3);
   border-radius: var(--sp-yaricap-orta);
   background: var(--sp-durum-uyari-zemin);
   color: var(--sp-durum-uyari-metin);
+}
+
+.bekleyen > p {
+  flex: 1;
+  min-inline-size: 0;
+  margin: 0;
+  overflow-wrap: break-word;
 }
 
 .silinecekler {

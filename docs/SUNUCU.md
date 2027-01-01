@@ -2691,6 +2691,9 @@ Sayfalı istek iki adımda çalışır. Kod `crm/liste_sayfalari.py` dosyasında
 
 - Böylece sayfadaki satır, sayfasız listedeki satırın aynısıdır.
 - Arama ve sıralama dizinde, bellekte yapılır. Arama metni hiçbir sorguya yazılmaz.
+- Aday dizini yalnız filtrenin, aramanın ve sıralamanın baktığı sütunları okur. Uzun metinleri okumaz.
+- Aday listesinin özet sayılarını veritabanı sayar.
+- İlçe ve iş merkezi seçimine uymayan adayı veritabanı eler. Son kararı yine bellekteki kural verir.
 - Destek talepleri bu yolu kullanmaz. Talep listesi eski işlevden gelir ve sayfası o listeden kesilir.
 
 5.100 adaylı denemenin sonuçları şunlardır. Ölçüm 23 Aralık 2026 Çarşamba günü yapıldı.
@@ -2711,7 +2714,10 @@ Testler `crm/test_sayfalama.py`, `crm/test_liste_sayfalari.py`, `crm/test_sayfal
 Altı CRM listesi `kosul` ve `sirala` değerlerini alır. Pano ve dışa aktarma da bu değerleri alır.
 
 - `GET /crm/liste-alanlari?liste=aday` listenin alanlarını verir. Her alanın adı, türü ve seçenekleri vardır.
-- `GET /crm/liste-ozeti?liste=aday` filtre penceresinin sayılarını verir. Uç `kosul`, `durum`, `ara`, `kapsam` ve `oncelik` değerlerini alır.
+- `GET /crm/liste-ozeti?liste=aday` filtre penceresinin sayılarını verir. Sunucu `kosul`, `durum`, `ara`, `kapsam`, `adim` ve `oncelik` değerlerini alır.
+- “Bölge” penceresi `alanlar=sehir,ilce,is_merkezi` ile yalnız bölge sayılarını ister. Sunucu adayın süzme için gereken diğer alanlarını da okur. Alan seçimi kayıt sayısını ve erişim yetkisini değiştirmez.
+- Alan adları toplam 2.000 karakteri geçemez. Geçersiz alan adında sunucu 400 `suzgec-gecersiz` hatası verir.
+- `metin_alani` ile bir sayfada en çok 200 seçenek gelir. Örneğin ikinci sayfa için `metin_baslangici=200` ekleyin. `gizli` değeri sonraki sayfalarda kalan seçenek sayısıdır.
 - `kosul` değeri JSON metnidir. Örnek: `{"bag":"ve","kurallar":[{"alan":"tutar","islem":"buyuk","deger":1000}]}`
 - `bag` değeri `ve` ya da `veya` olur. Bir kuralın yerinde tek düzey bir grup da durabilir.
 - Bir filtrede en çok 20 kural olur.

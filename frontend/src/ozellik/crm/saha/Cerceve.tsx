@@ -1,13 +1,25 @@
 import { Link } from '@tanstack/react-router';
-import { useEffect, useRef, type ReactNode } from 'react';
+import { useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ORNEK_VERI_ETKIN } from '@/baglanti/api/ornekVeri';
 import { useSahaBaglantisi } from '@/baglanti/saha';
+import { Acilir } from '@/katalog/Gecis';
 import { IkincilDugme } from '@/katalog/IkincilDugme';
-import { useYerlesim } from '@/uygulama/hooks/useYerlesim';
+import { KabukYerlesimi, useEkranYerlesimi } from '@/uygulama/hooks/useYerlesim';
+import { klavyeModuAcikMi } from '@/tasarim/odak';
 import { ArrowLeftIcon, XIcon } from '@/tasarim/simge';
 import { etkinAlaniGoster, useGorunenKutu } from './useGorunenKutu';
 import stiller from './saha.module.css';
+
+/**
+ * Bazı tarayıcılar satıra dokununca kutuyu işaretten sonra odaklar. Arada uyarı açılıp liste
+ * kısalırsa kutuyu ekrana getirmek için listeyi kaydırır. Odak önce verilirse liste kaymaz.
+ */
+function oncedenOdakla(olay: MouseEvent) {
+  if (!(olay.target instanceof Element) || klavyeModuAcikMi()) return;
+  const kutu = olay.target.closest('label')?.control;
+  if (kutu?.matches('[type="checkbox"], [type="radio"]')) kutu.focus({ preventScroll: true });
+}
 
 /** Adımın kaydırılan içeriği. Başlık ekranın tek sorusudur. */
 export function Govde({ baslik, children }: { baslik: string; children: ReactNode }) {
@@ -18,7 +30,11 @@ export function Govde({ baslik, children }: { baslik: string; children: ReactNod
     // Yazmaya başlayınca alttaki ana düğme gelir ve bu alan kısalır. Yazılan alan örtülmez.
     const gozcu = new ResizeObserver(() => etkinAlaniGoster(oge));
     gozcu.observe(oge);
-    return () => gozcu.disconnect();
+    oge.addEventListener('click', oncedenOdakla, true);
+    return () => {
+      gozcu.disconnect();
+      oge.removeEventListener('click', oncedenOdakla, true);
+    };
   }, []);
   return (
     <div ref={govde} className={stiller.govde} data-kaydirma>
@@ -32,7 +48,11 @@ export function Govde({ baslik, children }: { baslik: string; children: ReactNod
 
 /** Ana düğmenin yeri. Telefonda ekranın altında, klavye açıkken klavyenin üstünde durur. */
 export function AltAlan({ children }: { children: ReactNode }) {
-  return <div className={stiller.altAlan}>{children}</div>;
+  return (
+    <div className={stiller.altAlan} data-kabuk-cubugu="alt">
+      {children}
+    </div>
+  );
 }
 
 export function Baglanti({ adres, children }: { adres: string; children: ReactNode }) {
@@ -43,25 +63,82 @@ export function Baglanti({ adres, children }: { adres: string; children: ReactNo
   );
 }
 
-/** Bağlantı kesilince ne olduğunu söyler. Bağlantı varken hiçbir şey çizmez. */
-export function BaglantiDurumu({ bekleyen, not = false }: { bekleyen: boolean; not?: boolean }) {
+/** Klavyeyle gelen kişi başlığı görür. Dokunan kişinin listesi yerinden oynamaz. */
+function basligaDon(uyari: HTMLElement) {
+  uyari
+    .closest('[data-sayfa="hizli-kayit"]')
+    ?.querySelector<HTMLElement>('[data-adim-basligi]')
+    ?.focus({ preventScroll: !klavyeModuAcikMi() });
+}
+
+/**
+ * Kapatma yalnız o kesintiyi gizler. Bekleyen işlem ve yeni uyarılar korunur.
+ * Not adımında `AltAlan` içinde, düğmelerin üstünde durur. Gelince satırlar ve düğmeler kaymaz.
+ */
+export function BaglantiDurumu({
+  bekleyen,
+  not = false,
+  kapatilabilir = false,
+}: {
+  bekleyen: boolean;
+  not?: boolean;
+  kapatilabilir?: boolean;
+}) {
   const { t } = useTranslation();
   const baglanti = useSahaBaglantisi();
-  const goster = bekleyen && baglanti !== 'var';
+  const uyari = useRef<HTMLDivElement>(null);
+  const sorun = bekleyen && baglanti !== 'var' ? baglanti : null;
+  const [kapatilan, setKapatilan] = useState<typeof sorun>(null);
+  if (kapatilan && kapatilan !== sorun) setKapatilan(null);
+  const acik = sorun !== null && kapatilan !== sorun;
+
+  useLayoutEffect(() => {
+    const oge = uyari.current;
+    if (!acik && oge?.contains(document.activeElement)) basligaDon(oge);
+    const adim = oge?.closest<HTMLElement>('[data-kabuk-cubugu="alt"]')?.parentElement;
+    if (!acik || !adim) return undefined;
+    // Uyarı düğmelerin üstünde açılınca liste alttan kısalır. Uyarı gidince aynı yer listenin
+    // sonunda kalır. Böylece listenin sonuna inen kişinin gördüğü satırlar kaymaz.
+    let boy = 0;
+    adim.style.removeProperty('--uyari-payi');
+    const gozcu = new ResizeObserver(() => {
+      boy = oge?.offsetHeight ?? 0;
+    });
+    if (oge) gozcu.observe(oge);
+    return () => {
+      gozcu.disconnect();
+      adim.style.setProperty('--uyari-payi', `calc(${boy}px + var(--sp-bosluk-b2))`);
+    };
+  }, [acik]);
+
   return (
-    <div role="status">
-      {goster ? (
-        <p className={stiller.bekleyen} data-parca="baglanti-durumu">
-          <strong>
-            {baglanti === 'oturum-yok'
-              ? t('saha:baglanti.oturumYok')
-              : baglanti === 'sunucu-yok'
-                ? t('saha:baglanti.sunucuYok')
-                : t(not ? 'saha:baglanti.notYok' : 'saha:baglanti.yok')}
-          </strong>{' '}
-          {t(baglanti === 'oturum-yok' ? 'saha:baglanti.girisYapin' : 'saha:baglanti.aciklama')}
-        </p>
-      ) : null}
+    <div ref={uyari} role="status" className={stiller.baglantiDurumu}>
+      <Acilir acik={acik}>
+        <div className={stiller.bekleyen} data-parca="baglanti-durumu">
+          <p>
+            <strong>
+              {baglanti === 'oturum-yok'
+                ? t('saha:baglanti.oturumYok')
+                : baglanti === 'sunucu-yok'
+                  ? t('saha:baglanti.sunucuYok')
+                  : t(not ? 'saha:baglanti.notYok' : 'saha:baglanti.yok')}
+            </strong>{' '}
+            {t(baglanti === 'oturum-yok' ? 'saha:baglanti.girisYapin' : 'saha:baglanti.aciklama')}
+          </p>
+          {kapatilabilir ? (
+            <IkincilDugme
+              yalnizSimge
+              aria-label={t('saha:baglanti.dismiss')}
+              title={t('saha:baglanti.dismiss')}
+              icon={<XIcon aria-hidden size={24} />}
+              onClick={(olay) => {
+                basligaDon(olay.currentTarget);
+                setKapatilan(sorun);
+              }}
+            />
+          ) : null}
+        </div>
+      </Acilir>
     </div>
   );
 }
@@ -87,7 +164,8 @@ export function Cerceve({
   children: ReactNode;
 }) {
   const { t } = useTranslation();
-  const telefonda = useYerlesim() === 'telefon';
+  const kabuk = useContext(KabukYerlesimi)?.yerlesim;
+  const telefonda = useEkranYerlesimi() === 'telefon' || kabuk === 'telefon';
   const kutu = useGorunenKutu<HTMLDivElement>();
   const oncekiAdim = useRef<string | null>(null);
 

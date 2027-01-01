@@ -6,6 +6,8 @@
  * - "Son 7 gün" bugünü de sayar. Hafta pazartesi başlar.
  * - Boş değer iki sıralama yönünde de sondadır.
  */
+import { telefonAnahtari } from '../crmTelefon';
+import { telefonUyar } from './crmSayfalama';
 import { sehirYaz } from './crmBolge';
 import {
   degersizMi,
@@ -50,6 +52,9 @@ function kuraliDenetle(kural: Record<string, unknown>, alanlar: readonly ListeAl
     throw new SuzgecGecersiz(`“${alan.ad}” alanının filtre değerini düzeltin.`);
   }
   // Eski kayıtlı görünümde şehir başka yazımla durabilir. Örnek: "istanbul".
+  if (alan.alan === 'eposta_turu' && Array.isArray(kural.deger)) {
+    kural.deger = kural.deger.map((x) => (x === 'Ücretsiz' ? 'Kişisel (Gmail gibi)' : x));
+  }
   if (alan.alan === 'sehir' && Array.isArray(kural.deger)) {
     kural.deger = kural.deger.map((x) => sehirYaz(String(x)));
   }
@@ -158,13 +163,23 @@ function sayiyaUyar({ islem, deger }: ListeKurali, x: number): boolean {
   return islem === 'kucuk' ? x < aranan : x <= aranan;
 }
 
-function metneUyar({ islem, deger }: ListeKurali, x: string): boolean {
+function metneUyar({ alan, islem, deger }: ListeKurali, x: string): boolean {
   const aranan = kucuk(deger).trim();
+  if (alan === 'telefon' && (islem === 'icerir' || islem === 'icermez'))
+    return telefonUyar(aranan, x) === (islem === 'icerir');
+  if (alan === 'telefon' && (islem === 'esit' || islem === 'esit-degil'))
+    return (telefonAnahtari(aranan) === telefonAnahtari(x)) === (islem === 'esit');
   if (islem === 'icerir') return x.includes(aranan);
   if (islem === 'icermez') return !x.includes(aranan);
   if (islem === 'esit') return x === aranan;
   if (islem === 'esit-degil') return x !== aranan;
   return islem === 'baslar' ? x.startsWith(aranan) : x.endsWith(aranan);
+}
+
+export function secimDegerleri(alan: string, deger: unknown): string[] {
+  return ['taraf', 'sektor', 'isletme_turu', 'telefon_turu', 'eposta_turu'].includes(alan)
+    ? String(deger).split('|')
+    : [String(deger)];
 }
 
 function kuralaUyar(
@@ -186,7 +201,10 @@ function kuralaUyar(
     case 'tarih':
       return tariheUyar(kural, String(deger).slice(0, 10), bugun);
     case 'secim':
-      return (kural.deger as string[]).includes(String(deger)) === (kural.islem === 'biri');
+      return (
+        secimDegerleri(kural.alan, deger).some((kod) => (kural.deger as string[]).includes(kod)) ===
+        (kural.islem === 'biri')
+      );
     default:
       return deger === kural.deger;
   }

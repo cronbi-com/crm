@@ -99,7 +99,7 @@ class SilmeTesti(AyarYalitimTesti):
         else:
             self.assertEqual(self.istek(SAHIP, "GET", f"crm/{tur}/{kod}")[0], 404)
 
-    def ornekler(self) -> dict[str, str]:
+    def ornekler(self, *, destek=True) -> dict[str, str]:
         """Her türden silinebilen bir kayıt."""
         urun = self.ekle(SAHIP, "crm/urunler", {"alanlar": {"ad": "Silinecek ürün", "birim_fiyat": 10, "kdv_yuzdesi": 20}})
         kurum = self.ekle(SAHIP, "crm/kurumlar", {"alanlar": {"ad": "Silinecek Kurum", "sektor": "Mobilya", "sehir": "Bursa", "sahip_kodu": "istoc-cozum-05"}})
@@ -108,8 +108,7 @@ class SilmeTesti(AyarYalitimTesti):
             "crm/kisiler",
             {"alanlar": {"ad": "Silinecek Kişi", "eposta": "silinecek@ornek.test", "telefon": "+90 555 000 09 09", "sahip_kodu": "istoc-cozum-05"}},
         )
-        talep = self.al(SAHIP, "crm/destek/talepler")["talepler"][0]["kod"]
-        return {
+        ornekler = {
             "adaylar": "ADY-0002",
             "firsatlar": "FRS-0009",
             "kisiler": (kisi.get("kisi") or kisi)["kod"],
@@ -117,8 +116,10 @@ class SilmeTesti(AyarYalitimTesti):
             "gorevler": "GRV-0002",
             "teklifler": "TKL-0002",
             "urunler": urun["kod"],
-            "destek/talepler": talep,
         }
+        if destek:
+            ornekler["destek/talepler"] = self.al(SAHIP, "crm/destek/talepler")["talepler"][0]["kod"]
+        return ornekler
 
 
 class TestHerTur(SilmeTesti):

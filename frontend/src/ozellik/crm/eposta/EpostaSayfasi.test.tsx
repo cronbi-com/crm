@@ -193,5 +193,9 @@ describe('E-posta sayfası', () => {
     expect(screen.queryByRole('textbox', { name: 'E-postanın metni' })).toBeNull();
     await userEvent.click(screen.getByText('Kısa e-posta'));
     expect(screen.getByRole('textbox', { name: 'E-postanın metni' })).toHaveValue('Merhaba');
+    expect(await screen.findByText('Yazdıklarınız kaydedildi.')).toBeVisible();
+    expect(Object.values(crmDeposu().eposta.taslaklar)).toContainEqual(
+      expect.objectContaining({ metinler: expect.objectContaining({ 'kisa:govde': 'Merhaba' }) }),
+    );
   }, 30_000);
 });

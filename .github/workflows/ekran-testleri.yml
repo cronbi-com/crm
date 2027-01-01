@@ -27,14 +27,18 @@ jobs:
         tarayici: [chromium]
         parca: [1/12, 2/12, 3/12, 4/12, 5/12, 6/12, 7/12, 8/12, 9/12, 10/12, 11/12, 12/12]
         include:
-          - { tarayici: webkit, parca: 1/8 }
-          - { tarayici: webkit, parca: 2/8 }
-          - { tarayici: webkit, parca: 3/8 }
-          - { tarayici: webkit, parca: 4/8 }
-          - { tarayici: webkit, parca: 5/8 }
-          - { tarayici: webkit, parca: 6/8 }
-          - { tarayici: webkit, parca: 7/8 }
-          - { tarayici: webkit, parca: 8/8 }
+          - { tarayici: webkit, parca: 1/12 }
+          - { tarayici: webkit, parca: 2/12 }
+          - { tarayici: webkit, parca: 3/12 }
+          - { tarayici: webkit, parca: 4/12 }
+          - { tarayici: webkit, parca: 5/12 }
+          - { tarayici: webkit, parca: 6/12 }
+          - { tarayici: webkit, parca: 7/12 }
+          - { tarayici: webkit, parca: 8/12 }
+          - { tarayici: webkit, parca: 9/12 }
+          - { tarayici: webkit, parca: 10/12 }
+          - { tarayici: webkit, parca: 11/12 }
+          - { tarayici: webkit, parca: 12/12 }
     defaults:
       run:
         working-directory: frontend

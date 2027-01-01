@@ -3,6 +3,7 @@
 Kabul cümlesi: Satış ekibi il, ilçe ve iş merkezi seçer. İSTOÇ'taki bütün adaylar ve kurumlar tek listede görünür.
 """
 
+import re
 from unittest.mock import patch
 
 import frappe
@@ -36,6 +37,55 @@ class TestBolgeFiltresi(SuzgecTesti):
         sayfali, govdeler = self.butun_sayfalar(SAHIP, "aday", 1, kosul=k)
         self.assertEqual({a["kod"] for a in sayfali}, set(self.adaylar[:2]))
         self.assertEqual({g["sayfalama"]["toplam"] for g in govdeler}, {2})
+
+    def aday_okumalari(self, cagir=None, **sorgu) -> tuple[dict, list[tuple[str, int]]]:
+        """İsteğin aday tablosundan okudukları: `(yanıt, [(sorgu, satır sayısı)])`. `cagir` yoksa istek bir sayfalık aday listesidir."""
+        okunan, asil = [], frappe.db.sql
+
+        def say(sorgu_, *girdiler, **ek):
+            sonuc = asil(sorgu_, *girdiler, **ek)
+            # Yalnız ilk tablo sayılır. Görev sorgusunun iç sorgusu da aday tablosuna bakar.
+            tablo = re.search(r"\bfrom `tab([^`]+)`", str(sorgu_), re.I)
+            if tablo and tablo[1] == "CRM Lead":
+                okunan.append((str(sorgu_), len(sonuc or ())))
+            return sonuc
+
+        with patch.object(frappe.db, "sql", say):
+            govde = cagir() if cagir else self.sayfa(SAHIP, "aday", 1, 1, **sorgu)
+        return govde, okunan
+
+    def test_bolge_suzgeci_yalniz_uyan_adaylarin_gereken_sutunlarini_okur(self):
+        """On binlerce adayda süzgeç bekletmez: uymayan aday ve uzun metin sütunları okunmaz."""
+        self.assertGreater(len(self.kodlar(SAHIP, "aday")), 3)
+        govde, okunan = self.aday_okumalari(kosul=kosul(("is_merkezi", "biri", ["İSTOÇ"])))
+        self.assertEqual(govde["sayfalama"]["toplam"], 2)
+        self.assertLessEqual(max(adet for _, adet in okunan), 2)
+        # Sayım, uyan adaylar, sayfadaki adayın satırı ve "Aramayın" diyenlerin numaraları. Aday başına sorgu yoktur.
+        self.assertEqual(len(okunan), 4, [metin for metin, _ in okunan])
+
+    def test_suzgec_ve_arama_uzun_metinleri_yalniz_sayfadaki_aday_icin_okur(self):
+        for sorgu in (
+            {"kosul": kosul(("is_merkezi", "biri", ["İSTOÇ"]))},
+            {"kosul": kosul(("sehir", "dolu"))},
+            {"durum": "yeni"},
+            {"adim": "arama"},
+            {"ara": "a"},
+            {"sirala": "ad"},
+        ):
+            _, okunan = self.aday_okumalari(**sorgu)
+            for metin, adet in okunan:
+                if "sp_ozel" in metin or "sp_ihtiyac" in metin:
+                    self.assertLessEqual(adet, 1, sorgu)
+
+    def test_bolge_penceresinin_sayilari_adaylari_bir_kez_ve_dar_okur(self):
+        """Pencere yalnız üç bölge alanını ister. Öteki sütunlar, görevler ve görüşmeler okunmaz."""
+        sorgu = {"liste": "aday", "alanlar": "sehir,ilce,is_merkezi", "kosul": kosul(("is_merkezi", "biri", ["İSTOÇ"]))}
+        govde, okunan = self.aday_okumalari(lambda: self.govde(SAHIP, "crm/liste-ozeti", **sorgu))
+        self.assertEqual([a["alan"] for a in govde["alanlar"]], ["sehir", "ilce", "is_merkezi"])
+        self.assertEqual(govde["toplam"], 2)
+        self.assertEqual(len(okunan), 1, [metin for metin, _ in okunan])
+        for sutun in ("sp_ozel", "sp_ihtiyac", "lead_name", "sp_ilgi", "tabCRM Task", "tabSP CRM Hareket"):
+            self.assertNotIn(sutun, okunan[0][0])
 
     def test_eski_yazimla_saklanan_filtre_calisir(self):
         self.assertEqual(self.kodlar(SAHIP, "kurum", kosul=kosul(("sehir", "biri", ["ISTANBUL"]))), self.kodlar(SAHIP, "kurum", kosul=kosul(("sehir", "biri", ["İstanbul"]))))

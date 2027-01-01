@@ -74,6 +74,29 @@ liste_ozeti:
         description: Özeti istenen liste.
         schema:
           $ref: ../openapi.yaml#/components/schemas/CrmListeAdi
+      - name: alanlar
+        in: query
+        required: false
+        description: >-
+          Özeti istenen alanların adlarını virgülle ayırın. Örneğin `sehir,ilce,is_merkezi` yazın.
+          Alan seçmezseniz bütün alanlar gelir. Toplam kayıt sayısı değişmez.
+          Listede bulunmayan alanlarda sunucu 400 `suzgec-gecersiz` hatası verir.
+        schema:
+          type: string
+          maxLength: 2000
+      - name: metin_baslangici
+        in: query
+        description: Genişletilen metin alanında atlanacak seçenek sayısı. Önceki sayfalar toplamı değiştirmez.
+        schema:
+          type: integer
+          minimum: 0
+          maximum: 999999999
+          default: 0
+      - name: metin_alani
+        in: query
+        description: Bu metin alanında en çok 200 seçenek gelir. Öteki alanlarda sınır altıdır.
+        schema:
+          type: string
       - $ref: ../openapi.yaml#/components/parameters/CrmKosul
       - name: durum
         in: query

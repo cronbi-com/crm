@@ -935,6 +935,8 @@ def sahip_yaz(doc, method=None) -> None:
     Kişinin ve kurumun `sp_sahip` alanını bu uygulamanın kendi uçları yazar. Örnek: aday fırsata dönüşürken
     kişinin sahibi adayın sorumlusu olur. Kanca o alanı doldursaydı sahip yanlış kişi olurdu.
     """
+    if frappe.flags.get("sp_segment_plan") and doc.doctype == "CRM Lead" and doc.flags.get("sp_sorumlusuz"):
+        return
     alanlar = SAHIP_ALANLARI.get(doc.doctype)
     if not alanlar or "owner" in alanlar or doc.get(alanlar[0]):
         return
