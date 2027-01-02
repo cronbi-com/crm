@@ -19,17 +19,45 @@ import {
 export type YolGrubu = 'arama' | 'ilgi' | 'tanisma' | 'abonelik';
 export const YOL: readonly YolGrubu[] = ['arama', 'ilgi', 'tanisma', 'abonelik'];
 
+interface SecimAni {
+  grup: YolGrubu;
+  durum: string;
+  /** Kişinin baktığı kaydın sürümü. Kayıt sonra değiştiyse sunucu hiçbir şey yazmaz. */
+  surum: string;
+}
+
 /** Sonraki adımı açan durumun kodu. Kurulum ya da Demo adımında bu durumu katalog `bitirir` ile söyler. */
 const ACAN_DURUM = { arama: 'gorusuldu', ilgi: 'ilgileniyor' } as const;
 
+/** Arama sonuçlarının ekrandaki sırası. En sık seçilen başta, "Aranacak" en sondadır. */
+const ARAMA_SIRASI = [
+  'acmadi',
+  'gorusuldu',
+  'tekrar-aranacak',
+  'ulasilamadi',
+  'numara-yanlis',
+  'aramayin',
+];
+
+/** Katalogdaki yeni bir durum kaybolmaz. Bilinen sonuçların ardına, "Aranacak" durumunun önüne gelir. */
+function aramaYeri(kod: string): number {
+  if (kod === 'aranacak') return ARAMA_SIRASI.length + 1;
+  const yer = ARAMA_SIRASI.indexOf(kod);
+  return yer === -1 ? ARAMA_SIRASI.length : yer;
+}
+
 export const yolGrubuMu = (kod: string): kod is YolGrubu => YOL.some((g) => g === kod);
 
-export function useDurumSecici(aday: Aday, personel: boolean) {
+/** `etkin` yanlışsa durum listesi istenmez. Yalnız okuyan kullanıcı durum seçmez. */
+export function useDurumSecici(aday: Aday, personel: boolean, etkin = true) {
   const { t } = useTranslation();
-  const katalog = useDurumKatalogu();
+  const katalog = useDurumKatalogu(etkin);
   const [acik, setAcik] = useState<YolGrubu | null>(null);
-  const [secilen, setSecilen] = useState<string | null>(null);
+  /** Seçim, kişinin o an gördüğü grup ve sürümle durur. Kayıt arkada yenilenince ikisi de değişmez. */
+  const [secimAni, setSecimAni] = useState<SecimAni | null>(null);
+  const [eskiyen, setEskiyen] = useState<{ durum: string; cevaplar: DurumCevaplari } | null>(null);
   const [cevaplar, setCevaplar] = useState<DurumCevaplari>({});
+  const secilen = secimAni?.durum ?? null;
 
   // Randevunun saati, adayın sorumlusunun boş saatlerinden seçilir.
   const randevuVeriliyor = secilen === 'planlandi';
@@ -58,7 +86,7 @@ export function useDurumSecici(aday: Aday, personel: boolean) {
     return YOL.find((kod) => seciliDurum(kod)?.kapatir) ?? 'arama';
   }
   const sira = siradaki();
-  const acikKod = acik ?? sira;
+  const acikKod = secimAni?.grup ?? acik ?? sira;
 
   function acilir(kod: YolGrubu): boolean {
     if (aramayin) return kod === 'arama';
@@ -122,12 +150,15 @@ export function useDurumSecici(aday: Aday, personel: boolean) {
 
   const acikGrup = gruplar.find((g) => g.kod === acikKod) ?? null;
   // Fırsata dönüşen adayda Arama grubunda yalnız "Aramayın" seçilir.
-  const durumlar = (acikGrup?.durumlar ?? []).filter(
+  const gorunen = (acikGrup?.durumlar ?? []).filter(
     (d) => !donustu || aramayin || acikKod !== 'arama' || d.kod === 'aramayin',
   );
+  const durumlar =
+    acikKod === 'arama' ? gorunen.toSorted((a, b) => aramaYeri(a.kod) - aramaYeri(b.kod)) : gorunen;
 
   function birak() {
-    setSecilen(null);
+    setSecimAni(null);
+    setEskiyen(null);
     setCevaplar({});
   }
 
@@ -135,6 +166,8 @@ export function useDurumSecici(aday: Aday, personel: boolean) {
     hazir: gruplar.length > 0,
     /** Bu müşterinin kaydını yalnız yönetim yeniden açar. */
     kilitli: aramayin && !personel,
+    /** "Aramayın" denen kaydı yeniden açabilir mi? Sunucunun kuralı: `aday_durumu._denetle`. */
+    yenidenAcar: personel,
     gruplar: gruplar.map((g) => ({
       kod: g.kod,
       ad: g.ad,
@@ -147,6 +180,8 @@ export function useDurumSecici(aday: Aday, personel: boolean) {
     soru: acikGrup?.soru ?? '',
     durumlar,
     kayitli: aday[acikKod],
+    /** Kayıtlı durum daha önceki bir aramanın sonucu mu? Kişi yeniden arayınca aynısını seçebilir. */
+    kayitliSonuc: acikKod === 'arama' && aday.arama !== 'aranacak',
     secilen: durumlar.find((d) => d.kod === secilen) ?? null,
     eposta:
       katalog.data?.gruplar
@@ -169,10 +204,20 @@ export function useDurumSecici(aday: Aday, personel: boolean) {
     },
     durumSec: (kod: string) => {
       birak();
-      if (kod !== secilen) setSecilen(kod);
+      if (kod === secilen) return;
+      setSecimAni({ grup: acikKod, durum: kod, surum: aday.surum });
+      setAcik(acikKod);
+      // Kişi aynı durumu yeniden seçerse verdiği cevapları yeniden yazmaz.
+      if (eskiyen?.durum === kod) setCevaplar(eskiyen.cevaplar);
     },
     /** Kaydedilecek seçim. Durum seçilmediyse boştur. */
-    secim: acikGrup && secilen ? { grup: acikGrup.kod, durum: secilen, cevaplar } : null,
+    secim: secimAni ? { ...secimAni, cevaplar } : null,
+    /** Kayıt bu sırada değişti. Seçim kalkar, kişi güncel durumu görür ve yeniden seçer. */
+    eskidi: () => {
+      birak();
+      setAcik(null);
+      if (secilen) setEskiyen({ durum: secilen, cevaplar });
+    },
     /** Kayıttan sonra seçim silinir ve sırası gelen grup açılır. */
     sifirla: () => {
       birak();

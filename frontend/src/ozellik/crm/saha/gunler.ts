@@ -11,6 +11,13 @@ export function gunEkle(gun: string, adet: number): string {
   return an.toISOString().slice(0, 10);
 }
 
+/** Gün hafta sonuysa sonraki ilk iş günü. Sunucudaki `ilk_is_gunu` ile aynı kuraldır. */
+export function isGunu(gun: string): string {
+  const haftaninGunu = new Date(`${gun}T00:00:00Z`).getUTCDay();
+  if (haftaninGunu === 6) return gunEkle(gun, 2);
+  return haftaninGunu === 0 ? gunEkle(gun, 1) : gun;
+}
+
 export interface GunKutusu {
   tarih: string;
   /** Kaç gün sonra. 0 bugün, 1 yarındır. */
@@ -28,6 +35,23 @@ export function gunKutulari(bugun: string, adet: number): GunKutusu[] {
     const [gun = '', ayAdi = '', , gunAdi = ''] = tarih(gunu).split(' ');
     return { tarih: gunu, sira, gun: `${gun} ${ayAdi}`, gunAdi };
   });
+}
+
+export interface TakipGunu extends Omit<GunKutusu, 'sira'> {
+  /** `is-gunu`: yarın hafta sonudur. Düğmede "Yarın" yerine günün adı yazar. */
+  kimlik: 'yarin' | 'is-gunu' | 'haftaya';
+}
+
+/** Tek dokunuşla seçilen iki takip günü. Bugünü ve sonraki iş gününü sunucu verir. */
+export function takipGunleri(bugun: string, sonrakiIsGunu: string): TakipGunu[] {
+  // Hafta sonunda sayılan hafta da iş gününden başlar. İki düğme aynı günü göstermez.
+  const haftaya = gunEkle(isGunu(bugun), 7);
+  const yaz = (kimlik: TakipGunu['kimlik'], gunu: string): TakipGunu[] =>
+    gunKutulari(gunu, 1).map(({ gun, gunAdi }) => ({ kimlik, tarih: gunu, gun, gunAdi }));
+  return [
+    ...yaz(sonrakiIsGunu === gunEkle(bugun, 1) ? 'yarin' : 'is-gunu', sonrakiIsGunu),
+    ...yaz('haftaya', haftaya),
+  ];
 }
 
 /** "10:30" → "10.30". Türkçede saat ile dakika nokta ile ayrılır. */

@@ -63,7 +63,9 @@ export function useKayitGecisi<A extends string>(
   const sutun = liste.adimCoz(arama.sutun);
 
   const baglanti = (komsu: Komsu | null | undefined) =>
-    komsu ? { ad: komsu.ad, adres: kayitAdresi(liste, komsu.kod, arama, sutun) } : null;
+    komsu
+      ? { kod: komsu.kod, ad: komsu.ad, adres: kayitAdresi(liste, komsu.kod, arama, sutun) }
+      : null;
   const sonraki = baglanti(data?.sonraki);
 
   let yer: string | null = null;
@@ -81,6 +83,10 @@ export function useKayitGecisi<A extends string>(
     yer,
     listedeDegil: data?.sira === null,
     sonrakineGec: sonraki ? () => void gezin({ to: sonraki.adres }) : null,
+    /** Yazılanlar az önce kaydedildi. Yeni kayıt en üstten okunur. */
+    kaydedinceSonrakineGec: sonraki
+      ? () => void gezin({ to: sonraki.adres, resetScroll: true })
+      : null,
   };
 }
 

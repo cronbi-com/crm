@@ -13,6 +13,7 @@ import type { TFunction } from 'i18next';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { sayi } from '@/uygulama/bicim';
+import { AKIS_SORGUSU } from './adimli/akisSorgusu';
 
 /**
  * Bir sayfadaki satır sayısı. Görünümün satırı ne kadar yer tutuyorsa sayfa o kadar kısadır.
@@ -184,12 +185,13 @@ export function useSayfalama<T>({
 
 /**
  * Adres sorgusundan pencere anahtarı kurar. Süzgeç, arama, hafta ve görünüm adreste durur.
- * Bunlardan biri değişince anahtar değişir. Seçili kayıt anahtara girmez: seçim listeyi başa almaz.
+ * Bunlardan biri değişince anahtar değişir. Seçili kayıt ve onun adımı anahtara girmez:
+ * ikisi de listeyi başa almaz.
  */
 export function adresAnahtari(arama: Record<string, unknown>): string {
   return JSON.stringify(
     Object.entries(arama)
-      .filter(([ad]) => ad !== 'secili')
+      .filter(([ad]) => ad !== 'secili' && ad !== AKIS_SORGUSU)
       .sort(([x], [y]) => x.localeCompare(y)),
   );
 }

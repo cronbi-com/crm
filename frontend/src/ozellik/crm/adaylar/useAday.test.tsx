@@ -67,10 +67,13 @@ describe('useAday', () => {
     const kayit = ciz('ADY-0001');
     const m = await bekle(kayit, (x) => x.durum === 'hazir' && x.izin.hazir);
     act(() => m.durumDegistir('gorusuluyor'));
-    const sonra = await bekle(kayit, (x) => x.aday?.durum === 'gorusuluyor' && !x.durumBekliyor);
-    expect(sonra.durumSonucu).toBe('Adayın durumunu “İlgi: Anlatılmadı” yaptınız.');
+    const sonra = await bekle(
+      kayit,
+      (x) => x.aday?.durum === 'gorusuluyor' && x.kayit.hal === 'oldu',
+    );
+    expect(sonra.kayit.sonuc).toBe('Adayın durumunu “İlgi: Anlatılmadı” yaptınız.');
     expect(sonra.hareketler[0]?.cumle).toBe('Durumu “Görüşülüyor” yaptınız.');
-    expect(sonra.durumHatasi).toBeNull();
+    expect(sonra.kayit.hata).toBeNull();
   });
 
   it('sürüm eskiyse sunucunun cümlesini gösterir ve kaydı değiştirmez', async () => {
@@ -88,9 +91,9 @@ describe('useAday', () => {
       ),
     );
     act(() => m.durumDegistir('kayip'));
-    const sonra = await bekle(kayit, (x) => x.durumHatasi !== null);
-    expect(sonra.durumHatasi).toBe(
-      'Bu kayıt siz bakarken değişti. Sayfayı yenileyin ve yeniden deneyin.',
+    const sonra = await bekle(kayit, (x) => x.kayit.hata !== null);
+    expect(sonra.kayit.hata).toBe(
+      'Durum değişmedi. Bu kayıt siz bakarken değişti. Sayfayı yenileyin ve yeniden deneyin.',
     );
     expect(sonra.aday?.durum).toBe('yeni');
   });
@@ -280,6 +283,15 @@ describe('görev kutusunun anında görünen değeri', () => {
     expect(sonra.gorevIslemi.hata).toBe('Bu kayıt değişti.');
     expect(sonra.gorevIslemi.tamamMi(gorev)).toBe(false);
   });
+
+  it('görev isteğinin cevabı gelmezse "yapılamadı" demez', async () => {
+    const kayit = ciz('ADY-0001');
+    const m = await bekle(kayit, (x) => x.gorevler.length > 0 && x.izin.hazir);
+    sunucu.use(http.patch('*/api/v1/crm/gorevler/:kod', () => HttpResponse.error()));
+    act(() => m.gorevIslemi.degistir(m.gorevler[0] as never));
+    const sonra = await bekle(kayit, (x) => x.gorevIslemi.hata !== null);
+    expect(sonra.gorevIslemi.hata).toMatch(/^Cevap gelmedi\. Kayıt yapılmış olabilir\./);
+  });
 });
 
 describe('useAday: sorumlu ve dönüştürme', () => {
@@ -315,8 +327,11 @@ describe('useAday: sorumlu ve dönüştürme', () => {
     const kayit = ciz('ADY-0001', 'sahip');
     const m = await bekle(kayit, (x) => x.durum === 'hazir' && x.sorumlular.length > 0);
     act(() => m.sorumluDegistir('istoc-cozum-03'));
-    const sonra = await bekle(kayit, (x) => x.aday?.sahip_kodu === 'istoc-cozum-03');
-    expect(sonra.durumSonucu).toBe('Satış temsilcisini değiştirdiniz.');
+    const sonra = await bekle(
+      kayit,
+      (x) => x.aday?.sahip_kodu === 'istoc-cozum-03' && x.kayit.hal === 'oldu',
+    );
+    expect(sonra.kayit.sonuc).toBe('Satış temsilcisini değiştirdiniz.');
     expect(sonra.hareketler[0]?.tur).toBe('atama');
   });
 
@@ -337,7 +352,7 @@ describe('useAday: sorumlu ve dönüştürme', () => {
     act(() => m.sorumluDegistir('istoc-cozum-03'));
     // İstek gitmez. Bu yüzden sonuç da hata da yazmaz ve aday değişmez.
     const sonra = await bekle(kayit, (x) => x.durum === 'hazir');
-    expect([sonra.durumSonucu, sonra.durumHatasi]).toEqual([null, null]);
+    expect([sonra.kayit.sonuc, sonra.kayit.hata]).toEqual([null, null]);
     expect(sonra.aday?.durum).toBe(m.aday?.durum);
     expect(istek).toBe(0);
   });

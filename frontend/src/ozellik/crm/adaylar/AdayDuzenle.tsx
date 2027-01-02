@@ -3,7 +3,6 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import crm from '../ortak/crm.module.css';
 import { FormCekmecesi } from '../ortak/FormCekmecesi';
-import { IslemDurumu } from '../ortak/GorevListesi';
 import { KayitYonetimi } from '../ortak/silme/KayitYonetimi';
 import { useDuzenleme } from '../ortak/silme/useDuzenleme';
 import { useAcilisKaydi } from '../ortak/useAcilisKaydi';
@@ -33,6 +32,9 @@ function DonusenYollari({ firsatKodu }: { firsatKodu: string }) {
   );
 }
 
+/** Kişi bu adayın bilgisini yazabilir mi? */
+export const duzenlenirMi = (model: AdayModeli) => model.izin.yazabilir && model.duzenleme !== null;
+
 /**
  * Adayın "Düzenleyin" ve "Silin" düğmeleri ile düzenleme çekmecesi. Bilgiler şu an değiştirilemiyorsa nedeni yazar.
  * Kararı sunucu verir. Örneğin fırsata dönüşen aday düzenlenmez.
@@ -41,7 +43,7 @@ function DonusenYollari({ firsatKodu }: { firsatKodu: string }) {
 export function AdayDuzenle({ model, aday }: { model: AdayModeli; aday: Aday }) {
   const { t } = useTranslation();
   const { acik, ac, kapat: formuKapat } = useDuzenleme();
-  const duzenlenir = model.izin.yazabilir && model.duzenleme !== null;
+  const duzenlenir = duzenlenirMi(model);
   // Açık form, aday o sırada fırsata dönüşse de kapanmaz. Yazılanlar kalır ve nedeni sunucu söyler.
   const [formAcik, setFormAcik] = useState(false);
   const acilir = acik && duzenlenir && (formAcik || model.duzenleme?.acik === true);
@@ -50,7 +52,6 @@ export function AdayDuzenle({ model, aday }: { model: AdayModeli; aday: Aday }) 
     formAcik,
     model.duzenlemeDegerleri ? { degerler: model.duzenlemeDegerleri, surum: aday.surum } : null,
   );
-  const [sonuc, setSonuc] = useState<string | null>(null);
   const onay = useBenzerOnayi({
     aday: { kod: aday.kod, surum: acilis.surum, guncelSurum: aday.surum },
     birlesince: formuKapat,
@@ -69,19 +70,19 @@ export function AdayDuzenle({ model, aday }: { model: AdayModeli; aday: Aday }) 
       if (onayli && acilis.eskidiMi(h)) return;
       throw h;
     }
-    setSonuc(t('crm:aday.duzenlendi'));
     formuKapat();
   }
 
   return (
     <>
       <KayitYonetimi
+        sikisik
         duzenle={
           duzenlenir
             ? {
                 etiket: t('crm:aday.duzenle'),
                 ac: () => {
-                  setSonuc(null);
+                  model.kayit.yaz(null);
                   ac();
                 },
                 engel: model.duzenleme?.acik ? null : model.duzenleme?.cumle,
@@ -94,7 +95,6 @@ export function AdayDuzenle({ model, aday }: { model: AdayModeli; aday: Aday }) 
         silinmez={aday.durum === 'donustu'}
         sil={{ tur: 'adaylar', kod: aday.kod, ad: aday.ad, surum: aday.surum }}
       />
-      <IslemDurumu sonuc={sonuc} hata={null} />
       <FormCekmecesi
         acik={formAcik}
         kapat={kapat}

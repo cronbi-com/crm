@@ -5,10 +5,13 @@ import type { ReactNode } from 'react';
 export function HucreBaglantisi({
   adres,
   className,
+  tiklandi,
   children,
 }: {
   adres: string;
   className?: string;
+  /** `tel:` ve `mailto:` bağlantısına basılınca çalışır. Bağlantıyı engellemez. */
+  tiklandi?: (() => void) | undefined;
   children: ReactNode;
 }) {
   if (adres.startsWith('/')) {
@@ -19,7 +22,7 @@ export function HucreBaglantisi({
     );
   }
   return (
-    <a href={adres} className={className}>
+    <a href={adres} className={className} onClick={tiklandi}>
       {children}
     </a>
   );

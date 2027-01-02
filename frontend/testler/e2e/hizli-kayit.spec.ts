@@ -4,6 +4,7 @@
  */
 import { expect, test, type Page } from '@playwright/test';
 import { hareketBitsin } from '../hareketYardimci';
+import { adimaGit, kaynagiAc } from './akisYardimci';
 import {
   ac,
   anaDugmeSayisi,
@@ -23,6 +24,10 @@ import {
   secenek,
   soru,
 } from './kartYardimci';
+
+/** Notun listedeki satırı. Son not üst kartta da yazar. Tek kayıt, listedeki satırla sayılır. */
+const kayitliNot = (page: Page, metin: string) =>
+  page.getByRole('list', { name: 'Notlar' }).getByText(metin);
 
 const YOL = '/crm/hizli-kayit';
 /** Numara alanı klavye açıkken bu boyda bir ekranda kalır: 480 − 230 piksellik sayı klavyesi. */
@@ -117,9 +122,10 @@ test('320 × 480: yeni müşteri, iki hazır not ve randevu', async ({ page }) =
   await dugme(page, 'Kaydı açın').click();
   await expect(page.getByRole('heading', { name: 'Deniz Örnek' }).first()).toBeVisible();
   await expect(page.getByText('Broşür verdim.').first()).toBeVisible();
-  // Aday sayfasında da aynı iki iş tek dokunuştadır.
-  await expect(dugme(page, 'Not ekleyin')).toBeVisible();
-  await expect(dugme(page, 'Randevu verin')).toBeVisible();
+  // Aday sayfasının son adımında da aynı iki iş durur.
+  await adimaGit(page, 'sonrasi');
+  await expect(page.getByRole('button', { name: 'Hazır not ekleyin' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Randevu verin' })).toBeVisible();
 });
 
 test('klavye açıkken etkin alan ve ana düğme görünür kalır', async ({ page }) => {
@@ -436,8 +442,9 @@ test.describe('Bağlantı uyarısı', () => {
       await soru(page, 'Kayıt tamam');
       expect(kabuklar.size).toBe(1);
       await dugme(page, 'Kaydı açın').tap();
-      await expect(page.getByText('Fiyat sordu.')).toHaveCount(1);
-      await expect(page.getByText('Teslim günü')).toHaveCount(1);
+      await kaynagiAc(page, 'notlar');
+      await expect(kayitliNot(page, 'Fiyat sordu.')).toHaveCount(1);
+      await expect(kayitliNot(page, 'Teslim günü')).toHaveCount(1);
     });
   }
 
@@ -564,7 +571,8 @@ for (const tus of ['Enter', 'Space']) {
     await context.setOffline(false);
     await soru(page, 'Kayıt tamam');
     await dugme(page, 'Kaydı açın').click();
-    await expect(page.getByText('Fiyat sordu.')).toHaveCount(1);
+    await kaynagiAc(page, 'notlar');
+    await expect(kayitliNot(page, 'Fiyat sordu.')).toHaveCount(1);
     expect(kayitSayisi).toBe(1);
   });
 }
@@ -590,7 +598,8 @@ test('internet kesilince yazılan bekler, bağlantı gelince bir kez gider', asy
   await dugme(page, 'Randevu yok, bitirin').click();
   await soru(page, 'Kayıt tamam');
   await dugme(page, 'Kaydı açın').click();
-  await expect(page.getByText('Fiyat sordu.')).toHaveCount(1);
+  await kaynagiAc(page, 'notlar');
+  await expect(kayitliNot(page, 'Fiyat sordu.')).toHaveCount(1);
 });
 
 test('saat o sırada dolarsa en yakın boş saatler görünür', async ({ page }) => {
@@ -662,6 +671,7 @@ test('büyük fotoğraf küçülür, konumu silinir ve kayda eklenir', async ({ 
   await dugme(page, 'Randevu yok, bitirin').click();
   await soru(page, 'Kayıt tamam');
   await dugme(page, 'Kaydı açın').click();
+  await kaynagiAc(page, 'kisiler');
   await dugme(page, 'Kartviziti açın: Deniz Örnek').click();
   await expect(page.getByRole('img', { name: 'Deniz Örnek kartının ön yüzü' })).toBeVisible();
 });

@@ -13,6 +13,7 @@ import { IkincilDugme } from '@/katalog/IkincilDugme';
 import { YukleniyorDurumu } from '@/katalog/YukleniyorDurumu';
 import { ListeDuzeni } from '@/katalog/ListeDuzeni';
 import { useGorunum } from '../ortak/useGorunum';
+import { useTutulanKayit, YarimIsBaglami } from '../ortak/yarimIs';
 import { ADAY_GORUNUMLERI, type AdayGorunumu } from './gorunumler';
 import { FileArrowUpIcon } from '@/tasarim/simge';
 import { useYerlesim } from '@/uygulama/hooks/useYerlesim';
@@ -36,19 +37,24 @@ import { useAdayListesi, type AdayListesiModeli } from './useAdayListesi';
 // Öteki görünümler ayrı parçadır (chunk). Yalnız seçilince indirilir.
 const AdayGorunumleri = lazy(() => import('./AdayGorunumleri'));
 
+function AramadaYok({ temizle }: { temizle: () => void }) {
+  const { t } = useTranslation();
+  return (
+    <BosDurum
+      baslik={t('crm:adaylar.liste.aramadaYok')}
+      aciklama={t('crm:adaylar.liste.aramadaYokAciklama')}
+      eylem={<IkincilDugme onClick={temizle}>{t('crm:suzgec.temizle')}</IkincilDugme>}
+    />
+  );
+}
+
 function Liste({ model, secim }: { model: AdayListesiModeli; secim: TopluSecim }) {
   const { t } = useTranslation();
   const izin = useIzinler();
   const telefonda = useYerlesim() === 'telefon';
   const cekmece = useKartCekmecesi();
   if (model.aramadaYok) {
-    return (
-      <BosDurum
-        baslik={t('crm:adaylar.liste.aramadaYok')}
-        aciklama={t('crm:adaylar.liste.aramadaYokAciklama')}
-        eylem={<IkincilDugme onClick={model.temizle}>{t('crm:suzgec.temizle')}</IkincilDugme>}
-      />
-    );
+    return <AramadaYok temizle={model.temizle} />;
   }
   return (
     <section className={stiller.bolum} aria-label={t('crm:adaylar.liste.baslik')}>
@@ -165,16 +171,21 @@ export default function AdayListesi({ adresKimligi }: { adresKimligi: string }) 
     }
   }
 
-  let govde: ReactNode;
+  // Yarım notu olan aday, liste süzülürken ekranda kalır. Not sorulmadan silinmez.
+  const bolunmus = gorunum.secili === 'bolunmus' && yerlesim === 'masaustu';
+  const { tutulan, yuzey } = useTutulanKayit(bolunmus);
+
+  /** Liste çizilemiyorsa yerine yazan parça: yükleniyor, yetki yok, hata ya da boş. */
+  let durum: ReactNode = null;
   // Tablo eski satırlarını tutar. Böylece sütun başlığındaki odak kaybolmaz.
   if (model.yukleniyor || (model.yenileniyor && gorunum.secili !== 'tablo')) {
-    govde = <YukleniyorDurumu bicim="liste" metin={t('crm:durum.yukleniyor')} />;
+    durum = <YukleniyorDurumu bicim="liste" metin={t('crm:durum.yukleniyor')} />;
   } else if (model.yetkiYok) {
-    govde = <BilgiKutusu>{t('crm:durum.yetkiYok')}</BilgiKutusu>;
+    durum = <BilgiKutusu>{t('crm:durum.yetkiYok')}</BilgiKutusu>;
   } else if (model.filtreHatasi) {
-    govde = <FiltreHatasi denetim={model.denetim} mesaj={model.hataMesaji} />;
+    durum = <FiltreHatasi denetim={model.denetim} mesaj={model.hataMesaji} />;
   } else if (model.hata) {
-    govde = (
+    durum = (
       <HataDurumu
         baslik={t('crm:durum.hataBaslik')}
         aciklama={model.hataMesaji}
@@ -182,9 +193,9 @@ export default function AdayListesi({ adresKimligi }: { adresKimligi: string }) 
       />
     );
   } else if (model.filtredeYok && filtreUygulanirMi(gorunum.secili)) {
-    govde = <FiltreBos denetim={model.denetim} />;
+    durum = <FiltreBos denetim={model.denetim} />;
   } else if (model.bos) {
-    govde = model.suzgec.adim ? (
+    durum = model.suzgec.adim ? (
       <BosDurum
         baslik={t('crm:adaylar.bos.durumBaslik')}
         eylem={
@@ -196,13 +207,28 @@ export default function AdayListesi({ adresKimligi }: { adresKimligi: string }) 
     ) : (
       <BosDurum baslik={t('crm:adaylar.bos.baslik')} aciklama={t('crm:adaylar.bos.aciklama')} />
     );
+  } else if (tutulan !== null && model.aramadaYok) {
+    durum = <AramadaYok temizle={model.temizle} />;
+  }
+
+  let govde: ReactNode;
+  if (durum !== null && tutulan === null) {
+    govde = durum;
   } else if (gorunum.secili === 'liste') {
     govde = <Liste model={model} secim={secim} />;
   } else {
     govde = (
-      <Suspense fallback={<YukleniyorDurumu bicim="liste" metin={t('crm:durum.yukleniyor')} />}>
-        <AdayGorunumleri gorunum={gorunum.secili} model={model} secim={secim} />
-      </Suspense>
+      <YarimIsBaglami value={yuzey}>
+        <Suspense fallback={<YukleniyorDurumu bicim="liste" metin={t('crm:durum.yukleniyor')} />}>
+          <AdayGorunumleri
+            gorunum={gorunum.secili}
+            model={model}
+            secim={secim}
+            tutulan={tutulan}
+            listeDurumu={durum}
+          />
+        </Suspense>
+      </YarimIsBaglami>
     );
   }
 
@@ -210,7 +236,7 @@ export default function AdayListesi({ adresKimligi }: { adresKimligi: string }) 
   const izin = useIzinler();
 
   // Liste ve ayrıntı görünümünde seçili adayın kendi ana düğmesi vardır.
-  const eylemIkincil = gorunum.secili === 'bolunmus' && yerlesim === 'masaustu';
+  const eylemIkincil = bolunmus;
 
   return (
     <ListeDuzeni

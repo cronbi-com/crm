@@ -6,14 +6,12 @@ import stiller from '../ortak/crm.module.css';
 import { TEKLIF_ETIKETI } from '../ortak/model';
 import { useTekliflerSorgusu } from '../sorgular';
 import { TeklifTutari } from './Paketler';
+import { TeklifEylemleri } from './Teklifler';
 
-/**
- * "Teklif" aşamasındaki fırsatın üst kartında duran bölüm: en yeni teklif.
- * "Teklif hazırlayın" eylemi kartın eylem satırındadır.
- */
-export function FirsatinTeklifi({ firsatKodu }: { firsatKodu: string }) {
+/** Fırsatın en yeni teklifi: numarası, durumu, tutarı ve düğmeleri. Eskileri `Teklifler` çizer. */
+export function FirsatinTeklifi({ firsatKodu, acik }: { firsatKodu: string; acik: boolean }) {
   const { t } = useTranslation();
-  // Teklifi sayfa zaten istedi (`useFirsat`). Kart ikinci kez isterse düğmelerin yeri oynar.
+  // Teklifi sayfa zaten istedi (`useFirsat`). Bölüm ikinci kez isterse düğmelerin yeri oynar.
   const sorgu = useTekliflerSorgusu(firsatKodu, { hatadaYenidenIste: false });
   return (
     <div className={stiller.cumleler} data-bolum="firsatin-teklifi">
@@ -28,7 +26,12 @@ export function FirsatinTeklifi({ firsatKodu }: { firsatKodu: string }) {
                 </Link>
                 <DurumEtiketi durum={TEKLIF_ETIKETI[teklif.durum]} metin={teklif.durum_adi} />
               </div>
-              <TeklifTutari teklif={teklif} />
+              <div className={stiller.tutarSatiri}>
+                <div className={stiller.cumleler}>
+                  <TeklifTutari teklif={teklif} />
+                </div>
+                <TeklifEylemleri teklif={teklif} acik={acik} />
+              </div>
             </>
           ) : (
             <p className={stiller.cumle}>{t('crm:teklif.bos')}</p>

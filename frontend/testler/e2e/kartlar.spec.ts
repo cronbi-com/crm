@@ -3,6 +3,7 @@
  * Kart önce cihazda saklanır. İnternet yokken çekilen kart kaybolmaz ve ikinci kez gitmez.
  */
 import { expect, test, type BrowserContext, type Locator, type Page } from '@playwright/test';
+import { kaynagiAc } from './akisYardimci';
 import {
   cek,
   dugme,
@@ -20,6 +21,7 @@ import {
   axeDenetle,
   GENISLIKLER,
   IPHONE4,
+  sonaIn,
   yerlesimiDenetle,
 } from './yonetimYardimci';
 
@@ -170,7 +172,7 @@ test('320 × 480: üç kart yedi dokunuşla tek müşteri ve üç kişi olur', a
   await dugme(page, 'Kaydı açın').click();
   // İş bitince gönderilen fotoğraf cihazda kalmaz.
   await expect.poll(async () => (await saklananFotograflar(page)).length).toBe(0);
-  const kisiler = page.getByRole('list', { name: 'Kişiler' });
+  const kisiler = (await kaynagiAc(page, 'kisiler')).getByRole('list', { name: 'Kişiler' });
   await expect(kisiler.getByRole('listitem')).toHaveCount(3);
   const acan = dugme(page, 'Kartviziti açın: Deniz Örnek');
   await acan.click();
@@ -178,6 +180,9 @@ test('320 × 480: üç kart yedi dokunuşla tek müşteri ve üç kişi olur', a
   await page.keyboard.press('Escape');
   await expect(acan).toBeFocused();
   await yerlesimiDenetle(page);
+  // Kişiler aday sayfasında aşağıdadır. Sabit alt çubuk ekranın altındaki düğmeyi yarım örtebilir.
+  // axe yarım görünen düğmeyi küçük hedef sayar. Sayfa sonuna inilince bütün düğmeler tam görünür.
+  await sonaIn(page);
   await axeDenetle(page);
 });
 
@@ -321,6 +326,7 @@ test('panelin güvenlik kuralı altında kart fotoğrafı gerçekten açılır',
 async function bozukKartiAc(page: Page, genislik: { width: number; height: number }) {
   await ac(page, '/crm/adaylar/ADY-0001', { rol: 'ortak', genislik });
   await kartCevabi(page, KART);
+  await kaynagiAc(page, 'kisiler');
   await dugme(page, 'Kişi ekleyin').click();
   await cek(page, ILK, await kartFotografi(page));
   await expect(page.getByRole('dialog').getByRole('textbox', { name: 'Ad ve soyad' })).toHaveValue(
@@ -473,6 +479,7 @@ test('internet yokken açılan kart uyarı verir, bağlantı gelince fotoğraf a
 }) => {
   await ac(page, '/crm/adaylar/ADY-0001', { rol: 'ortak', genislik: IPHONE4 });
   await kartCevabi(page, KART);
+  await kaynagiAc(page, 'kisiler');
   await dugme(page, 'Kişi ekleyin').click();
   await cek(page, ILK, await kartFotografi(page));
   await expect(page.getByRole('dialog').getByRole('textbox', { name: 'Ad ve soyad' })).toHaveValue(
@@ -585,6 +592,7 @@ test('kartın arkası aynı kişiye yazılır, yüzler şablonla ayrılır', asy
 test('kayıt sayfasında kartla kişi eklenir ve ana kişi değişir', async ({ page }) => {
   await ac(page, '/crm/adaylar/ADY-0001', { rol: 'ortak', genislik: IPHONE4 });
   await kartCevabi(page, KART);
+  await kaynagiAc(page, 'kisiler');
   await dugme(page, 'Kişi ekleyin').click();
   const pencere = page.getByRole('dialog');
   await cek(page, ILK, await kartFotografi(page));

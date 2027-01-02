@@ -15,6 +15,7 @@ import { sunucu } from '@/baglanti/api/mock/sunucu';
 import { matchMediaKur } from '@/test/matchMediaTaklidi';
 import type { Rol } from '@/baglanti/oturum';
 import { crmCiz } from '../test/crmCiz';
+import { kaynagiAc } from '../test/akis';
 
 beforeAll(() => sunucu.listen({ onUnhandledFrame: 'error' }));
 beforeEach(() => {
@@ -42,6 +43,7 @@ afterAll(() => sunucu.close());
 const SURE = { timeout: 15_000 };
 // Düğme aynı yerde kalır. jsdom'da bekleme simgesi geçişi bitmez, adı bu yüzden sondan eşleşir.
 const GETIR = /Yeni bilgileri getirin$/;
+const KAYIP_KAYDET = /Fırsatı kaybedildi yapın$/;
 const sonuAyni = (ad: string) => new RegExp(`${ad}$`);
 
 type Kayit = Record<string, unknown>;
@@ -215,6 +217,7 @@ async function formuAc(kullanici: UserEvent, form: Form) {
   }
   const yol = form.ad === 'görüşme' ? form.yol + String(form.kayit().kayit_kodu) : form.yol;
   crmCiz(yol, form.rol ?? 'operasyon');
+  if (form.ad === 'görüşme') await kaynagiAc('Geçmiş');
   let dugme = (await screen.findAllByRole('button', { name: form.ac }, SURE))[0];
   if (form.ad.startsWith('görev')) {
     const ad = dugme.getAttribute('aria-label')?.replace('Düzenleyin: ', '') ?? '';
@@ -301,6 +304,45 @@ describe('kayıt arkada değişince', () => {
     expect(talep).toMatchObject({ kategori: 'satis-sonrasi', sorumlu_kodu: null });
   }, 60_000);
 
+  it.each([
+    ['fırsat sayfası', '/crm/firsatlar/FRS-0001?akis=asama', 'Kaybedildi yapın'],
+    ['karttaki pencere', '/crm/firsatlar?gorunum=kart', null],
+  ])(
+    'kayıp formu ötekinin bilgisini ezmez: %s',
+    async (_ad, yol, dugme) => {
+      const kullanici = userEvent.setup();
+      const firsat = bul(crmDeposu().firsatlar, 'kod', 'FRS-0001');
+      crmCiz(yol, 'operasyon');
+      if (dugme) {
+        await kullanici.click(await screen.findByRole('button', { name: dugme }, SURE));
+      } else {
+        await kullanici.click(
+          await screen.findByRole('button', { name: `Aşama seçin: ${String(firsat.ad)}` }, SURE),
+        );
+        const secenekler = within(await screen.findByRole('dialog', {}, SURE));
+        await kullanici.click(await secenekler.findByRole('button', { name: /^Kaybedildi/ }, SURE));
+      }
+      const baslik = await screen.findByText('Kayıp nedeni', {}, SURE);
+      const kutu = baslik.closest<HTMLElement>('[role="dialog"]');
+      if (!kutu) throw new Error('Kayıp formu bir pencerede değil.');
+      const pencere = within(kutu);
+      await kullanici.click(await pencere.findByRole('combobox', {}, SURE));
+      await kullanici.click(await screen.findByTitle('Rakibi seçti', {}, SURE));
+      const once = firsat.asama;
+      baskasiYazar(firsat, { ihtiyac: 'Yeni ihtiyaç', asama: 'pazarlik' });
+      expect(once).not.toBe('pazarlik');
+      await pencereyeDon();
+      await kullanici.click(pencere.getByRole('button', { name: KAYIP_KAYDET }));
+      expect(await pencere.findByRole('button', { name: GETIR }, SURE)).toBeVisible();
+      expect(firsat.asama).toBe('pazarlik');
+      await kullanici.click(pencere.getByRole('button', { name: GETIR }));
+      await kullanici.click(await pencere.findByRole('button', { name: KAYIP_KAYDET }, SURE));
+      await waitFor(() => expect(firsat.asama).toBe('kaybedildi'), SURE);
+      expect(firsat).toMatchObject({ ihtiyac: 'Yeni ihtiyaç', kayip_nedeni: 'rakip' });
+    },
+    60_000,
+  );
+
   it('üst kurum seçimi eski sürümü gönderir ve reddedilir', async () => {
     const kullanici = userEvent.setup();
     const kurum = bul(crmDeposu().kurumlar, 'kod', 'KRM-0001');
@@ -363,6 +405,7 @@ describe('kayıt arkada değişince', () => {
   it('not düzeltme ötekinin yazısını ezmez, iki yazı da görünür', async () => {
     const kullanici = userEvent.setup();
     crmCiz('/crm/adaylar/ADY-0002', 'operasyon');
+    await kaynagiAc('Notlar');
     const notlar = within(await screen.findByRole('list', { name: 'Notlar' }, SURE));
     const dugme = notlar.getAllByRole('button', { name: /^Notu düzeltin/ })[0];
     const kod = dugme.id.replace('not-duzelt-', '');

@@ -1,4 +1,5 @@
 import { useParams } from '@tanstack/react-router';
+import { teklifAdimiAdresi } from '../firsatlar/firsatAdresi';
 import { useTranslation } from 'react-i18next';
 import { BilgiKutusu } from '@/katalog/BilgiKutusu';
 import { KayitSayfasi } from '../ortak/KayitSayfasi';
@@ -11,7 +12,7 @@ function Govde({ firsatKodu, adresKimligi }: { firsatKodu: string; adresKimligi:
   const model = useYeniTeklif(firsatKodu);
   const baslik = t(`crm:rotalar.${adresKimligi}.baslik`);
   const soru = t(`crm:rotalar.${adresKimligi}.soru`);
-  const geri = { adres: `/crm/firsatlar/${firsatKodu}`, metin: t('crm:geri.firsat') };
+  const geri = { adres: teklifAdimiAdresi(firsatKodu), metin: t('crm:geri.firsat') };
 
   if (model.durum !== 'hazir' || model.firsatKapali) {
     return (

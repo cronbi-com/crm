@@ -17,7 +17,13 @@ import {
 } from '@tanstack/react-query';
 import { api, sorguAnahtari, type Sema } from '@/baglanti/api';
 import type { paths } from '@/baglanti/api/tipler';
-import { FOTO_SURESI_MS, kisiyiDuzelt, sureSinyali } from '@/baglanti/saha';
+import {
+  FOTO_SURESI_MS,
+  kesinRetMi,
+  kisiyiDuzelt,
+  sureSinyali,
+  sureyeBagla,
+} from '@/baglanti/saha';
 
 export type Aday = Sema<'CrmAday'>;
 export type AdayDurumu = Sema<'CrmAdayDurumu'>;
@@ -449,7 +455,7 @@ export function useAdayGuncelle(kod: string) {
       return dolu(data);
     },
     onSuccess: (yeni) => istemci.setQueryData(sorguAnahtari.crmAday(kod), yeni),
-    onSettled: () => crmYenile(istemci),
+    onSettled: () => void crmYenile(istemci),
   });
 }
 
@@ -481,7 +487,7 @@ export function useAdayDurumSec() {
       return dolu(data);
     },
     onSuccess: (yeni) => istemci.setQueryData(sorguAnahtari.crmAday(yeni.aday.kod), yeni),
-    onSettled: () => crmYenile(istemci),
+    onSettled: () => void crmYenile(istemci),
   });
 }
 
@@ -500,7 +506,7 @@ export function useGorusmeSonucuYaz() {
       return dolu(data);
     },
     onSuccess: (yeni) => istemci.setQueryData(sorguAnahtari.crmAday(yeni.aday.kod), yeni),
-    onSettled: () => crmYenile(istemci),
+    onSettled: () => void crmYenile(istemci),
   });
 }
 
@@ -564,7 +570,7 @@ export function useAdayDonustur(kod: string) {
       });
       return dolu(data);
     },
-    onSettled: () => crmYenile(istemci),
+    onSettled: () => void crmYenile(istemci),
   });
 }
 
@@ -590,7 +596,7 @@ export function useFirsatGuncelle(kod: string) {
       return dolu(data);
     },
     onSuccess: (yeni) => istemci.setQueryData(sorguAnahtari.crmFirsat(kod), yeni),
-    onSettled: () => crmYenile(istemci),
+    onSettled: () => void crmYenile(istemci),
   });
 }
 
@@ -602,7 +608,7 @@ export function useGorusmeEkle() {
       const { data } = await api.POST('/crm/hareketler', { body: istek });
       return dolu(data);
     },
-    onSettled: () => crmYenile(istemci),
+    onSettled: () => void crmYenile(istemci),
   });
 }
 
@@ -623,6 +629,25 @@ export interface BekleyenNot {
 }
 
 const notAnahtari = (tur: KayitTuru, kod: string) => ['crm-not-ekle', tur, kod] as const;
+
+/** Kaydı süren ve kaydedilemeyen yazılar. Kişi sayfadan çıkınca da kaybolmaz. */
+function useYaziKuyrugu(anahtar: readonly string[], metinOku: (degiskenler: unknown) => string) {
+  const istemci = useQueryClient();
+  const bekleyenler = useMutationState<BekleyenNot | null>({
+    filters: { mutationKey: anahtar, exact: true },
+    select: ({ mutationId, state }) =>
+      state.status === 'pending' || state.status === 'error'
+        ? { kimlik: mutationId, metin: metinOku(state.variables), hata: state.error }
+        : null,
+  }).filter((not) => not !== null);
+
+  function sil(kimlik: number) {
+    const depo = istemci.getMutationCache();
+    const kayit = depo.getAll().find((k) => k.mutationId === kimlik);
+    if (kayit?.state.status === 'error') depo.remove(kayit);
+  }
+  return { bekleyenler, sil };
+}
 
 /**
  * Kayda not ekler. Notlar sıraya girer ve tek tek gönderilir. Kişi beklemeden yeni not yazar.
@@ -657,25 +682,79 @@ export function useNotEkle(tur: KayitTuru, kod: string) {
     },
   });
 
-  const bekleyenler = useMutationState<BekleyenNot | null>({
-    filters: { mutationKey: anahtar, exact: true },
-    select: ({ mutationId, state }) =>
-      state.status === 'pending' || state.status === 'error'
-        ? {
-            kimlik: mutationId,
-            metin: (state.variables as Sema<'CrmYeniNot'>).metin,
-            hata: state.error,
-          }
-        : null,
-  }).filter((not) => not !== null);
+  const kuyruk = useYaziKuyrugu(
+    anahtar,
+    (degiskenler) => (degiskenler as Sema<'CrmYeniNot'>).metin,
+  );
+  return { ekle: ekleme.mutate, yaz: ekleme.mutateAsync, ...kuyruk };
+}
 
-  function sil(kimlik: number) {
-    const depo = istemci.getMutationCache();
-    const kayit = depo.getAll().find((k) => k.mutationId === kimlik);
-    if (kayit?.state.status === 'error') depo.remove(kayit);
-  }
+const gorusmeAnahtari = (kod: string) => ['crm-gorusme-ekle', 'firsat', kod] as const;
 
-  return { ekle: ekleme.mutate, bekleyenler, sil };
+/** Sırada bekleyen telefon görüşmesi. */
+interface SiradakiGorusme {
+  metin: string;
+  /** Yazı ilk kez gönderilirken geçmişte duran kayıtlar. Yeniden denemede yeni kayıt bununla ayrılır. */
+  bilinenler: readonly string[];
+  /** Kişi yazıyı yeniden mi gönderdi? */
+  yeniden: boolean;
+}
+
+/**
+ * Fırsata telefon görüşmesi yazar. Sıra ve hata kuralları nottaki gibidir (`useNotEkle`).
+ * Görüşme ucu aynı isteği ikinci kez gelince tanımaz. Cevabı kaybolan istek kaydedilmiş olabilir.
+ * Bu yüzden yeniden denemeden önce geçmiş okunur. Görüşme oradaysa ikinci kez yazılmaz.
+ */
+export function useGorusmeKuyrugu(kod: string) {
+  const istemci = useQueryClient();
+  const anahtar = gorusmeAnahtari(kod);
+  const ekleme = useMutation({
+    mutationKey: anahtar,
+    scope: { id: anahtar.join('/') },
+    gcTime: Infinity,
+    networkMode: 'always',
+    mutationFn: async ({ metin, bilinenler, yeniden }: SiradakiGorusme): Promise<void> => {
+      if (yeniden) {
+        const { data } = await api.GET('/crm/firsatlar/{kod}', { params: { path: { kod } } });
+        const yazilmis = dolu(data).hareketler.some(
+          (h) => h.tur === 'arama' && h.ozet === metin && !bilinenler.includes(h.kod),
+        );
+        if (yazilmis) return;
+      }
+      await api.POST('/crm/hareketler', {
+        body: {
+          kayit_turu: 'firsat',
+          kayit_kodu: kod,
+          alanlar: { tur: 'arama', ozet: metin },
+        },
+      });
+    },
+    onSettled: () => {
+      void crmYenile(istemci);
+    },
+  });
+  const kuyruk = useYaziKuyrugu(anahtar, (degiskenler) => (degiskenler as SiradakiGorusme).metin);
+
+  /** Yazının ilk gönderildiği andaki geçmiş. Yeniden denemede de aynı kalır. */
+  const bilinenler = (kimlik: number | null): readonly string[] => {
+    const eski = istemci
+      .getMutationCache()
+      .getAll()
+      .find((k) => k.mutationId === kimlik)?.state.variables as SiradakiGorusme | undefined;
+    const gecmis = istemci.getQueryData<FirsatAyrintisi>(sorguAnahtari.crmFirsat(kod))?.hareketler;
+    return eski?.bilinenler ?? gecmis?.map((h) => h.kod) ?? [];
+  };
+
+  return {
+    yaz: (metin: string) =>
+      ekleme.mutateAsync({ metin, bilinenler: bilinenler(null), yeniden: false }),
+    yenidenYaz: ({ kimlik, metin }: BekleyenNot) => {
+      const istek = { metin, bilinenler: bilinenler(kimlik), yeniden: true };
+      kuyruk.sil(kimlik);
+      return ekleme.mutateAsync(istek);
+    },
+    ...kuyruk,
+  };
 }
 
 export function useBirlestir() {
@@ -750,6 +829,31 @@ export function useTemsilciKayitlariSorgusu(
 }
 
 /**
+ * Fırsatın tekliflerini okur. Geçici hatada bir kez daha dener. İki deneme aynı süre sınırının içindedir.
+ * Fırsatı kazanan kişi bu okumayı bekler. Cevap gelmezse istek kesilir ve neden yazar.
+ */
+export function teklifleriOku(
+  firsatKodu: string,
+  ekran: AbortSignal = new AbortController().signal,
+): Promise<Teklif[]> {
+  return sureyeBagla(ekran, async (signal) => {
+    const oku = async () => {
+      const { data } = await api.GET('/crm/teklifler', {
+        params: { query: { firsat: firsatKodu } },
+        signal,
+      });
+      return dolu(data).teklifler;
+    };
+    try {
+      return await oku();
+    } catch (h) {
+      if (signal.aborted || kesinRetMi(h)) throw h;
+      return oku();
+    }
+  });
+}
+
+/**
  * Fırsatın teklifleri. `hatadaYenidenIste` yanlışsa sonradan çizilen parça okunamayan teklifi
  * kendiliğinden yeniden istemez. Hata yerinde kalır ve kullanıcı "Tekrar deneyin" düğmesine basar.
  * `kendiliginden` yanlışsa teklif yalnız `refetch` çağrılınca okunur.
@@ -763,13 +867,10 @@ export function useTekliflerSorgusu(
 ) {
   return useQuery({
     queryKey: sorguAnahtari.crmTeklifler(firsatKodu),
-    queryFn: async ({ signal }): Promise<Teklif[]> => {
-      const { data } = await api.GET('/crm/teklifler', {
-        params: { query: { firsat: firsatKodu } },
-        signal,
-      });
-      return dolu(data).teklifler;
-    },
+    queryFn: ({ signal }) => teklifleriOku(firsatKodu, signal),
+    // Yeniden denemeyi okuma kendi süresi içinde yapar. İnternet yokken de hata hemen yazar.
+    retry: false,
+    networkMode: 'always',
     enabled: kendiliginden && firsatKodu.length > 0,
     retryOnMount: hatadaYenidenIste,
   });
@@ -1374,16 +1475,48 @@ export function useKisiDuzelt() {
 }
 
 /** Not ve randevunun yazılacağı kişiyi değiştirir. */
+const anaKisiAnahtari = (kod: string) => ['crm-ana-kisi', kod] as const;
+
+/** Kişinin kendi yazmasının değiştirdiği sürüm: yazmadan önceki ve sonraki hâli. */
+export interface SurumGecisi {
+  once: string;
+  sonra: string;
+}
+
+/**
+ * Ana kişiyi değiştirmek adayın sürümünü de değiştirir. Sunucu yeni sürümü cevapta vermez.
+ * Aday bu yüzden hemen yeniden okunur. Araya başka bir olay girdiyse geçiş yazılmaz.
+ */
+export function useAnaKisiGecisleri(kod: string): SurumGecisi[] {
+  return useMutationState<SurumGecisi | null>({
+    filters: { mutationKey: anaKisiAnahtari(kod), exact: true, status: 'success' },
+    select: ({ state }) => state.data as SurumGecisi | null,
+  }).filter((gecis) => gecis !== null);
+}
+
 export function useAnaKisiYap(kod: string) {
   const istemci = useQueryClient();
+  const anahtar = sorguAnahtari.crmAday(kod);
   return useMutation({
-    mutationFn: async ({ istek, ...body }: Sema<'CrmAnaKisiSecimi'> & { istek: string }) => {
-      const { data } = await api.POST('/crm/adaylar/{kod}/ana-kisi', {
+    mutationKey: anaKisiAnahtari(kod),
+    // Kişi seçtiği sonucu sonra da kaydedebilir. Geçiş o zamana kadar durur.
+    gcTime: Infinity,
+    mutationFn: async ({
+      istek,
+      ...body
+    }: Sema<'CrmAnaKisiSecimi'> & { istek: string }): Promise<SurumGecisi | null> => {
+      const once = istemci.getQueryData<AdayAyrintisi>(anahtar);
+      await api.POST('/crm/adaylar/{kod}/ana-kisi', {
         params: { path: { kod }, header: istekAnahtari(istek) },
         body,
         ...sureSinyali(),
       });
-      return dolu(data);
+      await istemci.refetchQueries({ queryKey: anahtar, exact: true });
+      const sonra = istemci.getQueryData<AdayAyrintisi>(anahtar);
+      if (!once || !sonra || once.aday.surum === sonra.aday.surum) return null;
+      const bilinen = new Set(once.hareketler.map((h) => h.kod));
+      if (sonra.hareketler.some((h) => !bilinen.has(h.kod))) return null;
+      return { once: once.aday.surum, sonra: sonra.aday.surum };
     },
     onSettled: () => void crmYenile(istemci),
   });
@@ -2108,7 +2241,7 @@ export function useAdayDurumTasi() {
       });
       return dolu(data);
     },
-    onSettled: () => crmYenile(istemci),
+    onSettled: () => void crmYenile(istemci),
   });
 }
 

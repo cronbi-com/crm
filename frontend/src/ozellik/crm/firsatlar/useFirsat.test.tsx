@@ -2,7 +2,8 @@
  * Kabul cümlesi: Ortak, fırsatlarını satış aşamasına göre görür. Her aşamanın sayısı ve toplamı
  * sunucudan gelir. Fırsatı sonraki aşamaya taşır.
  */
-import { act } from '@testing-library/react';
+import { QueryClient } from '@tanstack/react-query';
+import { act, waitFor } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { crmSifirla } from '@/baglanti/api/mock/crm';
@@ -77,10 +78,93 @@ describe('useFirsat', () => {
     const kayit = firsat('FRS-0002');
     const m = await bekle(kayit, (x) => x.durum === 'hazir' && x.izin.hazir);
     act(() => m.asamaDegistir('teklif'));
-    const sonra = await bekle(kayit, (x) => x.firsat?.asama === 'teklif' && !x.asamaBekliyor);
-    expect(sonra.asamaSonucu).toBe('Fırsatı “Teklif” aşamasına taşıdınız.');
+    const sonra = await bekle(
+      kayit,
+      (x) => x.firsat?.asama === 'teklif' && x.kayit.hal !== 'suruyor',
+    );
+    expect(sonra.kayit.sonuc).toBe('Fırsatı “Teklif” aşamasına taşıdınız.');
     expect(sonra.adimlar[0]).toEqual({ metin: 'Görüşme', durum: 'yapildi' });
     expect(sonra.sonrakiAsama).toEqual({ kod: 'pazarlik', ad: 'Pazarlık' });
+  });
+
+  it('aşama kaydı sürerken gönderilen düzenleme bekler, sonra aşama yeniden değişir', async () => {
+    let bitir = (): void => undefined;
+    const kapi = new Promise<void>((cozul) => {
+      bitir = cozul;
+    });
+    const giden: unknown[] = [];
+    sunucu.use(
+      http.patch('*/api/v1/crm/firsatlar/:kod', async ({ request }) => {
+        giden.push(await request.clone().json());
+        if (giden.length === 1) await kapi;
+        return undefined;
+      }),
+    );
+    const kayit = firsat('FRS-0002');
+    const m = await bekle(kayit, (x) => x.durum === 'hazir' && x.izin.hazir);
+    act(() => m.asamaDegistir('teklif'));
+    const surenken = await bekle(kayit, (x) => x.asamaBekliyor);
+    await waitFor(() => expect(giden).toHaveLength(1));
+    let duzenleme = Promise.resolve();
+    act(() => {
+      duzenleme = surenken.duzenle({ tutar: 50000 }, m.firsat?.surum ?? '');
+    });
+    await new Promise((cozul) => setTimeout(cozul, 100));
+    expect(giden).toHaveLength(1);
+    bitir();
+    await act(() => duzenleme);
+    const sonra = await bekle(kayit, (x) => x.firsat?.tutar === 50000 && x.kayit.hal !== 'suruyor');
+    expect(sonra.kayit.sonuc).toBe('Fırsatı “Teklif” aşamasına taşıdınız. Bilgileri kaydettiniz.');
+    act(() => sonra.asamaDegistir('pazarlik'));
+    await bekle(kayit, (x) => x.firsat?.asama === 'pazarlik' && x.kayit.hal !== 'suruyor');
+    expect(giden).toHaveLength(3);
+  });
+
+  it('kişinin kendi aşama değişikliği açık duran formu eskitmez', async () => {
+    const kayit = firsat('FRS-0002');
+    const m = await bekle(kayit, (x) => x.durum === 'hazir' && x.izin.hazir);
+    const acilistaki = m.firsat?.surum ?? '';
+    act(() => m.asamaDegistir('teklif'));
+    const sonra = await bekle(
+      kayit,
+      (x) => x.firsat?.asama === 'teklif' && x.kayit.hal !== 'suruyor',
+    );
+    expect(sonra.firsat?.surum).not.toBe(acilistaki);
+    await act(() => sonra.duzenle({ tutar: 50000 }, acilistaki));
+    await bekle(kayit, (x) => x.firsat?.tutar === 50000);
+  });
+
+  it('teklif okunurken başlayan iş sırada bekler, kazanma isteği kaybolmaz', async () => {
+    let bitir = (): void => undefined;
+    const kapi = new Promise<void>((cozul) => {
+      bitir = cozul;
+    });
+    const kayit = firsat('FRS-0002', 'sahip');
+    const m = await bekle(kayit, (x) => x.firsat !== null && x.sorumlular.length > 0);
+    const giden: unknown[] = [];
+    sunucu.use(
+      http.get('*/api/v1/crm/teklifler', async () => {
+        await kapi;
+        return undefined;
+      }),
+      http.patch('*/api/v1/crm/firsatlar/:kod', async ({ request }) => {
+        giden.push(await request.clone().json());
+        return undefined;
+      }),
+    );
+    act(() => m.asamaDegistir('kazanildi'));
+    const okurken = await bekle(kayit, (x) => x.asamaBekliyor);
+    act(() => okurken.sorumluDegistir('istoc-cozum-03'));
+    await new Promise((cozul) => setTimeout(cozul, 150));
+    expect(giden).toEqual([]);
+    bitir();
+    const sonra = await bekle(
+      kayit,
+      (x) => x.firsat?.sahip_kodu === 'istoc-cozum-03' && x.kayit.hal !== 'suruyor',
+    );
+    expect(sonra.firsat?.asama).toBe('kazanildi');
+    expect(sonra.kayit.sonuc).toContain('Kazanıldı');
+    expect(sonra.kayit.hata).toBeNull();
   });
 
   it('kazanılan fırsatta sonraki aşama yoktur', async () => {
@@ -102,8 +186,8 @@ describe('useFirsat', () => {
       ),
     );
     act(() => m.asamaDegistir('teklif'));
-    const sonra = await bekle(kayit, (x) => x.asamaHatasi !== null);
-    expect(sonra.asamaHatasi).toBe('Bu kayıt siz bakarken değişti.');
+    const sonra = await bekle(kayit, (x) => x.kayit.hata !== null);
+    expect(sonra.kayit.hata).toBe('Aşama değişmedi. Bu kayıt siz bakarken değişti.');
     expect(sonra.firsat?.asama).toBe('gorusme');
   });
 });
@@ -111,7 +195,10 @@ describe('useFirsat', () => {
 describe('useFirsat: temel sorular, kayıp nedeni ve düzenleme', () => {
   it('eksik bilgiyi ne yapılacağını söyleyen cümlelerle verir', async () => {
     const m = await bekle(firsat('FRS-0002'), (x) => x.durum === 'hazir' && x.izin.hazir);
-    expect(m.eksikler).toEqual(['Müşterinin ihtiyacını yazın.', 'Bir görüşme kaydedin.']);
+    expect(m.eksikler.map((e) => e.cumle)).toEqual([
+      'Müşterinin ihtiyacını yazın.',
+      'Bir görüşme kaydedin.',
+    ]);
     expect(m.firsat?.sahip_adi.length).toBeGreaterThan(0);
     const tam = await bekle(firsat('FRS-0003'), (x) => x.durum === 'hazir' && x.izin.hazir);
     expect(tam.eksikler).toEqual([]);
@@ -135,12 +222,12 @@ describe('useFirsat: temel sorular, kayıp nedeni ve düzenleme', () => {
   it('nedenle birlikte fırsatı kaybedildi yapar ve nedeni gösterir', async () => {
     const kayit = firsat('FRS-0002');
     const m = await bekle(kayit, (x) => x.durum === 'hazir' && x.izin.hazir);
-    await act(() => m.kaybet({ kayip_nedeni: 'rakip' }));
-    const sonra = await bekle(kayit, (x) => x.kapali === 'kaybedildi' && !x.asamaBekliyor);
+    await act(() => m.kaybet({ kayip_nedeni: 'rakip' }, m.firsat?.surum ?? ''));
+    const sonra = await bekle(kayit, (x) => x.kapali === 'kaybedildi' && x.kayit.hal !== 'suruyor');
     expect(sonra.firsat?.kayip_nedeni_adi).toBe('Rakibi seçti');
     expect(sonra.sonrakiAsama).toBeNull();
     expect(sonra.eksikler).toEqual([]);
-    expect(sonra.asamaSonucu).toBe('Fırsatı “Kaybedildi” aşamasına taşıdınız.');
+    expect(sonra.kayit.sonuc).toBe('Fırsatı “Kaybedildi” aşamasına taşıdınız.');
   });
 
   it('tutarı ve ihtiyacı değiştirir, beklenen değeri sunucudan alır', async () => {
@@ -158,8 +245,8 @@ describe('useFirsat: temel sorular, kayıp nedeni ve düzenleme', () => {
     );
     const sonra = await bekle(kayit, (x) => x.firsat?.tutar === 50000);
     expect(sonra.firsat?.beklenen_tutar).toBe(10000);
-    expect(sonra.asamaSonucu).toBe('Bilgileri kaydettiniz.');
-    expect(sonra.eksikler).toEqual(['Bir görüşme kaydedin.']);
+    expect(sonra.kayit.sonuc).toBe('Bilgileri kaydettiniz.');
+    expect(sonra.eksikler.map((e) => e.cumle)).toEqual(['Bir görüşme kaydedin.']);
   });
 
   it('muhasebe fırsatı yalnız okur: aşama değişmez', async () => {
@@ -169,7 +256,7 @@ describe('useFirsat: temel sorular, kayıp nedeni ve düzenleme', () => {
     act(() => m.asamaDegistir('teklif'));
     // İstek gitmez. Bu yüzden sonuç da hata da yazmaz ve aşama değişmez.
     const sonra = await bekle(kayit, (x) => x.durum === 'hazir');
-    expect([sonra.asamaSonucu, sonra.asamaHatasi]).toEqual([null, null]);
+    expect([sonra.kayit.sonuc, sonra.kayit.hata]).toEqual([null, null]);
     expect(sonra.firsat?.asama).toBe('gorusme');
   });
 });
@@ -179,16 +266,19 @@ describe('fırsatın devri', () => {
     const kayit = firsat('FRS-0002', 'sahip');
     const m = await bekle(kayit, (x) => x.firsat !== null && x.sorumlular.length > 0);
     act(() => m.sorumluDegistir('istoc-cozum-03'));
-    const sonra = await bekle(kayit, (x) => x.firsat?.sahip_kodu === 'istoc-cozum-03');
-    expect(sonra.sorumluSonucu).toBe('Satış temsilcisini değiştirdiniz.');
+    const sonra = await bekle(
+      kayit,
+      (x) => x.firsat?.sahip_kodu === 'istoc-cozum-03' && x.kayit.hal === 'oldu',
+    );
+    expect(sonra.kayit.sonuc).toBe('Satış temsilcisini değiştirdiniz.');
     sunucu.use(
       http.patch('*/api/v1/crm/firsatlar/:kod', () =>
         HttpResponse.json({ kod: 'surum-eski', mesaj: 'Bu kayıt değişti.' }, { status: 409 }),
       ),
     );
     act(() => sonra.sorumluDegistir('istoc-cozum-05'));
-    const hatali = await bekle(kayit, (x) => x.sorumluHatasi !== null);
-    expect(hatali.sorumluHatasi).toBe('Bu kayıt değişti.');
+    const hatali = await bekle(kayit, (x) => x.kayit.hata !== null);
+    expect(hatali.kayit.hata).toBe('Temsilci değişmedi. Bu kayıt değişti.');
     expect(hatali.firsat?.sahip_kodu).toBe('istoc-cozum-03');
   });
 
@@ -269,6 +359,7 @@ describe('useFirsat: teklif aşamasında kart teklifi bekler', () => {
     // Teklif cevabı hâlâ yoldadır. Kullanıcı aşamayı ondan önce değiştirir.
     const teklif = teklifiTut(bos);
     const durumlar: string[] = [];
+    const istemci = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     const kayit = hookCiz(
       () => {
         const model = useFirsat(GORUSMEDE);
@@ -278,14 +369,16 @@ describe('useFirsat: teklif aşamasında kart teklifi bekler', () => {
       'ortak',
       '/crm/firsatlar/$firsatKodu',
       `/crm/firsatlar/${GORUSMEDE}`,
+      istemci,
     );
     const m = await bekle(kayit, (x) => x.durum === 'hazir' && x.izin.hazir);
     const ilkHazir = durumlar.indexOf('hazir');
     act(() => m.asamaDegistir('teklif'));
     await bekle(kayit, (x) => x.firsat?.asama === 'teklif');
     teklif.birak();
-    // Kayıt işi, bütün CRM sorguları yenilenince biter.
-    await bekle(kayit, (x) => x.durum === 'hazir' && !x.asamaBekliyor);
+    // Kayıt işi sunucunun cevabıyla biter. Ekranın yenilenmesi arkada sürer ve ayrıca beklenir.
+    await bekle(kayit, (x) => x.durum === 'hazir' && x.kayit.hal === 'oldu');
+    await waitFor(() => expect(istemci.isFetching()).toBe(0));
     expect(durumlar.slice(ilkHazir)).not.toContain('yukleniyor');
   });
 

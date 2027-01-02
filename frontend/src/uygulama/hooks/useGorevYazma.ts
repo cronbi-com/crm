@@ -31,6 +31,7 @@ export function useGorevDegistir() {
       if (!data) throw new Error('Görev boş geldi.');
       return data;
     },
+    // Yenileme beklenir. "Bugün" ekranında geri alınan görevin satırı yenilenen listeden gelir.
     onSettled: () => gorevleriYenile(istemci),
   });
 }
@@ -44,6 +45,6 @@ export function useGorevEkle() {
       if (!data) throw new Error('Görev boş geldi.');
       return data;
     },
-    onSettled: () => gorevleriYenile(istemci),
+    onSettled: () => void gorevleriYenile(istemci),
   });
 }

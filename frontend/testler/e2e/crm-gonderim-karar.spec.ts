@@ -4,6 +4,7 @@
  */
 import { acilirdanSec } from '../hareketYardimci';
 import { expect, test, type Page } from '@playwright/test';
+import { adimaGit, kaynagiAc } from './akisYardimci';
 import {
   ac,
   anaDugmeSayisi,
@@ -26,6 +27,7 @@ test.describe('CRM 320 piksel: gönderimin sonucu', () => {
     await acilirdanSec(page.locator('.ant-select-item-option:visible').first());
     await page.getByRole('button', { name: 'Adayı kaydedin' }).click();
     await expect(page).toHaveURL(/\/crm\/adaylar\/ADY-\d+$/);
+    await adimaGit(page, 'sonrasi');
     await page.getByRole('button', { name: 'E-posta hazırlayın' }).click();
     await page.getByRole('button', { name: 'E-postayı gönderin' }).click();
     await expect(page.getByText('Gönderim sırasında', { exact: true })).toBeVisible();
@@ -40,8 +42,8 @@ test.describe('CRM 320 piksel: gönderimin sonucu', () => {
     await yeniden.click();
     await expect(page.getByText('Gönderim sırasında', { exact: true })).toBeVisible();
     await page.getByRole('link', { name: 'Adaya dönün' }).click();
-    const gecmis = page.getByRole('region', { name: 'Geçmiş' });
-    await expect(gecmis.getByText(/E-posta göndermek istediniz/)).toBeVisible({ timeout: 15_000 });
+    const gecmis = await kaynagiAc(page, 'gecmis');
+    await expect(gecmis.getByText(/^E-posta göndermek istediniz/)).toBeVisible({ timeout: 15_000 });
     await expect(gecmis.getByRole('button', { name: 'Yeniden gönderin' })).toHaveCount(1);
   });
 
@@ -111,8 +113,9 @@ test.describe('CRM 320 piksel: teklif kararı ve teklif aşaması', () => {
     await axeDenetle(page);
   });
 
-  test('teklif aşamasında teklif ve yeni teklif düğmesi üst karttadır', async ({ page }) => {
+  test('son teklif ve yeni teklif düğmesi teklif adımındadır', async ({ page }) => {
     await ac(page, '/crm/firsatlar/FRS-0001', { rol: 'ortak' });
+    await adimaGit(page, 'teklif');
     const kart = page.locator('[data-bolum="firsatin-teklifi"]');
     await expect(kart.getByRole('link', { name: 'TKL-0001 numaralı teklif' })).toBeVisible();
     await expect(kart.getByText('Teklifin genel toplamı 115.200 ₺.')).toBeVisible();

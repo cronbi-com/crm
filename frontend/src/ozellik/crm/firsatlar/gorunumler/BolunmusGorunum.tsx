@@ -1,5 +1,7 @@
+import { useNavigate, useSearch } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 import { DurumEtiketi } from '@/katalog/DurumEtiketi';
+import { akissiz } from '../../ortak/adimli/akisSorgusu';
 import { Bolunmus } from '../../ortak/Bolunmus';
 import { KayitSayfasiGovdesi } from '../../ortak/KayitSayfasi';
 import { useKartCekmecesi } from '../../ortak/kart/useKartCekmecesi';
@@ -7,19 +9,38 @@ import { useFirsatIzinleri } from '../../ortak/useIzinler';
 import { AsamaCekmecesi } from '../AsamaCekmecesi';
 import { KartListesi } from '../../ortak/Sayfali';
 import { FirsatKartiGorunumu } from '../FirsatPanosu';
-import { FirsatIcerigi } from '../FirsatSayfasi';
+import { FirsatIcerigi } from '../FirsatIcerigi';
 import { useFirsat } from '../useFirsat';
 import type { FirsatKarti } from '../useFirsatPanosu';
 
-function Ayrinti({ kod }: { kod: string }) {
+/** Seçili fırsatın akışı. Sıradaki fırsat soldaki listeden gelir, seçim adreste değişir. */
+function Ayrinti({ kod, sonraki }: { kod: string; sonraki: string | null }) {
+  const { t } = useTranslation();
+  const gezin = useNavigate();
+  const arama: Record<string, unknown> = useSearch({ strict: false });
   const model = useFirsat(kod);
+  const gec = () =>
+    void gezin({
+      to: '/crm/firsatlar',
+      search: { ...akissiz(arama), gorunum: 'bolunmus', secili: sonraki } as never,
+      resetScroll: false,
+    });
+  const bitis = sonraki ? { ad: t('crm:firsatAkisi.siradakiFirsata'), git: gec } : null;
   return (
     <KayitSayfasiGovdesi
       durum={model.durum}
       hataMesaji={model.hataMesaji}
       tekrarDene={model.tekrarDene}
     >
-      {model.firsat ? <FirsatIcerigi model={model} firsat={model.firsat} /> : null}
+      {model.firsat ? (
+        <FirsatIcerigi
+          model={model}
+          firsat={model.firsat}
+          listede
+          bitis={bitis}
+          siradakineGec={sonraki ? gec : null}
+        />
+      ) : null}
     </KayitSayfasiGovdesi>
   );
 }
@@ -40,7 +61,11 @@ export default function BolunmusGorunum({ kartlar }: { kartlar: readonly FirsatK
           alt: kart.kurumAdi,
           etiket: <DurumEtiketi durum={kart.asamaEtiketi} metin={kart.asamaAdi} />,
         }))}
-        ayrinti={(kod) => <Ayrinti key={kod} kod={kod} />}
+        ayrinti={(kod) => {
+          const sira = kartlar.findIndex((kart) => kart.kod === kod);
+          const sonraki = sira === -1 ? null : (kartlar[sira + 1]?.kod ?? null);
+          return <Ayrinti key={kod} kod={kod} sonraki={sonraki} />;
+        }}
         telefonListesi={
           <KartListesi kartlar={kartlar} tur="firsat" etiket={t('crm:gorunum.bolunmus.liste')}>
             {(kart) => (

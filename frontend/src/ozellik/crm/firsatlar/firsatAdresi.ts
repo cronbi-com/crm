@@ -1,4 +1,5 @@
 /** Fırsat listesinin tanımı ve fırsatın adresi. Ortak kurallar `ortak/kayitListesi` dosyasındadır. */
+import { AKIS_SORGUSU } from '../ortak/adimli/akisSorgusu';
 import { kayitAdresi, type KayitListesi } from '../ortak/kayitListesi';
 import type { AsamaKodu } from '../sorgular';
 
@@ -16,3 +17,7 @@ export const firsatAdresi = (
   arama: Record<string, unknown>,
   sutun: AsamaKodu | null = null,
 ): string => kayitAdresi(FIRSAT_LISTESI, kod, arama, sutun);
+
+/** Teklif sayfasından dönülen yer. Kişi fırsatta kaldığı işe, "Teklif" adımına döner. */
+export const teklifAdimiAdresi = (firsatKodu: string) =>
+  `/crm/firsatlar/${firsatKodu}?${AKIS_SORGUSU}=teklif`;

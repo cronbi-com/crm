@@ -21,11 +21,15 @@ import {
 } from '../ortak/model';
 import { useGorevIslemi, useNotIslemi } from '../ortak/useGorevIslemi';
 import { useIzinler } from '../ortak/useIzinler';
+import { useKayitHali } from '../ortak/useKayitHali';
+import { useSurumGecisleri } from '../ortak/useSurumGecisleri';
 import {
   type Aday,
+  type AdayAyrintisi,
   useAdayDonustur,
   useAdayGuncelle,
   useAdaySorgusu,
+  useAnaKisiGecisleri,
   useDurumKatalogu,
   useIzinlerSorgusu,
   useSorumlularSorgusu,
@@ -96,37 +100,44 @@ export function useAday(kod: string) {
   const sorumlular = useSorumlularSorgusu(izin.sorumluAtayabilir && gecerli);
   const gorevIslemi = useGorevIslemi();
   const notIslemi = useNotIslemi('aday', kod);
-  const [durumSonucu, setDurumSonucu] = useState<string | null>(null);
-  const [durumHatasi, setDurumHatasi] = useState<string | null>(null);
+  const kayit = useKayitHali();
+  const { izle } = kayit;
+  const { yazildi: gecisYaz, guncelSurum } = useSurumGecisleri(useAnaKisiGecisleri(kod));
 
   const ayrinti = sorgu.data;
   const aday = ayrinti?.aday ?? null;
 
-  function durumDegistir(durum: AdayDurumu) {
-    if (!aday || guncelle.isPending || durum === aday.durum || !izin.yazabilir) return;
-    setDurumSonucu(null);
-    setDurumHatasi(null);
-    guncelle.mutate(
-      { durum, surum: aday.surum },
-      {
-        onSuccess: (yeni) =>
-          setDurumSonucu(t('crm:aday.durumDegisti', { durum: adayDurumMetni(t, yeni.aday) })),
-        onError: (hata) => setDurumHatasi(hataMesaji(hata) ?? t('crm:durum.islemHatasi')),
-      },
+  const yazildi = (once: string, { aday: yeni }: AdayAyrintisi) => gecisYaz(once, yeni.surum);
+
+  /** Tek alanı değiştirir. Sonucu ve hatayı ortak kayıt hâli yazar. */
+  function degistir(
+    istek: { durum: AdayDurumu } | { sahip_kodu: string },
+    oldu: string | null,
+    olmadi: string,
+  ) {
+    if (!aday) return;
+    const surum = guncelSurum(aday.surum);
+    const yazma = guncelle.mutateAsync(
+      { ...istek, surum },
+      { onSuccess: (yeni) => yazildi(surum, yeni) },
     );
+    izle(yazma, {
+      oldu: (yeni) => oldu ?? t('crm:aday.durumDegisti', { durum: adayDurumMetni(t, yeni.aday) }),
+      olmadi,
+    }).catch(() => undefined);
+  }
+
+  function durumDegistir(durum: AdayDurumu) {
+    if (guncelle.isPending || durum === aday?.durum || !izin.yazabilir) return;
+    degistir({ durum }, null, t('crm:aday.durumDegismedi'));
   }
 
   function sorumluDegistir(sahipKodu: string) {
-    if (!aday || guncelle.isPending || sahipKodu === aday.sahip_kodu) return;
-    if (!izin.sorumluAtayabilir) return;
-    setDurumSonucu(null);
-    setDurumHatasi(null);
-    guncelle.mutate(
-      { sahip_kodu: sahipKodu, surum: aday.surum },
-      {
-        onSuccess: () => setDurumSonucu(t('crm:aday.sorumluDegisti')),
-        onError: (hata) => setDurumHatasi(hataMesaji(hata) ?? t('crm:durum.islemHatasi')),
-      },
+    if (guncelle.isPending || sahipKodu === aday?.sahip_kodu || !izin.sorumluAtayabilir) return;
+    degistir(
+      { sahip_kodu: sahipKodu },
+      t('crm:aday.sorumluDegisti'),
+      t('crm:aday.sorumluDegismedi'),
     );
   }
 
@@ -135,14 +146,18 @@ export function useAday(kod: string) {
    * `surum` formun açıldığı andaki sürümdür. Kayıt sonra değiştiyse sunucu hiçbir şey yazmaz.
    */
   async function duzenle(alanlar: FormVerisi, onay: boolean, surum: string): Promise<void> {
-    await guncelle.mutateAsync({ alanlar, mukerrer_onayi: onay, surum });
+    const yazma = guncelle.mutateAsync({ alanlar, mukerrer_onayi: onay, surum });
+    yazildi(
+      surum,
+      await izle(yazma, { oldu: () => t('crm:aday.duzenlendi'), hatayiFormYazar: true }),
+    );
   }
 
   /** Adayı fırsata dönüştürür. Açılan fırsatın kodunu döner. */
   async function donustur(alanlar: FormVerisi): Promise<string> {
     if (!aday) throw new Error('Aday yok.');
-    const sonuc = await donusum.mutateAsync({ surum: aday.surum, alanlar });
-    return sonuc.firsat_kodu;
+    const yazma = donusum.mutateAsync({ surum: aday.surum, alanlar });
+    return (await izle(yazma, { hatayiFormYazar: true })).firsat_kodu;
   }
 
   return {
@@ -181,13 +196,14 @@ export function useAday(kod: string) {
     /** Bilgiler değiştirilebilir mi? Kararı ve cümleyi sunucu verir. */
     duzenleme: ayrinti?.duzenleme ?? null,
     duzenlemeDegerleri: ayrinti?.form_degerleri,
+    guncelSurum,
     durumDegistir,
     sorumluDegistir,
     duzenle,
     donustur,
     durumBekliyor: guncelle.isPending,
-    durumSonucu,
-    durumHatasi,
+    /** Adaya yazan bütün işlerin ortak hâli: sonuç, temsilci, bilgiler ve dönüşüm. */
+    kayit,
     gorevIslemi,
     notIslemi,
   };

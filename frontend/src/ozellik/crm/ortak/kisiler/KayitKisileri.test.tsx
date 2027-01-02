@@ -19,8 +19,9 @@ import { fotoOku, sahaDurumu, sahaSil } from '@/baglanti/saha';
 import { sahaAc, sahaKapat, sekmeleriEsitle } from '@/baglanti/saha/depo';
 import { ornekOturum } from '@/test/sahteOturum';
 import { yonlendiriciIleCiz } from '@/test/cizim';
-import { AdayIcerigi } from '../../adaylar/AdaySayfasi';
+import { AdayIcerigi } from '../../adaylar/AdayIcerigi';
 import { useAday } from '../../adaylar/useAday';
+import { kaynakSatiri } from '../../test/akis';
 
 /** Fotoğrafın küçülmesi sürer. Test bitince bırakır. */
 const kucultme = vi.hoisted(() => ({ bekle: Promise.resolve() }));
@@ -62,7 +63,8 @@ const kisisizKart = () =>
 
 async function ac() {
   yonlendiriciIleCiz(<Sayfa />, { oturum: ornekOturum('ortak'), yol: `/crm/adaylar/${KOD}` });
-  return screen.findByRole('region', { name: 'Kişiler' }, { timeout: 15_000 });
+  // Kişiler, adımın altındaki kaynak satırında durur.
+  return kaynakSatiri('Kişiler ve kartvizitler');
 }
 const satirlar = (bolum: HTMLElement) =>
   within(within(bolum).getByRole('list', { name: 'Kişiler' })).getAllByRole('listitem');
@@ -545,6 +547,7 @@ describe('kayıttaki kişiler', () => {
     sunucu.use(http.get('*/api/v1/crm/izinler', () => HttpResponse.json({}, { status: 500 })));
     const bolum = await ac();
     expect(satirlar(bolum)).toHaveLength(2);
-    expect(within(bolum).queryByRole('button')).not.toBeInTheDocument();
+    // Kalan tek düğme satırı açıp kapatır.
+    expect(bolum.querySelectorAll('button:not([aria-expanded])')).toHaveLength(0);
   });
 });

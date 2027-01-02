@@ -7,6 +7,26 @@ export const ISTEK_SURESI_MS = 30_000;
 /** Fotoğraf büyüktür. Yavaş bağlantıda yazılardan çok daha uzun sürer. */
 export const FOTO_SURESI_MS = 120_000;
 export const sureSinyali = (ms = ISTEK_SURESI_MS) => ({ signal: AbortSignal.timeout(ms) });
+/**
+ * Kesilebilen bir okumaya süre sınırı koyar.
+ * `AbortSignal.any` eski iPhone'larda yoktur. İki neden tek denetleyicide birleşir.
+ */
+export async function sureyeBagla<T>(
+  sinyal: AbortSignal,
+  is: (sinyal: AbortSignal) => Promise<T>,
+  ms = ISTEK_SURESI_MS,
+): Promise<T> {
+  const istek = new AbortController();
+  const kes = () => istek.abort();
+  const zaman = setTimeout(kes, ms);
+  sinyal.addEventListener('abort', kes);
+  try {
+    return await is(istek.signal);
+  } finally {
+    clearTimeout(zaman);
+    sinyal.removeEventListener('abort', kes);
+  }
+}
 /** İstek yola çıktı ama süresi doldu. İnternet vardır, yanıt gecikmiştir. */
 export const sureDolduMu = (hata: unknown): boolean =>
   ['TimeoutError', 'AbortError'].includes(String((hata as Error | null)?.name));

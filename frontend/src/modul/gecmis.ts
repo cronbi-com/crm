@@ -2,6 +2,7 @@ import { createHistory, type HistoryLocation, type RouterHistory } from '@tansta
 import type { EvSahibiGezinmesi } from './secenekler';
 
 type Durum = HistoryLocation['state'];
+type Engel = Parameters<RouterHistory['block']>[0];
 
 /** Adresi yol, arama ve çapa olarak ayırır. Adres biçimini tek tipe getirir. */
 function konumCoz(adres: string, durum: Durum): HistoryLocation {
@@ -49,6 +50,9 @@ export function kopruGecmisiOlustur(
   /** Ev sahibinin söz verdiği ve henüz bitirmediği istek. */
   let suren: HistoryLocation | null = null;
   let sira = 0;
+  /** Yarım kalan iş varken sayfadan çıkışı soran işlevler. */
+  let engeller: Engel[] = [];
+  let soruluyor = false;
 
   function durumBul(adres: string): Durum {
     let durum = durumlar.get(adres);
@@ -72,6 +76,33 @@ export function kopruGecmisiOlustur(
     if (gecmis.location.href === adres) return;
     sira = durumBul(adres).__TSR_index;
     gecmis.notify({ type: 'GO', index: 0 });
+  }
+
+  /**
+   * Adresi ev sahibi değiştirdi. Örneğin kişi geri düğmesine bastı. Yarım iş varsa önce sorulur.
+   * Kişi kalmak isterse eski adres ev sahibinden geri istenir. Ekran hiç değişmez.
+   */
+  async function sorupEsitle(): Promise<void> {
+    if (soruluyor) return;
+    const eski = gecmis.location;
+    const yeni = duzAdres(kopru.adres());
+    if (eski.href === yeni) return;
+    soruluyor = true;
+    try {
+      for (const engel of engeller) {
+        const kalir = await engel.blockerFn({
+          currentLocation: eski,
+          nextLocation: konumCoz(yeni, durumBul(yeni)),
+          action: 'GO',
+        });
+        if (!kalir) continue;
+        if (duzAdres(kopru.adres()) !== eski.href) iste(eski.href, eski.state, false);
+        return;
+      }
+    } finally {
+      soruluyor = false;
+    }
+    esitle();
   }
 
   /** İstenen adresin yolunu kökün altına alır. Arama ve çapa değişmez. */
@@ -113,6 +144,10 @@ export function kopruGecmisiOlustur(
     forward: () => kopru.adimAt(1),
     createHref: (adres) => adres,
     destroy: () => dinlemeyiBirak(),
+    getBlockers: () => engeller,
+    setBlockers: (yeni) => {
+      engeller = yeni;
+    },
     // Adım atınca adres hemen değişmez. Yeni adres köprünün bildirimiyle okunur.
     notifyOnIndexChange: false,
   });
@@ -131,8 +166,11 @@ export function kopruGecmisiOlustur(
       }
       if (suren === bekleyen) return;
       bekleyen = null;
+      esitle();
+      return;
     }
-    esitle();
+    if (engeller.length > 0) void sorupEsitle();
+    else esitle();
   });
 
   return gecmis;

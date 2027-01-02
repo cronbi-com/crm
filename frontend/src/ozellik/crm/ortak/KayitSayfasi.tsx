@@ -7,7 +7,7 @@ import { BosDurum } from '@/katalog/BosDurum';
 import { DurumEtiketi } from '@/katalog/DurumEtiketi';
 import { HataDurumu } from '@/katalog/HataDurumu';
 import { NumaraliAdimlar } from '@/katalog/NumaraliAdimlar';
-import { SayfaBasligi } from '@/katalog/SayfaBasligi';
+import { SayfaBasligi, SayfaKapsami } from '@/katalog/SayfaBasligi';
 import { YukleniyorDurumu } from '@/katalog/YukleniyorDurumu';
 import { tarih } from '@/uygulama/bicim';
 import type { Hareket, Oneri } from '../sorgular';
@@ -38,6 +38,13 @@ export interface KayitSayfasiOzellikleri {
   tekrarDene: () => void;
   /** Geri bağlantısının yanındaki geçişler. Örneğin önceki ve sıradaki aday. */
   gezinti?: ReactNode;
+  /** Önceki sayfadan gelen sonuç. Kayıt yüklenirken de görünür. */
+  bildirim?: ReactNode;
+  /**
+   * Çok adımlı sayfada kaydın adı ve açık adımın başlığı ekranın adını anlatır.
+   * Ekranın adını ve sorusunu o zaman yalnız ekran okuyucu okur. İş ilk ekrana sığar.
+   */
+  adimli?: boolean;
   /** Kayıt hazırken çizilen içerik. */
   children: ReactNode;
 }
@@ -128,6 +135,8 @@ export function KayitSayfasi({
   hataMesaji,
   tekrarDene,
   gezinti,
+  bildirim,
+  adimli = false,
   children,
 }: KayitSayfasiOzellikleri) {
   return (
@@ -139,21 +148,32 @@ export function KayitSayfasi({
     >
       {(ust) => (
         <>
-          <SayfaBasligi
-            baslik={baslik}
-            aciklama={soru}
-            ust={
-              gezinti ? (
-                <>
-                  {ust}
-                  {gezinti}
-                </>
-              ) : (
-                ust
-              )
-            }
-          />
+          {adimli ? (
+            <header className={stiller.adimliBas} data-katalog="sayfa-basligi">
+              {ust}
+              {gezinti}
+              <h1 className={stiller.gizli}>{baslik}</h1>
+              <p className={stiller.gizli}>{soru}</p>
+              <SayfaKapsami yalnizYeni />
+            </header>
+          ) : (
+            <SayfaBasligi
+              baslik={baslik}
+              aciklama={soru}
+              ust={
+                gezinti ? (
+                  <>
+                    {ust}
+                    {gezinti}
+                  </>
+                ) : (
+                  ust
+                )
+              }
+            />
+          )}
           <BirlestirmeSonucu />
+          {bildirim}
           <KayitSayfasiGovdesi durum={durum} hataMesaji={hataMesaji} tekrarDene={tekrarDene}>
             {children}
           </KayitSayfasiGovdesi>
@@ -167,15 +187,24 @@ export function KayitSayfasi({
  * Sıradaki adımlar. Adımları sunucudaki kural önerir, yapay zekâ kullanılmaz. Ekran öneriyi sistemin yaptığını yazar.
  * Adım bir işlem yapmaz. Yalnız yol gösterir.
  */
-export function Oneriler({ oneriler }: { oneriler: readonly Oneri[] }) {
+export function Oneriler({
+  oneriler,
+  baslik,
+  kaynak,
+}: {
+  oneriler: readonly Oneri[];
+  /** Çok adımlı sayfada "adım" yalnız iş adımlarını anlatır. Öneriler orada başka adla yazar. */
+  baslik?: string;
+  kaynak?: string;
+}) {
   const { t } = useTranslation();
   if (oneriler.length === 0) return null;
   return (
-    <Bolum baslik={t('crm:oneriler.baslik')}>
+    <Bolum baslik={baslik ?? t('crm:oneriler.baslik')}>
       <NumaraliAdimlar
         adimlar={oneriler.map((oneri) => ({ metin: `${oneri.metin} ${oneri.neden}` }))}
       />
-      <p className={stiller.ikincilCumle}>{t('crm:oneriler.kaynak')}</p>
+      <p className={stiller.ikincilCumle}>{kaynak ?? t('crm:oneriler.kaynak')}</p>
     </Bolum>
   );
 }

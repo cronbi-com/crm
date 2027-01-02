@@ -89,6 +89,12 @@
   flex-basis: 100%;
 }
 
+.sikisikDugmeler {
+  display: flex;
+  gap: var(--sp-bosluk-b2);
+  align-items: center;
+}
+
 /* Listedeki satırın düğmeleri. Kartın görünmez bağlantısının üstünde durur. */
 .satir {
   position: relative;

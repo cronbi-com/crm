@@ -5,8 +5,8 @@ import { altSayfaStilleri } from '@/katalog/altSayfa';
 import { AnaDugme } from '@/katalog/AnaDugme';
 import { useKapanincaKaldir } from '@/katalog/useKapanincaKaldir';
 import { useYerlesim } from '@/uygulama/hooks/useYerlesim';
-import { IslemDurumu } from '../GorevListesi';
 import stiller from '../crm.module.css';
+import { KayitDurumu } from '../KayitDurumu';
 import kart from './kart.module.css';
 
 export interface KartSecenegi {
@@ -35,6 +35,7 @@ export function KartCekmecesi({
   kapat,
   kod,
   baslik,
+  altAlan,
   children,
 }: {
   acik: boolean;
@@ -42,6 +43,8 @@ export function KartCekmecesi({
   /** Çekmeceyi açan kartın kodu. */
   kod: string;
   baslik: string;
+  /** Pencerenin sabit alt alanı. Verilmezse "Kartlara dönün" ana düğmesi durur. */
+  altAlan?: ReactNode;
   children: ReactNode;
 }) {
   const { t } = useTranslation();
@@ -60,7 +63,7 @@ export function KartCekmecesi({
       {...yasam}
       classNames={{ close: stiller.cekmeceKapat }}
       styles={genis ? undefined : altSayfaStilleri('icerik')}
-      footer={<AnaDugme onClick={kapat}>{t('crm:kart.tamam')}</AnaDugme>}
+      footer={altAlan ?? <AnaDugme onClick={kapat}>{t('crm:kart.tamam')}</AnaDugme>}
     >
       <div className={stiller.bolum}>{children}</div>
     </Drawer>
@@ -76,6 +79,7 @@ export function KartSecenekleri({
   bekliyor,
   sonuc,
   hata,
+  eylem,
 }: {
   etiket: string;
   secenekler: readonly KartSecenegi[];
@@ -84,6 +88,8 @@ export function KartSecenekleri({
   bekliyor: boolean;
   sonuc: string | null;
   hata: string | null;
+  /** Hatadan sonra yapılacak işin düğmesi. */
+  eylem?: ReactNode;
 }) {
   const { t } = useTranslation();
   return (
@@ -108,7 +114,7 @@ export function KartSecenekleri({
           );
         })}
       </div>
-      <IslemDurumu sonuc={sonuc} hata={hata} />
+      <KayitDurumu sonuc={sonuc} hata={hata} eylem={eylem} />
     </>
   );
 }

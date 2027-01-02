@@ -57,6 +57,31 @@ describe('BugunSayfasi: satırda görev işlemleri', () => {
     expect(screen.getByRole('status')).toHaveTextContent('Görevi yeniden açtınız.');
   });
 
+  it('geri alınan görevin satırı, liste yavaş yenilense de kaybolmaz', async () => {
+    const liste = await ac();
+    const ad = gorev(GECIKEN)?.baslik ?? '';
+    await userEvent.click(within(liste).getByRole('checkbox', { name: `Görevi bitirin: ${ad}` }));
+    await screen.findByRole('button', { name: `Geri alın: ${ad}` });
+    // Liste bitmiş görevi düşürür. Satırı ekran tutar.
+    await new Promise((cozul) => setTimeout(cozul, 300));
+    sunucu.use(
+      http.get('*/api/v1/bugun/*', async () => {
+        await new Promise((cozul) => setTimeout(cozul, 300));
+        return undefined;
+      }),
+    );
+    let kayboldu = false;
+    const gozcu = new MutationObserver(() => {
+      if (satirSirasi(liste, ad) === -1) kayboldu = true;
+    });
+    gozcu.observe(document.body, { childList: true, subtree: true, characterData: true });
+    await userEvent.click(screen.getByRole('button', { name: `Geri alın: ${ad}` }));
+    await screen.findByText('Görevi yeniden açtınız.', {}, { timeout: 5000 });
+    await new Promise((cozul) => setTimeout(cozul, 600));
+    gozcu.disconnect();
+    expect(kayboldu).toBe(false);
+  });
+
   it('görev haftaya ertelenir ve satır yeni günü söyler', async () => {
     const liste = await ac();
     const ad = gorev(GECIKEN)?.baslik ?? '';

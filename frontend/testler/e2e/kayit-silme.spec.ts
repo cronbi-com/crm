@@ -9,6 +9,7 @@
  */
 import { expect, test, type Page } from '@playwright/test';
 import { yatayTasma, yaziyiIkiKatinaCikar } from '../yardimci';
+import { adimaGit, kaynagiAc } from './akisYardimci';
 import {
   ac,
   axeDenetle,
@@ -252,6 +253,7 @@ for (const buyuk of [false, true]) {
     page,
   }) => {
     await ac(page, '/crm/adaylar/ADY-0002', { rol: 'operasyon' });
+    await kaynagiAc(page, 'notlar');
     const liste = page.getByRole('list', { name: 'Notlar' });
     await expect(liste.getByRole('button', { name: /^Notu düzeltin/ }).first()).toBeVisible({
       timeout: 15_000,
@@ -301,10 +303,14 @@ test('telefonda satırdan açılan görev formu Escape ile kapanınca odak satı
 
 test('kapalı adımın yolu durum seçeneklerinin altındadır', async ({ page }) => {
   await ac(page, '/crm/adaylar/ADY-0001', { rol: 'operasyon' });
+  await adimaGit(page, 'sonuc');
   const secenek = page.getByRole('button', { name: 'Görüşüldü', exact: true });
   await expect(secenek).toBeVisible({ timeout: 15_000 });
   const yol = page.locator('[data-parca="adim-acilma"]').first();
-  await expect(yol).toHaveText(/^Siz Arama adımında “Görüşüldü” durumunu kaydedince/);
+  // Açıklama kapalı başlar. Kullanıcı düğmesine basınca seçeneklerin altında açılır.
+  await page.getByRole('button', { name: 'Kilitli aşamalar nasıl açılır?' }).click();
+  await expect(yol).toBeVisible();
+  await expect(yol).toHaveText(/^Siz Arama aşamasında “Görüşüldü” durumunu kaydedince/);
   const ust = (await yol.boundingBox())?.y ?? 0;
   expect(ust).toBeGreaterThan((await secenek.boundingBox())?.y ?? Infinity);
 });

@@ -87,6 +87,8 @@ for (const [ad, viewport] of [
       await expect(page.getByText(/TKL-0001 numaralı teklifi kabul etti/)).toBeVisible();
       expect(await anaDugmeSayisi(page)).toBe(1);
       await yerlesimiDenetle(page);
+      // İlk adım kabulü söyler ve aşamaya götürür.
+      await page.getByRole('button', { name: 'Aşama adımına geçin' }).click();
       await page.getByRole('button', { name: 'Kazanıldı yapın' }).click();
       await expect(page).toHaveURL(/\/crm\/teklifler\/TKL-0001#firsat-sorusu$/);
       await expect(baslik).toBeFocused();

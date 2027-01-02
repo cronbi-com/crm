@@ -1,0 +1,194 @@
+/* Kaynak satırları tek yüzeydedir ve ince çizgiyle ayrılır. 320 piksel önce gelir. */
+.akordeon {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-bosluk-b3);
+  min-inline-size: 0;
+  /* Telefonda alt çubuk sayfanın sonunda durur. Boşluk, son satırın odak çizgisini çubuktan ayırır. */
+  padding-block-end: var(--sp-bosluk-b2);
+}
+
+.giris {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-bosluk-b1);
+  padding-inline: var(--sp-bosluk-b4);
+}
+
+.girisBasligi {
+  margin: 0;
+  color: var(--sp-renk-baslik);
+  font-size: var(--sp-yazi-baslik3);
+  font-weight: var(--sp-agirlik-kalin);
+  line-height: var(--sp-satir-baslik);
+}
+
+.liste {
+  margin: 0;
+  padding: 0;
+  border-radius: var(--sp-yaricap-buyuk);
+  background: var(--sp-renk-yuzey);
+  box-shadow: var(--sp-golge-yuzey);
+  list-style: none;
+}
+
+.satir + .satir {
+  border-block-start: 1px solid var(--sp-renk-ayirici);
+}
+
+.baslik {
+  margin: 0;
+  font: inherit;
+}
+
+/* Odak çizgisi düğmenin altına çizilir. Düğme, sonraki satırın ayırıcısının üstünde durur. */
+.dugme {
+  position: relative;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: var(--sp-bosluk-b3);
+  align-items: center;
+  inline-size: 100%;
+  min-block-size: var(--sp-dokunma-alani);
+  padding: var(--sp-bosluk-b3) var(--sp-bosluk-b4);
+  border: none;
+  background: transparent;
+  color: var(--sp-renk-metin);
+  font: inherit;
+  font-size: var(--sp-yazi-govde);
+  line-height: var(--sp-satir-govde);
+  text-align: start;
+  cursor: pointer;
+  transition: background-color var(--sp-sure-kisa-kapanis) var(--sp-egri);
+}
+
+/* Liste taşanı kesmez, yoksa son satırın odak çizgisi görünmez. Köşeyi uçtaki düğmeler yuvarlar. */
+.satir:first-child .dugme {
+  border-start-start-radius: var(--sp-yaricap-buyuk);
+  border-start-end-radius: var(--sp-yaricap-buyuk);
+}
+
+.satir:last-child .dugme[aria-expanded='false'] {
+  border-end-start-radius: var(--sp-yaricap-buyuk);
+  border-end-end-radius: var(--sp-yaricap-buyuk);
+}
+
+@media (hover: hover) {
+  .dugme:hover {
+    background: var(--sp-renk-yuzey-ikincil);
+    transition-duration: var(--sp-sure-kisa-acilis);
+  }
+}
+
+.simge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  inline-size: var(--sp-kontrol-yuksekligi);
+  block-size: var(--sp-kontrol-yuksekligi);
+  border-radius: var(--sp-yaricap-orta);
+  background: var(--sp-renk-yuzey-ikincil);
+  color: var(--sp-renk-baglanti);
+}
+
+/* Boş kaynak sakin durur. */
+.satir[data-bos] .simge {
+  color: var(--sp-renk-metin-ikincil);
+}
+
+.yazi {
+  display: flex;
+  flex-direction: column;
+  min-inline-size: 0;
+}
+
+.ad {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--sp-bosluk-b2);
+  align-items: center;
+  color: var(--sp-renk-baslik);
+  font-weight: var(--sp-agirlik-kalin);
+}
+
+.satir[data-bos] .ad {
+  font-weight: var(--sp-agirlik-orta);
+}
+
+.sayi,
+.dikkat {
+  padding-inline: var(--sp-bosluk-b2);
+  border-radius: var(--sp-yaricap-tam);
+  font-size: var(--sp-yazi-taban);
+  font-weight: var(--sp-agirlik-orta);
+}
+
+.sayi {
+  background: var(--sp-renk-yuzey-ikincil);
+  color: var(--sp-renk-metin);
+}
+
+.sayi,
+.simge {
+  transition: background-color var(--sp-sure-kisa-kapanis) var(--sp-egri);
+}
+
+@media (hover: hover) {
+  .dugme:hover .sayi,
+  .dugme:hover .simge {
+    background: var(--sp-renk-yuzey);
+    transition-duration: var(--sp-sure-kisa-acilis);
+  }
+}
+
+/* Kaynağın boş olduğu veri gelince belli olur. Simge o anda ve satırın üzerine gelince oynamaz. */
+.satir[data-bos] .dugme .simge {
+  background: transparent;
+  transition-property: none;
+}
+
+.dikkat {
+  background: var(--sp-durum-uyari-zemin);
+  color: var(--sp-durum-uyari-metin);
+}
+
+.ozet {
+  color: var(--sp-renk-metin-ikincil);
+  overflow-wrap: break-word;
+}
+
+.ok {
+  display: inline-flex;
+  color: var(--sp-renk-metin-ikincil);
+  transition: transform var(--sp-sure-kisa-kapanis) var(--sp-egri);
+}
+
+.ok[data-acik] {
+  transform: rotate(180deg);
+  transition-duration: var(--sp-sure-kisa-acilis);
+}
+
+.icerik[data-acik] {
+  padding: var(--sp-bosluk-b2) var(--sp-bosluk-b4) var(--sp-bosluk-b5);
+}
+
+/* Geniş ekranda içerik başlığın hizasından başlar. Simge sütunu boş kalır. */
+@container (min-inline-size: 36rem) {
+  .icerik[data-acik] {
+    padding-inline-start: calc(
+      var(--sp-bosluk-b4) + var(--sp-kontrol-yuksekligi) + var(--sp-bosluk-b3)
+    );
+  }
+}
+
+/* Yazı çok büyükse simge yerini yazıya bırakır. Kelimeler ortasından bölünmez. */
+@container (max-inline-size: 13em) {
+  .dugme {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: var(--sp-bosluk-b2);
+  }
+
+  .simge {
+    display: none;
+  }
+}

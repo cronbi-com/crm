@@ -22,6 +22,12 @@ const NOT_EN_UZUN = 1000;
 /** Önce bu kadar not görünür. Bu kadar kısa not, yazı alanıyla birlikte telefon ekranına sığar. */
 const ILK_NOT_SAYISI = 5;
 
+/** Kaydı bitmeyen notun hâli. Cevabı gelmeyen not kaydedilmiş olabilir. */
+function bekleyenHali({ hata, cevapsiz }: NotIslemi['bekleyenler'][number]) {
+  if (hata === null) return 'crm:notlar.suruyor';
+  return cevapsiz ? 'crm:notlar.cevapsiz' : 'crm:notlar.kaydedilemedi';
+}
+
 const duzeltKimligi = (kod: string) => `not-duzelt-${kod}`;
 
 export interface NotGunluguOzellikleri {
@@ -30,6 +36,8 @@ export interface NotGunluguOzellikleri {
   islem: NotIslemi;
   /** Not başka bir alanda yazılıyorsa yanlıştır. Örneğin aday sayfasında görüşme sonucuyla yazılır. */
   yazmaAlani?: boolean;
+  /** Kayıtlı notlar başka yerdeyse doğrudur. O zaman yalnız yazı alanı ve sıradaki notlar çizilir. */
+  yalnizYazma?: boolean;
 }
 
 /** Notun yazıldığı gün. Panel yeni, backend eskiyse `zaman` gelmez. O zaman `tarih` okunur. */
@@ -46,7 +54,7 @@ function takvimGunu(geri: number): string {
 }
 
 /** Yeni not satırı. Solda yazan kişinin resmi, ortada yazı alanı, sağda düğme durur. */
-function YeniNot({ islem }: { islem: NotIslemi }) {
+function YeniNot({ islem, sonucGorunur }: { islem: NotIslemi; sonucGorunur: boolean }) {
   const { t } = useTranslation();
   const alanKimligi = useId();
   const ipucuKimligi = useId();
@@ -91,8 +99,8 @@ function YeniNot({ islem }: { islem: NotIslemi }) {
         >
           {t('crm:notlar.kaydet')}
         </IkincilDugme>
-        {/* Kaydedilen not hemen altta görünür. Sonuç cümlesini yalnız ekran okuyucu okur. */}
-        <p role="status" className={stiller.gizli}>
+        {/* Kaydedilen not hemen altta görünür. Sonuç cümlesini o zaman yalnız ekran okuyucu okur. */}
+        <p role="status" className={sonucGorunur ? crm.durumSatiri : stiller.gizli}>
           {islem.sonuc ?? ''}
         </p>
         {islem.hata ? (
@@ -168,7 +176,13 @@ function NotSatiri({
  * Burası bir sohbet değildir ve yapay zekâ kullanmaz. Notu insan yazar, sunucu saklar.
  * Not düz yazı olarak basılır.
  */
-export function NotGunlugu({ notlar, islem, yazmaAlani = true }: NotGunluguOzellikleri) {
+export function NotGunlugu({
+  notlar: kayitli,
+  islem,
+  yazmaAlani = true,
+  yalnizYazma = false,
+}: NotGunluguOzellikleri) {
+  const notlar = yalnizYazma ? [] : kayitli;
   const { t } = useTranslation();
   const listeKimligi = useId();
   const [hepsi, setHepsi] = useState(false);
@@ -201,9 +215,12 @@ export function NotGunlugu({ notlar, islem, yazmaAlani = true }: NotGunluguOzell
   const gorusmeninVar = kapali.some((not) => not.surum === undefined);
 
   return (
-    <div className={stiller.kok}>
+    <div
+      className={stiller.kok}
+      data-yalniz={(yalnizYazma && bekleyenler.length === 0) || undefined}
+    >
       {/* Yazamayan kullanıcı notları yalnız okur. Yazma alanı çizilmez. */}
-      {yazmaAlani && islem.yazabilir ? <YeniNot islem={islem} /> : null}
+      {yazmaAlani && islem.yazabilir ? <YeniNot islem={islem} sonucGorunur={yalnizYazma} /> : null}
       {/* Düzeltilen not satırda görünür. Cümle ekran okuyucu içindir. */}
       <p role="status" className={crm.gizli}>
         {duzeltmeSonucu ?? ''}
@@ -218,7 +235,9 @@ export function NotGunlugu({ notlar, islem, yazmaAlani = true }: NotGunluguOzell
         </p>
       ) : null}
       {notlar.length === 0 && bekleyenler.length === 0 ? (
-        <p className={stiller.bos}>{t('crm:notlar.bos')}</p>
+        yalnizYazma ? null : (
+          <p className={stiller.bos}>{t('crm:notlar.bos')}</p>
+        )
       ) : (
         <ol
           id={listeKimligi}
@@ -232,7 +251,7 @@ export function NotGunlugu({ notlar, islem, yazmaAlani = true }: NotGunluguOzell
               ad={islem.ben.ad}
               resim={islem.ben.resim}
               metin={not.metin}
-              yan={t(not.hata ? 'crm:notlar.kaydedilemedi' : 'crm:notlar.suruyor')}
+              yan={t(bekleyenHali(not))}
               gun={sira === 0 ? t('crm:notlar.bugun') : null}
             >
               {not.hata ? (

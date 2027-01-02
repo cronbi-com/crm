@@ -38,6 +38,7 @@ export {
   kisiFarki,
   kisiyiDuzelt,
   sureSinyali,
+  sureyeBagla,
   yapilmadiMi,
   yazilmayanlar,
 } from './istekler';

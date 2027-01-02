@@ -52,6 +52,7 @@
 /* Altta not kalmadıysa çizgi son resimde biter. */
 .yeniSatir:last-child::before,
 .yeniSatir:has(+ .bos)::before,
+.kok[data-yalniz] .yeniSatir::before,
 .liste:not([data-devami]) .not:last-child .satir::before {
   display: none;
 }

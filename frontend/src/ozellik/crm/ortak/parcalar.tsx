@@ -3,7 +3,7 @@
  */
 import { ArrowLeftOutlined, RightOutlined } from '@ant-design/icons';
 import { Link } from '@tanstack/react-router';
-import { useId, type ReactNode } from 'react';
+import { createContext, use, useId, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { AnaDugme } from '@/katalog/AnaDugme';
 import type { Eylem } from '@/katalog/EylemSatiri';
@@ -14,7 +14,10 @@ import stiller from './crm.module.css';
 import kartStilleri from './kart/kart.module.css';
 import { isZamaniCumlesi } from './model';
 
-/** Başlıklı bölüm. Başlık bölümün erişilebilir adıdır. */
+/** Bölüm, başlığını zaten yazan bir yüzeyin içinde mi? Kaynak satırı böyledir. */
+export const BaslikYazildi = createContext(false);
+
+/** Başlıklı bölüm. Başlık bölümün erişilebilir adıdır. Yüzey başlığı yazdıysa ikinci başlık çizilmez. */
 export function Bolum({
   baslik,
   gizliBaslik = false,
@@ -26,6 +29,7 @@ export function Bolum({
   children: ReactNode;
 }) {
   const kimlik = useId();
+  if (use(BaslikYazildi)) return <div className={stiller.bolum}>{children}</div>;
   return (
     <section className={stiller.bolum} aria-labelledby={kimlik}>
       <h2 id={kimlik} className={gizliBaslik ? stiller.gizli : stiller.bolumBasligi}>
@@ -143,11 +147,25 @@ export function IsBilgisi({ is, zaman, gun }: IsBilgisiOzellikleri) {
 }
 
 /** Sayfanın ana arama düğmesi. Kısa ad görünür, tam adı ekran okuyucu okur. */
-export function AraDugmesi({ adres, etiket }: { adres: string; etiket: string }) {
+export function AraDugmesi({
+  adres,
+  etiket,
+  tiklandi,
+}: {
+  adres: string;
+  etiket: string;
+  /** Arama başlarken çalışır. Bağlantıyı engellemez. */
+  tiklandi?: (() => void) | undefined;
+}) {
   const { t } = useTranslation();
   return (
     <SabitAnaEylem>
-      <AnaDugme href={adres} aria-label={etiket} icon={<PhoneIcon aria-hidden size="1.25em" />}>
+      <AnaDugme
+        href={adres}
+        aria-label={etiket}
+        icon={<PhoneIcon aria-hidden size="1.25em" />}
+        {...(tiklandi ? { onClick: tiklandi } : {})}
+      >
         {t('crm:kayit.telefonlaArayin')}
       </AnaDugme>
     </SabitAnaEylem>

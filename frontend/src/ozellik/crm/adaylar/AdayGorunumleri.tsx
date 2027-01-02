@@ -1,4 +1,5 @@
-import { useMemo } from 'react';
+import { defaultStringifySearch, useNavigate, useSearch } from '@tanstack/react-router';
+import { useMemo, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { BilgiKutusu } from '@/katalog/BilgiKutusu';
 import { BosDurum } from '@/katalog/BosDurum';
@@ -9,6 +10,7 @@ import { useYerlesim } from '@/uygulama/hooks/useYerlesim';
 import { SorguDurumu } from '../firsatlar/gorunumler/SorguDurumu';
 import TakvimGorunumu from '../firsatlar/gorunumler/TakvimGorunumu';
 import ZamanGorunumu from '../firsatlar/gorunumler/ZamanGorunumu';
+import { akissiz } from '../ortak/adimli/akisSorgusu';
 import { Bolunmus } from '../ortak/Bolunmus';
 import { adayDuzenleme } from '../ortak/silme/turler';
 import stiller from '../ortak/crm.module.css';
@@ -40,9 +42,10 @@ import {
   type AdayHunisi,
   type ListeSuzgeciSorgusu,
 } from '../sorgular';
-import { AdayIcerigi } from './AdaySayfasi';
+import { AdayIcerigi } from './AdayIcerigi';
 import { AdayTelefonKarti } from './AdayTelefonKarti';
 import { DurumCekmecesi } from './DurumCekmecesi';
+import { gecisIletisi, GecisSonucu, useGecisKorumasi } from './GecisSonucu';
 import type { AdayGorunumu } from './gorunumler';
 import { izlenenEpostaAdresi, useAday } from './useAday';
 import {
@@ -252,21 +255,68 @@ function PanoGorunumu({ model }: { model: AdayListesiModeli }) {
   );
 }
 
-function Ayrinti({ kod }: { kod: string }) {
+/** Seçili adayın akışı. Sıradaki aday soldaki listeden gelir, seçim adreste değişir. */
+function Ayrinti({ kod, sonraki }: { kod: string; sonraki: AdayKarti | null }) {
+  const { t } = useTranslation();
   const model = useAday(kod);
+  const gezin = useNavigate();
+  const arama: Record<string, unknown> = useSearch({ strict: false });
+  useGecisKorumasi(model.aday !== null);
+  const secimi = (secili: string) => ({ ...akissiz(arama), gorunum: 'bolunmus', secili });
+  const gec = sonraki
+    ? (ek: object) =>
+        void gezin({
+          to: '/crm/adaylar',
+          search: secimi(sonraki.kod) as never,
+          resetScroll: false,
+          ...ek,
+        })
+    : null;
   return (
-    <KayitSayfasiGovdesi
-      durum={model.durum}
-      hataMesaji={model.hataMesaji}
-      tekrarDene={model.tekrarDene}
-    >
-      {model.aday ? <AdayIcerigi model={model} aday={model.aday} /> : null}
-    </KayitSayfasiGovdesi>
+    <>
+      <GecisSonucu kod={kod} />
+      <KayitSayfasiGovdesi
+        durum={model.durum}
+        hataMesaji={model.hataMesaji}
+        tekrarDene={model.tekrarDene}
+      >
+        {model.aday ? (
+          <AdayIcerigi
+            model={model}
+            aday={model.aday}
+            listede
+            siradakineGec={
+              gec && sonraki
+                ? (sonuc) =>
+                    gec({
+                      state: gecisIletisi(t, sonuc, {
+                        hedef: sonraki.kod,
+                        ad: model.aday?.ad ?? '',
+                        adres: `/crm/adaylar${defaultStringifySearch(secimi(kod))}`,
+                      }),
+                    })
+                : null
+            }
+            bitis={gec ? { ad: t('crm:akis.siradakiAdaya'), git: () => gec({}) } : null}
+          />
+        ) : null}
+      </KayitSayfasiGovdesi>
+    </>
   );
 }
 
 /** Adayların "Liste ve ayrıntı" görünümü. Telefonda kart listesi çizilir. */
-function BolunmusGorunum({ kartlar, uzak }: { kartlar: readonly AdayKarti[]; uzak: UzakListe }) {
+function BolunmusGorunum({
+  kartlar,
+  uzak,
+  tutulan,
+  listeDurumu,
+}: {
+  kartlar: readonly AdayKarti[];
+  uzak: UzakListe;
+  tutulan: string | null;
+  listeDurumu: ReactNode;
+}) {
   const { t } = useTranslation();
   const izin = useIzinler();
   const cekmece = useKartCekmecesi();
@@ -276,13 +326,19 @@ function BolunmusGorunum({ kartlar, uzak }: { kartlar: readonly AdayKarti[]; uza
         adres="/crm/adaylar"
         tur="aday"
         uzak={uzak}
+        tutulan={tutulan}
+        listeDurumu={listeDurumu}
         ogeler={kartlar.map((kart) => ({
           kod: kart.kod,
           ad: kart.ad,
           alt: kart.kurumAdi,
           etiket: <DurumEtiketi durum={ADIM_ETIKETI[kart.adim]} metin={kart.durumMetni} />,
         }))}
-        ayrinti={(kod) => <Ayrinti key={kod} kod={kod} />}
+        ayrinti={(kod) => {
+          const sira = kartlar.findIndex((kart) => kart.kod === kod);
+          const sonraki = sira === -1 ? null : (kartlar[sira + 1] ?? null);
+          return <Ayrinti key={kod} kod={kod} sonraki={sonraki} />;
+        }}
         telefonListesi={
           <KartListesi
             kartlar={kartlar}
@@ -400,10 +456,16 @@ export default function AdayGorunumleri({
   gorunum,
   model,
   secim,
+  tutulan = null,
+  listeDurumu = null,
 }: {
   gorunum: Exclude<AdayGorunumu, 'liste'>;
   model: AdayListesiModeli;
   secim: TopluSecim;
+  /** "Liste ve ayrıntı" görünümünde yarım işi olan aday. */
+  tutulan?: string | null;
+  /** Aynı görünümde listenin yerinde yazan durum: yükleniyor, boş ya da hata. */
+  listeDurumu?: ReactNode;
 }) {
   const { t } = useTranslation();
   const { kartlar, uzak } = model;
@@ -417,7 +479,14 @@ export default function AdayGorunumleri({
     case 'pano':
       return <PanoGorunumu model={model} />;
     case 'bolunmus':
-      return <BolunmusGorunum kartlar={kartlar} uzak={uzak} />;
+      return (
+        <BolunmusGorunum
+          kartlar={kartlar}
+          uzak={uzak}
+          tutulan={tutulan}
+          listeDurumu={listeDurumu}
+        />
+      );
     case 'huni':
       return <HuniGorunumu />;
     case 'pivot':

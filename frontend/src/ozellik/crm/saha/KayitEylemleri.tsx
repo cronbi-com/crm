@@ -115,9 +115,15 @@ function RandevuParcasi({
  * Kaydın sayfasında iki tek dokunuşluk iş: "Not ekleyin" ve "Randevu verin".
  * Eylemleri üst kart çizer. Pencere hızlı kaydın parçalarını açar: telefonda alttan, masaüstünde yandan.
  */
-export function useKayitEylemleri(kayit: MusteriKaydi & { kod: string }): {
+export function useKayitEylemleri(
+  kayit: MusteriKaydi & { kod: string },
+  /** Pencere tam kapanınca çalışır. Pencereyi açan düğme kalktıysa sayfa odağı burada taşır. */
+  kapaninca?: () => void,
+): {
   eylemler: Eylem[];
   pencere: ReactNode;
+  /** Pencerede yazılıp eklenmemiş not var mı? Pencere kapansa da not durur, sayfa değişince gider. */
+  yarimNot: boolean;
 } {
   const { t } = useTranslation();
   const telefonda = useYerlesim() === 'telefon';
@@ -126,7 +132,9 @@ export function useKayitEylemleri(kayit: MusteriKaydi & { kod: string }): {
   // Çekmece yanlışlıkla kapanırsa yazılan not durur.
   const [metin, setMetin] = useState('');
   const secenek = useHizliKayitSecenekleri(acik !== null);
-  const yasam = useKapanincaKaldir(acik !== null);
+  const yasam = useKapanincaKaldir(acik !== null, (acildi) => {
+    if (!acildi) kapaninca?.();
+  });
   const { tur, kod, ad } = kayit;
 
   useEffect(
@@ -155,6 +163,7 @@ export function useKayitEylemleri(kayit: MusteriKaydi & { kod: string }): {
   }
   return {
     eylemler,
+    yarimNot: metin.trim() !== '',
     pencere: (
       <Drawer
         open={acik !== null}

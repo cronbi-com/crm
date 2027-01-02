@@ -5,7 +5,7 @@ import { tarih } from '@/uygulama/bicim';
 import { useGorevIzleri } from '@/uygulama/hooks/useGorevIzleri';
 import type { GorevDegisikligi } from '@/uygulama/hooks/useGorevYazma';
 import { useNotEkle, type FormVerisi, type Gorev, type KayitTuru } from '../sorgular';
-import { hataMesaji } from './model';
+import { cevapGelmediMi, yazmaHatasi } from './model';
 import { useYaziSilmeYetkisi } from './silme/useSilmeYetkisi';
 import { useIzinler } from './useIzinler';
 
@@ -38,7 +38,7 @@ export function useGorevIslemi() {
       (yeni) => {
         if (yeni) setSonuc(cumle(yeni));
       },
-      (h: unknown) => setHata(hataMesaji(h) ?? t('crm:durum.islemHatasi')),
+      (h: unknown) => setHata(yazmaHatasi(t, h)),
     );
   }
 
@@ -138,12 +138,16 @@ export function useNotIslemi(kayitTuru: KayitTuru, kayitKodu: string) {
       setSonuc(null);
     },
     kaydet,
+    /** Yazıyı sıraya koyar. Kayıt bitince çözülür, kaydedilemezse hata verir. */
+    yaz: (metin: string) => ekleme.yaz({ kayit_turu: kayitTuru, kayit_kodu: kayitKodu, metin }),
     kaydediyor,
     /** Kaydı süren ve kaydedilemeyen notlar, eskiden yeniye. Liste bunları beklemeden gösterir. */
     bekleyenler: ekleme.bekleyenler.map(({ kimlik, metin, hata: neden }) => ({
       kimlik,
       metin,
-      hata: neden === null ? null : (hataMesaji(neden) ?? t('crm:durum.islemHatasi')),
+      hata: neden === null ? null : yazmaHatasi(t, neden),
+      /** Cevap gelmedi. Not kaydedilmiş olabilir. */
+      cevapsiz: neden !== null && cevapGelmediMi(neden),
     })),
     yenidenGonder: (kimlik: number) => {
       const not = ekleme.bekleyenler.find((b) => b.kimlik === kimlik);
@@ -157,4 +161,7 @@ export function useNotIslemi(kayitTuru: KayitTuru, kayitKodu: string) {
   };
 }
 
-export type NotIslemi = ReturnType<typeof useNotIslemi>;
+/** Yazıyı kendi alanında tutan sayfanın kullandığı tam model. */
+export type NotYazimi = ReturnType<typeof useNotIslemi>;
+/** Not listesinin ve yazı alanının kullandığı kısım. */
+export type NotIslemi = Omit<NotYazimi, 'yaz'>;

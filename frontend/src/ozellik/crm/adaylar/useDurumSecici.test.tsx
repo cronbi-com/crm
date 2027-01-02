@@ -32,9 +32,9 @@ async function kilit(
   return (await bekle(cizim, (m) => m.hazir)).kilit;
 }
 
-const ILGI = 'Siz Arama adımında “Görüşüldü” durumunu kaydedince İlgi adımı açılır.';
-const KURULUM = 'Siz İlgi adımında “İlgileniyor” durumunu kaydedince Kurulum adımı açılır.';
-const ABONELIK = 'Siz Kurulum adımında “Yayında” durumunu kaydedince Abonelik adımı açılır.';
+const ILGI = 'Siz Arama aşamasında “Görüşüldü” durumunu kaydedince İlgi aşaması açılır.';
+const KURULUM = 'Siz İlgi aşamasında “İlgileniyor” durumunu kaydedince Kurulum aşaması açılır.';
+const ABONELIK = 'Siz Kurulum aşamasında “Yayında” durumunu kaydedince Abonelik aşaması açılır.';
 const ARANMAZ = 'Müşteri aranmak istemiyor.';
 
 describe('kilitli adımların açıklaması', () => {
@@ -61,7 +61,7 @@ describe('kilitli adımların açıklaması', () => {
         giris: ARANMAZ,
         adimlar: [
           ILGI,
-          'Siz Arama adımında “Görüşüldü” durumunu kaydedince Kurulum adımı açılır.',
+          'Siz Arama aşamasında “Görüşüldü” durumunu kaydedince Kurulum aşaması açılır.',
           ABONELIK,
         ],
       },
@@ -71,7 +71,7 @@ describe('kilitli adımların açıklaması', () => {
       { arama: 'gorusuldu', ilgi: 'ilgileniyor' },
       {
         giris: 'Bu aday fırsata dönüştü. Satışı fırsatın sayfasından sürdürün.',
-        adimlar: ['İlgi adımı yeniden açılmaz.', 'Kurulum adımı yeniden açılmaz.'],
+        adimlar: ['İlgi aşaması yeniden açılmaz.', 'Kurulum aşaması yeniden açılmaz.'],
       },
     ],
     [
@@ -80,9 +80,9 @@ describe('kilitli adımların açıklaması', () => {
       {
         giris: 'Müşteri aranmak istemiyor. Bu aday fırsata dönüştü.',
         adimlar: [
-          'İlgi adımı yeniden açılmaz.',
-          'Kurulum adımı yeniden açılmaz.',
-          'Siz Arama adımında “Aramayın” dışında bir durum kaydedince Abonelik adımı açılır.',
+          'İlgi aşaması yeniden açılmaz.',
+          'Kurulum aşaması yeniden açılmaz.',
+          'Siz Arama aşamasında “Aramayın” dışında bir durum kaydedince Abonelik aşaması açılır.',
         ],
       },
     ],

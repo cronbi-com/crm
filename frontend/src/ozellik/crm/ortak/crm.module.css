@@ -55,6 +55,32 @@
   min-inline-size: 0;
 }
 
+/* Çok adımlı kayıt sayfasının üst satırı: dönüş yolu ve listedeki geçiş. */
+.adimliBas {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--sp-bosluk-b4);
+  align-items: center;
+  min-inline-size: 0;
+  font-size: var(--sp-yazi-taban);
+}
+
+.adimliBas > nav {
+  flex: 1 1 18rem;
+  min-inline-size: 0;
+}
+
+.sayfa:has(> .adimliBas) {
+  gap: var(--sp-bosluk-b3);
+}
+
+@media (max-height: 560px) {
+  .sayfa:has(> .adimliBas) {
+    gap: var(--sp-bosluk-b1);
+  }
+}
+
 /* Kayıt sayfasının gövdesi. İçindeki iki sütun satırları okunur uzunlukta tutar. */
 .kayit {
   display: flex;
@@ -137,6 +163,19 @@
   line-height: var(--sp-satir-baslik);
   font-weight: var(--sp-agirlik-kalin);
   overflow-wrap: break-word;
+}
+
+/* Tutar solda, kaydın düğmeleri aynı satırda sağdadır. */
+.tutarSatiri {
+  display: flex;
+  gap: var(--sp-bosluk-b2);
+  align-items: center;
+  justify-content: space-between;
+  min-inline-size: 0;
+}
+
+.tutarSatiri > :last-child:not(:only-child) {
+  flex: none;
 }
 
 .etiketler {
@@ -474,7 +513,7 @@
 
 /* Telefonda görevler beyaz yüzeydedir. */
 @media (max-width: 39.99em) {
-  .gorevler {
+  .gorevler:not([data-yuzeyde]) {
     padding-inline: var(--sp-bosluk-b4);
     border-radius: var(--sp-yaricap-buyuk);
     background: var(--sp-renk-yuzey);
@@ -918,6 +957,19 @@ button.takvimGunu {
   gap: var(--sp-bosluk-b1);
   margin: 0;
   padding-inline-start: var(--sp-bosluk-b5);
+}
+
+/* Cümlenin kendisi düğmedir. Bilginin yazıldığı yeri açar. */
+.eksikDugmesi {
+  min-block-size: var(--sp-dokunma-alani);
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: var(--sp-renk-baglanti);
+  font: inherit;
+  text-align: start;
+  text-decoration: underline;
+  cursor: pointer;
 }
 
 /* Çekmecenin kapatma düğmesi. Dokunma alanı tam boydadır. */

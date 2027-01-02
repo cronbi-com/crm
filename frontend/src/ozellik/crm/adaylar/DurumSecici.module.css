@@ -6,18 +6,35 @@
   min-inline-size: 0;
 }
 
-/* Dört adım eşit genişliktedir. Yazı büyüyünce adlar sığmaz ve adımlar iki satıra iner. */
+.yolSatiri {
+  display: grid;
+  gap: var(--sp-bosluk-b1);
+}
+
+.yolAdi {
+  margin: 0;
+  color: var(--sp-renk-metin-ikincil);
+  font-size: var(--sp-yazi-taban);
+  line-height: var(--sp-satir-baslik);
+}
+
+/*
+ * Müşterinin aşamaları tek bir seçim kutusudur. Seçili aşama kutunun içinde yükselir.
+ * İşin adımları ise çizgidir. Dört aşama eşit genişliktedir, yazı büyüyünce iki satıra iner.
+ */
 .yol {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(4.5em, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(3.9em, 1fr));
   font-size: var(--sp-yazi-taban);
   gap: var(--sp-bosluk-b1);
   margin: 0;
-  padding: 0;
+  padding: var(--sp-bosluk-b1);
+  border-radius: var(--sp-yaricap-orta);
+  background: var(--sp-renk-yuzey-ikincil);
   list-style: none;
 }
 
-.adim,
+.asama,
 .durum {
   display: flex;
   align-items: center;
@@ -33,10 +50,13 @@
   line-height: var(--sp-satir-baslik);
   text-align: center;
   cursor: pointer;
-  transition: background-color var(--sp-sure-kisa-kapanis) var(--sp-egri);
+  transition:
+    background-color var(--sp-sure-kisa-kapanis) var(--sp-egri),
+    color var(--sp-sure-kisa-kapanis) var(--sp-egri),
+    box-shadow var(--sp-sure-kisa-kapanis) var(--sp-egri);
 }
 
-.adim {
+.asama {
   flex-direction: column;
   gap: var(--sp-bosluk-b1);
   padding: var(--sp-bosluk-b2) 0;
@@ -44,32 +64,41 @@
 }
 
 .durum {
-  gap: var(--sp-bosluk-b2);
+  flex-direction: column;
   padding: var(--sp-bosluk-b2);
   background: var(--sp-renk-yuzey-ikincil);
   font-size: var(--sp-yazi-govde);
 }
 
-.adim:hover:not(:disabled),
-.durum:hover:not(:disabled, [aria-pressed='true']) {
+.asama:hover:not(:disabled, [aria-disabled]),
+.durum:hover:not([aria-disabled], [aria-pressed='true']) {
   color: var(--sp-renk-baglanti);
+  transition-duration: var(--sp-sure-kisa-acilis);
 }
 
-.adim[aria-pressed='true'] {
-  background: var(--sp-renk-yuzey-ikincil);
+.asama[aria-pressed='true'] {
+  background: var(--sp-renk-yuzey);
+  box-shadow: var(--sp-golge-yuzey);
   color: var(--sp-renk-baglanti);
   font-weight: var(--sp-agirlik-kalin);
   transition-duration: var(--sp-sure-kisa-acilis);
 }
 
-.adim:disabled {
+.asama[aria-disabled],
+.durum[aria-disabled]:not([aria-pressed='true']) {
+  color: var(--sp-renk-metin-ikincil);
+  cursor: progress;
+}
+
+.asama:disabled {
   color: var(--sp-renk-metin-ikincil);
   cursor: default;
 }
 
-.durum[data-kayitli] {
-  color: var(--sp-renk-baglanti);
-  font-weight: var(--sp-agirlik-kalin);
+/* Seçeneğin altındaki kısa bilgi: "Son sonuç" ya da günün tarihi. */
+.altYazi {
+  color: var(--sp-renk-metin-ikincil);
+  font-size: var(--sp-yazi-taban);
 }
 
 .durum[aria-pressed='true'] {
@@ -78,8 +107,8 @@
   transition-duration: var(--sp-sure-kisa-acilis);
 }
 
-.durum > svg {
-  flex: none;
+.durum[aria-pressed='true'] > .altYazi {
+  color: inherit;
 }
 
 .soru {
@@ -91,10 +120,21 @@
 }
 
 .durumlar,
+.gunler,
 .sorular {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--sp-bosluk-b2);
+}
+
+/* Yazı büyüyünce sonuçlar alt alta iner. Sonucun adı kutusundan taşmaz. */
+.durumlar,
+.gunler {
+  font-size: var(--sp-yazi-govde);
+  grid-template-columns: repeat(
+    auto-fit,
+    minmax(min(100%, max(50% - var(--sp-bosluk-b2), 6.5em)), 1fr)
+  );
 }
 
 .genis {
@@ -121,6 +161,26 @@
   align-items: center;
 }
 
+.kilit {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-bosluk-b2);
+  align-items: flex-start;
+}
+
+.kilit [data-acik] > p + p {
+  margin-block-start: var(--sp-bosluk-b2);
+}
+
+.kilit svg {
+  transition: transform var(--sp-sure-kisa-kapanis) var(--sp-egri);
+}
+
+.kilit svg[data-acik] {
+  transform: rotate(180deg);
+  transition-duration: var(--sp-sure-kisa-acilis);
+}
+
 /* Yalnız ekran okuyucunun okuduğu söz. */
 .gizli {
   position: absolute;
@@ -133,7 +193,42 @@
 }
 
 @container (min-inline-size: 36rem) {
+  .yolSatiri {
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: var(--sp-bosluk-b3);
+    align-items: center;
+  }
+
+  .asama {
+    flex-direction: row;
+    gap: var(--sp-bosluk-b2);
+    padding-block: 0;
+  }
+
   .durumlar {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(max(25% - var(--sp-bosluk-b2), 6.5em), 1fr));
+  }
+}
+
+/* Kısa dizüstü ekranında kaydetme düğmesi de ilk ekrana sığar. */
+@media (max-height: 760px) {
+  .secici,
+  .secim {
+    gap: var(--sp-bosluk-b2);
+  }
+}
+
+/* Alçak ekranda sonuç düğmeleri öne geçer. Yolun adını ekran okuyucu okur. */
+@media (max-height: 560px) {
+  .yolSatiri {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .yolAdi {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
   }
 }

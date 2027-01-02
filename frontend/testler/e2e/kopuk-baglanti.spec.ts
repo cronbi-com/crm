@@ -1,6 +1,7 @@
 import { expect, test, type BrowserContext, type Page } from '@playwright/test';
 import { acilirdanSec } from '../hareketYardimci';
 import { BASLIK_BEKLEME, yatayTasma } from '../yardimci';
+import { kaynagiAc } from './akisYardimci';
 import { cek, dugme, kartFotografi, saklananFotograflar, soru } from './kartYardimci';
 
 /**
@@ -36,6 +37,7 @@ const adKutusu = (page: Page) => page.getByRole('textbox', { name: 'Ad ve soyad'
 
 test('internet yokken kişi penceresi hata verir ve kapanır', async ({ page, context }) => {
   await ac(page, '/crm/adaylar/ADY-0001');
+  await kaynagiAc(page, 'kisiler');
   await dugme(page, 'Kişi ekleyin').click();
   await adKutusu(page).fill('Ege Kartlı');
   await context.setOffline(true);
@@ -53,6 +55,7 @@ test('internet yokken kişi penceresi hata verir ve kapanır', async ({ page, co
 
 test('internet yokken ana kişi penceresi hata verir ve kapanır', async ({ page, context }) => {
   await ac(page, '/crm/adaylar/ADY-0001');
+  await kaynagiAc(page, 'kisiler');
   await dugme(page, 'Kişi ekleyin').click();
   await adKutusu(page).fill('Ege Kartlı');
   await page.getByRole('textbox', { name: /Telefon/ }).fill('5559998877');
