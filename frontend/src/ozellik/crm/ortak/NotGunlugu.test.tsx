@@ -100,8 +100,8 @@ describe('NotGunlugu', () => {
     vi.setSystemTime(new Date(2026, 10, 11, 18, 0));
     try {
       const bekleyenler = [
-        { kimlik: 1, metin: 'Rafta stok yok.', hata: null },
-        { kimlik: 2, metin: 'Sahibi geldi.', hata: null },
+        { kimlik: 1, metin: 'Rafta stok yok.', hata: null, cevapsiz: false },
+        { kimlik: 2, metin: 'Sahibi geldi.', hata: null, cevapsiz: false },
       ];
       render(<NotGunlugu notlar={NOTLAR} islem={islem({ kaydediyor: true, bekleyenler })} />);
       const [ilk, ikinci, ucuncu] = within(liste()).getAllByRole('listitem');
@@ -118,7 +118,9 @@ describe('NotGunlugu', () => {
   });
 
   it('kaydedilemeyen notun nedenini, yeniden gönderme ve silme düğmesini gösterir', async () => {
-    const bekleyenler = [{ kimlik: 7, metin: 'Rafta stok yok.', hata: 'Bağlantı kurulamadı.' }];
+    const bekleyenler = [
+      { kimlik: 7, metin: 'Rafta stok yok.', hata: 'Bağlantı kurulamadı.', cevapsiz: false },
+    ];
     const i = islem({ bekleyenler });
     render(<NotGunlugu notlar={NOTLAR} islem={i} />);
     const [ilk] = within(liste()).getAllByRole('listitem');

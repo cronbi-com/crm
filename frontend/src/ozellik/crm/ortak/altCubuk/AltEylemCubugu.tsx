@@ -8,7 +8,13 @@ import { kisaAd } from '@/katalog/kisaAd';
 import { GeriBaglantisi } from '../parcalar';
 import stiller from './AltEylemCubugu.module.css';
 import { useKlavyePayi } from './useKlavyePayi';
-import { AltCubukYuvasi, AnaEylemBildirimi, useAltCubukYuvasi } from './yuva';
+import {
+  AltCubukYuvasi,
+  AnaEylemBildirimi,
+  CubukGerisiBaglami,
+  useAltCubukYuvasi,
+  type AdimGerisi,
+} from './yuva';
 
 export interface GeriYolu {
   adres: string;
@@ -38,7 +44,16 @@ export function CubukSatiri({ children }: { children: ReactNode }) {
 }
 
 /** Telefondaki alt çubuk. Ekran klavyesi açılınca klavyenin üstüne çıkar. */
-function Cubuk({ geri, yuvaVer }: { geri: GeriYolu; yuvaVer: (oge: HTMLElement | null) => void }) {
+function Cubuk({
+  geri,
+  adimGerisi,
+  yuvaVer,
+}: {
+  geri: GeriYolu;
+  /** Çok adımlı sayfanın ilk adımından sonra doludur. */
+  adimGerisi: AdimGerisi | null;
+  yuvaVer: (oge: HTMLElement | null) => void;
+}) {
   const cubuk = useKlavyePayi<HTMLDivElement>();
   return (
     <div
@@ -47,10 +62,22 @@ function Cubuk({ geri, yuvaVer }: { geri: GeriYolu; yuvaVer: (oge: HTMLElement |
       data-kabuk-cubugu="alt"
       data-parca="alt-eylem-cubugu"
     >
-      <Link to={geri.adres} className={stiller.geri} aria-label={geri.metin}>
-        <ArrowLeftOutlined aria-hidden="true" />
-        <span>{kisaAd(geri.metin)}</span>
-      </Link>
+      {adimGerisi ? (
+        <button
+          type="button"
+          className={stiller.geri}
+          aria-label={adimGerisi.metin}
+          onClick={adimGerisi.git}
+        >
+          <ArrowLeftOutlined aria-hidden="true" />
+          <span>{kisaAd(adimGerisi.metin)}</span>
+        </button>
+      ) : (
+        <Link to={geri.adres} className={stiller.geri} aria-label={geri.metin}>
+          <ArrowLeftOutlined aria-hidden="true" />
+          <span>{kisaAd(geri.metin)}</span>
+        </Link>
+      )}
       <div ref={yuvaVer} className={stiller.eylem} />
     </div>
   );
@@ -78,16 +105,19 @@ export function AltCubukluSayfa({
   const telefonda = useYerlesim() === 'telefon';
   const [yuva, setYuva] = useState<HTMLElement | null>(null);
   const [anaSayisi, setAnaSayisi] = useState(0);
+  const [adimGerisi, setAdimGerisi] = useState<AdimGerisi | null>(null);
   const bildir = useCallback((fark: 1 | -1) => setAnaSayisi((sayi) => sayi + fark), []);
   const anaVar = bekliyor || anaSayisi > 0;
   const cubuklu = kararVer(CUBUK_KURALLARI, { telefonda, hazir, anaVar }) === 'goster';
   return (
     <AnaEylemBildirimi value={bildir}>
       <AltCubukYuvasi value={cubuklu ? yuva : null}>
-        <div className={className}>
-          {children(cubuklu ? undefined : <GeriBaglantisi {...geri} />)}
-          {cubuklu ? <Cubuk geri={geri} yuvaVer={setYuva} /> : null}
-        </div>
+        <CubukGerisiBaglami value={setAdimGerisi}>
+          <div className={className}>
+            {children(cubuklu ? undefined : <GeriBaglantisi {...geri} />)}
+            {cubuklu ? <Cubuk geri={geri} adimGerisi={adimGerisi} yuvaVer={setYuva} /> : null}
+          </div>
+        </CubukGerisiBaglami>
       </AltCubukYuvasi>
     </AnaEylemBildirimi>
   );

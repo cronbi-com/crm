@@ -70,12 +70,18 @@ export function useSilmePenceresi() {
   async function kayittanCik({ tur, kod, donus }: SilinecekKayit) {
     const { pathname, search } = yonlendirici.state.location;
     if (pathname === kayitSayfasi(tur, kod)) {
-      await yonlendirici.navigate({ to: donus ?? listeSayfasi(tur), replace: true });
+      // Kişi silmeyi zaten onayladı. Silinen kayıttaki yarım not için ikinci soru sorulmaz.
+      await yonlendirici.navigate({
+        to: donus ?? listeSayfasi(tur),
+        replace: true,
+        ignoreBlocker: true,
+      });
     } else if ((search as Record<string, unknown>).secili === kod) {
       await yonlendirici.navigate({
         to: pathname,
         search: (onceki: Record<string, unknown>) => ({ ...onceki, secili: undefined }),
         replace: true,
+        ignoreBlocker: true,
       });
     }
   }

@@ -26,6 +26,7 @@ export { CircleHalfIcon } from '@phosphor-icons/react/dist/csr/CircleHalf';
 export { ClockIcon } from '@phosphor-icons/react/dist/csr/Clock';
 export { CoinsIcon } from '@phosphor-icons/react/dist/csr/Coins';
 export { ColumnsIcon } from '@phosphor-icons/react/dist/csr/Columns';
+export { CopyIcon } from '@phosphor-icons/react/dist/csr/Copy';
 export { CreditCardIcon } from '@phosphor-icons/react/dist/csr/CreditCard';
 export { DeviceMobileIcon } from '@phosphor-icons/react/dist/csr/DeviceMobile';
 export { DeviceTabletIcon } from '@phosphor-icons/react/dist/csr/DeviceTablet';

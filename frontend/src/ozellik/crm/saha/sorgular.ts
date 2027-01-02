@@ -1,6 +1,7 @@
 /** Hızlı kaydın sunucudan okuduğu bilgiler. Yazma işleri `baglanti/saha` sırasıyla gider. */
 import { useQuery } from '@tanstack/react-query';
 import { api, type Sema } from '@/baglanti/api';
+import { sureyeBagla } from '@/baglanti/saha';
 import { dolu, type MukerrerKaydi } from '../sorgular';
 
 export type HizliKayitSecenekleri = Sema<'CrmHizliKayitSecenekleri'>;
@@ -59,19 +60,15 @@ async function base64(foto: Blob): Promise<string> {
 
 /** Küçültülmüş fotoğrafı okutur. Fotoğraf sorgu önbelleğinde saklanmaz. */
 export async function kartviziOku(foto: Blob, sinyal: AbortSignal): Promise<Sema<'YzKartvizit'>> {
-  // `AbortSignal.any` eski iPhone'larda yoktur. İki neden tek denetleyicide birleşir.
-  const istek = new AbortController();
-  const kes = () => istek.abort();
-  const zaman = setTimeout(kes, OKUMA_SURESI_MS);
-  sinyal.addEventListener('abort', kes);
-  try {
-    const { data } = await api.POST('/yapay-zeka/kartvizit', {
-      body: { foto: await base64(foto) },
-      signal: istek.signal,
-    });
-    return dolu(data);
-  } finally {
-    clearTimeout(zaman);
-    sinyal.removeEventListener('abort', kes);
-  }
+  return sureyeBagla(
+    sinyal,
+    async (signal) => {
+      const { data } = await api.POST('/yapay-zeka/kartvizit', {
+        body: { foto: await base64(foto) },
+        signal,
+      });
+      return dolu(data);
+    },
+    OKUMA_SURESI_MS,
+  );
 }

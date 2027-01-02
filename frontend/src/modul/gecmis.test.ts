@@ -155,4 +155,54 @@ describe('kopruGecmisiOlustur', () => {
     s.yaz('/panel/ortaklik/hakedis/2026-11');
     expect(bildirim).toHaveBeenCalledTimes(1);
   });
+
+  describe('yarım kalan iş varken', () => {
+    const kur = (kalsin: boolean) => {
+      const s = sahteKopru('/panel/crm/adaylar/ADY-0001');
+      const gecmis = kopruGecmisiOlustur(s.kopru);
+      const sorulan: string[] = [];
+      const birak = gecmis.block({
+        enableBeforeUnload: false,
+        blockerFn: ({ nextLocation }) => {
+          sorulan.push(nextLocation.pathname);
+          return Promise.resolve(kalsin);
+        },
+      });
+      const bildirim = vi.fn();
+      gecmis.subscribe(bildirim);
+      return { s, gecmis, sorulan, birak, bildirim };
+    };
+    const bekle = () => new Promise((bitti) => setTimeout(bitti, 0));
+
+    it('kişi kalmak isterse köprüden adres istenmez', async () => {
+      vi.stubGlobal('document', {});
+      const { s, gecmis, sorulan } = kur(true);
+      gecmis.push('/panel/crm/adaylar');
+      await bekle();
+      expect(sorulan).toEqual(['/panel/crm/adaylar']);
+      expect(s.istekler).toEqual([]);
+      vi.unstubAllGlobals();
+    });
+
+    it('ev sahibi geri gidince kişi kalmak isterse eski adres geri istenir', async () => {
+      const { s, gecmis, sorulan, bildirim } = kur(true);
+      s.yaz('/panel/crm/adaylar');
+      await bekle();
+      expect(sorulan).toEqual(['/panel/crm/adaylar']);
+      expect(bildirim).not.toHaveBeenCalled();
+      expect(s.istekler).toEqual([{ adres: '/panel/crm/adaylar/ADY-0001', degistir: false }]);
+      s.yaz('/panel/crm/adaylar/ADY-0001');
+      await bekle();
+      expect(sorulan).toHaveLength(1);
+      expect(gecmis.location.pathname).toBe('/panel/crm/adaylar/ADY-0001');
+    });
+
+    it('ev sahibi geri gidince kişi çıkarsa yeni adres okunur', async () => {
+      const { s, gecmis, bildirim } = kur(false);
+      s.yaz('/panel/crm/adaylar');
+      await bekle();
+      expect(bildirim).toHaveBeenCalledTimes(1);
+      expect(gecmis.location.pathname).toBe('/panel/crm/adaylar');
+    });
+  });
 });

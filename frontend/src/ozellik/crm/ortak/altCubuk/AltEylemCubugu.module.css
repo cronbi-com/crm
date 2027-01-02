@@ -34,9 +34,12 @@
   border-radius: var(--sp-yaricap-orta);
   background: var(--sp-dugme-zemin);
   color: var(--sp-renk-metin);
+  font-family: inherit;
   font-size: var(--sp-yazi-govde);
   font-weight: var(--sp-agirlik-orta);
+  line-height: inherit;
   text-decoration: none;
+  cursor: pointer;
 }
 
 /* En dar telefonda dönüş düğmesi yalnız oktur. Ana düğmenin adı tek satırda kalır. Adı ekran okuyucu okur. */

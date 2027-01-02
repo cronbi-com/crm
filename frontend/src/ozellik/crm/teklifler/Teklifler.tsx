@@ -7,18 +7,35 @@ import { KartEylemleri } from '../ortak/kart/KartEylemleri';
 import { TEKLIF_ETIKETI } from '../ortak/model';
 import { Bolum, KayitKarti } from '../ortak/parcalar';
 import { useFirsatIzinleri } from '../ortak/useIzinler';
-import { useTekliflerSorgusu } from '../sorgular';
+import { useTekliflerSorgusu, type Teklif } from '../sorgular';
 import { teklifEngeli } from './duzenlemeEngeli';
 import { TeklifTutari } from './Paketler';
 
 /** Satır düğmesinin beklediği biçim. Engel yoksa kaydın kendi sayfası formla açılır. */
 const engelliDuzenleme = (engel: string | null) => (engel ? { engel } : undefined);
 
+/** Teklifin düzenleme ve silme düğmeleri. */
+export function TeklifEylemleri({ teklif, acik }: { teklif: Teklif; acik: boolean }) {
+  const { t } = useTranslation();
+  const ad = t('crm:teklif.kod', { kod: teklif.kod });
+  return (
+    <KartEylemleri
+      ad={ad}
+      telefon={null}
+      yonetim={{
+        kayit: { tur: 'teklifler', kod: teklif.kod, ad, surum: teklif.surum },
+        // Yalnız açık fırsatın taslağı düzenlenir. Gönderilen teklif kopyalanır.
+        duzenle: engelliDuzenleme(teklifEngeli(t, teklif.durum, acik)),
+      }}
+    />
+  );
+}
+
 /**
  * Fırsatın teklifleri ve "Teklif hazırlayın" bağlantısı.
  * Kapalı fırsatta yeni teklif hazırlanmaz. Eski teklifler görünür.
  * Yazamayan kullanıcı teklifleri görür ama yeni teklif hazırlayamaz.
- * En yeni teklif üst karttaysa burada yalnız eski teklifler durur. Eski teklif yoksa bölüm çizilmez.
+ * En yeni teklif adımın başındaysa burada yalnız eski teklifler durur. Eski teklif yoksa bölüm çizilmez.
  */
 export function Teklifler({
   firsatKodu,
@@ -30,10 +47,10 @@ export function Teklifler({
   sonTeklifUstte?: boolean;
 }) {
   const { t } = useTranslation();
-  // Son teklif üst karttaysa hatayı üst kart gösterir. Bu bölüm teklifi yeniden isterse kart oynar.
+  // Son teklif üstteyse hatayı o bölüm gösterir. Bu bölüm teklifi yeniden isterse sayfa oynar.
   const sorgu = useTekliflerSorgusu(firsatKodu, { hatadaYenidenIste: !sonTeklifUstte });
   const izin = useFirsatIzinleri();
-  // Üst kart yüklenmeyi ve hatayı zaten gösterir.
+  // Üstteki bölüm yüklenmeyi ve hatayı zaten gösterir.
   if (sonTeklifUstte && (sorgu.data?.length ?? 0) < 2) return null;
   const baslik = sonTeklifUstte ? t('crm:teklif.eskiTeklifler') : t('crm:teklif.listeBasligi');
   return (
@@ -50,22 +67,7 @@ export function Teklifler({
                   kod={teklif.kod}
                   adres={`/crm/teklifler/${teklif.kod}`}
                   baslik={t('crm:teklif.kod', { kod: teklif.kod })}
-                  eylemler={
-                    <KartEylemleri
-                      ad={t('crm:teklif.kod', { kod: teklif.kod })}
-                      telefon={null}
-                      yonetim={{
-                        kayit: {
-                          tur: 'teklifler',
-                          kod: teklif.kod,
-                          ad: t('crm:teklif.kod', { kod: teklif.kod }),
-                          surum: teklif.surum,
-                        },
-                        // Yalnız açık fırsatın taslağı düzenlenir. Gönderilen teklif kopyalanır.
-                        duzenle: engelliDuzenleme(teklifEngeli(t, teklif.durum, acik)),
-                      }}
-                    />
-                  }
+                  eylemler={<TeklifEylemleri teklif={teklif} acik={acik} />}
                 >
                   <div className={stiller.etiketler}>
                     <DurumEtiketi durum={TEKLIF_ETIKETI[teklif.durum]} metin={teklif.durum_adi} />

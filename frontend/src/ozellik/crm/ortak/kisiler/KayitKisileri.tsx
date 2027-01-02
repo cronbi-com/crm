@@ -1,6 +1,6 @@
 import { Link } from '@tanstack/react-router';
 import type { TFunction } from 'i18next';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useEffectEvent, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { Sema } from '@/baglanti/api';
 import {
@@ -34,6 +34,12 @@ type Tur = Sema<'CrmYeniKayitKisisi'>['kayit_turu'];
 /** `ek` kişinin altında yazan bilgidir. Örneğin fırsat sayısı. */
 type Kisi = KayitKisisi & { ek?: ReactNode };
 
+/** Başka bir düğmeden istenen ekleme formu. `istendi` doğru olunca form açılır, sonra `karsilandi` çağrılır. */
+export interface KisiEklemeIstegi {
+  istendi: boolean;
+  karsilandi: () => void;
+}
+
 interface Ozellikler {
   tur: Tur;
   kod: string;
@@ -43,6 +49,7 @@ interface Ozellikler {
   kartlar: readonly Sema<'CrmKartvizit'>[] | undefined;
   /** Kayıt kapandıysa kişi eklenmez ve değişmez. */
   kapali?: boolean;
+  ekleme?: KisiEklemeIstegi | undefined;
 }
 
 function KisiSatiri({
@@ -119,7 +126,15 @@ function yarimCumlesi(t: TFunction, { kayitli, duzeltilecek, istek }: KisiTaslag
  * Kaydın "Kişiler" bölümü: ad, görev, arama ve kart. Aday, fırsat ve kurum sayfası bunu kullanır.
  * Kart fotoğrafı duran ama kişisi yazılmamış kart en üstte söylenir.
  */
-export function KayitKisileri({ tur, kod, ad, kisiler, kartlar = [], kapali = false }: Ozellikler) {
+export function KayitKisileri({
+  tur,
+  kod,
+  ad,
+  kisiler,
+  kartlar = [],
+  kapali = false,
+  ekleme,
+}: Ozellikler) {
   const { t } = useTranslation();
   const izin = useIzinler();
   // Müşteri desteği fırsatı yalnız okur, öteki kayıtlara kişi ekler.
@@ -157,6 +172,18 @@ export function KayitKisileri({ tur, kod, ad, kisiler, kartlar = [], kapali = fa
     setAcik(null);
     setForm(undefined);
   }
+
+  // İstek bir kez karşılanır. Bölüm yeniden açılınca form kendiliğinden gelmez.
+  const eklemeIstendi = ekleme?.istendi ?? false;
+  const [eklemeAcildi, setEklemeAcildi] = useState(false);
+  if (eklemeIstendi !== eklemeAcildi) {
+    setEklemeAcildi(eklemeIstendi);
+    if (eklemeIstendi && yazar) kisiAc(null);
+  }
+  const karsilandi = useEffectEvent(() => ekleme?.karsilandi());
+  useEffect(() => {
+    if (eklemeIstendi) karsilandi();
+  }, [eklemeIstendi]);
 
   // Açan düğme listeden çıkmış olabilir. Odak sonuç cümlesine geçer.
   useEffect(() => {

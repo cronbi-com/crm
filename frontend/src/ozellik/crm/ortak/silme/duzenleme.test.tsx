@@ -10,6 +10,7 @@ import { oturumDurumunuSifirla } from '@/baglanti/api/mock/oturumDurumu';
 import { sunucu } from '@/baglanti/api/mock/sunucu';
 import { matchMediaKur } from '@/test/matchMediaTaklidi';
 import { crmCiz } from '../../test/crmCiz';
+import { kaynagiAc } from '../../test/akis';
 
 beforeAll(() => sunucu.listen({ onUnhandledFrame: 'error' }));
 beforeEach(() => {
@@ -170,6 +171,7 @@ describe('not düzeltme', () => {
   it('odak düzeltme düğmesine döner ve sonuç duyurulur', async () => {
     const kullanici = userEvent.setup();
     crmCiz('/crm/adaylar/ADY-0002', 'operasyon');
+    await kaynagiAc('Notlar');
     const notlar = within(await screen.findByRole('list', { name: 'Notlar' }, SURE));
     const dugme = () => notlar.getAllByRole('button', { name: /^Notu düzeltin/ })[0];
     await kullanici.click(dugme());
@@ -383,6 +385,7 @@ describe('düğmesi olmayan satırın nedeni', () => {
       'Görüşme',
     );
     crmCiz(`/crm/adaylar/${gorusme.kayit_kodu}`, 'ortak');
+    await kaynagiAc('Geçmiş');
     expect(await screen.findByText(/^Sistemin yazdığı satırlar değişmez/, {}, SURE)).toBeVisible();
     expect(document.querySelectorAll('[data-parca="gecmis-nedeni"]')).toHaveLength(1);
   }, 30_000);
@@ -411,6 +414,7 @@ describe('silme izinleri kapalı gelen site', () => {
       const kullanici = userEvent.setup();
       crmCiz('/crm/adaylar/ADY-0002', 'operasyon');
       const duzenle = await screen.findByRole('button', { name: 'Adayı düzenleyin' }, SURE);
+      await kaynagiAc('Notlar');
       await screen.findAllByRole('button', { name: /^Notu düzeltin/ }, SURE);
       expect(screen.queryByRole('button', { name: /silin/i })).toBeNull();
       expect(screen.queryByText(/yalnız yönetim siler/)).toBeNull();

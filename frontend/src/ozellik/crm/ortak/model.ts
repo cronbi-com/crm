@@ -54,6 +54,19 @@ export function hataMesaji(hata: unknown): string | undefined {
   return hata instanceof ApiHatasi ? hata.mesaj : undefined;
 }
 
+/** Bu yanıtları aradaki sunucu verir. Asıl sunucu işi yapmış olabilir. */
+const ARADA_KALAN = new Set([408, 502, 504]);
+
+/** Yazma isteğinin süresi doldu ya da bağlantı koptu. Kayıt yapılmış olabilir, "olmadı" denmez. */
+export const cevapGelmediMi = (hata: unknown): boolean =>
+  !(hata instanceof ApiHatasi) || ARADA_KALAN.has(hata.durum);
+
+/** Yazma hatasının cümlesi. */
+export function yazmaHatasi(t: TFunction, hata: unknown): string {
+  if (cevapGelmediMi(hata)) return t('crm:durum.cevapGelmedi');
+  return hataMesaji(hata) ?? t('crm:durum.islemHatasi');
+}
+
 /** Sıradaki işin gününü anlatan cümle. İş yoksa "açık görev yok" cümlesi döner. */
 export function isZamaniCumlesi(t: TFunction, zaman: IsZamani | null, gun: string | null): string {
   if (zaman === null || gun === null) return t('crm:is.yok');

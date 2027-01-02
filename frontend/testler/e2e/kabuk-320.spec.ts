@@ -906,9 +906,11 @@ test.describe('Dokunmatik ekran: kaba işaretçi', () => {
     await durul(page);
     expect(await page.evaluate(() => matchMedia('(pointer: coarse)').matches)).toBe(true);
     // Neden listesi beş seçeneklidir. Bu yüzden ekrana kaymadan sığar.
+    await page.locator('[data-adim="sonuc"]').tap();
     await page.getByRole('button', { name: 'İstemiyor', exact: true }).tap();
     const kutu = page.getByRole('combobox', { name: 'Neden' });
-    await kutu.scrollIntoViewIfNeeded();
+    // Alan yapışkan başlığın altına gelir. Alanın altında beş satırlık yer kalır.
+    await kutu.evaluate((oge) => window.scrollBy(0, oge.getBoundingClientRect().top - 120));
     await kutu.tap();
     const liste = page.locator('.ant-select-dropdown:not(.ant-select-dropdown-hidden)');
     await expect(liste).toBeVisible();

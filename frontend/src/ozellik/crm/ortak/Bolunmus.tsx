@@ -2,6 +2,7 @@ import { Link, useSearch } from '@tanstack/react-router';
 import { useRef, type ReactNode } from 'react';
 import { Gecis } from '@/katalog/Gecis';
 import { useYerlesim } from '@/uygulama/hooks/useYerlesim';
+import { akissiz } from './adimli/akisSorgusu';
 import stiller from './crm.module.css';
 import { gecerliKodMu } from './model';
 import { DahaFazla } from './Sayfali';
@@ -34,6 +35,10 @@ export interface BolunmusOzellikleri {
   tur: SayfalamaTuru;
   /** Kayıtların geri kalanı sunucudaysa verilir. O zaman seçili kayıt listede olmasa da açılır. */
   uzak?: UzakListe;
+  /** Yarım işi olan kaydın kodu. Liste değişse de ayrıntısı ekranda kalır (`yarimIs.ts`). */
+  tutulan?: string | null;
+  /** Liste yükleniyorsa, boşsa ya da gelmediyse listenin yerinde bu yazar. Ayrıntı yerinde kalır. */
+  listeDurumu?: ReactNode;
   metinler: { liste: string; ayrinti: string; telefon: string; secin: string };
 }
 
@@ -53,6 +58,8 @@ export function Bolunmus({
   metinler,
   tur,
   uzak,
+  tutulan = null,
+  listeDurumu = null,
 }: BolunmusOzellikleri) {
   const yerlesim = useYerlesim();
   const arama: Record<string, unknown> = useSearch({ strict: false });
@@ -62,7 +69,7 @@ export function Bolunmus({
   const secili =
     gecerliKodMu(istenen) && (uzak || ogeler.some((oge) => oge.kod === istenen))
       ? istenen
-      : (ogeler[0]?.kod ?? '');
+      : (tutulan ?? ogeler[0]?.kod ?? '');
   const sayfalama = useSayfalama({
     satirlar: ogeler,
     kodu: (oge) => oge.kod,
@@ -85,31 +92,35 @@ export function Bolunmus({
   return (
     <div className={stiller.bolunmus}>
       <nav ref={liste} aria-label={metinler.liste} className={stiller.bolunmusListe}>
-        <ul className={stiller.secimListesi}>
-          {sayfalama.gorunen.map((oge) => (
-            <li key={oge.kod}>
-              <Link
-                to={adres}
-                // Öteki süzgeçler adreste kalır. Yalnız seçim değişir.
-                search={(onceki: Record<string, unknown>) => ({
-                  ...onceki,
-                  gorunum: 'bolunmus',
-                  secili: oge.kod,
-                })}
-                className={stiller.secimOgesi}
-                // Seçim adresteyse yönlendirici bu bağlantıya aria-current="page" yazar. İkisi de geçerlidir.
-                aria-current={oge.kod === secili ? 'true' : undefined}
-                data-secili={oge.kod === secili ? 'evet' : undefined}
-                data-kod={oge.kod}
-              >
-                <span className={stiller.secimAdi}>{oge.ad}</span>
-                {oge.alt ? <span className={stiller.ikincilCumle}>{oge.alt}</span> : null}
-                {oge.etiket}
-              </Link>
-            </li>
-          ))}
-        </ul>
-        <DahaFazla sayfalama={sayfalama} kapsayici={liste} />
+        {listeDurumu ?? (
+          <>
+            <ul className={stiller.secimListesi}>
+              {sayfalama.gorunen.map((oge) => (
+                <li key={oge.kod}>
+                  <Link
+                    to={adres}
+                    // Öteki süzgeçler adreste kalır. Yalnız seçim değişir. Başka kayıt ilk adımdan başlar.
+                    search={(onceki: Record<string, unknown>) => ({
+                      ...(oge.kod === secili ? onceki : akissiz(onceki)),
+                      gorunum: 'bolunmus',
+                      secili: oge.kod,
+                    })}
+                    className={stiller.secimOgesi}
+                    // Seçim adresteyse yönlendirici bu bağlantıya aria-current="page" yazar. İkisi de geçerlidir.
+                    aria-current={oge.kod === secili ? 'true' : undefined}
+                    data-secili={oge.kod === secili ? 'evet' : undefined}
+                    data-kod={oge.kod}
+                  >
+                    <span className={stiller.secimAdi}>{oge.ad}</span>
+                    {oge.alt ? <span className={stiller.ikincilCumle}>{oge.alt}</span> : null}
+                    {oge.etiket}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+            <DahaFazla sayfalama={sayfalama} kapsayici={liste} />
+          </>
+        )}
       </nav>
       <section aria-label={metinler.ayrinti} className={stiller.bolunmusAyrinti}>
         {secili ? (

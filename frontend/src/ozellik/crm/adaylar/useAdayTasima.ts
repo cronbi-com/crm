@@ -7,7 +7,8 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { CRM_KIPI } from '@/baglanti/kip';
-import { adayAdimiCoz, adayDurumMetni, hataMesaji } from '../ortak/model';
+import { adayAdimiCoz, adayDurumMetni, yazmaHatasi } from '../ortak/model';
+import type { KayitModeli } from '../ortak/useKayitHali';
 import {
   useAdayDurumSec,
   useAdayDurumTasi,
@@ -31,7 +32,8 @@ const SUTUN_GENEL_DURUMU: Partial<Record<AdayAdimi, AdayDurumu>> = {
   kapali: 'kayip',
 };
 
-export function useAdayTasima() {
+/** `izle`: taşıma bir penceredeyse pencerenin kayıt hâline girer. */
+export function useAdayTasima(izle?: KayitModeli['izle']) {
   const { t } = useTranslation();
   const secim = useAdayDurumSec();
   const genel = useAdayDurumTasi();
@@ -47,13 +49,16 @@ export function useAdayTasima() {
     const bitince = {
       onSuccess: ({ aday }: AdayAyrintisi) =>
         setSonuc(t('crm:adaylar.pano.tasindi', { durum: adayDurumMetni(t, aday) })),
-      onError: (h: Error) => setHata(hataMesaji(h) ?? t('crm:durum.islemHatasi')),
+      onError: (h: Error) => setHata(yazmaHatasi(t, h)),
     };
     const durum = CRM_KIPI ? SUTUN_GENEL_DURUMU[adim] : undefined;
     const yeni = CRM_KIPI ? undefined : SUTUN_DURUMU[adim];
-    if (durum) genel.mutate({ kod, durum, surum }, bitince);
-    else if (yeni) secim.mutate({ kod, ...yeni, surum }, bitince);
-    else setHata(t('crm:adaylar.pano.sayfadanSecin'));
+    let yazma: Promise<AdayAyrintisi> | null = null;
+    if (durum) yazma = genel.mutateAsync({ kod, durum, surum }, bitince);
+    else if (yeni) yazma = secim.mutateAsync({ kod, ...yeni, surum }, bitince);
+    if (!yazma) setHata(t('crm:adaylar.pano.sayfadanSecin'));
+    // Cümleyi ve hatayı `bitince` yazar.
+    else (izle?.(yazma, { hatayiFormYazar: true }) ?? yazma).catch(() => undefined);
   }
 
   return { tasi, bekliyor, sonuc, hata };

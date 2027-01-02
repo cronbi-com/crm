@@ -7,6 +7,7 @@ import { oturumDurumunuSifirla } from '@/baglanti/api/mock/oturumDurumu';
 import { sunucu } from '@/baglanti/api/mock/sunucu';
 import { matchMediaKur } from '@/test/matchMediaTaklidi';
 import { crmCiz } from '../../test/crmCiz';
+import { kaynagiAc } from '../../test/akis';
 
 beforeAll(() => sunucu.listen({ onUnhandledFrame: 'error' }));
 beforeEach(() => {
@@ -276,6 +277,7 @@ describe('not ve görüşme', () => {
   it('not yerinde düzeltilir', async () => {
     const kullanici = userEvent.setup();
     crmCiz('/crm/adaylar/ADY-0002', 'operasyon');
+    await kaynagiAc('Notlar');
     const notlar = within(await screen.findByRole('list', { name: 'Notlar' }, SURE));
     await kullanici.click(notlar.getAllByRole('button', { name: /^Notu düzeltin/ })[0]);
     const alan = notlar.getByRole('textbox', { name: 'Notun metni' });
@@ -293,6 +295,7 @@ describe('not ve görüşme', () => {
       'Görüşme',
     );
     crmCiz(`/crm/adaylar/${kayit_kodu}`, 'operasyon');
+    await kaynagiAc('Geçmiş');
     await waitFor(
       () => expect(document.querySelector('[data-kod="HRK-0003"]')).not.toBeNull(),
       SURE,

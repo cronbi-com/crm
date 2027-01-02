@@ -1,0 +1,73 @@
+/* İş satırları. 320 pikselde alt altadır, geniş alanda iki sütundur. */
+.isler {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--sp-bosluk-b2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.is {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: var(--sp-bosluk-b3);
+  align-items: center;
+  inline-size: 100%;
+  block-size: 100%;
+  min-block-size: var(--sp-dokunma-alani);
+  padding: var(--sp-bosluk-b3) var(--sp-bosluk-b4);
+  border: none;
+  border-radius: var(--sp-yaricap-orta);
+  background: var(--sp-renk-yuzey-ikincil);
+  color: var(--sp-renk-metin);
+  font: inherit;
+  font-size: var(--sp-yazi-govde);
+  line-height: var(--sp-satir-govde);
+  text-align: start;
+  cursor: pointer;
+}
+
+.simge {
+  color: var(--sp-renk-baglanti);
+}
+
+.yazi {
+  display: flex;
+  flex-direction: column;
+  min-inline-size: 0;
+}
+
+.ad {
+  color: var(--sp-renk-baslik);
+  font-weight: var(--sp-agirlik-kalin);
+}
+
+.aciklama,
+.ok {
+  color: var(--sp-renk-metin-ikincil);
+}
+
+.ad,
+.ok {
+  transition: color var(--sp-sure-kisa-kapanis) var(--sp-egri);
+}
+
+.is:hover .ad,
+.is:hover .ok {
+  color: var(--sp-renk-baglanti);
+  transition-duration: var(--sp-sure-kisa-acilis);
+}
+
+@container (min-inline-size: 36rem) {
+  .isler {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* Yazı çok büyükse ok yerini yazıya bırakır. */
+@container (max-inline-size: 13em) {
+  .ok {
+    display: none;
+  }
+}

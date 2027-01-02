@@ -15,6 +15,7 @@ import {
   kayitBul,
   metin,
   sade,
+  sonrakiSurum,
   yazanBaglami,
 } from './crm';
 import { formFarklari } from './crmDenetimDegerleri';
@@ -187,6 +188,8 @@ export const crmKayitKisisiIsleyicileri: HttpHandler[] = [
         eposta: a.eposta,
       };
       Object.assign(a, { ad: kisi.ad, unvan: kisi.unvan, telefon, eposta });
+      // Sunucu adayı kaydeder. Sürüm bu yüzden değişir.
+      a.surum = sonrakiSurum(a.surum);
       depo.kisiBaglari = depo.kisiBaglari.filter(
         (x) => !(x.tur === 'aday' && x.kayit === a.kod && x.kisi === kisi.kod),
       );

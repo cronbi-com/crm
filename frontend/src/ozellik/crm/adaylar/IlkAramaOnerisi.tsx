@@ -17,11 +17,14 @@ export function IlkAramaOnerisi({
   kod,
   onerilen,
   yazabilir,
+  kaydederken,
 }: {
   kod: string;
   /** Sunucunun önerdiği iş günü. Aday arandıysa ya da açık görevi varsa boştur. */
   onerilen: string | null;
   yazabilir: boolean;
+  /** Kayıt başlarken çalışır. Öneriyi saran satır, öneri bitince de yerinde kalır. */
+  kaydederken?: () => void;
 }) {
   const { t } = useTranslation();
   const kaydetme = useGorusmeSonucuYaz();
@@ -38,7 +41,10 @@ export function IlkAramaOnerisi({
           <EylemSatiri>
             <IkincilDugme
               loading={kaydetme.isPending}
-              onClick={() => kaydetme.mutate({ kod, takip_tarihi: gun })}
+              onClick={() => {
+                kaydederken?.();
+                kaydetme.mutate({ kod, takip_tarihi: gun });
+              }}
             >
               {t('crm:ilkArama.kaydet')}
             </IkincilDugme>

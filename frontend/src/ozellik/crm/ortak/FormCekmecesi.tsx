@@ -14,7 +14,7 @@ import { useYerlesim } from '@/uygulama/hooks/useYerlesim';
 import { useFormSemasiSorgusu, type FormAdi, type FormVerisi } from '../sorgular';
 import stiller from './crm.module.css';
 import { alanAdi, alanDegeri, birlestir } from './kayitBirlestir';
-import { hataMesaji } from './model';
+import { yazmaHatasi } from './model';
 import { satiriAcanaOdaklan } from './silme/depo';
 import type { AcilisKaydi } from './useAcilisKaydi';
 import { useFormOnerileri } from './useFormOnerileri';
@@ -22,6 +22,8 @@ import { useFormOnerileri } from './useFormOnerileri';
 export interface FormCekmecesiOzellikleri {
   acik: boolean;
   kapat: () => void;
+  /** Çekmece bütünüyle kapanınca çalışır. Açan düğme kalktıysa sayfa odağı buradan yerleştirir. */
+  kapaninca?: () => void;
   baslik: string;
   /** Formun üstündeki tek açıklama cümlesi. */
   aciklama?: string;
@@ -71,6 +73,7 @@ export function eskimeCumlesi(
 export function FormCekmecesi({
   acik,
   kapat,
+  kapaninca,
   baslik,
   aciklama,
   form,
@@ -125,7 +128,7 @@ export function FormCekmecesi({
     try {
       if ((await gonder(alanlar)) !== false) kapat();
     } catch (h) {
-      if (!acilis?.eskidiMi(h)) setHata(hataMesaji(h) ?? t('crm:durum.islemHatasi'));
+      if (!acilis?.eskidiMi(h)) setHata(yazmaHatasi(t, h));
     } finally {
       setBekliyor(false);
     }
@@ -167,6 +170,7 @@ export function FormCekmecesi({
     setHata(null);
     // Form telefonda satırın "İşlemler" penceresinden açıldıysa o pencerenin düğmesi artık yoktur.
     if (document.activeElement === document.body) satiriAcanaOdaklan();
+    kapaninca?.();
   });
 
   return (

@@ -1,5 +1,6 @@
 import { expect, test, type BrowserContext, type Page } from '@playwright/test';
 import { BASLIK_BEKLEME, yatayTasma } from '../yardimci';
+import { kaynagiAc } from './akisYardimci';
 import { cek, dugme, kartFotografi, saklananFotograflar } from './kartYardimci';
 
 /**
@@ -60,7 +61,9 @@ const cihazda = (page: Page, metin: string) =>
 async function adayiAc(page: Page) {
   await page.setViewportSize({ width: 320, height: 640 });
   await page.goto(ADAY);
-  await expect(dugme(page, EKLE)).toBeVisible({ timeout: BASLIK_BEKLEME });
+  await expect(page.locator('[data-kaynak="kisiler"]')).toBeVisible({ timeout: BASLIK_BEKLEME });
+  await kaynagiAc(page, 'kisiler');
+  await expect(dugme(page, EKLE)).toBeVisible();
 }
 async function kisiAc(page: Page) {
   await dugme(page, EKLE).click();

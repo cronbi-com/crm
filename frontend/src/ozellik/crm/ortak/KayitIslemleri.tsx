@@ -19,6 +19,57 @@ export interface EkIslem {
   bekliyor?: boolean;
 }
 
+export type IslemFormu = 'gorusme' | 'gorev';
+
+/** Görüşme ve görev formu. Form kaydın sayfasında başka bir yerden de açılabilir. */
+export function IslemFormlari({
+  kayitTuru,
+  kayitKodu,
+  acik,
+  kapat,
+  bitti,
+  kapaninca,
+}: {
+  kayitTuru: KayitTuru;
+  kayitKodu: string;
+  acik: IslemFormu | null;
+  kapat: () => void;
+  /** Kayıttan sonra çalışır. Sonucun cümlesini alır. */
+  bitti: (cumle: string) => void;
+  kapaninca?: () => void;
+}) {
+  const { t } = useTranslation();
+  const gorusme = useGorusmeEkle();
+  const gorev = useGorevEkle();
+  const ortak = { kapat, ...(kapaninca ? { kapaninca } : {}) };
+  return (
+    <>
+      <FormCekmecesi
+        {...ortak}
+        acik={acik === 'gorusme'}
+        baslik={t('crm:islem.gorusmeBasligi')}
+        form="gorusme"
+        gonderEtiketi={t('crm:islem.gorusmeKaydet')}
+        gonder={async (alanlar: FormVerisi) => {
+          await gorusme.mutateAsync({ kayit_turu: kayitTuru, kayit_kodu: kayitKodu, alanlar });
+          bitti(t('crm:islem.gorusmeKaydedildi'));
+        }}
+      />
+      <FormCekmecesi
+        {...ortak}
+        acik={acik === 'gorev'}
+        baslik={t('crm:islem.gorevBasligi')}
+        form="gorev"
+        gonderEtiketi={t('crm:islem.gorevKaydet')}
+        gonder={async (alanlar: FormVerisi) => {
+          await gorev.mutateAsync({ kayit_turu: kayitTuru, kayit_kodu: kayitKodu, alanlar });
+          bitti(t('crm:islem.gorevEklendi'));
+        }}
+      />
+    </>
+  );
+}
+
 export interface KayitIslemleriOzellikleri {
   kayitTuru: KayitTuru;
   kayitKodu: string;
@@ -51,21 +102,9 @@ export function KayitIslemleri({
   children,
 }: KayitIslemleriOzellikleri) {
   const { t } = useTranslation();
-  const gorusme = useGorusmeEkle();
-  const gorev = useGorevEkle();
-  const [acik, setAcik] = useState<'gorusme' | 'gorev' | null>(null);
+  const [acik, setAcik] = useState<IslemFormu | null>(null);
   const [sonuc, setSonuc] = useState<string | null>(null);
   const izin = useIzinler();
-
-  async function gorusmeEkle(alanlar: FormVerisi) {
-    await gorusme.mutateAsync({ kayit_turu: kayitTuru, kayit_kodu: kayitKodu, alanlar });
-    setSonuc(t('crm:islem.gorusmeKaydedildi'));
-  }
-
-  async function gorevEkle(alanlar: FormVerisi) {
-    await gorev.mutateAsync({ kayit_turu: kayitTuru, kayit_kodu: kayitKodu, alanlar });
-    setSonuc(t('crm:islem.gorevEklendi'));
-  }
 
   // Yazamayan kullanıcı düğmelerin yerine tek cümle okur. İzni sunucu verir.
   if (!izin.yazabilir) return <IzinBilgisi izin={izin} />;
@@ -92,21 +131,12 @@ export function KayitIslemleri({
       </EylemSatiri>
       <IslemDurumu sonuc={ekSonuc ?? sonuc} hata={null} />
       {children}
-      <FormCekmecesi
-        acik={acik === 'gorusme'}
+      <IslemFormlari
+        kayitTuru={kayitTuru}
+        kayitKodu={kayitKodu}
+        acik={acik}
         kapat={() => setAcik(null)}
-        baslik={t('crm:islem.gorusmeBasligi')}
-        form="gorusme"
-        gonderEtiketi={t('crm:islem.gorusmeKaydet')}
-        gonder={gorusmeEkle}
-      />
-      <FormCekmecesi
-        acik={acik === 'gorev'}
-        kapat={() => setAcik(null)}
-        baslik={t('crm:islem.gorevBasligi')}
-        form="gorev"
-        gonderEtiketi={t('crm:islem.gorevKaydet')}
-        gonder={gorevEkle}
+        bitti={setSonuc}
       />
     </Bolum>
   );

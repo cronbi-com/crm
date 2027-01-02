@@ -32,7 +32,7 @@ function bildirimeOdaklan() {
 }
 
 /** Ortak çekmece: telefonda alttan, geniş ekranda sağdan açılır. */
-function Pencere({
+export function Pencere({
   acik,
   kapat,
   baslik,

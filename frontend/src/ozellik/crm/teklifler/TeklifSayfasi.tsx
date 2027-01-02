@@ -1,4 +1,5 @@
 import { Link, useNavigate, useParams } from '@tanstack/react-router';
+import { teklifAdimiAdresi } from '../firsatlar/firsatAdresi';
 import type { TFunction } from 'i18next';
 import { useId } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -90,7 +91,7 @@ function Icerik({ teklif, model }: { teklif: Teklif; model: TeklifModeli }) {
               kod: teklif.kod,
               ad: t('crm:teklif.kod', { kod: teklif.kod }),
               surum: teklif.surum,
-              donus: `/crm/firsatlar/${teklif.firsat_kodu}`,
+              donus: teklifAdimiAdresi(teklif.firsat_kodu),
             }}
           />
         </div>
@@ -334,7 +335,7 @@ function TeklifGovdesi({ kod, adresKimligi }: { kod: string; adresKimligi: strin
       soru={t(`crm:rotalar.${adresKimligi}.soru`)}
       geri={
         model.teklif
-          ? { adres: `/crm/firsatlar/${model.teklif.firsat_kodu}`, metin: t('crm:geri.firsat') }
+          ? { adres: teklifAdimiAdresi(model.teklif.firsat_kodu), metin: t('crm:geri.firsat') }
           : { adres: '/crm/firsatlar', metin: t('crm:geri.firsatlar') }
       }
       durum={model.durum}

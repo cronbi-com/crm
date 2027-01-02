@@ -1,5 +1,6 @@
 import { Link } from '@tanstack/react-router';
 import { Checkbox } from 'antd';
+import { use } from 'react';
 import { useTranslation } from 'react-i18next';
 import { EylemSatiri } from '@/katalog/EylemSatiri';
 import { IkincilDugme } from '@/katalog/IkincilDugme';
@@ -8,6 +9,7 @@ import { telefonBaglantisi } from '@/uygulama/bicim';
 import type { Gorev } from '../sorgular';
 import stiller from './crm.module.css';
 import { isZamaniCumlesi } from './model';
+import { BaslikYazildi } from './parcalar';
 import { SatirIslemleri } from './silme/SatirIslemleri';
 import { useSilmeYetkisi } from './silme/useSilmeYetkisi';
 import { useGorevFormu, type GorevFormIstegi } from './useGorevFormu';
@@ -38,11 +40,13 @@ function GorevEylemleri({
   islem,
   ac,
   silebilir,
+  aramaBasladi,
 }: {
   gorev: Gorev;
   islem: GorevIslemi;
   silebilir: boolean;
   ac: (istek: GorevFormIstegi) => void;
+  aramaBasladi: (() => void) | undefined;
 }) {
   const { t } = useTranslation();
   const ad = gorev.baslik;
@@ -91,6 +95,7 @@ function GorevEylemleri({
         {ara ? (
           <IkincilDugme
             href={ara}
+            {...(aramaBasladi ? { onClick: aramaBasladi } : {})}
             icon={<PhoneIcon aria-hidden size="1.25em" />}
             aria-label={t('crm:gorevler.araAdi', { ad: gorev.kayit_adi })}
           >
@@ -128,6 +133,8 @@ export interface GorevListesiOzellikleri {
   etiket: string;
   /** Formu sayfa tutuyorsa onu açan işlev. Verilmezse liste kendi formunu çizer. */
   formAc?: (istek: GorevFormIstegi) => void;
+  /** Kişi satırdan arayınca çalışır. Bağlantıyı engellemez. */
+  aramaBasladi?: (() => void) | undefined;
 }
 
 /**
@@ -143,13 +150,16 @@ export function GorevListesi({
   kayitBaglantisi = false,
   etiket,
   formAc,
+  aramaBasladi,
 }: GorevListesiOzellikleri) {
   const { t } = useTranslation();
   const silebilir = useSilmeYetkisi('gorevler');
   const kendiFormu = useGorevFormu(islem, gorevler);
+  // Liste bir yüzeyin içindeyse kendi yüzeyini çizmez.
+  const yuzeyde = use(BaslikYazildi);
   return (
     <>
-      <ul className={stiller.gorevler} aria-label={etiket}>
+      <ul className={stiller.gorevler} aria-label={etiket} data-yuzeyde={yuzeyde || undefined}>
         {gorevler.map((gorev) => {
           const tamam = islem.tamamMi(gorev);
           const metin = (
@@ -207,6 +217,7 @@ export function GorevListesi({
                 islem={islem}
                 ac={formAc ?? kendiFormu.ac}
                 silebilir={silebilir}
+                aramaBasladi={aramaBasladi}
               />
             </li>
           );

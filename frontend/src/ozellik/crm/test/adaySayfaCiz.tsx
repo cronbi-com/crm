@@ -8,6 +8,7 @@ import {
 } from '@tanstack/react-router';
 import { render } from '@testing-library/react';
 import { OturumPortuSaglayici, type Oturum } from '@/baglanti/oturum';
+import AdayListesi from '../adaylar/AdayListesi';
 import AdaySayfasi from '../adaylar/AdaySayfasi';
 import YeniAdaySayfasi from '../adaylar/YeniAdaySayfasi';
 
@@ -19,9 +20,14 @@ const OTURUM: Oturum = {
   proje: 'istoc',
 };
 
-/** Yeni aday ve aday sayfalarını gerçek yönlendiriciyle çizer. */
+/** Aday listesini, yeni aday ve aday sayfalarını gerçek yönlendiriciyle çizer. */
 export function adaySayfaCiz(yol: string, rol: 'ortak' | 'sahip' = 'ortak') {
   const kok = createRootRoute();
+  const liste = createRoute({
+    getParentRoute: () => kok,
+    path: '/crm/adaylar',
+    component: () => <AdayListesi adresKimligi="crm-adaylar" />,
+  });
   const yeni = createRoute({
     getParentRoute: () => kok,
     path: '/crm/adaylar/yeni',
@@ -33,7 +39,7 @@ export function adaySayfaCiz(yol: string, rol: 'ortak' | 'sahip' = 'ortak') {
     component: () => <AdaySayfasi adresKimligi="crm-aday" />,
   });
   const yonlendirici = createRouter({
-    routeTree: kok.addChildren([yeni, aday]),
+    routeTree: kok.addChildren([liste, yeni, aday]),
     history: createMemoryHistory({ initialEntries: [yol] }),
   });
   const oturum: Oturum =

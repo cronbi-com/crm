@@ -289,3 +289,41 @@ for (const tema of ['aydinlik', 'karanlik'] as const) {
     }
   });
 }
+
+for (const [ad, genislik] of [
+  ['320 × 480', IPHONE4],
+  ['masaüstü', MASAUSTU],
+] as const) {
+  for (const tema of ['light', 'dark'] as const) {
+    test(`${ad}, ${tema}: "Gerekirse bakın" satırlarının hepsinde odak çizgisi görünür`, async ({
+      page,
+      browserName,
+    }) => {
+      // Liste taşanı kesince son satırın çizgisi hiç görünmüyordu. Satırın ince ayırıcısı da çizgiyi örtüyordu.
+      await page.emulateMedia({ colorScheme: tema });
+      await ac(page, '/crm/adaylar/ADY-0001', { rol: 'ortak', genislik });
+      const dugmeler = page.locator('[data-kaynak] h3 > button');
+      await expect(dugmeler.first()).toBeVisible({ timeout: 15_000 });
+      await durulmayiBekle(page);
+      const tus = browserName === 'webkit' ? 'Alt+Tab' : 'Tab';
+      const adet = await dugmeler.count();
+      expect(adet).toBeGreaterThan(2);
+      await dugmeler.first().focus();
+      await page.keyboard.press(`Shift+${tus}`);
+      for (let i = 0; i < adet; i += 1) {
+        await page.keyboard.press(tus);
+        await expect(dugmeler.nth(i)).toBeFocused();
+        await dugmeler.nth(i).evaluate((oge) => oge.scrollIntoView({ block: 'center' }));
+        await durulmayiBekle(page);
+        const olcum = await odagiOlc(page);
+        if (!olcum) throw new Error(`${String(i)}. satırda odak çizgisi yok`);
+        const pay = await serittekiRenkPayi(
+          page,
+          { x: olcum.sol, y: olcum.alt, width: olcum.genislik, height: olcum.kalinlik },
+          olcum.cizgi,
+        );
+        expect(pay, `${String(i)}. satırın çizgisi`).toBeGreaterThan(0.75);
+      }
+    });
+  }
+}

@@ -1,0 +1,137 @@
+/* Adımların ortak parçaları. 320 piksel önce gelir. Ayrım kenarlıkla değil boşlukladır. */
+.telefon {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--sp-bosluk-b3);
+  align-items: center;
+}
+
+.telefon > p:empty {
+  display: none;
+}
+
+/* Yazı iki katına çıkınca numara yalnız boşluğundan bölünür, sayfa taşmaz. */
+.numara {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: var(--sp-dokunma-alani);
+  font-size: var(--sp-yazi-buyuk);
+  font-weight: var(--sp-agirlik-kalin);
+}
+
+a.numara {
+  color: var(--sp-renk-baglanti);
+  text-decoration: underline;
+}
+
+/* Neden aranıyor? Aramadan önce okunan ilk bilgidir. */
+.neden {
+  display: flex;
+  gap: var(--sp-bosluk-b3);
+  align-items: flex-start;
+}
+
+.neden > svg {
+  flex: none;
+  margin-block-start: var(--sp-bosluk-b1);
+  color: var(--sp-renk-baglanti);
+}
+
+.neden[data-gecikti] > svg {
+  color: var(--sp-durum-hata-ikon);
+}
+
+.neden p {
+  margin: 0;
+}
+
+.neden p:first-child {
+  color: var(--sp-renk-baslik);
+  font-size: var(--sp-yazi-buyuk);
+  font-weight: var(--sp-agirlik-kalin);
+}
+
+.son {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--sp-bosluk-b3);
+  margin: 0;
+  font-size: var(--sp-yazi-govde);
+  line-height: var(--sp-satir-govde);
+}
+
+.son dt {
+  color: var(--sp-renk-metin-ikincil);
+}
+
+.son dd {
+  margin: 0;
+  color: var(--sp-renk-metin);
+  overflow-wrap: anywhere;
+}
+
+/* Yan sütundaki kısa olay listesi. */
+.olaylar {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-bosluk-b3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.olaylar > li {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-bosluk-b1);
+  align-items: flex-start;
+}
+
+/* Etiketli yazı alanı ve altındaki kutu. */
+.alan {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-bosluk-b1);
+  min-inline-size: 0;
+}
+
+.etiket {
+  color: var(--sp-renk-baslik);
+  font-size: var(--sp-yazi-govde);
+  line-height: var(--sp-satir-baslik);
+  font-weight: var(--sp-agirlik-kalin);
+}
+
+/* Kutunun yanındaki yazıya dokunmak da kutuyu işaretler. */
+.kutu {
+  align-items: center;
+  min-block-size: var(--sp-dokunma-alani);
+  color: var(--sp-renk-metin);
+  font-size: var(--sp-yazi-govde);
+  line-height: var(--sp-satir-govde);
+}
+
+.silme:empty {
+  display: none;
+}
+
+@container (min-inline-size: 36rem) {
+  .son {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: var(--sp-bosluk-b5);
+  }
+}
+
+/* Yatay telefonda düğmeler yazıların önüne gelir. Yazılarda basılacak bir şey yoktur, klavye sırası karışmaz. */
+@media (max-height: 420px) {
+  .neden,
+  .ayrinti,
+  .silme {
+    order: 1;
+  }
+}
+
+/* Yazacak bir şey yokken yer tutmaz. Ağaçta kalır, ekran okuyucu ilk sonucu duyar. */
+.kayitDurumu:not(:has(> p:not(:empty))) {
+  position: absolute;
+}

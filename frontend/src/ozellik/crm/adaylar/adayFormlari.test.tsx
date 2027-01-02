@@ -10,6 +10,7 @@ import { oturumDurumunuSifirla } from '@/baglanti/api/mock/oturumDurumu';
 import { ornekRolSec } from '@/baglanti/api/mock/oturumSecimi';
 import { sunucu } from '@/baglanti/api/mock/sunucu';
 import { adaySayfaCiz } from '../test/adaySayfaCiz';
+import { adimaGit, adimBasligi, kaynakSatiri } from '../test/akis';
 
 class GozlemciYerine {
   observe(): void {}
@@ -119,14 +120,17 @@ describe('kayıttan sonraki öneri ve benzer kayıt onayı', () => {
     adaySayfaCiz('/crm/adaylar/yeni');
     await formuDoldur('oneri@ornek.test');
     await userEvent.click(await dugme(ADAYI_KAYDET));
-    const bolum = await screen.findByRole('region', { name: 'İlk arama günü' }, BEKLE);
+    await screen.findByRole('heading', { name: 'Öneri Adayı' }, BEKLE);
+    const bolum = await kaynakSatiri('İlk arama günü');
     expect(within(bolum).getByLabelText('İlk arama gününü seçin')).toHaveValue(
       '18 Kasım 2026 Çarşamba',
     );
     const kod = crmDeposu().adaylar.at(-1)?.kod;
     expect(crmDeposu().gorevler.filter((g) => g.kayit_kodu === kod)).toHaveLength(0);
     await userEvent.click(within(bolum).getByRole('button', { name: 'İlk arama gününü kaydedin' }));
-    expect(await screen.findByText('İlk arama gününü kaydettiniz.', {}, BEKLE)).toBeInTheDocument();
+    expect(
+      (await within(bolum).findAllByText('İlk arama gününü kaydettiniz.', {}, BEKLE)).length,
+    ).toBeGreaterThan(0);
     expect(crmDeposu().gorevler.filter((g) => g.kayit_kodu === kod)).toMatchObject([
       { baslik: 'Müşteriyi arayın.', bitis_tarihi: '2026-11-18' },
     ]);
@@ -144,21 +148,24 @@ describe('kayıttan sonraki öneri ve benzer kayıt onayı', () => {
 });
 
 describe('arama akışı ve dönüşen aday', () => {
-  it('sonuç, not, takip günü ve kaydetme sırayla durur, “Açmadı” sonraki iş gününü hazırlar', async () => {
+  it('not, takip günü ve kaydetme sırayla durur, “Açmadı” sonraki iş gününü hazırlar', async () => {
     adaySayfaCiz('/crm/adaylar/ADY-0001');
-    const acmadi = await dugme('Açmadı');
+    await adimaGit('Not');
     const not = await alan('Not');
     const takip = screen.getByLabelText('Sonraki takip günü');
-    const kaydet = await dugme('Sonucu kaydedin');
-    [acmadi, not, takip, kaydet].reduce((once, sonra) => {
+    const kaydet = await dugme('Kaydedin ve devam edin');
+    [not, takip, kaydet].reduce((once, sonra) => {
       expect(once.compareDocumentPosition(sonra) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
       return sonra;
     });
     expect(takip).toHaveValue('');
-    await userEvent.click(acmadi);
+    await adimaGit('Sonuç');
+    await userEvent.click(await dugme('Açmadı'));
+    await userEvent.click(await dugme('Not ekleyin'));
+    await adimBasligi('Not ve takip');
     // 18 Kasım 2026 Çarşamba gününden sonraki iş günü.
     expect(screen.getByLabelText('Sonraki takip günü')).toHaveValue('19 Kasım 2026 Perşembe');
-    await userEvent.click(kaydet);
+    await userEvent.click(await dugme('Kaydedin ve devam edin'));
     await waitFor(
       () =>
         expect(crmDeposu().gorevler.at(-1)).toMatchObject({
@@ -203,8 +210,8 @@ describe('arama akışı ve dönüşen aday', () => {
     adaySayfaCiz('/crm/adaylar/ADY-0001');
     await screen.findByRole('heading', { name: aday.ad }, BEKLE);
     expect(screen.queryByText('Telefon ya da e-posta yazın. Biri yeterli.')).toBeNull();
-    // "Tanıtım e-postası" cümlesi görüşme bölümündedir. Eksikleri yalnız bilgi bölümü yazar.
-    const bilgiler = screen.getByRole('region', { name: 'Aday bilgileri' });
+    // "Tanıtım e-postası" cümlesi son adımdadır. Eksikleri yalnız bilgi satırı yazar.
+    const bilgiler = await kaynakSatiri('Aday bilgileri');
     expect(within(bilgiler).queryByText(/e-postası/)).toBeNull();
   }, 60_000);
 });

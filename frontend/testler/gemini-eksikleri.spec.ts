@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { adimaGit, kaynagiAc } from './e2e/akisYardimci';
 import { BASLIK_BEKLEME, yatayTasma } from './yardimci';
 
 /**
@@ -15,6 +16,8 @@ const resim = (ad: string, genislik = 320) => `test-results/gemini-${ad}-${Strin
 
 test('320 genişlikte fırsat sayfasından fırsat devredilir', async ({ page }) => {
   await ac(page, '/crm/firsatlar/FRS-0002');
+  // Fırsat sayfası adımlıdır. Satış temsilcisi "Aşama" adımının yanında durur.
+  await adimaGit(page, 'asama');
   const secim = page.getByRole('combobox', { name: 'Satış temsilcisini seçin' });
   await secim.scrollIntoViewIfNeeded();
   await secim.click();
@@ -131,6 +134,9 @@ test('adayın e-postası tablodan ve bilgi kartından izlenen ekrana gider', asy
   await ac(page, '/crm/adaylar?gorunum=tablo', 1440, 900);
   await expect(page.locator('a[href^="mailto:"]')).toHaveCount(0);
   await page.goto('/crm/adaylar/ADY-0001');
+  // Aday bilgileri "Gerekirse bakın" altında kapalı başlar.
+  await expect(page.locator('[data-kaynak="bilgiler"]')).toBeVisible({ timeout: BASLIK_BEKLEME });
+  await kaynagiAc(page, 'bilgiler');
   const baglanti = page.locator('dl a[href$="/crm/adaylar/ADY-0001/eposta"]');
   await expect(baglanti).toBeVisible({ timeout: BASLIK_BEKLEME });
   await baglanti.click();

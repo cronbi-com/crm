@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { kaynagiAc } from './akisYardimci';
 import { metinKontrastlari } from './temaYardimci';
 import { ac, axeDenetle, IPHONE4, yerlesimiDenetle } from './yonetimYardimci';
 
@@ -123,8 +124,9 @@ for (const ekran of [IPHONE4, MASAUSTU]) {
         await expect(sonuc).toContainText('Yeni kayıt açılmadı.');
         await expect(sonuc).toBeInViewport();
         await expect(page).toHaveURL(/\/crm\/adaylar\/ADY-0002$/);
+        const bilgiler = await kaynagiAc(page, 'bilgiler');
         for (const yer of ['İstanbul', 'Bağcılar', 'İSTOÇ']) {
-          await expect(page.getByText(yer).first()).toBeVisible();
+          await expect(bilgiler.getByText(yer).first()).toBeVisible();
         }
         expect(await istekSayisi(page)).toBe(1);
         await resimAl(page, `sonuc-${ek}`);
@@ -146,7 +148,8 @@ for (const ekran of [IPHONE4, MASAUSTU]) {
         await axeDenetle(page);
         await pencere.getByRole('button', { name: /birleştirin/i }).click();
         await expect(page).toHaveURL(/\/crm\/adaylar\/ADY-0002$/);
-        await expect(page.getByText('Bursa').first()).toBeVisible();
+        const bilgiler = await kaynagiAc(page, 'bilgiler');
+        await expect(bilgiler.getByText('Bursa').first()).toBeVisible();
         // Eski şehrin ilçesi ve iş merkezi yeni şehrin yanında kalmaz.
         await expect(page.getByText('Bağcılar')).toHaveCount(0);
       });

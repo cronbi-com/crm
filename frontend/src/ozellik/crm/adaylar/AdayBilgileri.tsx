@@ -8,7 +8,8 @@ import { Bolum } from '../ortak/parcalar';
 import type { Aday } from '../sorgular';
 import stiller from './AdayBilgileri.module.css';
 
-function kaynakAdi(t: TFunction, kaynak: Aday['kaynak']): string {
+/** Adayın nereden geldiği. */
+export function kaynakAdi(t: TFunction, kaynak: Aday['kaynak']): string {
   switch (kaynak) {
     case 'web-formu':
       return t('crm:kaynak.webFormu');
@@ -33,6 +34,7 @@ export function AdayBilgileri({
   telefon,
   eposta,
   temsilciGoster,
+  aramaBasladi,
 }: {
   aday: Aday;
   /** `tel:` bağlantısı. `null` ise değer düz yazı kalır. */
@@ -41,19 +43,21 @@ export function AdayBilgileri({
   eposta: string | null;
   /** Satış temsilcisi ayrı bir seçim kutusunda duruyorsa yanlıştır. */
   temsilciGoster: boolean;
+  /** Kişi numaraya basınca çalışır. Bağlantıyı engellemez. */
+  aramaBasladi?: (() => void) | undefined;
 }) {
   const { t } = useTranslation();
-  const bagla = (adres: string | null, yazi: string): ReactNode =>
+  const bagla = (adres: string | null, yazi: string, tiklandi?: () => void): ReactNode =>
     adres === null ? (
       yazi
     ) : (
-      <HucreBaglantisi adres={adres} className={stiller.baglanti}>
+      <HucreBaglantisi adres={adres} className={stiller.baglanti} tiklandi={tiklandi}>
         {yazi}
       </HucreBaglantisi>
     );
   const satirlar: { kimlik?: string; etiket: string; deger: ReactNode }[] = [
     ...(aday.telefon
-      ? [{ etiket: t('crm:alan.telefon'), deger: bagla(telefon, aday.telefon) }]
+      ? [{ etiket: t('crm:alan.telefon'), deger: bagla(telefon, aday.telefon, aramaBasladi) }]
       : []),
     ...(aday.unvan ? [{ etiket: t('saha:kart.unvan'), deger: aday.unvan }] : []),
     ...(aday.etiket ? [{ etiket: t('crm:alan.kaynakEtiketi'), deger: aday.etiket }] : []),

@@ -1,0 +1,447 @@
+/* Çok adımlı kayıt sayfası. 320 piksel önce gelir: her şey tek sütundur. */
+.akis {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-bosluk-b4);
+  min-inline-size: 0;
+  container: akis / inline-size;
+}
+
+/* Kimlik ve adım çubuğu tek yüzeydedir. Kişi kimin için, hangi adımda olduğunu birlikte okur. */
+.ust,
+.is {
+  padding: var(--sp-bosluk-b4);
+  border-radius: var(--sp-yaricap-buyuk);
+  background: var(--sp-renk-yuzey);
+  box-shadow: var(--sp-golge-yuzey);
+  min-inline-size: 0;
+}
+
+.ust {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-bosluk-b3);
+}
+
+.kimlik {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0 var(--sp-bosluk-b3);
+  align-items: center;
+}
+
+.adSatiri {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-bosluk-b1) var(--sp-bosluk-b3);
+  align-items: center;
+  min-inline-size: 0;
+}
+
+/* Silme engelinin cümlesi uzundur. O zaman yönetim satırı bütün genişliği alır. */
+.kimlik > :global([data-parca='kayit-yonetimi']):has(p) {
+  grid-column: 1 / -1;
+}
+
+.iletisim {
+  grid-column: 1 / -1;
+  min-inline-size: 0;
+}
+
+/* Dört adım yan yanadır. Yazı büyüyünce adlar sığmaz ve adımlar iki satıra iner. */
+.adimlar {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(3.9em, 1fr));
+  gap: var(--sp-bosluk-b1);
+  margin: 0;
+  padding: 0;
+  font-size: var(--sp-yazi-taban);
+  list-style: none;
+}
+
+.adimlar > li {
+  min-inline-size: 0;
+}
+
+.adim {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-bosluk-b1);
+  inline-size: 100%;
+  min-block-size: var(--sp-dokunma-alani);
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: var(--sp-renk-metin-ikincil);
+  font: inherit;
+  line-height: var(--sp-satir-baslik);
+  text-align: start;
+  cursor: pointer;
+  transition: color var(--sp-sure-kisa-kapanis) var(--sp-egri);
+}
+
+/*
+ * İlerleme çizgisi. Renk tek işaret değildir. Biten adımın çizgisi kalındır ve adında tik vardır.
+ * Açık adımın çizgisi kalın, yazısı koyudur. Gelecek adımın çizgisi incedir.
+ */
+.cizgi {
+  flex: none;
+  block-size: var(--sp-bosluk-b1);
+  margin-block-end: var(--sp-bosluk-b1);
+  border-radius: var(--sp-yaricap-tam);
+  background-color: var(--sp-renk-metin-ikincil);
+  transform: scaleY(0.25);
+  transition:
+    background-color var(--sp-sure-kisa-kapanis) var(--sp-egri),
+    transform var(--sp-sure-kisa-kapanis) var(--sp-egri);
+}
+
+.adim:is([data-bitti], [aria-current='step']) > .cizgi {
+  transform: none;
+  transition-duration: var(--sp-sure-kisa-acilis);
+}
+
+.adim[data-bitti] > .cizgi {
+  background-color: var(--sp-durum-basari-ikon);
+}
+
+.adim[aria-current='step'] > .cizgi {
+  background-color: var(--sp-renk-baglanti);
+}
+
+.adimAdi {
+  display: flex;
+  gap: var(--sp-bosluk-b1);
+  align-items: center;
+}
+
+.sira {
+  display: inline-flex;
+  flex: none;
+}
+
+/* Dar alanda sıra numarası yazmaz. Sırayı çizgi ve adların dizilişi gösterir. */
+.adim:not([data-bitti]) .sira {
+  display: none;
+}
+
+.adim[data-bitti] .sira {
+  color: var(--sp-durum-basari-ikon);
+}
+
+.adim[data-bitti] > .adimAdi {
+  color: var(--sp-durum-basari-metin);
+}
+
+.adim[aria-current='step'] {
+  color: var(--sp-renk-baslik);
+}
+
+.adim[aria-current='step'] > .adimAdi {
+  font-weight: var(--sp-agirlik-kalin);
+}
+
+.adim:hover {
+  color: var(--sp-renk-baglanti);
+  transition-duration: var(--sp-sure-kisa-acilis);
+}
+
+/* Dar sütuna uzun sonuç adı sığmaz. Yapılanlar çubuğun altında tek satırda yazar. */
+.ozet {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.yapilan {
+  margin: calc(-1 * var(--sp-bosluk-b2)) 0 0;
+  color: var(--sp-renk-metin);
+  font-size: var(--sp-yazi-taban);
+  line-height: var(--sp-satir-govde);
+}
+
+.govde {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--sp-bosluk-b5);
+  min-inline-size: 0;
+}
+
+.is {
+  container-type: inline-size;
+}
+
+.isIci {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-bosluk-b4);
+  min-inline-size: 0;
+}
+
+.isBasi {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-bosluk-b1);
+}
+
+/* Yalnız alçak ekranda görünür. Ekran okuyucu her boyda okur. */
+.konum {
+  display: flex;
+  gap: var(--sp-bosluk-b3);
+  align-items: baseline;
+  justify-content: space-between;
+  margin: 0;
+  color: var(--sp-renk-metin);
+  font-size: var(--sp-yazi-taban);
+  line-height: var(--sp-satir-baslik);
+}
+
+.konumAdi {
+  min-inline-size: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.konumSirasi {
+  flex: none;
+  font-weight: var(--sp-agirlik-kalin);
+}
+
+@media (min-height: 560.02px) {
+  .konum {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+}
+
+.isBasligi {
+  margin: 0;
+  color: var(--sp-renk-baslik);
+  font-size: var(--sp-yazi-baslik3);
+  font-weight: var(--sp-agirlik-kalin);
+  line-height: var(--sp-satir-baslik);
+  overflow-wrap: break-word;
+}
+
+.aciklama {
+  margin: 0;
+  color: var(--sp-renk-metin);
+  font-size: var(--sp-yazi-govde);
+  line-height: var(--sp-satir-govde);
+  overflow-wrap: break-word;
+}
+
+/* Yan bilgi yüzeysizdir. Asıl iş yüzeyde durduğu için göz önce oraya gider. */
+.yan {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-bosluk-b5);
+  padding-inline: var(--sp-bosluk-b4);
+  min-inline-size: 0;
+  container-type: inline-size;
+}
+
+.kaynaklar {
+  min-inline-size: 0;
+  container-type: inline-size;
+}
+
+@container (min-inline-size: 36rem) {
+  .adimlar {
+    gap: var(--sp-bosluk-b3);
+  }
+
+  .adim:not([data-bitti]) .sira {
+    display: inline-flex;
+  }
+
+  .ozet {
+    position: static;
+    inline-size: auto;
+    block-size: auto;
+    clip-path: none;
+    color: var(--sp-renk-metin);
+    white-space: normal;
+  }
+
+  .yapilan {
+    display: none;
+  }
+
+  /* Yazı büyüyünce telefon ve düğmeler adın altına iner. Ad sıkışmaz ve üstüne yazı binmez. */
+  .kimlik {
+    display: flex;
+    flex-wrap: wrap;
+  }
+
+  .adSatiri {
+    flex: 1 1 12em;
+    font-size: var(--sp-yazi-govde);
+  }
+
+  .iletisim {
+    order: 1;
+  }
+
+  .kimlik > :global([data-parca='kayit-yonetimi']) {
+    order: 2;
+  }
+
+  .kimlik > :global([data-parca='kayit-yonetimi']):has(p) {
+    flex-basis: 100%;
+  }
+}
+
+@container (min-inline-size: 56rem) {
+  .ust,
+  .is {
+    padding: var(--sp-bosluk-b4) var(--sp-bosluk-b5);
+  }
+
+  .akis {
+    gap: var(--sp-bosluk-b3);
+  }
+
+  .ust {
+    gap: var(--sp-bosluk-b3);
+    padding-block-end: var(--sp-bosluk-b2);
+  }
+
+  .govde {
+    grid-template-areas:
+      'is yan'
+      'kaynak yan';
+    grid-template-columns: minmax(0, 1fr) minmax(16rem, 18rem);
+    grid-template-rows: auto 1fr;
+    column-gap: var(--sp-bosluk-b6);
+    align-items: start;
+  }
+
+  .govde > .is {
+    grid-area: is;
+  }
+
+  .govde > .yan {
+    grid-area: yan;
+    padding: var(--sp-bosluk-b2) 0 0;
+  }
+
+  .govde > .kaynaklar {
+    grid-area: kaynak;
+  }
+}
+
+/* Başlığın boyu sayfanın genişliğine bakar. */
+@container akis (min-inline-size: 56rem) {
+  .isBasligi {
+    font-size: var(--sp-yazi-baslik2);
+  }
+}
+
+/*
+ * Kaydetme satırındaki iki düğme. Ana düğme ikincilden dar ya da kısa kalmaz.
+ * Geniş alanda yan yana ve eşittir, dar alanda ikisi de bütün satırı alır.
+ */
+.is .isIci [data-bicim='esit']:has([data-katalog='ana-dugme']) > * {
+  grid-column: 1 / -1;
+}
+
+@container (min-inline-size: 36rem) {
+  .is .isIci [data-bicim='esit']:has([data-katalog='ana-dugme']) > :not(:only-child) {
+    grid-column: auto;
+  }
+
+  .is .isIci [data-bicim='esit']:has([data-katalog='ana-dugme']) > * > * {
+    block-size: 100%;
+  }
+}
+
+/*
+ * Yazı büyüyünce yan yana düğmeler sığmaz ve alt alta iner. Yazı boyu değişmeyen ekranda satır aynıdır.
+ * Ölçü `em` ile verilir, çünkü sığmayı ekran değil yazının boyu belirler.
+ */
+.akis [data-bicim='esit'] {
+  grid-template-columns: repeat(
+    auto-fit,
+    minmax(min(100%, max(50% - var(--sp-bosluk-b2), 6.5em)), 1fr)
+  );
+}
+
+.akis [data-bicim='uclu'] {
+  grid-template-columns: repeat(
+    auto-fit,
+    minmax(min(100%, max(33% - var(--sp-bosluk-b2), 4.6em)), 1fr)
+  );
+}
+
+/* Kısa ekranda boşluk azalır. Yazı ve dokunma alanı küçülmez. */
+@media (max-height: 560px) {
+  .akis,
+  .govde {
+    gap: var(--sp-bosluk-b2);
+  }
+
+  .ust {
+    gap: 0;
+    padding-block: var(--sp-bosluk-b2) 0;
+  }
+
+  .is {
+    padding-block: var(--sp-bosluk-b2);
+  }
+
+  .isIci {
+    gap: var(--sp-bosluk-b2);
+  }
+
+  /* İlk adımda ad üst karttadır. Sıra sağ üst köşede durur, işi aşağı itmez. */
+  .konum[data-ilk] {
+    position: absolute;
+    inset-block-start: 0;
+    inset-inline-end: 0;
+  }
+
+  .konum[data-ilk] > .konumAdi {
+    display: none;
+  }
+
+  .konum[data-ilk] + .isBasi,
+  .konum[data-ilk] + .isBasi[data-sessiz] + * {
+    padding-inline-end: 3em;
+  }
+
+  /* Yatay telefonda düğmeler öne geçer (AdimParcalari). Sırayı hemen üstteki çubuk gösterir. */
+  @media (max-height: 420px) {
+    .konum[data-ilk] {
+      inline-size: 1px;
+      block-size: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+    }
+
+    .konum[data-ilk] + .isBasi:not([data-sessiz]) {
+      order: 1;
+    }
+  }
+
+  /*
+   * Ana adımın başlığı çubukta zaten yazar. Numara, sıradaki iş ve ana düğme böylece ilk ekrana sığar.
+   * Başlık sayfada kalır. Odak ona gelirse görünür.
+   */
+  .isBasi[data-sessiz]:not(:focus-within) {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+}
